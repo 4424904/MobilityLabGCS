@@ -17,7 +17,7 @@ permissions:
 jobs:
   base:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,29 +32,35 @@ jobs:
       - name: Base speech
         run: |
           python tools/voice/phrases.py phrases.json
-          python tools/voice/make_base_tts.py phrases.json base 0.92
-      - name: Pronunciation check (speech recognition on the vehicle-number clips, new and previous base)
-        run: |
-          pip install -q faster-whisper
-          git fetch -q --depth 1 origin voice-base && git show FETCH_HEAD:base_wav.zip > prev.zip && mkdir -p prev && (cd prev && unzip -q ../prev.zip) || true
+          # v1.3.1: about 1.25x the v1.3.0 pace (0.92) — MeloTTS changes the duration, not the pitch
+          python tools/voice/make_base_tts.py phrases.json base 1.15
+          # speed comparison set (1.0x / 1.2x / 1.3x of v1.3.0) for a few phrases
           python - <<'PY'
-          import json, os
-          from faster_whisper import WhisperModel
-          m = WhisperModel("small", device="cpu", compute_type="int8")
+          import json
           ph = json.load(open("phrases.json"))["phrases"]
-          rows = ["id\tspeak\tnew_asr\tprev_asr"]
-          for p in ph:
-              if "@" not in p["id"]:
-                  continue
-              def asr(path):
-                  if not os.path.exists(path):
-                      return ""
-                  segs, _ = m.transcribe(path, language="ko", beam_size=5, without_timestamps=True)
-                  return " ".join(s.text.strip() for s in segs)
-              rows.append("\t".join([p["id"], p["speak"], asr("base/" + p["file"]), asr("prev/base/" + p["file"])]))
-          open("asr.tsv", "w").write("\n".join(rows) + "\n")
-          print("\n".join(rows[:12]))
+          keep = {"connected@1", "takeoff@2", "mode_althold@3", "link_lost@2", "acact_avoid@1", "mission_done@4"}
+          json.dump({"phrases": [p for p in ph if p["id"] in keep]}, open("cmp.json", "w"), ensure_ascii=False)
+          # spellings to compare for words a speech recogniser heard wrongly in v1.3.0 ("경고" → "병고", "기체" → "비체")
+          v = []
+          for i, t in enumerate(["경고. 일번 기체, 통신 두절.", "경고! 일번 기체, 통신 두절.", "경고, 일번 기체, 통신 두절.",
+                                 "경 고. 일번 기체, 통신 두절.", "경고입니다. 일번 기체, 통신 두절.", "일번 기체, 경유점 도달.",
+                                 "일번 기체. 경유점 도달.", "일번, 기체, 경유점 도달.", "주의. 일번 기체, 배터리 부족."]):
+              v.append({"id": "v%d" % i, "file": "v%d.wav" % i, "text": t, "speak": t})
+          json.dump({"phrases": v}, open("variants.json", "w"), ensure_ascii=False)
           PY
+          for sp in 0.92 1.104 1.196; do python tools/voice/make_base_tts.py cmp.json cmp/$sp $sp; done
+          python tools/voice/make_base_tts.py variants.json variants 1.15
+      - name: Pronunciation check (speech recognition)
+        run: |
+          pip install -q faster-whisper soundfile
+          python tools/voice/asr_check.py phrases.json base asr.tsv
+          python tools/voice/asr_check.py variants.json variants asr_variants.tsv
+          # the recogniser model (MIT) for checking converted clips on a machine without internet
+          mkdir -p asrmodel && python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("Systran/faster-whisper-small", local_dir="asrmodel")
+          PY
+          ls -la asrmodel
 
       - name: RVC base models
         run: |
@@ -68,15 +74,17 @@ jobs:
       - name: Publish → voice-base
         run: |
           mkdir pub && cd pub
-          (cd .. && zip -qr pub/base_wav.zip base phrases.json)
+          (cd .. && zip -qr pub/base_wav.zip base phrases.json && zip -qr pub/cmp_wav.zip cmp cmp.json variants variants.json)
+          mkdir asrmodel && cp ../asrmodel/*.json ../asrmodel/*.txt asrmodel/ 2>/dev/null || true
+          split -b 90m ../asrmodel/model.bin asrmodel/model.bin.part.
           split -b 90m ../rvcbase/hubert_base.pt hubert_base.pt.part.
           split -b 90m ../rvcbase/rmvpe.pt rmvpe.pt.part.
           mkdir hubert_base && cp ../rvcbase/hubert_base/*.json hubert_base/
           split -b 90m ../rvcbase/hubert_base/pytorch_model.bin hubert_base/pytorch_model.bin.part.
           cp ../rvcbase/SHA256 .
-          cp ../asr.tsv . || true
+          cp ../asr.tsv ../asr_variants.tsv . || true
           pip freeze > env.txt
-          echo "MeloTTS KR (MIT) speed 0.92 · RVC base models from lj1995/VoiceConversionWebUI (MIT) · $(date -u +%FT%TZ)" > README.txt
+          echo "MeloTTS KR (MIT) speed 1.15 (cmp: 0.92/1.104/1.196) · faster-whisper-small (MIT) · RVC base models from lj1995/VoiceConversionWebUI (MIT) · $(date -u +%FT%TZ)" > README.txt
           git init -q . && git checkout -q -b voice-base
           git config user.name "github-actions" && git config user.email "actions@github.com"
           git add -A && git commit -qm "voice base ${GITHUB_SHA::7}"

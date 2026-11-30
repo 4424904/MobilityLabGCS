@@ -14,61 +14,73 @@ VEH = 4   # vehicle-specific variants for system ids 1..4
 #   python3 tools/voice/phrases.py custom/res/voice/phrases.json && cp custom/res/voice/phrases.json tools/voice/
 # id, generic text, vehicle text with {n} (None = not vehicle-specific), level (0 info .. 4 emergency), group
 P = [
-    # system / vehicle state
-    ("sys_start",       "모빌리티랩 비행 관제 시스템을 시작합니다.", None, 0, "general"),
-    ("connected",       "기체가 연결되었습니다.", "{n}번 기체가 연결되었습니다.", 0, "general"),
-    ("disconnected",    "기체 연결이 해제되었습니다.", "{n}번 기체 연결이 해제되었습니다.", 1, "general"),
-    ("gps_ok",          "GPS 신호가 확보되었습니다.", "{n}번 기체, GPS 신호가 확보되었습니다.", 0, "general"),
-    ("preflight_ok",    "비행 전 점검이 완료되었습니다.", None, 0, "general"),
-    ("ready",           "비행 준비가 완료되었습니다.", None, 0, "general"),
-    ("armed",           "기체가 시동되었습니다.", "{n}번 기체가 시동되었습니다.", 1, "general"),
-    ("disarmed",        "기체 시동이 해제되었습니다.", "{n}번 기체, 시동이 해제되었습니다.", 0, "general"),
+    # system / vehicle state — v1.3.1: short ATC-style ("1번 기체, 이륙 시작.")
+    ("sys_start",       "관제 시스템을 시작합니다.", None, 0, "general"),
+    ("connected",       "기체 연결 완료.", "{n}번 기체, 연결 완료.", 0, "general"),
+    ("disconnected",    "기체 연결 해제.", "{n}번 기체, 연결 해제.", 1, "general"),
+    ("gps_ok",          "GPS 확보.", "{n}번 기체, GPS 확보.", 0, "general"),
+    ("preflight_ok",    "비행 전 점검 완료.", None, 0, "general"),
+    ("ready",           "비행 준비 완료.", None, 0, "general"),
+    ("armed",           "시동.", "{n}번 기체, 시동.", 1, "general"),
+    ("disarmed",        "시동 해제.", "{n}번 기체, 시동 해제.", 0, "general"),
     # flight / mission
-    ("takeoff",         "이륙을 시작합니다.", "{n}번 기체, 이륙을 시작합니다.", 1, "general"),
-    ("takeoff_done",    "이륙이 완료되었습니다.", "{n}번 기체, 이륙이 완료되었습니다.", 0, "general"),
-    ("mission_start",   "자동 비행 임무를 시작합니다.", "{n}번 기체, 자동 비행 임무를 시작합니다.", 1, "general"),
-    ("wp_reached",      "경유점에 도달하였습니다.", "{n}번 기체, 경유점에 도달하였습니다.", 0, "general"),
-    ("mission_done",    "비행 임무가 완료되었습니다.", "{n}번 기체, 비행 임무가 완료되었습니다.", 0, "general"),
-    ("rtl",             "자동 복귀를 시작합니다.", "{n}번 기체, 자동 복귀를 시작합니다.", 1, "general"),
-    ("land",            "착륙을 시작합니다.", "{n}번 기체, 착륙을 시작합니다.", 1, "general"),
-    ("landed",          "착륙이 완료되었습니다.", "{n}번 기체, 착륙이 완료되었습니다.", 0, "general"),
-    ("mode_manual",     "수동 비행 모드로 전환되었습니다.", "{n}번 기체, 수동 비행 모드로 전환되었습니다.", 1, "general"),
-    ("mode_hold",       "위치 유지 모드로 전환되었습니다.", "{n}번 기체, 위치 유지 모드로 전환되었습니다.", 1, "general"),
+    ("takeoff",         "이륙 시작.", "{n}번 기체, 이륙 시작.", 1, "general"),
+    ("takeoff_done",    "이륙 완료.", "{n}번 기체, 이륙 완료.", 0, "general"),
+    ("wp_reached",      "경유점 도달.", "{n}번 기체, 경유점 도달.", 0, "general"),
+    ("mission_done",    "임무 완료.", "{n}번 기체, 임무 완료.", 0, "general"),
+    ("landed",          "착륙 완료.", "{n}번 기체, 착륙 완료.", 0, "general"),
     # ACACT
-    ("acact_on",        "ACACT 시스템이 활성화되었습니다.", None, 0, "acact"),
-    ("acact_off",       "ACACT 시스템이 비활성화되었습니다.", None, 1, "acact"),
-    ("acact_risk",      "기체 간 충돌 위험이 감지되었습니다.", None, 3, "acact"),
-    ("acact_avoid",     "자동 회피기동을 시작합니다.", "{n}번 기체, 자동 회피기동을 시작합니다.", 3, "acact"),
-    ("acact_clear",     "안전 이격거리가 확보되었습니다.", None, 1, "acact"),
-    ("acact_resume",    "회피기동을 마치고 기존 비행 임무로 복귀합니다.", "{n}번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.", 1, "acact"),
-    ("operator_ctrl",   "운용자 제어 모드로 전환되었습니다.", "{n}번 기체, 운용자 제어 모드로 전환되었습니다.", 2, "acact"),
-    # safety
-    ("batt_low",        "주의. 배터리 잔량이 부족합니다.", "주의. {n}번 기체, 배터리 잔량이 부족합니다.", 2, "safety"),
-    ("batt_crit",       "경고. 배터리 잔량이 위험 수준입니다.", "경고. {n}번 기체, 배터리 잔량이 위험 수준입니다.", 4, "safety"),
-    ("link_lost",       "경고. 기체와의 통신이 두절되었습니다.", "경고. {n}번 기체와의 통신이 두절되었습니다.", 4, "safety"),
-    ("link_back",       "기체와의 통신이 복구되었습니다.", "{n}번 기체와의 통신이 복구되었습니다.", 1, "safety"),
-    ("gps_bad",         "경고. GPS 신호가 불안정합니다.", "경고. {n}번 기체, GPS 신호가 불안정합니다.", 4, "safety"),
-    ("preflight_fail",  "경고. 비행 전 점검 조건을 충족하지 않습니다.", None, 3, "safety"),
-    ("check_vehicle",   "경고. 기체 상태를 확인해 주십시오.", "경고. {n}번 기체 상태를 확인해 주십시오.", 3, "safety"),
-    ("anomaly",         "경고. 비행 중 이상 상태가 감지되었습니다.", "경고. {n}번 기체, 비행 중 이상 상태가 감지되었습니다.", 4, "safety"),
-    ("operator_needed", "운용자의 제어가 필요합니다.", None, 4, "safety"),
-    ("collision_emerg", "경고. 기체 간 거리가 위험 수준입니다.", None, 4, "safety"),
-    ("gps_degraded",    "주의. GPS 정확도가 낮습니다.", "주의. {n}번 기체, GPS 정확도가 낮습니다.", 1, "safety"),
-    ("acact_off_flying", "주의. 다기체 비행 중 ACACT가 꺼져 있습니다.", None, 2, "safety"),
+    ("acact_on",        "ACACT 활성화.", None, 0, "acact"),
+    ("acact_off",       "ACACT 비활성화.", None, 1, "acact"),
+    ("acact_risk",      "경고. 충돌 위험 감지.", None, 3, "acact"),
+    ("acact_avoid",     "자동 회피 시작.", "{n}번 기체, 자동 회피 시작.", 3, "acact"),
+    ("acact_clear",     "안전 거리 확보.", None, 1, "acact"),
+    ("acact_resume",    "회피 종료, 임무 복귀.", "{n}번 기체, 회피 종료, 임무 복귀.", 1, "acact"),
+    ("operator_ctrl",   "운용자 제어 전환.", "{n}번 기체, 운용자 제어 전환.", 2, "acact"),
+    # safety — short and first
+    ("batt_low",        "주의. 배터리 부족.", "주의. {n}번 기체, 배터리 부족.", 2, "safety"),
+    ("batt_crit",       "경고. 배터리 위험.", "경고. {n}번 기체, 배터리 위험.", 4, "safety"),
+    ("link_lost",       "경고. 통신 두절.", "경고. {n}번 기체, 통신 두절.", 4, "safety"),
+    ("link_back",       "통신 복구.", "{n}번 기체, 통신 복구.", 1, "safety"),
+    ("gps_bad",         "경고. GPS 불안정.", "경고. {n}번 기체, GPS 불안정.", 4, "safety"),
+    ("preflight_fail",  "경고. 비행 전 점검 미충족.", None, 3, "safety"),
+    ("check_vehicle",   "경고. 기체 상태 확인.", "경고. {n}번 기체, 상태 확인.", 3, "safety"),
+    ("anomaly",         "경고. 비행 중 이상 감지.", "경고. {n}번 기체, 이상 감지.", 4, "safety"),
+    ("operator_needed", "운용자 제어 필요.", None, 4, "safety"),
+    ("collision_emerg", "경고. 기체 간 거리 위험.", None, 4, "safety"),
+    ("gps_degraded",    "주의. GPS 정확도 저하.", "주의. {n}번 기체, GPS 정확도 저하.", 1, "safety"),
+    ("acact_off_flying", "주의. 다기체 비행 중 ACACT 꺼짐.", None, 2, "safety"),
     # mission / program
-    ("mission_saved",   "미션이 저장되었습니다.", None, 0, "general"),
-    ("mission_loaded",  "미션을 불러왔습니다.", None, 0, "general"),
-    ("upload_ok",       "미션 업로드가 완료되었습니다.", "{n}번 기체, 미션 업로드가 완료되었습니다.", 0, "general"),
-    ("upload_fail",     "미션 업로드에 실패하였습니다.", "{n}번 기체, 미션 업로드에 실패하였습니다.", 3, "general"),
-    ("mission_checked", "미션 검증이 완료되었습니다.", None, 0, "general"),
-    ("demo_start",      "데모 비행을 시작합니다. 실제 기체가 아닙니다.", None, 0, "general"),
-    ("demo_end",        "데모 비행이 종료되었습니다.", None, 0, "general"),
-    ("record_saved",    "비행 기록이 저장되었습니다.", None, 0, "general"),
-    ("report_created",  "시험 결과 보고서가 생성되었습니다.", None, 0, "general"),
+    ("mission_saved",   "미션 저장 완료.", None, 0, "general"),
+    ("mission_loaded",  "미션 불러오기 완료.", None, 0, "general"),
+    ("mission_restored", "미션 복구 완료.", None, 0, "general"),
+    ("upload_ok",       "미션 전송 완료.", "{n}번 기체, 미션 전송 완료.", 0, "general"),
+    ("upload_fail",     "경고. 미션 전송 실패.", "경고. {n}번 기체, 미션 전송 실패.", 3, "general"),
+    ("mission_checked", "미션 검증 완료.", None, 0, "general"),
+    ("demo_start",      "데모 비행 시작. 실제 기체가 아닙니다.", None, 0, "general"),
+    ("demo_end",        "데모 비행 종료.", None, 0, "general"),
+    ("record_saved",    "비행 기록 저장 완료.", None, 0, "general"),
+    ("report_created",  "보고서 생성 완료.", None, 0, "general"),
     # prefix spoken before announcements while the built-in demo runs
     ("pre_demo",        "데모.", None, 0, "prefix"),
-    ("test",            "음성 안내 시험입니다. 모빌리티랩 비행 관제 시스템입니다.", None, 0, "general"),
+    ("test",            "음성 안내 시험. 모빌리티랩 관제 시스템.", None, 0, "general"),
 ]
+
+# flight modes as the flight controller reports them (PX4 and ArduPilot); "mode" group
+MODES = [
+    ("mode_manual",    "수동", 1), ("mode_stab", "스테빌라이즈", 1), ("mode_acro", "아크로", 1),
+    ("mode_althold",   "고도 유지", 1), ("mode_position", "포지션", 1), ("mode_poshold", "포지션 홀드", 1),
+    ("mode_loiter",    "로이터", 1), ("mode_hold", "위치 유지", 1), ("mode_mission", "미션", 1),
+    ("mode_auto",      "오토", 1), ("mode_return", "자동 복귀", 2), ("mode_smartrtl", "스마트 복귀", 2),
+    ("mode_land",      "착륙", 2), ("mode_precland", "정밀 착륙", 2), ("mode_offboard", "오프보드", 1),
+    ("mode_guided",    "가이드", 1), ("mode_brake", "브레이크", 1), ("mode_takeoff", "이륙", 1),
+    ("mode_follow",    "추종", 1), ("mode_orbit", "선회", 1), ("mode_sport", "스포츠", 1),
+    ("mode_drift",     "드리프트", 1), ("mode_autotune", "오토튠", 1),
+]
+for _id, _name, _lvl in MODES:
+    P.append((_id, _name + " 모드.", "{n}번 기체, " + _name + " 모드.", _lvl, "mode"))
+P.append(("mode_termination", "경고. 비행 종료 모드.", "경고. {n}번 기체, 비행 종료 모드.", 4, "mode"))
+P.append(("mode_other", "비행 모드 변경.", "{n}번 기체, 비행 모드 변경.", 1, "mode"))
 
 
 # how the TTS should read words it would otherwise spell oddly (display text keeps the original)
@@ -85,26 +97,37 @@ def speak(t):
 
 # English text for the system voice when the UI is in English (packs stay Korean)
 EN = {
-    "sys_start": "MobilityLab flight control system started.", "connected": "Vehicle {n} connected.", "disconnected": "Vehicle {n} disconnected.",
-    "gps_ok": "Vehicle {n} GPS fix acquired.", "preflight_ok": "Pre-flight check complete.", "ready": "Ready for flight.",
+    "sys_start": "Flight control system started.", "connected": "Vehicle {n} connected.", "disconnected": "Vehicle {n} disconnected.",
+    "gps_ok": "Vehicle {n} GPS fix.", "preflight_ok": "Pre-flight check complete.", "ready": "Ready for flight.",
     "armed": "Vehicle {n} armed.", "disarmed": "Vehicle {n} disarmed.", "takeoff": "Vehicle {n} taking off.", "takeoff_done": "Vehicle {n} takeoff complete.",
-    "mission_start": "Vehicle {n} starting mission.", "wp_reached": "Vehicle {n} waypoint reached.", "mission_done": "Vehicle {n} mission complete.",
-    "rtl": "Vehicle {n} returning to launch.", "land": "Vehicle {n} landing.", "landed": "Vehicle {n} landed.", "mode_manual": "Vehicle {n} manual mode.",
-    "mode_hold": "Vehicle {n} holding position.", "acact_on": "ACACT active.", "acact_off": "ACACT inactive.", "acact_risk": "Collision risk detected.",
-    "acact_avoid": "Vehicle {n} avoidance manoeuvre.", "acact_clear": "Safe separation restored.", "acact_resume": "Vehicle {n} avoidance complete, resuming mission.",
-    "operator_ctrl": "Vehicle {n} under operator control.", "batt_low": "Caution. Vehicle {n} battery low.", "batt_crit": "Warning. Vehicle {n} battery critical.",
+    "wp_reached": "Vehicle {n} waypoint reached.", "mission_done": "Vehicle {n} mission complete.", "landed": "Vehicle {n} landed.",
+    "acact_on": "ACACT active.", "acact_off": "ACACT inactive.", "acact_risk": "Warning. Collision risk.",
+    "acact_avoid": "Vehicle {n} avoiding.", "acact_clear": "Separation restored.", "acact_resume": "Vehicle {n} avoidance complete, resuming mission.",
+    "operator_ctrl": "Vehicle {n} operator control.", "batt_low": "Caution. Vehicle {n} battery low.", "batt_crit": "Warning. Vehicle {n} battery critical.",
     "link_lost": "Warning. Vehicle {n} link lost.", "link_back": "Vehicle {n} link restored.", "gps_bad": "Warning. Vehicle {n} GPS unstable.",
-    "preflight_fail": "Warning. Pre-flight check not passed.", "check_vehicle": "Warning. Check vehicle {n}.", "anomaly": "Warning. Vehicle {n} abnormal state in flight.",
-    "operator_needed": "Operator control required.", "collision_emerg": "Warning. Vehicles dangerously close.", "gps_degraded": "Caution. Vehicle {n} GPS accuracy low.",
-    "acact_off_flying": "Caution. ACACT is off during multi-vehicle flight.", "mission_saved": "Mission saved.", "mission_loaded": "Mission loaded.",
-    "upload_ok": "Vehicle {n} mission upload complete.", "upload_fail": "Vehicle {n} mission upload failed.", "mission_checked": "Mission check complete.",
-    "demo_start": "Demo flight started. Not a real vehicle.", "demo_end": "Demo flight ended.", "record_saved": "Flight record saved.",
-    "report_created": "Test report created.", "pre_demo": "Demo.", "test": "Voice guidance test. MobilityLab flight control system.",
+    "preflight_fail": "Warning. Pre-flight check not passed.", "check_vehicle": "Warning. Check vehicle {n}.", "anomaly": "Warning. Vehicle {n} anomaly.",
+    "operator_needed": "Operator control required.", "collision_emerg": "Warning. Vehicles too close.", "gps_degraded": "Caution. Vehicle {n} GPS accuracy low.",
+    "acact_off_flying": "Caution. ACACT off in multi-vehicle flight.", "mission_saved": "Mission saved.", "mission_loaded": "Mission loaded.",
+    "mission_restored": "Mission restored.",
+    "upload_ok": "Vehicle {n} mission sent.", "upload_fail": "Warning. Vehicle {n} mission send failed.", "mission_checked": "Mission check complete.",
+    "demo_start": "Demo flight. Not a real vehicle.", "demo_end": "Demo flight ended.", "record_saved": "Flight record saved.",
+    "report_created": "Report created.", "pre_demo": "Demo.", "test": "Voice guidance test.",
+    "mode_termination": "Warning. Vehicle {n} termination mode.", "mode_other": "Vehicle {n} mode changed.",
 }
+_MODE_EN = {"mode_manual": "Manual", "mode_stab": "Stabilize", "mode_acro": "Acro", "mode_althold": "Altitude hold", "mode_position": "Position",
+            "mode_poshold": "Position hold", "mode_loiter": "Loiter", "mode_hold": "Hold", "mode_mission": "Mission", "mode_auto": "Auto",
+            "mode_return": "Return", "mode_smartrtl": "Smart return", "mode_land": "Land", "mode_precland": "Precision land",
+            "mode_offboard": "Offboard", "mode_guided": "Guided", "mode_brake": "Brake", "mode_takeoff": "Takeoff", "mode_follow": "Follow",
+            "mode_orbit": "Orbit", "mode_sport": "Sport", "mode_drift": "Drift", "mode_autotune": "Autotune"}
+for _k, _v in _MODE_EN.items():
+    EN[_k] = "Vehicle {n} " + _v + " mode."
 
 
 def en(pid, n=None):
     t = EN.get(pid, "")
+    if n is None and pid.startswith("mode_"):
+        t = t.replace("Warning. Vehicle {n} t", "Warning. T").replace("Vehicle {n} ", "")
+        return t[:1].upper() + t[1:]
     if n is None:
         return t.replace(" {n}", "")
     return t.format(n=n)
