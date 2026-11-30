@@ -843,7 +843,10 @@ void MLAcactRuntime::_attach(Vehicle *vehicle)
     }
     d->v = vehicle;
     d->connected = true;
-    if (const acact::DroneSlot *slot = Config().slot(d->id.toStdString())) {
+    // v1.3.1: the Config must outlive the slot pointer (a temporary Config was destroyed before the slot was
+    // read — heap-use-after-free found by the ASan field test, on every vehicle connection)
+    static const Config cfg;
+    if (const acact::DroneSlot *slot = cfg.slot(d->id.toStdString())) {
         d->layer = slot->layer;
     } else {
         d->layer = 20.0 + 6.0 * std::max(0, d->sysid - 1);
