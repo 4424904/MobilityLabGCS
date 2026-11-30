@@ -72,7 +72,9 @@ P = [
 
 
 # how the TTS should read words it would otherwise spell oddly (display text keeps the original)
-SPEAK = [("ACACT", "에이캑트"), ("GPS", "지피에스")]
+# vehicle numbers are read as Sino-Korean digits ("1번" → "일번"); a bare "1번" was read as "한번"
+SPEAK = [("ACACT", "에이캑트"), ("GPS", "지피에스"),
+         ("1번", "일번"), ("2번", "이번"), ("3번", "삼번"), ("4번", "사번")]
 
 
 def speak(t):

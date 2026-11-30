@@ -33,6 +33,29 @@ jobs:
         run: |
           python tools/voice/phrases.py phrases.json
           python tools/voice/make_base_tts.py phrases.json base 0.92
+      - name: Pronunciation check (speech recognition on the vehicle-number clips, new and previous base)
+        run: |
+          pip install -q faster-whisper
+          git fetch -q --depth 1 origin voice-base && git show FETCH_HEAD:base_wav.zip > prev.zip && mkdir -p prev && (cd prev && unzip -q ../prev.zip) || true
+          python - <<'PY'
+          import json, os
+          from faster_whisper import WhisperModel
+          m = WhisperModel("small", device="cpu", compute_type="int8")
+          ph = json.load(open("phrases.json"))["phrases"]
+          rows = ["id\tspeak\tnew_asr\tprev_asr"]
+          for p in ph:
+              if "@" not in p["id"]:
+                  continue
+              def asr(path):
+                  if not os.path.exists(path):
+                      return ""
+                  segs, _ = m.transcribe(path, language="ko", beam_size=5, without_timestamps=True)
+                  return " ".join(s.text.strip() for s in segs)
+              rows.append("\t".join([p["id"], p["speak"], asr("base/" + p["file"]), asr("prev/base/" + p["file"])]))
+          open("asr.tsv", "w").write("\n".join(rows) + "\n")
+          print("\n".join(rows[:12]))
+          PY
+
       - name: RVC base models
         run: |
           mkdir -p rvcbase && cd rvcbase
@@ -51,6 +74,7 @@ jobs:
           mkdir hubert_base && cp ../rvcbase/hubert_base/*.json hubert_base/
           split -b 90m ../rvcbase/hubert_base/pytorch_model.bin hubert_base/pytorch_model.bin.part.
           cp ../rvcbase/SHA256 .
+          cp ../asr.tsv . || true
           pip freeze > env.txt
           echo "MeloTTS KR (MIT) speed 0.92 · RVC base models from lj1995/VoiceConversionWebUI (MIT) · $(date -u +%FT%TZ)" > README.txt
           git init -q . && git checkout -q -b voice-base
