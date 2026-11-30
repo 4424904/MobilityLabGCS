@@ -36,15 +36,20 @@ jobs:
       - name: RVC base models
         run: |
           mkdir -p rvcbase && cd rvcbase
-          curl -sSfL -o hubert_base.pt https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/hubert_base.pt
-          curl -sSfL -o rmvpe.pt https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt
-          sha256sum *.pt | tee SHA256
+          H=https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main
+          curl -sSfL -o hubert_base.pt $H/hubert_base.pt
+          curl -sSfL -o rmvpe.pt $H/rmvpe.pt
+          mkdir -p hubert_base
+          for f in config.json preprocessor_config.json pytorch_model.bin; do curl -sSfL -o hubert_base/$f $H/hubert_base/$f; done
+          sha256sum *.pt hubert_base/* | tee SHA256
       - name: Publish → voice-base
         run: |
           mkdir pub && cd pub
           (cd .. && zip -qr pub/base_wav.zip base phrases.json)
           split -b 90m ../rvcbase/hubert_base.pt hubert_base.pt.part.
           split -b 90m ../rvcbase/rmvpe.pt rmvpe.pt.part.
+          mkdir hubert_base && cp ../rvcbase/hubert_base/*.json hubert_base/
+          split -b 90m ../rvcbase/hubert_base/pytorch_model.bin hubert_base/pytorch_model.bin.part.
           cp ../rvcbase/SHA256 .
           pip freeze > env.txt
           echo "MeloTTS KR (MIT) speed 0.92 · RVC base models from lj1995/VoiceConversionWebUI (MIT) · $(date -u +%FT%TZ)" > README.txt
