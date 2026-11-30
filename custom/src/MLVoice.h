@@ -2,7 +2,7 @@
 // Voice guidance (v1.3). Plays prepared announcements — never synthesises voices at run time:
 //   "system" voice  QGC's text-to-speech (AudioOutput, the OS voice) with the phrase text
 //   voice pack      a folder of WAV clips (voicepack.json + <id>.wav / <id>@<n>.wav), played with
-//                   QSoundEffect; registered packs are copied to the app data folder
+//                   QAudioSink (v1.3.1); registered packs are copied to the app data folder
 // One announcement at a time, ordered by level; an emergency (level 4) stops whatever is playing and
 // drops queued lower-level announcements; the same announcement is not repeated within a hold-off.
 // Only reacts to events reported by the GCS (vehicle telemetry, ACACT, alerts); it never sends
@@ -17,7 +17,9 @@
 #include <QtCore/QVariantList>
 #include <QtCore/QVariantMap>
 
-class QSoundEffect;
+class QAudioSink;
+class QBuffer;
+class QMediaDevices;
 class Vehicle;
 
 class MLVoice : public QObject
@@ -82,6 +84,8 @@ private:
         QStringList files;   // clips to play in order (pack)
         QString text;        // spoken by the system voice when there are no clips
         int level = 0;
+        QString slot;        // "mode@<sysid>": a newer mode announcement replaces a waiting one
+        qint64 queuedAt = 0; // ms on _clock; ordinary announcements left waiting too long are dropped
     };
     struct Phrase {
         QString text;
@@ -93,6 +97,7 @@ private:
     void _loadPhrases();
     void _save();
     void _enqueue(const QString &id, int sysid, int level, const QString &fallbackText, bool force);
+    void _modeChanged(Vehicle *v, const QString &prev, const QString &mode);
     QString _clip(const QString &id, int sysid) const;
     void _next();
     void _playFile();
@@ -110,6 +115,7 @@ private:
         bool lost = false;
         bool reachedLast = false;
         int index = -1;
+        QString modeSaid;    // last flight mode announced (no repeat of the same mode)
     };
     QHash<Vehicle *, VState> _vs;
     QTimer _poll;
@@ -136,6 +142,14 @@ private:
     QHash<QString, qint64> _lastSaid;           // id@sysid → ms
     QElapsedTimer _clock;
     QElapsedTimer _demoEnded;
-    QSoundEffect *_fx = nullptr;
+    // v1.3.1: clips play through a QAudioSink made for each clip (QSoundEffect crashed on Windows PCs with
+    // no / changing audio output); the WAV is decoded and converted to the output device's own format
+    QAudioSink *_sink = nullptr;
+    QBuffer *_buf = nullptr;
+    QByteArray _pcm;
+    QMediaDevices *_devices = nullptr;
+    int _clipGen = 0;                            // stale queued callbacks of an earlier clip are ignored
+    void _stopSink();
+    bool _startClip(const QString &file);
     QTimer _guard;                              // a clip that never reports its end is skipped
 };

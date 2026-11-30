@@ -40,6 +40,20 @@ Item {
     property bool   _addROIOnClick: false
     property bool   _addWaypointOnClick: false
     property bool   _mlArmedUploadConfirmed: false
+    // v1.3.1: a plan recovered after an abnormal end (crash notice) opens here
+    function _mlRestore() {
+        if (MLState.planRestorePath === "") return
+        var p = MLState.planRestorePath
+        MLState.planRestorePath = ""
+        _planMasterController.loadFromFile(p)
+        console.log("MLPLAN restored " + p + " count " + _missionController.visualItems.count)
+        if (typeof mlVoice !== "undefined") mlVoice.event("mission_restored", 0)
+    }
+    Connections { target: MLState; function onPlanRestorePathChanged() { _root._mlRestore() } }
+    function _mlSkipTemplate() {
+        if (!MLState.planAdvanced && MLState.uiMode !== "advanced" && _planMasterController.showCreateFromTemplate)
+            _planMasterController.userSelectedManualCreation = true
+    }
 
     readonly property int _layerMission: PlanEditLayers.layerMission
     readonly property int _layerFence: PlanEditLayers.layerFence
@@ -82,6 +96,8 @@ Item {
         Component.onCompleted: {
             _planMasterController.start()
             _missionController.setCurrentPlanViewSeqNum(0, true)
+            _root._mlSkipTemplate()
+            _root._mlRestore()
         }
 
         onPromptForPlanUsageOnVehicleChange: {
@@ -448,7 +464,8 @@ Item {
             anchors.top: parent.top
             z: QGroundControl.zOrderWidgets
             maxHeight: parent.height - toolStrip.y
-            visible: _editingLayer == _layerMission
+            // MobilityLab v1.3.1: QGC's insert tools are the "고급" part of the simple mission editor
+            visible: _editingLayer == _layerMission && (MLState.planAdvanced || MLState.uiMode === "advanced")
 
             property bool _isMissionLayer: _editingLayer == _layerMission
 
@@ -561,6 +578,13 @@ Item {
             planMasterController:   _planMasterController
             map:                    editorMap
         }
+
+        // v1.3.1 simple mission building: no template picker (QGC templates stay under "고급")
+        Connections {
+            target: _planMasterController
+            function onShowCreateFromTemplateChanged() { _root._mlSkipTemplate() }
+        }
+        Connections { target: MLState; function onPlanAdvancedChanged() { _root._mlSkipTemplate() } }
 
         // v1.3 mouse mission editing (right-click menus, continuous add, undo/redo, keys, defaults)
         MLPlanEditor {

@@ -3,6 +3,7 @@
 #   2. --simple-boot-test                 → the installed program boots and exits 0
 #   3. GUI launch                         → still running after 25 s, screenshot
 #   4. portable zip from the installed files (+ portable.txt), unpacked elsewhere → boots, keeps its settings in .\data
+#   3c. crash record (v1.3.1)          → a deliberate crash leaves crash-*.txt + .dmp; the next start reports it
 #   5. silent uninstall                   → program folder, shortcuts and registry entry gone
 #   0. (with -PrevInstaller) upgrade      → the previous release installed and used first; installing this
 #                                           version over it keeps the user's settings, missions and logs
@@ -99,6 +100,32 @@ if ($PrevInstaller -ne '' -and $results.Contains('prev_installed')) {
 if ($exe) {
     $results.boot_test = BootTest $exe.FullName 'installed'
     $results.gui_runs = GuiTest $exe.FullName 'installed'
+}
+
+# ---- 3c. crash record (v1.3.1): the program crashes on purpose (MLGCS_CRASH_SELFTEST) and must leave a
+# crash record + minidump; the next start must report the abnormal end ----------------------------------
+if ($exe) {
+    $logDir = Join-Path $env:APPDATA 'MobilityLab\MobilityLabGCS\Logs'
+    $env:MLGCS_CRASH_SELFTEST = '15'
+    $p = Start-Process -FilePath $exe.FullName -PassThru
+    $exited = $p.WaitForExit(120000)
+    Remove-Item Env:MLGCS_CRASH_SELFTEST -ErrorAction SilentlyContinue
+    if (-not $exited) { Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds 3 } else { $notes += ("crash test exit code 0x{0:X8}" -f $p.ExitCode) }
+    $results.crash_selftest_ended = $exited
+    $txt = Get-ChildItem $logDir -Filter 'crash-*.txt' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    $dmp = Get-ChildItem $logDir -Filter 'crash-*.dmp' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    $results.crash_record_written = [bool]$txt
+    $results.crash_minidump_written = [bool]($dmp -and $dmp.Length -gt 10000)
+    if ($txt) { Copy-Item $txt.FullName $Out; $notes += "crash record: " + ((Get-Content $txt.FullName -TotalCount 8) -join ' | ') }
+    if ($dmp) { $notes += ("minidump {0:N1} MB" -f ($dmp.Length / 1MB)) }
+    $p = Start-Process -FilePath $exe.FullName -PassThru
+    Start-Sleep -Seconds 30
+    Shot 'installed-crash-notice.png'
+    if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; Start-Sleep -Seconds 3 }
+    $sess = Get-ChildItem $logDir -Filter 'session-*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+    $sl = if ($sess) { Get-Content $sess.FullName -Raw } else { '' }
+    $results.crash_reported_next_start = [bool]($sl -match 'previous run did not end normally' -and $sl -match 'crash-\d{8}-\d{6}\.txt')
+    if ($sess) { Copy-Item $sess.FullName (Join-Path $Out 'session-after-crash.log') }
 }
 
 # ---- 3b. QGC video (v1.2): UDP H.264 test stream from the GStreamer SDK on the build runner -----

@@ -131,7 +131,16 @@ QtObject {
         property alias gfxQuality:      root.gfxQuality
         property alias voiceAlerts:     root.voiceAlerts
         property alias voiceMinLevel:   root.voiceMinLevel
+        property alias planAdvanced:    root.planAdvanced
+        property alias planTakeoffAlt:  root.planTakeoffAlt
+        property alias planReturnMode:  root.planReturnMode
     }
+    // v1.3.1 simple mission building (Plan view): QGC's own tool strip and templates only in "고급"
+    property bool   planAdvanced:   false
+    property real   planTakeoffAlt: 10
+    property string planReturnMode: "rtl"      // rtl · land (land at the takeoff point) · none
+    // a recovered plan file to open in the Plan view (set by the crash notice; the Plan view loads it)
+    property string planRestorePath: ""
     // the saved mode: SHOWCASE is never restored at start (it needs the operator to pick a source)
     property string _savedMode: "standard"
     on_SavedModeChanged: if (!_modeRestored) { _modeRestored = true; uiMode = (_savedMode === "advanced") ? "advanced" : "standard" }

@@ -187,7 +187,7 @@ Rectangle {
                     width: parent.width; spacing: 6 * MLTheme.u
                     Repeater {
                         model: [{ id: "sys_start", s: 0, t: qsTr("시작") }, { id: "connected", s: 1, t: qsTr("1번 연결") }, { id: "armed", s: 2, t: qsTr("2번 시동") },
-                                { id: "mission_start", s: 1, t: qsTr("임무 시작") }, { id: "acact_avoid", s: 2, t: qsTr("회피 기동") }, { id: "batt_low", s: 1, t: qsTr("배터리 주의") },
+                                { id: "mode_althold", s: 1, t: qsTr("비행 모드") }, { id: "acact_avoid", s: 2, t: qsTr("회피 기동") }, { id: "batt_low", s: 1, t: qsTr("배터리 주의") },
                                 { id: "link_lost", s: 2, t: qsTr("통신 두절 (긴급)") }, { id: "test", s: 0, t: qsTr("시험 문장") }]
                         MLIconButton { size: 30 * MLTheme.u; glyph: "▶"; label: modelData.t; onClicked: if (typeof mlVoice !== "undefined") mlVoice.preview(modelData.id, modelData.s) }
                     }
@@ -277,6 +277,21 @@ Rectangle {
             RowItem {
                 title: qsTr("진단 보고서"); hint: qsTr("버전·OS·화면·설정 목록(키·좌표 값 제거) — 문제 보고용")
                 MLIconButton { size: 32 * MLTheme.u; label: qsTr("만들기"); onClicked: { var p = mlSystem.writeDiagnostics(""); sysNote.text = p !== "" ? qsTr("저장: %1").arg(p) : qsTr("만들지 못했습니다") } }
+            }
+            RowItem {
+                title: qsTr("오류 기록"); hint: typeof mlCrash !== "undefined" && mlCrash ? qsTr("실행 기록·비정상 종료 기록 (최근 %1개) — %2").arg(mlCrash.records.length).arg(mlCrash.logDir) : ""
+                Row {
+                    spacing: 6 * MLTheme.u
+                    MLIconButton { size: 32 * MLTheme.u; label: qsTr("폴더 열기"); onClicked: mlCrash.openLogDir() }
+                    MLIconButton {
+                        size: 32 * MLTheme.u; label: qsTr("최근 오류 보기")
+                        enabledState: typeof mlCrash !== "undefined" && mlCrash && mlCrash.records.some(function(r) { return r.crash })
+                        onClicked: {
+                            var r = mlCrash.records.filter(function(x) { return x.crash })[0]
+                            sysNote.text = r ? r.time + "  " + r.name + "\n" + mlCrash.readFile(r.path, 3000) : ""
+                        }
+                    }
+                }
             }
             RowItem {
                 title: qsTr("업데이트"); hint: mlSystem.updateText !== "" ? mlSystem.updateText : qsTr("GitHub 릴리스에서 새 버전을 확인합니다 (자동으로 받지 않음)")

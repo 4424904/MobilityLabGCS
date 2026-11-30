@@ -52,6 +52,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLPlanEdit.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLVoice.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLVoice.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLCrash.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLCrash.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFlightRecords.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLDemo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLDemo.h
@@ -69,8 +71,12 @@ set(CUSTOM_SOURCES
     CACHE INTERNAL "" FORCE
 )
 
+set(_ml_libs MobilityLabControlsModule)
+if(WIN32)
+    list(APPEND _ml_libs Dbghelp)          # crash record: stack walk + minidump (MLCrash)
+endif()
 set(CUSTOM_LIBRARIES
-    MobilityLabControlsModule
+    ${_ml_libs}
     CACHE INTERNAL "" FORCE
 )
 

@@ -150,7 +150,7 @@ pk = re.search(r"MLVOICE pack (\S+) clips (\d+)", log)
 m["pack"] = pk.group(1) + " " + pk.group(2) if pk else ""
 c["voice_pack_loaded"] = bool(pk) and pk.group(1) == "ci-base" and int(pk.group(2)) > 100
 queued = set(q.split("@")[0] for q in re.findall(r"MLVOICE queue (\S+)", log))
-need = ["demo_start", "connected", "armed", "takeoff", "mission_start", "landed"]
+need = ["demo_start", "connected", "armed", "takeoff", "mode_mission", "landed"]
 m["missing_events"] = [n for n in need if n not in queued]
 # raised for the right events (an emergency may drop waiting ordinary ones — that is the design)
 c["voice_flight_events"] = not m["missing_events"] and len(m["played"]) >= 8

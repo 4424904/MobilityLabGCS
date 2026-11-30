@@ -11,6 +11,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QDirIterator>
 #include <QtCore/QFile>
@@ -26,7 +27,12 @@
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QUrl>
-#include <QtMultimedia/QSoundEffect>
+#include <QtCore/QBuffer>
+#include <QtCore/QtEndian>
+#include <QtMultimedia/QAudioDevice>
+#include <QtMultimedia/QAudioFormat>
+#include <QtMultimedia/QAudioSink>
+#include <QtMultimedia/QMediaDevices>
 
 Q_LOGGING_CATEGORY(MLVoiceLog, "MobilityLab.Voice")
 
@@ -48,6 +54,108 @@ QString phraseForAlert(const QString &key, int level)
     if (key.startsWith(QLatin1String("lock"))) return QStringLiteral("operator_ctrl");
     if (key.startsWith(QLatin1String("pair"))) return level >= 4 ? QStringLiteral("collision_emerg") : QStringLiteral("acact_risk");
     return QString();
+}
+
+// flight mode name as the firmware plugin reports it (English, or translated with the UI) → phrase id
+QString phraseForMode(const QString &mode)
+{
+    static const QList<QPair<const char *, const char *>> table = {
+        {"Manual", "mode_manual"}, {"Stabilized", "mode_stab"}, {"Stabilize", "mode_stab"}, {"Acro", "mode_acro"},
+        {"Altitude", "mode_althold"}, {"Altitude Hold", "mode_althold"}, {"Position", "mode_position"},
+        {"Position Hold", "mode_poshold"}, {"Loiter", "mode_loiter"}, {"Hold", "mode_hold"}, {"Mission", "mode_mission"},
+        {"Auto", "mode_auto"}, {"Return", "mode_return"}, {"RTL", "mode_return"}, {"AutoRTL", "mode_return"},
+        {"Smart RTL", "mode_smartrtl"}, {"Land", "mode_land"}, {"Precision Land", "mode_precland"},
+        {"Offboard", "mode_offboard"}, {"Guided", "mode_guided"}, {"Brake", "mode_brake"}, {"Takeoff", "mode_takeoff"},
+        {"VTOL Takeoff", "mode_takeoff"}, {"Follow Me", "mode_follow"}, {"Follow", "mode_follow"}, {"Orbit", "mode_orbit"},
+        {"Circle", "mode_orbit"}, {"Sport", "mode_sport"}, {"Drift", "mode_drift"}, {"Autotune", "mode_autotune"},
+        {"Termination", "mode_termination"},
+    };
+    static const char *contexts[] = {"PX4FirmwarePlugin", "ArduCopterFirmwarePlugin", "ArduPlaneFirmwarePlugin", "ArduRoverFirmwarePlugin", "APMFirmwarePlugin"};
+    if (mode.isEmpty() || mode.startsWith(QLatin1String("Unknown")) || mode.compare(QLatin1String("Ready"), Qt::CaseInsensitive) == 0) {
+        return QString();
+    }
+    for (const auto &e : table) {
+        if (mode.compare(QLatin1String(e.first), Qt::CaseInsensitive) == 0) return QString::fromLatin1(e.second);
+    }
+    for (const auto &e : table) {
+        for (const char *c : contexts) {
+            if (mode == QCoreApplication::translate(c, e.first)) return QString::fromLatin1(e.second);
+        }
+    }
+    return QStringLiteral("mode_other");
+}
+
+// 16-bit PCM WAV (as build_pack.py writes; also 8/24/32-bit int and 32-bit float) → samples (−1..1), channels, rate
+bool decodeWav(const QByteArray &b, QVector<float> &out, int &channels, int &rate)
+{
+    if (b.size() < 44 || !b.startsWith("RIFF") || b.mid(8, 4) != "WAVE") return false;
+    int pos = 12, fmtTag = 0, bits = 0;
+    channels = 0;
+    rate = 0;
+    const char *d = b.constData();
+    while (pos + 8 <= b.size()) {
+        const QByteArray id = b.mid(pos, 4);
+        const quint32 len = qFromLittleEndian<quint32>(d + pos + 4);
+        const int body = pos + 8;
+        if (len > static_cast<quint32>(b.size() - body)) {
+            if (id != "data") return false;
+        }
+        if (id == "fmt " && len >= 16) {
+            fmtTag = qFromLittleEndian<quint16>(d + body);
+            channels = qFromLittleEndian<quint16>(d + body + 2);
+            rate = static_cast<int>(qFromLittleEndian<quint32>(d + body + 4));
+            bits = qFromLittleEndian<quint16>(d + body + 14);
+            if (fmtTag == 0xFFFE && len >= 26) fmtTag = qFromLittleEndian<quint16>(d + body + 24);   // WAVE_FORMAT_EXTENSIBLE
+        } else if (id == "data") {
+            if (channels < 1 || channels > 8 || rate < 4000 || rate > 192000 || bits == 0) return false;
+            const int n = static_cast<int>(qMin<qint64>(len, b.size() - body)) / (bits / 8);
+            out.resize(n);
+            const char *p = d + body;
+            for (int i = 0; i < n; i++) {
+                if (fmtTag == 3 && bits == 32) out[i] = qFromLittleEndian<float>(p + 4 * i);
+                else if (bits == 16) out[i] = qFromLittleEndian<qint16>(p + 2 * i) / 32768.0f;
+                else if (bits == 8) out[i] = (static_cast<quint8>(p[i]) - 128) / 128.0f;
+                else if (bits == 24) { const quint8 *q = reinterpret_cast<const quint8 *>(p + 3 * i); out[i] = static_cast<qint32>((q[2] << 24) | (q[1] << 16) | (q[0] << 8)) / 2147483648.0f; }
+                else if (bits == 32) out[i] = qFromLittleEndian<qint32>(p + 4 * i) / 2147483648.0f;
+                else return false;
+            }
+            return fmtTag == 1 || fmtTag == 3;
+        }
+        pos = body + static_cast<int>(len) + (len & 1);
+    }
+    return false;
+}
+
+// samples → the device format (linear resampling, channel up/down mix)
+QByteArray convertPcm(const QVector<float> &in, int inCh, int inRate, const QAudioFormat &f)
+{
+    const int outCh = qMax(1, f.channelCount());
+    const int outRate = f.sampleRate() > 0 ? f.sampleRate() : inRate;
+    const int inFrames = in.size() / inCh;
+    const qint64 outFrames = inFrames > 0 ? static_cast<qint64>(inFrames) * outRate / inRate : 0;
+    const int bps = f.bytesPerSample();
+    QByteArray out;
+    out.resize(static_cast<qsizetype>(outFrames * outCh * bps));
+    char *o = out.data();
+    for (qint64 k = 0; k < outFrames; k++) {
+        const double t = static_cast<double>(k) * inRate / outRate;
+        const int i0 = qMin(static_cast<int>(t), inFrames - 1);
+        const int i1 = qMin(i0 + 1, inFrames - 1);
+        const float w = static_cast<float>(t - i0);
+        for (int c = 0; c < outCh; c++) {
+            const int ic = qMin(c, inCh - 1);
+            float v = in[i0 * inCh + ic] * (1.0f - w) + in[i1 * inCh + ic] * w;
+            v = qBound(-1.0f, v, 1.0f);
+            char *dst = o + (k * outCh + c) * bps;
+            switch (f.sampleFormat()) {
+            case QAudioFormat::Float: qToLittleEndian<float>(v, dst); break;
+            case QAudioFormat::Int32: qToLittleEndian<qint32>(static_cast<qint32>(v * 2147483647.0f), dst); break;
+            case QAudioFormat::UInt8: *reinterpret_cast<quint8 *>(dst) = static_cast<quint8>(qBound(0, static_cast<int>(v * 127.0f + 128.0f), 255)); break;
+            default: qToLittleEndian<qint16>(static_cast<qint16>(v * 32767.0f), dst); break;
+            }
+        }
+    }
+    return out;
 }
 }
 
@@ -97,6 +205,17 @@ MLVoice::MLVoice(QObject *parent)
     _poll.setInterval(1000);
     connect(&_poll, &QTimer::timeout, this, &MLVoice::_pollVehicles);
     _poll.start();
+    _devices = new QMediaDevices(this);
+    connect(_devices, &QMediaDevices::audioOutputsChanged, this, [this]() {
+        // a headset / speaker was plugged or unplugged: the clip being played is dropped, the next one
+        // opens the new default output
+        if (_sink) {
+            qCWarning(MLVoiceLog).noquote() << "MLVOICE audio outputs changed — current clip stopped";
+            _stopSink();
+            const int gen = _clipGen;
+            QTimer::singleShot(0, this, [this, gen]() { if (gen == _clipGen) _playFile(); });
+        }
+    });
     _guard.setSingleShot(true);
     connect(&_guard, &QTimer::timeout, this, [this]() {
         qCWarning(MLVoiceLog).noquote() << "MLVOICE timeout" << _speakingId;
@@ -266,27 +385,7 @@ void MLVoice::_attach(Vehicle *v)
         VState &st = _vs[v];
         const QString prev = st.mode;
         st.mode = mode;
-        const int id = v->id();
-        const bool takeoffPrev = prev.compare(QStringLiteral("takeoff"), Qt::CaseInsensitive) == 0;
-        if (takeoffPrev && v->flying()) event(QStringLiteral("takeoff_done"), id);
-        if (prev == v->missionFlightMode() && mode != prev && st.reachedLast) {
-            event(QStringLiteral("mission_done"), id);
-            st.reachedLast = false;
-        }
-        if (mode.compare(QStringLiteral("takeoff"), Qt::CaseInsensitive) == 0) {
-            event(QStringLiteral("takeoff"), id);
-        } else if (mode == v->missionFlightMode()) {
-            if (v->armed()) event(QStringLiteral("mission_start"), id);
-        } else if (mode == v->rtlFlightMode() || (!v->smartRTLFlightMode().isEmpty() && mode == v->smartRTLFlightMode())) {
-            event(QStringLiteral("rtl"), id);
-        } else if (mode == v->landFlightMode()) {
-            event(QStringLiteral("land"), id);
-        } else if (mode == v->pauseFlightMode()) {
-            if (v->armed()) event(QStringLiteral("mode_hold"), id);
-        } else if (mode == v->takeControlFlightMode() || mode == v->stabilizedFlightMode()
-                   || mode.compare(QStringLiteral("manual"), Qt::CaseInsensitive) == 0) {
-            if (v->armed()) event(QStringLiteral("mode_manual"), id);
-        }
+        _modeChanged(v, prev, mode);
     });
     if (MissionManager *mm = v->missionManager()) {
         connect(mm, &MissionManager::currentIndexChanged, this, [this, v, mm](int i) {
@@ -320,6 +419,34 @@ void MLVoice::_attach(Vehicle *v)
             event(QStringLiteral("check_vehicle"), v->id());
         }
     });
+}
+
+// v1.3.1: the flight mode the flight controller reports (heartbeat), whoever changed it — RC switch, GCS or
+// the FC itself. The first report after connecting is not a change; the same mode is not announced twice.
+void MLVoice::_modeChanged(Vehicle *v, const QString &prev, const QString &mode)
+{
+    VState &st = _vs[v];
+    const int id = v->id();
+    const bool takeoffPrev = prev.compare(QStringLiteral("takeoff"), Qt::CaseInsensitive) == 0;
+    if (takeoffPrev && v->flying()) event(QStringLiteral("takeoff_done"), id);
+    if (prev == v->missionFlightMode() && mode != prev && st.reachedLast) {
+        event(QStringLiteral("mission_done"), id);
+        st.reachedLast = false;
+    }
+    const QString pid = phraseForMode(mode);
+    if (pid.isEmpty()) return;
+    const QString said = pid == QLatin1String("mode_other") ? QStringLiteral("other:") + mode : pid;
+    if (prev.isEmpty() || prev.startsWith(QLatin1String("Unknown"))) {
+        st.modeSaid = said;            // first report after connecting: the current mode, not a change
+        return;
+    }
+    if (said == st.modeSaid) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE mode same" << mode << "@" << id;
+        return;
+    }
+    st.modeSaid = said;
+    qCWarning(MLVoiceLog).noquote() << "MLVOICE mode" << prev << "->" << mode << "@" << id << pid;
+    event(pid, id);
 }
 
 void MLVoice::_detach(Vehicle *v)
@@ -360,7 +487,7 @@ void MLVoice::setVolume(double v)
     v = std::clamp(v, 0.0, 1.0);
     if (!qFuzzyCompare(v + 1.0, _volume + 1.0)) {
         _volume = v;
-        if (_fx) _fx->setVolume(static_cast<float>(_volume));
+        if (_sink) _sink->setVolume(_volume);
         _save();
         emit settingsChanged();
     }
@@ -387,7 +514,7 @@ void MLVoice::event(const QString &id, int sysid)
 {
     const Phrase p = _phrases.value(id);
     if (!_enabled || p.text.isEmpty()) return;
-    if (p.group == QLatin1String("general") && !_general) return;
+    if ((p.group == QLatin1String("general") || p.group == QLatin1String("mode")) && !_general) return;
     if (p.group == QLatin1String("acact") && !_acact) return;
     _enqueue(id, sysid, p.level, QString(), false);
 }
@@ -417,7 +544,8 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
     const QString key = id + QLatin1Char('@') + QString::number(sysid);
     const qint64 now = _clock.elapsed();
     const qint64 hold = level >= 4 ? 15000 : (level >= 2 ? 20000 : (id == QLatin1String("wp_reached") ? 3000 : 8000));
-    if (!force && _lastSaid.contains(key) && now - _lastSaid.value(key) < hold) {
+    const bool modeItem = id.startsWith(QLatin1String("mode_"));
+    if (!force && !modeItem && _lastSaid.contains(key) && now - _lastSaid.value(key) < hold) {
         qCWarning(MLVoiceLog).noquote() << "MLVOICE hold" << key;
         return;
     }
@@ -433,6 +561,8 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
     Item it;
     it.id = key;
     it.level = level;
+    it.queuedAt = now;
+    if (modeItem && sysid > 0) it.slot = QStringLiteral("mode@") + QString::number(sysid);
     if (!_packPath.isEmpty()) {
         const QString clip = id.startsWith(QLatin1String("alert:")) ? QString() : _clip(id, sysid);
         if (!clip.isEmpty()) {
@@ -462,10 +592,19 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
         for (int i = _queue.size() - 1; i >= 0; i--) {
             if (_queue[i].level < 4) _queue.removeAt(i);
         }
-        if (_fx) _fx->stop();
+        _stopSink();
         _guard.stop();
         _speakingId.clear();
         _fileIdx = -1;
+    }
+    // a newer flight mode of the same vehicle replaces the one still waiting (only the latest is useful)
+    if (!it.slot.isEmpty()) {
+        for (int i = _queue.size() - 1; i >= 0; i--) {
+            if (_queue[i].slot == it.slot) {
+                qCWarning(MLVoiceLog).noquote() << "MLVOICE replace" << _queue[i].id << "by" << key;
+                _queue.removeAt(i);
+            }
+        }
     }
     int pos = 0;
     while (pos < _queue.size() && _queue[pos].level >= level) pos++;
@@ -487,6 +626,16 @@ void MLVoice::_next()
         return;
     }
     _cur = _queue.takeFirst();
+    // an ordinary announcement that waited too long is out of date by now (warnings are always said)
+    while (_cur.level <= 2 && _clock.elapsed() - _cur.queuedAt > 6000) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE stale" << _cur.id << (_clock.elapsed() - _cur.queuedAt) << "ms";
+        if (_queue.isEmpty()) {
+            _speakingId.clear();
+            emit speakingChanged();
+            return;
+        }
+        _cur = _queue.takeFirst();
+    }
     _speakingId = _cur.id;
     emit speakingChanged();
     if (_cur.files.isEmpty()) {
@@ -496,44 +645,99 @@ void MLVoice::_next()
         QTimer::singleShot(0, this, &MLVoice::_finishItem);
         return;
     }
-    if (!_fx) {
-        _fx = new QSoundEffect(this);
-        connect(_fx, &QSoundEffect::statusChanged, this, [this]() {
-            if (_fileIdx < 0) return;
-            if (_fx->status() == QSoundEffect::Ready && !_fx->isPlaying()) {
-                _fx->play();
-            } else if (_fx->status() == QSoundEffect::Error) {
-                qCWarning(MLVoiceLog).noquote() << "MLVOICE error" << _fx->source().toLocalFile();
-                _playFile();
-            }
-        });
-        connect(_fx, &QSoundEffect::playingChanged, this, [this]() {
-            if (_fileIdx >= 0 && !_fx->isPlaying() && _fx->status() == QSoundEffect::Ready) {
-                _playFile();
-            }
-        });
-    }
-    _fx->setVolume(static_cast<float>(_volume));
     _fileIdx = -1;
     qCWarning(MLVoiceLog).noquote() << "MLVOICE play" << _cur.id << QFileInfo(_cur.files.last()).fileName();
     _playFile();
 }
 
+void MLVoice::_stopSink()
+{
+    ++_clipGen;
+    if (_sink) {
+        QAudioSink *s = _sink;
+        _sink = nullptr;
+        s->disconnect(this);
+        s->stop();
+        s->deleteLater();
+    }
+    if (_buf) {
+        _buf->close();
+        _buf->deleteLater();
+        _buf = nullptr;
+    }
+}
+
+bool MLVoice::_startClip(const QString &file)
+{
+    _stopSink();
+    const QAudioDevice dev = QMediaDevices::defaultAudioOutput();
+    if (dev.isNull()) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE no audio output — clip skipped" << QFileInfo(file).fileName();
+        return false;
+    }
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly) || f.size() > 16 * 1024 * 1024) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE error (cannot read)" << file;
+        return false;
+    }
+    QVector<float> samples;
+    int ch = 0, rate = 0;
+    if (!decodeWav(f.readAll(), samples, ch, rate) || samples.isEmpty()) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE error (not a PCM WAV)" << file;
+        return false;
+    }
+    QAudioFormat fmt = dev.preferredFormat();
+    if (!fmt.isValid() || fmt.sampleRate() <= 0) {
+        fmt.setSampleRate(rate);
+        fmt.setChannelCount(ch);
+        fmt.setSampleFormat(QAudioFormat::Int16);
+    }
+    if (!dev.isFormatSupported(fmt)) {
+        QAudioFormat alt = fmt;
+        alt.setSampleFormat(QAudioFormat::Int16);
+        if (dev.isFormatSupported(alt)) fmt = alt;
+    }
+    _pcm = convertPcm(samples, ch, rate, fmt);
+    // a little silence at the end: the output still has the last samples buffered when the sink goes idle
+    _pcm.append(QByteArray(static_cast<qsizetype>(fmt.bytesForDuration(80000)), fmt.sampleFormat() == QAudioFormat::UInt8 ? char(0x80) : char(0)));
+    _buf = new QBuffer(&_pcm, this);
+    _buf->open(QIODevice::ReadOnly);
+    _sink = new QAudioSink(dev, fmt, this);
+    _sink->setVolume(_volume);
+    const int gen = ++_clipGen;
+    connect(_sink, &QAudioSink::stateChanged, this, [this, gen](QAudio::State st) {
+        if (!_sink || _fileIdx < 0 || gen != _clipGen) return;
+        if (st == QAudio::IdleState) {
+            // all data handed to the output; let the device play out what it still holds
+            QTimer::singleShot(120, this, [this, gen]() { if (gen == _clipGen) _playFile(); });
+        } else if (st == QAudio::StoppedState && _sink->error() != QAudio::NoError) {
+            qCWarning(MLVoiceLog).noquote() << "MLVOICE error (audio output)" << int(_sink->error());
+            QTimer::singleShot(0, this, [this, gen]() { if (gen == _clipGen) _playFile(); });
+        }
+    });
+    _sink->start(_buf);
+    if (_sink->error() != QAudio::NoError) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE error (audio start)" << int(_sink->error());
+        _stopSink();
+        return false;
+    }
+    return true;
+}
+
 void MLVoice::_playFile()
 {
     _guard.stop();
+    if (_fileIdx < -1) return;
     _fileIdx++;
-    if (_fileIdx >= _cur.files.size()) {
-        _finishItem();
-        return;
+    while (_fileIdx < _cur.files.size()) {
+        if (_startClip(_cur.files[_fileIdx])) {
+            _guard.start(12000);
+            return;
+        }
+        _fileIdx++;
     }
-    const QUrl u = QUrl::fromLocalFile(_cur.files[_fileIdx]);
-    _guard.start(12000);
-    if (_fx->source() == u && _fx->status() == QSoundEffect::Ready) {
-        _fx->play();
-    } else {
-        _fx->setSource(u);
-    }
+    _stopSink();
+    _finishItem();
 }
 
 void MLVoice::_finishItem()
@@ -550,7 +754,7 @@ void MLVoice::stop()
     _queue.clear();
     _guard.stop();
     _fileIdx = -1;
-    if (_fx) _fx->stop();
+    _stopSink();
     _speakingId.clear();
     emit speakingChanged();
 }

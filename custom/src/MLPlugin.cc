@@ -5,6 +5,7 @@
 #include "MLSystem.h"
 #include "MLPlanEdit.h"
 #include "MLVoice.h"
+#include "MLCrash.h"
 #include "MLFlightAnalysis.h"
 #include "MLUi.h"
 #include "MLMapService.h"
@@ -66,6 +67,8 @@ MLPlugin::MLPlugin(QObject *parent)
 {
     // Field operators get the simple UI; Advanced mode is still reachable from settings.
     _showAdvancedUI = false;
+    // v1.3.1: session log + crash record from the very start
+    MLCrash::install();
 }
 
 void MLPlugin::init()
@@ -257,6 +260,7 @@ QQmlApplicationEngine *MLPlugin::createQmlApplicationEngine(QObject *parent)
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlSystem"), new MLSystem(this));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlPlanEdit"), new MLPlanEdit(this));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlVoice"), new MLVoice(this));
+    _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlCrash"), MLCrash::instance());
     // CI / exhibition: MLGCS_DEMO=single|duo|trio starts the demo at launch
     if (qEnvironmentVariableIsSet("MLGCS_DEMO")) {
         const QString sc = qEnvironmentVariable("MLGCS_DEMO");
