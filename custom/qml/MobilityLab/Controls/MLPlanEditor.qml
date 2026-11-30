@@ -141,7 +141,8 @@ Item {
     // ---- screen-capture tour (ML_TOUR): editing steps and real mouse input through xdotool -------------
     function _gpos(x, y) { var g = root.mapToGlobal(x, y); return Math.round(g.x) + " " + Math.round(g.y) }
     function _wpXY(i) { var p = map.fromCoordinate(items.get(i).coordinate, false); return p }
-    function _lastWp() { for (var i = items.count - 1; i >= 1; i--) if (items.get(i).specifiesCoordinate && items.get(i).isSimpleItem) return i; return -1 }
+    // last plain waypoint (not the final Land/RTL, which sits on the takeoff point)
+    function _lastWp() { for (var i = items.count - 1; i >= 1; i--) { var it = items.get(i); if (it.specifiesCoordinate && it.isSimpleItem && !_isEnding(it)) return i } return -1 }
     Connections {
         target: MLState
         enabled: typeof mlTour !== "undefined" && mlTour
