@@ -135,6 +135,7 @@ private:
     QString _speakingId;
     QHash<QString, qint64> _lastSaid;           // id@sysid → ms
     QElapsedTimer _clock;
+    QElapsedTimer _demoEnded;
     QSoundEffect *_fx = nullptr;
     QTimer _guard;                              // a clip that never reports its end is skipped
 };

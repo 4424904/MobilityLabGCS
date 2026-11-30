@@ -37,7 +37,8 @@ constexpr int kQueueMax = 6;
 // alert-centre key prefix → phrase (level decides between the two battery phrases / pair phrases)
 QString phraseForAlert(const QString &key, int level)
 {
-    if (key.startsWith(QLatin1String("link")) || key.startsWith(QLatin1String("glost"))) return QStringLiteral("link_lost");
+    // "glost" (ACACT not receiving a vehicle's position) is not a link loss of the vehicle itself: no clip
+    if (key.startsWith(QLatin1String("link"))) return QStringLiteral("link_lost");
     if (key.startsWith(QLatin1String("hdop"))) return QStringLiteral("gps_degraded");
     if (key == QLatin1String("guardoff")) return QStringLiteral("acact_off_flying");
     if (key.startsWith(QLatin1String("bat"))) return level >= 3 ? QStringLiteral("batt_crit") : QStringLiteral("batt_low");
@@ -364,7 +365,14 @@ void MLVoice::setVolume(double v)
         emit settingsChanged();
     }
 }
-void MLVoice::setDemo(bool v) { if (v != _demo) { _demo = v; emit demoChanged(); } }
+void MLVoice::setDemo(bool v)
+{
+    if (v != _demo) {
+        _demo = v;
+        if (!v) _demoEnded.start();
+        emit demoChanged();
+    }
+}
 
 QString MLVoice::_clip(const QString &id, int sysid) const
 {
@@ -387,6 +395,11 @@ void MLVoice::event(const QString &id, int sysid)
 void MLVoice::alert(const QString &key, int level, const QString &text, int sysid)
 {
     if (!_enabled) return;
+    // the built-in demo's vehicles going away when it ends are not a link loss
+    if ((key.startsWith(QLatin1String("link")) || key.startsWith(QLatin1String("glost"))) && _demoEnded.isValid() && _demoEnded.elapsed() < 8000) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE skip" << key << "(demo ended)";
+        return;
+    }
     const QString id = phraseForAlert(key, level);
     if (!id.isEmpty() && _phrases.value(id).group == QLatin1String("acact") && !_acact) return;
     // system voice: the alert's own words, as before; pack: the matching recorded phrase if there is one
