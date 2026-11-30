@@ -335,7 +335,7 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 8 * u
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(barRow.implicitWidth + 20 * u, parent.width - 140 * u)
+        width: Math.min(Math.max(stepRow.implicitWidth, barRow.implicitWidth) + 20 * u, parent.width - 40 * u)
         height: barCol.implicitHeight + 14 * u
         radius: MLTheme.panelRadius
         color: MLTheme.glassStrong
