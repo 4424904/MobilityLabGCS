@@ -3,3 +3,4 @@ set(CMAKE_C_FLAGS "-fsanitize=address -fno-omit-frame-pointer -g1" CACHE STRING 
 set(CMAKE_CXX_FLAGS "-fsanitize=address -fno-omit-frame-pointer -g1" CACHE STRING "")
 set(CMAKE_EXE_LINKER_FLAGS "-fsanitize=address" CACHE STRING "")
 set(CMAKE_SHARED_LINKER_FLAGS "-fsanitize=address" CACHE STRING "")
+set(XZ_SANDBOX "no" CACHE STRING "Landlock sandbox is incompatible with -fsanitize")
