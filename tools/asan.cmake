@@ -1,0 +1,5 @@
+# v1.3.1 CI only: AddressSanitizer build of the GCS (use-after-free, invalid pointers, buffer overruns)
+set(CMAKE_C_FLAGS "-fsanitize=address -fno-omit-frame-pointer -g1" CACHE STRING "")
+set(CMAKE_CXX_FLAGS "-fsanitize=address -fno-omit-frame-pointer -g1" CACHE STRING "")
+set(CMAKE_EXE_LINKER_FLAGS "-fsanitize=address" CACHE STRING "")
+set(CMAKE_SHARED_LINKER_FLAGS "-fsanitize=address" CACHE STRING "")

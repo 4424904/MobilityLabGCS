@@ -242,9 +242,10 @@ Item {
     function _lastWp() { for (var i = items.count - 1; i >= 1; i--) { var it = items.get(i); if (it.specifiesCoordinate && it.isSimpleItem && !_isEnding(it)) return i } return -1 }
     Connections {
         target: MLState
-        enabled: typeof mlTour !== "undefined" && mlTour
+        enabled: (typeof mlTour !== "undefined" && mlTour) || (typeof mlTestField !== "undefined" && mlTestField)
         function onTourSet(what, value) {
             if (what !== "planEdit" || !root.mc) return
+            if (value.indexOf("field") === 0) { root._fieldOp(value); return }
             var a = value.split(":"), cx = root.width / 2, cy = root.height / 2
             switch (a[0]) {
             case "count": console.log("MLPLAN count " + root.items.count + " undo " + mlPlanEdit.canUndo + " redo " + mlPlanEdit.canRedo); break
@@ -271,6 +272,30 @@ Item {
             case "load": root.planMasterController.loadFromFile(a.slice(1).join(":")); console.log("MLPLAN loaded count " + root.items.count); break
             case "fit": root.fitFunctions.fitMapViewportToMissionItems(); break
             }
+        }
+    }
+
+    // field test operations (ML_TEST_FIELD): the same functions the buttons and menus use
+    function _fieldOp(v) {
+        var c = map.center, a = v.split(":"), n0 = items.count
+        try {
+            switch (a[0]) {
+            case "fieldAdd":
+                for (var k = 0; k < 3; k++) addAt(QtPositioning.coordinate(c.latitude + 0.0004 * (k + 1), c.longitude + 0.0003 * (k % 2 ? 1 : -1)), items.count)
+                break
+            case "fieldMove": { var j = _lastWp(); if (j > 0) { mlPlanEdit.checkpoint(); var cc = items.get(j).coordinate; items.get(j).coordinate = QtPositioning.coordinate(cc.latitude + 0.0001, cc.longitude + 0.0001, cc.altitude) } break }
+            case "fieldAlt": setFlightAlt(30 + Math.round(Math.random() * 40), true); setTakeoffAlt(8 + Math.round(Math.random() * 6)); break
+            case "fieldReturn": setReturn(a[1], true); break
+            case "fieldUndo": mlPlanEdit.undo(); break
+            case "fieldRedo": mlPlanEdit.redo(); break
+            case "fieldDelete": { var d = _lastWp(); if (d > 0) removeIndex(d); break }
+            case "fieldSave": planMasterController.saveToFile(a.slice(1).join(":")); break
+            case "fieldClear": mlPlanEdit.checkpoint(); planMasterController.removeAll(); _homeFromVehicle = false; planMasterController.userSelectedManualCreation = true; takeoffFromHome(false); break
+            case "fieldContinuous": planView._addWaypointOnClick = a[1] === "1"; break
+            }
+            console.log("MLFIELD op " + a[0] + " items " + n0 + " -> " + items.count + " takeoff " + takeoffIdx + " end " + endingKind + " wp " + wpCount)
+        } catch (e) {
+            console.log("MLFIELD op " + a[0] + " ERROR " + e)
         }
     }
 

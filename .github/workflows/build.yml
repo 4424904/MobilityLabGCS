@@ -192,15 +192,98 @@ jobs:
           cp -a build/px4_sitl_default/bin build/px4_sitl_default/etc "${RUNNER_TEMP}/px4sitl/"
           du -sh "${RUNNER_TEMP}/px4sitl"
 
+  asan:
+    name: ASan field test (not a release gate)
+    needs: [px4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout QGroundControl ${{ env.QGC_REF }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.QGC_REPO }}
+          ref: ${{ env.QGC_REF }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout MobilityLab GCS
+        uses: actions/checkout@v4
+        with:
+          path: mlgcs
+          persist-credentials: false
+      - name: Apply MobilityLab customisation
+        run: bash mlgcs/tools/ci_prepare.sh
+      - name: Setup build environment
+        uses: ./.github/actions/build-setup
+        with:
+          qt-host: linux
+          qt-arch: linux_gcc_64
+          build-type: Release
+          save-cache: 'false'
+      - name: Install build packages
+        timeout-minutes: 25
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends \
+            build-essential ninja-build ccache pkgconf patchelf file \
+            libfontconfig1-dev libfreetype-dev libx11-dev libx11-xcb-dev libxext-dev libxfixes-dev libxi-dev libxrender-dev \
+            libxcb1-dev libxcb-cursor-dev libxcb-glx0-dev libxcb-icccm4-dev libxcb-image0-dev libxcb-keysyms1-dev \
+            libxcb-present-dev libxcb-randr0-dev libxcb-render-util0-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-shm0-dev libxcb-sync-dev libxcb-util-dev libxcb-xfixes0-dev libxcb-xinerama0-dev libxcb-xkb-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libegl-dev libgl-dev libgl1-mesa-dri libglx-mesa0 \
+            libusb-1.0-0-dev xvfb xauth xdotool iptables \
+            libpulse0 libpulse-mainloop-glib0 libspeechd2 libasound2t64 libunwind8 libdbus-1-3 libatspi2.0-0
+      - name: Configure (AddressSanitizer)
+        uses: ./.github/actions/cmake-configure
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: Release
+          stable: 'true'
+          extra-args: -Cmlgcs/tools/asan.cmake -DQGC_ENABLE_WERROR=OFF -DQGC_ENABLE_GST_VIDEOSTREAMING=OFF
+      - name: Build
+        uses: ./.github/actions/cmake-build
+        with:
+          build-dir: ${{ runner.temp }}/build
+          build-type: Release
+      - name: Restore PX4 SITL binary
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/px4sitl
+          key: px4-sitl-bin-${{ env.PX4_REF }}-v1
+          fail-on-cache-miss: true
+      - name: Field test under AddressSanitizer
+        timeout-minutes: 80
+        env:
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:abort_on_error=0:detect_odr_violation=0:print_summary=1:log_path=${{ runner.temp }}/screens/asan
+          FIELD_SOAK: '300'
+        run: |
+          mkdir -p "${RUNNER_TEMP}/screens"
+          bash mlgcs/tools/ci_sitl.sh "${RUNNER_TEMP}/build" "${RUNNER_TEMP}/screens" "${RUNNER_TEMP}/px4sitl" field || echo "field checks failed (see sitl-field.json)"
+          if ls "${RUNNER_TEMP}"/screens/asan* >/dev/null 2>&1; then
+            echo "::error::AddressSanitizer reports"; head -n 120 "${RUNNER_TEMP}"/screens/asan*; exit 1
+          fi
+          echo "no AddressSanitizer report"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens-asan
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+          retention-days: 14
+
   sitl:
     name: SITL ${{ matrix.case }}
     needs: [linux, px4]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
-        case: [targets, s7duo, preflight, user, gcskill, linkloss, operator, modes, demo]
+        case: [targets, s7duo, preflight, user, gcskill, linkloss, operator, modes, demo, field]
     defaults:
       run:
         shell: bash
@@ -232,7 +315,7 @@ jobs:
             libpulse0 libspeechd2 libasound2t64 iptables
 
       - name: Run ${{ matrix.case }}
-        timeout-minutes: 35
+        timeout-minutes: 45
         run: |
           if [ "${{ matrix.case }}" = "demo" ]; then
             bash tools/ci_demo.sh "${RUNNER_TEMP}/dist/MobilityLabGCS-x86_64.AppImage" "${RUNNER_TEMP}/screens"
@@ -348,7 +431,7 @@ jobs:
           build-dir: ${{ runner.temp }}/build
           build-type: Release
           stable: 'true'
-          extra-args: -DQGC_ENABLE_WERROR=OFF -DQGC_ENABLE_GST_VIDEOSTREAMING=ON -DPython3_EXECUTABLE=${{ steps.pyfs.outputs.exe }} -DPython_EXECUTABLE=${{ steps.pyfs.outputs.exe }}
+          extra-args: -Cmlgcs/tools/win_symbols.cmake -DQGC_ENABLE_WERROR=OFF -DQGC_ENABLE_GST_VIDEOSTREAMING=ON -DPython3_EXECUTABLE=${{ steps.pyfs.outputs.exe }} -DPython_EXECUTABLE=${{ steps.pyfs.outputs.exe }}
 
       - name: Resolve GStreamer root
         id: gst-root
@@ -367,9 +450,6 @@ jobs:
       # v1.3.1: program database (symbols) for reading crash records — kept as a CI artifact, not in the release
       - name: Build
         uses: ./.github/actions/cmake-build
-        env:
-          CL: /Z7
-          LINK: /DEBUG:FULL /OPT:REF /OPT:ICF
         with:
           build-dir: ${{ runner.temp }}/build
           build-type: Release

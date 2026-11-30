@@ -3,6 +3,9 @@
 #   usage: ci_sitl.sh <build-dir | MobilityLabGCS*.AppImage> <output-dir> <px4-build-dir or ""> [case]
 #   case: targets (default: 목표 조정 commands on ArduPilot + PX4)
 #         s7duo | preflight | user | gcskill | linkloss | operator | modes  (ACACT, two PX4 SIH, see acact_sitl.py)
+#         field  (v1.3.1) long PX4 SIH session: flight-mode changes, PX4 restarts, link cuts, operator disconnects,
+#                plan editing + view switching all the while, then ArduCopter mode changes; memory samples;
+#                the crash recorder self-test (field_sitl.py, field_check.py)
 # Writes sitl-*.json, screenshots and logs to <output-dir>.
 set -uo pipefail
 
@@ -218,6 +221,92 @@ PX4_PARAM_COM_RC_IN_MODE=4 PX4_PARAM_NAV_RCL_ACT=0 PX4_PARAM_COM_RCL_EXCEPT=7 PX
     wait 2>/dev/null
     return $rc
 }
+
+
+# ---- v1.3.1 field-style case -------------------------------------------------------------------------
+run_field () {
+    disp=":$((70 + RANDOM % 9))"
+    echo "=================== field case on $disp"
+    Xvfb "$disp" -screen 0 1920x1080x24 -nolisten tcp &
+    local xvfb=$!
+    sleep 2
+    seed_settings
+    local logs="$HOME/.local/share/MobilityLab/MobilityLabGCS/Logs"
+    rm -rf "$logs" "$HOME/.local/share/MobilityLab/MobilityLabGCS/Autosave"
+    local applog="$OUT/sitl-field-app.log"
+    local T0=$(date +%s)
+    # operator Disconnect cycles from 5 min to 17 min (after the PX4 mode sequence, before ArduPilot)
+    sg dialout -c "ML_TEST_FIELD=1 ML_TEST_FIELD_DISCONNECT=300-1020 DISPLAY='$disp' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=1 nice -n 19 taskset -c $GCS_CPUS '$BIN' > '$applog' 2>&1" &
+    sleep 12
+    DISPLAY="$disp" xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r w; do
+        DISPLAY="$disp" xdotool windowmove "$w" 0 0 windowsize "$w" 100% 100% || true
+    done
+    local gpid
+    gpid="$(pgrep -f "$KILLPAT" | while read -r p; do [[ "$(readlink -f /proc/$p/exe 2>/dev/null)" == *MobilityLabGCS* ]] && echo "$p"; done | head -n1)"
+    echo "GCS pid $gpid"
+    ( while kill -0 "$gpid" 2>/dev/null; do echo "$(date +%s) $(awk '/VmRSS/{print $2}' /proc/$gpid/status 2>/dev/null) $(ps -o %cpu= -p $gpid)" >> "$OUT/field-rss.txt"; sleep 15; done ) &
+    local px4common="PX4_SIM_MODEL=sihsim_quadx PX4_PARAM_COM_RC_IN_MODE=1 PX4_PARAM_NAV_RCL_ACT=0 PX4_PARAM_COM_RCL_EXCEPT=7 \
+PX4_PARAM_NAV_DLL_ACT=0 PX4_PARAM_COM_OF_LOSS_T=2.0 PX4_PARAM_COM_OBL_RC_ACT=5 PX4_PARAM_MIS_TAKEOFF_ALT=8.0 PX4_PARAM_SIM_BAT_DRAIN=3600 \
+PX4_PARAM_SIH_LOC_LAT0=37.2100856 PX4_PARAM_SIH_LOC_LON0=126.8307462 PX4_PARAM_RTL_RETURN_ALT=20"
+    px4_prio () { for pid in $(pgrep -f "bin/px4"); do for t in /proc/$pid/task/*; do sudo renice -n -10 -p "${t##*/}" > /dev/null 2>&1; done; done; }
+    start_px4 () {
+        rm -rf "$PX4_BUILD/rootfs0"; mkdir -p "$PX4_BUILD/rootfs0"
+        (cd "$PX4_BUILD/rootfs0" && eval "$px4common ../bin/px4 -i 0 -d ../etc") >> "$OUT/sitl-field-px4.log" 2>&1 &
+        sleep 2; px4_prio; ( sleep 15; px4_prio ) &
+    }
+    start_px4
+    wait_log "$applog" "MLVOICE queue connected" 120 || echo "::warning::GCS did not report the PX4 connection"
+    # 1. flight-mode changes on PX4 (the FC reports them; the GCS must announce each change once)
+    python3 "$HERE/field_sitl.py" px4 --conn udpin:0.0.0.0:14540 --out "$OUT" > "$OUT/field-px4-driver.log" 2>&1
+    shot "$disp" "$OUT/sitl-field-1-px4.png"
+    # 2. PX4 restarts (power cycle of the vehicle) and link cuts, while the operator side keeps editing
+    for i in 1 2 3 4; do
+        pkill -9 -f "bin/px4"; sleep 15; start_px4; sleep 35
+        echo "PX4 restart $i done"
+    done
+    for i in 1 2; do link cut 0; sleep 12; link restore 0; sleep 25; echo "link cut $i done"; done
+    shot "$disp" "$OUT/sitl-field-2-reconnect.png"
+    # 3. connected, telemetry flowing, editing + operator disconnects going on
+    local soak="${FIELD_SOAK:-420}"
+    local n=0
+    while (( n * 30 < soak )); do sleep 30; n=$((n + 1)); done
+    shot "$disp" "$OUT/sitl-field-3-soak.png"
+    pkill -9 -f "bin/px4"
+    # 4. ArduCopter mode changes (after the operator-disconnect window)
+    while (( $(date +%s) - T0 < 1040 )); do sleep 5; done
+    local apd; apd="$(get_arducopter)"
+    if [[ -n "$apd" ]]; then
+        (cd "$apd" && ./arducopter --model quad --speedup 1 --home 37.2100,126.8300,20,0 --defaults copter.parm,extra.parm -I0 \
+            --serial0 udpclient:127.0.0.1:14550 --serial1 udpclient:127.0.0.1:14551) > "$OUT/sitl-field-ap.log" 2>&1 &
+        python3 "$HERE/field_sitl.py" ap --conn udpin:0.0.0.0:14551 --out "$OUT" > "$OUT/field-ap-driver.log" 2>&1
+        shot "$disp" "$OUT/sitl-field-4-ardupilot.png"
+        pkill -f arducopter
+    fi
+    sleep 10
+    if kill -0 "$gpid" 2>/dev/null; then echo alive > "$OUT/field-alive.txt"; else echo "ended early" > "$OUT/field-alive.txt"; fi
+    shot "$disp" "$OUT/sitl-field-final.png"
+    # normal end (SIGTERM → the GCS quits by itself)
+    kill -TERM "$gpid" 2>/dev/null; sleep 8; pkill -9 -f "$KILLPAT" 2>/dev/null; sleep 2
+    mkdir -p "$OUT/field-logs"; cp "$logs"/*.txt "$logs"/session-*.log "$OUT/field-logs/" 2>/dev/null || true
+    # 5. crash recorder self-test: a deliberate crash leaves a record; the next start reports it
+    sg dialout -c "MLGCS_CRASH_SELFTEST=8 DISPLAY='$disp' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 '$BIN' > '$OUT/field-crash-app.log' 2>&1" &
+    local cpid=$!
+    for i in $(seq 1 60); do kill -0 "$cpid" 2>/dev/null || break; sleep 1; done
+    pkill -9 -f "$KILLPAT" 2>/dev/null; sleep 1
+    ls -t "$logs"/crash-*.txt 2>/dev/null | head -n1 | xargs -r -I{} cp {} "$OUT/field-crash-selftest.txt"
+    sg dialout -c "DISPLAY='$disp' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 '$BIN' > '$OUT/field-after-crash-app.log' 2>&1" &
+    sleep 25
+    shot "$disp" "$OUT/sitl-field-crash-notice.png"
+    pkill -9 -f "$KILLPAT" 2>/dev/null; sleep 1
+    kill "$xvfb" 2>/dev/null
+    wait 2>/dev/null
+    python3 "$HERE/field_check.py" --out "$OUT" --app-log "$applog"
+}
+
+if [[ "$CASE" == field ]]; then
+    [[ -n "$PX4_BUILD" && -x "$PX4_BUILD/bin/px4" ]] || { echo "::error::PX4 SITL missing"; exit 1; }
+    run_field; exit $?
+fi
 
 if [[ "$CASE" != targets ]]; then
     [[ -n "$PX4_BUILD" && -x "$PX4_BUILD/bin/px4" ]] || { echo "::error::PX4 SITL missing"; exit 1; }

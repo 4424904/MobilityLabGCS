@@ -16,8 +16,8 @@ VEH = 4   # vehicle-specific variants for system ids 1..4
 P = [
     # system / vehicle state — v1.3.1: short ATC-style ("1번 기체, 이륙 시작.")
     ("sys_start",       "관제 시스템을 시작합니다.", None, 0, "general"),
-    ("connected",       "기체 연결 완료.", "{n}번 기체, 연결 완료.", 0, "general"),
-    ("disconnected",    "기체 연결 해제.", "{n}번 기체, 연결 해제.", 1, "general"),
+    ("connected",       "연결 완료.", "{n}번 기체, 연결 완료.", 0, "general"),
+    ("disconnected",    "연결 해제.", "{n}번 기체, 연결 해제.", 1, "general"),
     ("gps_ok",          "GPS 확보.", "{n}번 기체, GPS 확보.", 0, "general"),
     ("preflight_ok",    "비행 전 점검 완료.", None, 0, "general"),
     ("ready",           "비행 준비 완료.", None, 0, "general"),
@@ -26,28 +26,28 @@ P = [
     # flight / mission
     ("takeoff",         "이륙 시작.", "{n}번 기체, 이륙 시작.", 1, "general"),
     ("takeoff_done",    "이륙 완료.", "{n}번 기체, 이륙 완료.", 0, "general"),
-    ("wp_reached",      "경유점 도달.", "{n}번 기체, 경유점 도달.", 0, "general"),
+    ("wp_reached",      "웨이포인트 도달.", "{n}번 기체, 웨이포인트 도달.", 0, "general"),
     ("mission_done",    "임무 완료.", "{n}번 기체, 임무 완료.", 0, "general"),
     ("landed",          "착륙 완료.", "{n}번 기체, 착륙 완료.", 0, "general"),
     # ACACT
     ("acact_on",        "ACACT 활성화.", None, 0, "acact"),
     ("acact_off",       "ACACT 비활성화.", None, 1, "acact"),
-    ("acact_risk",      "경고. 충돌 위험 감지.", None, 3, "acact"),
+    ("acact_risk",      "충돌 위험 감지.", None, 3, "acact"),
     ("acact_avoid",     "자동 회피 시작.", "{n}번 기체, 자동 회피 시작.", 3, "acact"),
     ("acact_clear",     "안전 거리 확보.", None, 1, "acact"),
     ("acact_resume",    "회피 종료, 임무 복귀.", "{n}번 기체, 회피 종료, 임무 복귀.", 1, "acact"),
     ("operator_ctrl",   "운용자 제어 전환.", "{n}번 기체, 운용자 제어 전환.", 2, "acact"),
     # safety — short and first
     ("batt_low",        "주의. 배터리 부족.", "주의. {n}번 기체, 배터리 부족.", 2, "safety"),
-    ("batt_crit",       "경고. 배터리 위험.", "경고. {n}번 기체, 배터리 위험.", 4, "safety"),
-    ("link_lost",       "경고. 통신 두절.", "경고. {n}번 기체, 통신 두절.", 4, "safety"),
+    ("batt_crit",       "위험. 배터리 부족.", "위험. {n}번 기체, 배터리 부족.", 4, "safety"),
+    ("link_lost",       "위험. 통신 두절.", "위험. {n}번 기체, 통신 두절.", 4, "safety"),
     ("link_back",       "통신 복구.", "{n}번 기체, 통신 복구.", 1, "safety"),
-    ("gps_bad",         "경고. GPS 불안정.", "경고. {n}번 기체, GPS 불안정.", 4, "safety"),
-    ("preflight_fail",  "경고. 비행 전 점검 미충족.", None, 3, "safety"),
-    ("check_vehicle",   "경고. 기체 상태 확인.", "경고. {n}번 기체, 상태 확인.", 3, "safety"),
-    ("anomaly",         "경고. 비행 중 이상 감지.", "경고. {n}번 기체, 이상 감지.", 4, "safety"),
+    ("gps_bad",         "위험. GPS 불안정.", "위험. {n}번 기체, GPS 불안정.", 4, "safety"),
+    ("preflight_fail",  "주의. 비행 전 점검 미충족.", None, 3, "safety"),
+    ("check_vehicle",   "주의. 상태 확인 필요.", "주의. {n}번 기체, 상태 확인.", 3, "safety"),
+    ("anomaly",         "위험. 비행 중 이상 감지.", "위험. {n}번 기체, 이상 감지.", 4, "safety"),
     ("operator_needed", "운용자 제어 필요.", None, 4, "safety"),
-    ("collision_emerg", "경고. 기체 간 거리 위험.", None, 4, "safety"),
+    ("collision_emerg", "위험. 근접 충돌 위험.", None, 4, "safety"),
     ("gps_degraded",    "주의. GPS 정확도 저하.", "주의. {n}번 기체, GPS 정확도 저하.", 1, "safety"),
     ("acact_off_flying", "주의. 다기체 비행 중 ACACT 꺼짐.", None, 2, "safety"),
     # mission / program
@@ -55,7 +55,7 @@ P = [
     ("mission_loaded",  "미션 불러오기 완료.", None, 0, "general"),
     ("mission_restored", "미션 복구 완료.", None, 0, "general"),
     ("upload_ok",       "미션 전송 완료.", "{n}번 기체, 미션 전송 완료.", 0, "general"),
-    ("upload_fail",     "경고. 미션 전송 실패.", "경고. {n}번 기체, 미션 전송 실패.", 3, "general"),
+    ("upload_fail",     "미션 전송 실패.", "{n}번 기체, 미션 전송 실패.", 3, "general"),
     ("mission_checked", "미션 검증 완료.", None, 0, "general"),
     ("demo_start",      "데모 비행 시작. 실제 기체가 아닙니다.", None, 0, "general"),
     ("demo_end",        "데모 비행 종료.", None, 0, "general"),
@@ -79,13 +79,16 @@ MODES = [
 ]
 for _id, _name, _lvl in MODES:
     P.append((_id, _name + " 모드.", "{n}번 기체, " + _name + " 모드.", _lvl, "mode"))
-P.append(("mode_termination", "경고. 비행 종료 모드.", "경고. {n}번 기체, 비행 종료 모드.", 4, "mode"))
+P.append(("mode_termination", "위험. 비행 종료 모드.", "위험. {n}번 기체, 비행 종료 모드.", 4, "mode"))
 P.append(("mode_other", "비행 모드 변경.", "{n}번 기체, 비행 모드 변경.", 1, "mode"))
 
 
 # how the TTS should read words it would otherwise spell oddly (display text keeps the original)
 # vehicle numbers are read as Sino-Korean digits ("1번" → "일번"); a bare "1번" was read as "한번"
+# v1.3.1: MeloTTS softens a word-initial ㄱ ("기체" was heard as "비체", "경고" as "병고"); "일번기체" without the
+# space is read clearly (speech-recognition check, tools/voice/asr_check.py)
 SPEAK = [("ACACT", "에이캑트"), ("GPS", "지피에스"),
+         ("1번 기체", "일번기체"), ("2번 기체", "이번기체"), ("3번 기체", "삼번기체"), ("4번 기체", "사번기체"),
          ("1번", "일번"), ("2번", "이번"), ("3번", "삼번"), ("4번", "사번")]
 
 

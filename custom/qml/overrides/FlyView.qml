@@ -411,6 +411,12 @@ Item {
         sourceComponent: Component { MLTourDriver { } }
     }
 
+    // field-style CI test (ML_TEST_FIELD=1): plan editing + view switching while SITL vehicles come and go
+    Loader {
+        active: typeof mlTestField !== "undefined" && mlTestField
+        sourceComponent: Component { MLFieldTestDriver { } }
+    }
+
     // SITL tests (ML_TEST_ACACT=1): operator-workflow driver, see MLAcactTestDriver.qml
     Loader {
         active: typeof mlTestAcact !== "undefined" && mlTestAcact
