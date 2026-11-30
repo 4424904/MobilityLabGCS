@@ -242,8 +242,9 @@ run_field () {
         DISPLAY="$disp" xdotool windowmove "$w" 0 0 windowsize "$w" 100% 100% || true
     done
     local gpid
+    # the program itself (process name MobilityLabGCS; started through sg, so /proc/<pid>/exe is not readable)
     for i in $(seq 1 20); do
-        gpid="$(for d in /proc/[0-9]*; do e="$(readlink -f "$d/exe" 2>/dev/null)"; [[ "$e" == *squashfs-root* || "$e" == "$(readlink -f "$BIN")" || "$e" == */MobilityLabGCS ]] && [[ "$e" != */bash && "$e" != */sh ]] && echo "${d#/proc/}"; done | head -n1)"
+        gpid="$(pgrep -n -x MobilityLabGCS || pgrep -n -f 'usr/bin/MobilityLabGCS' || true)"
         [[ -n "$gpid" ]] && break; sleep 1
     done
     echo "GCS pid $gpid"
