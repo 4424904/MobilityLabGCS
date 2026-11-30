@@ -1,0 +1,42 @@
+name: Voice spelling variants
+
+# Tooling only: synthesise tools/voice/variants.json with MeloTTS (MIT) at the v1.3.1 pace and run a
+# speech recogniser on it, to choose spellings the TTS pronounces clearly. Results → voice-variants branch.
+# Start: git push -f origin HEAD:voice-variants-run
+
+on:
+  push:
+    branches: ['voice-variants-run']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  variants:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: MeloTTS + recogniser
+        run: |
+          python -m pip install -q --upgrade pip
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q git+https://github.com/myshell-ai/MeloTTS.git
+          python -m unidic download
+          pip install -q faster-whisper soundfile
+      - name: Synthesise and recognise
+        run: |
+          python tools/voice/make_base_tts.py tools/voice/variants.json variants 1.15
+          python tools/voice/asr_check.py tools/voice/variants.json variants asr_variants.tsv
+          cat asr_variants.tsv
+      - name: Publish → voice-variants
+        run: |
+          mkdir pub && cp asr_variants.tsv pub/ && (zip -qr pub/variants.zip variants tools/voice/variants.json)
+          cd pub && git init -q . && git checkout -q -b voice-variants
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A && git commit -qm "voice variants ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" voice-variants
