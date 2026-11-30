@@ -160,8 +160,10 @@ t = log.split("MLVOICE selftest start", 1)
 after = re.findall(r"MLVOICE play (\S+)", t[1]) if len(t) > 1 else []
 order = [a.split("@")[0] for a in after if a.split("@")[0] in ("mission_saved", "mission_loaded", "report_created", "link_lost")]
 m["selftest_order"] = order[:4]
-c["voice_emergency_first"] = len(order) >= 2 and order.index("link_lost") <= 1 if "link_lost" in order else False
+# the emergency is the first of these to play, or cuts in right after the one already playing; the
+# waiting ordinary ones are dropped (or follow it)
 m["interrupt"] = "MLVOICE interrupt" in (t[1] if len(t) > 1 else "")
+c["voice_emergency_first"] = "link_lost" in order and (order.index("link_lost") == 0 or (order.index("link_lost") == 1 and m["interrupt"]))
 c["voice_repeat_held"] = "MLVOICE hold mission_saved@0" in log
 try:
     w = wave.open(sys.argv[2]); n = w.getnframes(); sr = w.getframerate()
