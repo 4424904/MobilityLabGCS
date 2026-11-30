@@ -35,7 +35,7 @@ Item {
 
     // ---- helpers ------------------------------------------------------------------------------
     function toast(t) { msg.text = t; msg.opacity = 1; msgTimer.restart() }
-    function round(c) {
+    function roundCoord(c) {
         c.latitude = Number(c.latitude.toFixed(7)); c.longitude = Number(c.longitude.toFixed(7)); return c
     }
     // waypoint (simple item with a position, not the home/settings item) at a screen point, or -1
@@ -72,7 +72,7 @@ Item {
     function addAt(coord, index) {
         if (!mc || busy) return
         mlPlanEdit.checkpoint()
-        mc.insertSimpleMissionItem(round(coord), index, true)
+        mc.insertSimpleMissionItem(roundCoord(coord), index, true)
         console.log("MLPLAN add " + index + " count " + items.count)
     }
     function removeIndex(i) {
@@ -125,7 +125,7 @@ Item {
             planMasterController.saveToSelectedFile()
         }
     }
-    function escape() {
+    function endEditMode() {
         if (menu.visible) { menu.close(); return }
         if (valueBox.visible) { valueBox.close(); return }
         if (root.continuous) { planView._addWaypointOnClick = false; toast(qsTr("연속 추가 모드를 끝냈습니다")) }
@@ -174,7 +174,7 @@ Item {
     }
     Component.onCompleted: { MLState.planEditing = visible; if (visible && mc) mlPlanEdit.attach(mc) }
     Component.onDestruction: MLState.planEditing = false
-    Connections { target: MLState; function onPlanEscape() { root.escape() } }
+    Connections { target: MLState; function onPlanEscape() { root.endEditMode() } }
 
     // ---- right click on the map -----------------------------------------------------------------
     TapHandler {
