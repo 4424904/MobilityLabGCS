@@ -79,6 +79,20 @@ MLVoice::MLVoice(QObject *parent)
         _detach(v);
         event(QStringLiteral("disconnected"), id);
     });
+    if (qEnvironmentVariableIsSet("MLGCS_VOICE_SELFTEST")) {
+        // CI only: three ordinary announcements, then an emergency while the first is playing —
+        // the log must show the emergency interrupting and playing before the two waiting ones
+        QTimer::singleShot(8000, this, [this]() {
+            qCWarning(MLVoiceLog).noquote() << "MLVOICE selftest start";
+            event(QStringLiteral("mission_saved"), 0);
+            event(QStringLiteral("mission_loaded"), 0);
+            event(QStringLiteral("report_created"), 0);
+            QTimer::singleShot(400, this, [this]() {
+                alert(QStringLiteral("link1"), 4, QStringLiteral("긴급. UAV 01 통신 두절"), 1);
+                event(QStringLiteral("mission_saved"), 0);      // repeat within the hold-off: must be held
+            });
+        });
+    }
     _poll.setInterval(1000);
     connect(&_poll, &QTimer::timeout, this, &MLVoice::_pollVehicles);
     _poll.start();

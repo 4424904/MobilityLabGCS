@@ -43,6 +43,7 @@ stop_app() {   # the next run refuses to start while any instance is alive
     pkill -9 -f squashfs-root/ 2>/dev/null; sleep 2
 }
 keys_done=0
+mouse_done=0
 end=$((SECONDS + 1800))
 while (( SECONDS < end )); do
     sleep 0.5
@@ -65,8 +66,20 @@ while (( SECONDS < end )); do
     nk=$(grep -c "MLTOUR key " "$LOG" 2>/dev/null); nk=${nk:-0}
     while (( keys_done < nk )); do
         keys_done=$((keys_done + 1))
-        k=$(grep "MLTOUR key " "$LOG" | sed -n "${keys_done}p" | grep -o "key [A-Za-z]*" | awk '{print $2}')
+        k=$(grep "MLTOUR key " "$LOG" | sed -n "${keys_done}p" | grep -o "key [A-Za-z+]*" | awk '{print $2}')
         DISPLAY=:55 xdotool key "$k"; echo "key $k"
+    done
+    # mouse input the tour asks for (v1.3 map editing): "MLTOUR mouse click X Y BUTTON" / "drag X1 Y1 X2 Y2"
+    nm=$(grep -c "MLTOUR mouse " "$LOG" 2>/dev/null); nm=${nm:-0}
+    while (( mouse_done < nm )); do
+        mouse_done=$((mouse_done + 1))
+        read -r _ _ op a b c d < <(grep "MLTOUR mouse " "$LOG" | sed -n "${mouse_done}p" | grep -o "MLTOUR mouse .*" | sed 's/ - qml.*//')
+        if [[ "$op" == "click" ]]; then
+            DISPLAY=:55 xdotool mousemove "$a" "$b" sleep 0.3 click "$c"
+        elif [[ "$op" == "drag" ]]; then
+            DISPLAY=:55 xdotool mousemove "$a" "$b" sleep 0.4 mousedown 1 sleep 0.4 mousemove "$(( (a + c) / 2 ))" "$(( (b + d) / 2 ))" sleep 0.3 mousemove "$c" "$d" sleep 0.4 mouseup 1
+        fi
+        echo "mouse $op $a $b $c $d"
     done
     grep -q "MLTOUR done" "$LOG" && break
 done
@@ -83,7 +96,7 @@ if [[ -n "$rpdf" && -f "$rpdf" ]]; then
     pdftoppm -r 100 -png "$OUT/Flight_record_report_demo.pdf" "$OUT/32_record_pdf_page"
 fi
 stop_app
-grep -E "MLTOUR|MLDEMO|MLACACT|MLVEHICLE|MLREC" "$LOG" > "$OUT/tour-events.txt"
+grep -E "MLTOUR|MLDEMO|MLACACT|MLVEHICLE|MLREC|MLPLAN|MLVOICE" "$LOG" > "$OUT/tour-events.txt"
 
 # ---- scaling: QHD and 4K (start of the tour only) ------------------------------------------------
 for res in 2560x1440 3840x2160; do

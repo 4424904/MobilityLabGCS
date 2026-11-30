@@ -131,6 +131,43 @@ Item {
         if (root.continuous) { planView._addWaypointOnClick = false; toast(qsTr("연속 추가 모드를 끝냈습니다")) }
     }
 
+    // ---- screen-capture tour (ML_TOUR): editing steps and real mouse input through xdotool -------------
+    function _gpos(x, y) { var g = root.mapToGlobal(x, y); return Math.round(g.x) + " " + Math.round(g.y) }
+    function _wpXY(i) { var p = map.fromCoordinate(items.get(i).coordinate, false); return p }
+    function _lastWp() { for (var i = items.count - 1; i >= 1; i--) if (items.get(i).specifiesCoordinate && items.get(i).isSimpleItem) return i; return -1 }
+    Connections {
+        target: MLState
+        enabled: typeof mlTour !== "undefined" && mlTour
+        function onTourSet(what, value) {
+            if (what !== "planEdit" || !root.mc) return
+            var a = value.split(":"), cx = root.width / 2, cy = root.height / 2
+            switch (a[0]) {
+            case "count": console.log("MLPLAN count " + root.items.count + " undo " + mlPlanEdit.canUndo + " redo " + mlPlanEdit.canRedo); break
+            case "menuMap": menu.target = -1; menu.coord = root.map.toCoordinate(Qt.point(cx - 220 * u, cy + 60 * u), false); menu.px = cx - 220 * u; menu.py = cy + 60 * u; menu.openAt(menu.px, menu.py); break
+            case "add": menu.close(); root.menuAction("add"); break
+            case "rclickWp": { var i = root._lastWp(), p = root._wpXY(i); console.log("MLTOUR mouse click " + root._gpos(p.x, p.y) + " 3"); break }
+            case "dragWp": {
+                var j = root._lastWp(), q = root._wpXY(j), c = root.items.get(j).coordinate
+                root.mc.setCurrentPlanViewSeqNum(root.items.get(j).sequenceNumber, true)
+                console.log("MLPLAN wp " + j + " before " + c.latitude.toFixed(6) + " " + c.longitude.toFixed(6))
+                console.log("MLTOUR mouse drag " + root._gpos(q.x, q.y) + " " + root._gpos(q.x + 120 * u, q.y - 80 * u))
+                break
+            }
+            case "wpWhere": { var k = root._lastWp(), cc = root.items.get(k).coordinate; console.log("MLPLAN wp " + k + " after " + cc.latitude.toFixed(6) + " " + cc.longitude.toFixed(6)); break }
+            case "continuous": root.planView._addWaypointOnClick = true; break
+            case "lclickMap": console.log("MLTOUR mouse click " + root._gpos(cx + Number(a[1]) * u, cy + Number(a[2]) * u) + " 1"); break
+            case "selectLast": root.mc.setCurrentPlanViewSeqNum(root.items.get(root._lastWp()).sequenceNumber, true); break
+            case "alt": { var n = root._lastWp(); console.log("MLPLAN alt " + root.setAltitude(n, Number(a[1])) + " " + root.items.get(n).altitude.rawValue); break }
+            case "allAlt": console.log("MLPLAN allalt n " + root.setAllAltitudes(Number(a[1]))); break
+            case "defaults": defaults.visible = value === "defaults:1"; break
+            case "save": console.log("MLPLAN save " + root.planMasterController.saveToFile(a.slice(1).join(":")) + " " + root.planMasterController.currentPlanFile); break
+            case "clear": mlPlanEdit.checkpoint(); root.planMasterController.removeAll(); console.log("MLPLAN clear count " + root.items.count); break
+            case "load": root.planMasterController.loadFromFile(a.slice(1).join(":")); console.log("MLPLAN loaded count " + root.items.count); break
+            case "fit": root.fitFunctions.fitMapViewportToMissionItems(); break
+            }
+        }
+    }
+
     onVisibleChanged: {
         MLState.planEditing = visible
         if (visible && mc) mlPlanEdit.attach(mc); else mlPlanEdit.detach()

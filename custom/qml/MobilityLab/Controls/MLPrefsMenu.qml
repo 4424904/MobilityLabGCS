@@ -62,6 +62,7 @@ Rectangle {
     }
 
     Flickable {
+        id: prefsFlick
         anchors.top: head.bottom; anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: parent.right
         anchors.margins: 4 * u
         contentHeight: col.implicitHeight + 30 * u
@@ -113,7 +114,7 @@ Rectangle {
                 }
             }
 
-            MLSectionTitle { text: qsTr("음성 안내"); detail: qsTr("미리 만든 안내 음성을 GCS 상황에 맞춰 재생 · 인터넷 불필요") }
+            MLSectionTitle { id: voiceTitle; text: qsTr("음성 안내"); detail: qsTr("미리 만든 안내 음성을 GCS 상황에 맞춰 재생 · 인터넷 불필요") }
             RowItem {
                 title: qsTr("음성 안내"); hint: qsTr("끄면 음성 안내와 음성 경고를 모두 내지 않습니다 (화면 경고는 그대로)")
                 Seg {
@@ -323,6 +324,10 @@ Rectangle {
         }
     }
 
+    Connections {
+        target: MLState
+        function onTourSet(what, value) { if (what === "prefsScroll" && value === "voice") prefsFlick.contentY = Math.max(0, Math.min(voiceTitle.y, prefsFlick.contentHeight - prefsFlick.height)) }
+    }
     FolderDialog {
         id: packDlg
         title: qsTr("음성팩 폴더 선택")

@@ -10,6 +10,10 @@
 #   5. Flight records (v1.2): the demo flight is recorded under Records/Demo (never Flights/), the
 #      track has rows, the record loads and exports a PDF and CSV, and the on-ground AGL is ~0 m
 #      (demo home altitude taken from the terrain database, not a fixed number).
+#   6. Voice guidance (v1.3): a voice pack made from the CI base speech (voice-base branch, MeloTTS —
+#      not a person's voice) is selected; announcements of the demo flight are played from WAV files
+#      into a PulseAudio null sink that is recorded (no network involved in playing), and the
+#      self-test shows an emergency jumping the queue.
 #   0. Before all that, a short first launch with the "aircraft" already connected: the demo must
 #      refuse to start (it never drops a real aircraft's link on its own).
 #   usage: ci_demo.sh <MobilityLabGCS.AppImage> <out dir>
@@ -21,14 +25,25 @@ BIN="$W/squashfs-root/AppRun"
 sudo usermod -a -G dialout "$USER" || true
 python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
 rm -rf "$HOME/.config/MobilityLab" "$HOME/Documents/MobilityLab"; mkdir -p "$HOME/.config/MobilityLab"
-printf '[FlightMap]\nmapProvider=Esri\nmapType=World Satellite\n' > "$HOME/.config/MobilityLab/MobilityLabGCS.ini"
+printf '[FlightMap]\nmapProvider=Esri\nmapType=World Satellite\n\n[MLVoice]\npack=ci-base\nenabled=true\n' > "$HOME/.config/MobilityLab/MobilityLabGCS.ini"
+# ---- voice: test pack from the public CI base speech, audio into a recorded null sink -----------------
+sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends pulseaudio pulseaudio-utils > /dev/null 2>&1 || true
+python3 -m pip install --quiet numpy 2>/dev/null || python3 -m pip install --quiet --break-system-packages numpy
+VP="$(mktemp -d)"
+if git clone -q --depth 1 -b voice-base "https://github.com/${GITHUB_REPOSITORY:-4424904/MobilityLabGCS}.git" "$VP/vb" 2>/dev/null; then
+    (cd "$VP" && unzip -q vb/base_wav.zip)
+    python3 "$(dirname "$0")/voice/build_pack.py" "$(dirname "$0")/voice/phrases.json" "$VP/base" "$VP/packs/ci-base" ci-base "CI base speech (MeloTTS)" "CI 시험용" > "$OUT/voicepack-build.txt" 2>&1
+fi
+export MLGCS_VOICEPACK_DIR="$VP/packs"
+pulseaudio --start --exit-idle-time=-1 > /dev/null 2>&1 || true
+pactl load-module module-null-sink sink_name=mlnull > /dev/null 2>&1 && pactl set-default-sink mlnull 2>/dev/null || true
 export DISPLAY=:61
 Xvfb :61 -screen 0 1920x1080x24 -nolisten tcp > /dev/null 2>&1 &
 sleep 2
 LOG="$OUT/demo-app.log"
 DEMO_S=420
 shot () { python3 -c "from PIL import ImageGrab; ImageGrab.grab(xdisplay=':61').save('$OUT/$1.png')" || true; }
-launch () { sg dialout -c "MLGCS_DEMO_DELAY_MS=${2:-4000} ML_TEST_ACACT_CASE=none MLGCS_DEMO=duo MLGCS_DEMO_AUTO=1 MLGCS_DEMO_SECONDS=$DEMO_S MLGCS_REC_SELFTEST=1 ML_TEST_ACACT=1 DISPLAY=:61 QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 '$BIN' > '$1' 2>&1" & }
+launch () { sg dialout -c "MLGCS_VOICEPACK_DIR='$MLGCS_VOICEPACK_DIR' MLGCS_VOICE_SELFTEST=${3:-0} MLGCS_DEMO_DELAY_MS=${2:-4000} ML_TEST_ACACT_CASE=none MLGCS_DEMO=duo MLGCS_DEMO_AUTO=1 MLGCS_DEMO_SECONDS=$DEMO_S MLGCS_REC_SELFTEST=1 ML_TEST_ACACT=1 DISPLAY=:61 QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 '$BIN' > '$1' 2>&1" & }
 stop_app () {
     pkill -INT -f "$W/squashfs-root" 2>/dev/null
     for _ in $(seq 1 20); do pgrep -f "$W/squashfs-root" > /dev/null || break; sleep 1; done
@@ -66,7 +81,8 @@ kill $INTR 2>/dev/null; stop_app
 
 # ---- launch 1: the demo itself; the aircraft appears only once the demo runs ----------------------
 LOG="$OUT/demo-app.log"
-launch "$LOG"
+( timeout $((DEMO_S + 120)) parec -d mlnull.monitor --file-format=wav --rate=22050 --channels=1 "$OUT/voice-capture.wav" > /dev/null 2>&1 & )
+launch "$LOG" 4000 1
 wait_for "MLDEMO active true" 60
 python3 "$W/intruder.py" & INTR=$!
 
@@ -123,16 +139,55 @@ print(json.dumps({"c": c, "m": m}))
 PY
 )
 echo "$RECJSON" > "$OUT/records-check.json"
+pkill -f "parec -d mlnull" 2>/dev/null; sleep 1
+grep -E "MLVOICE" "$LOG" | head -400 > "$OUT/voice-events.txt"
+VJSON=$(python3 - "$LOG" "$OUT/voice-capture.wav" <<'PY'
+import sys, re, json, wave
+log = open(sys.argv[1], errors="replace").read()
+plays = re.findall(r"MLVOICE play (\S+)", log)
+c = {}; m = {"plays": len(plays), "played": sorted(set(p.split("@")[0] for p in plays))}
+pk = re.search(r"MLVOICE pack (\S+) clips (\d+)", log)
+m["pack"] = pk.group(1) + " " + pk.group(2) if pk else ""
+c["voice_pack_loaded"] = bool(pk) and pk.group(1) == "ci-base" and int(pk.group(2)) > 100
+need = ["demo_start", "connected", "armed", "takeoff"]
+c["voice_flight_events"] = all(n in m["played"] for n in need)
+c["voice_acact_event"] = any(n in m["played"] for n in ("acact_avoid", "acact_on", "acact_resume", "acact_risk"))
+# self-test: after "selftest start" the emergency (link_lost) plays before the two waiting ordinary ones
+t = log.split("MLVOICE selftest start", 1)
+after = re.findall(r"MLVOICE play (\S+)", t[1]) if len(t) > 1 else []
+order = [a.split("@")[0] for a in after if a.split("@")[0] in ("mission_saved", "mission_loaded", "report_created", "link_lost")]
+m["selftest_order"] = order[:4]
+c["voice_emergency_first"] = len(order) >= 2 and order.index("link_lost") <= 1 if "link_lost" in order else False
+m["interrupt"] = "MLVOICE interrupt" in (t[1] if len(t) > 1 else "")
+c["voice_repeat_held"] = "MLVOICE hold mission_saved@0" in log
+try:
+    w = wave.open(sys.argv[2]); n = w.getnframes(); sr = w.getframerate()
+    import array
+    a = array.array("h", w.readframes(n))
+    win = sr // 10; loud = 0
+    for i in range(0, len(a) - win, win):
+        seg = a[i:i + win]
+        if max(abs(min(seg)), abs(max(seg))) > 1500: loud += 1
+    m["capture_s"] = round(n / sr, 1); m["voiced_s"] = round(loud / 10, 1)
+    c["voice_audio_played"] = loud / 10 >= 10
+except Exception as e:
+    m["capture_error"] = str(e)[:80]; c["voice_audio_played"] = False
+print(json.dumps({"c": c, "m": m}, ensure_ascii=False))
+PY
+)
+echo "$VJSON" > "$OUT/voice-check.json"
+rm -f "$OUT/voice-capture.wav"   # large; the measurements above are kept
 cat > "$OUT/sitl-demo.json" <<JSON
 {"case":"demo","checks":{"demo_refused_with_real_vehicle":$ok_refuse,"auto_demo_started":$ok_auto,"acact_takeover_on_demo":$ok_take,"acact_release_on_demo":$ok_rel,
  "real_link_blocked_during_demo":$ok_block,"real_link_allowed_after_demo":$ok_after,"no_sitl_record_from_demo":$ok_norec},"metrics":{}}
 JSON
-python3 - "$OUT/sitl-demo.json" "$OUT/records-check.json" <<'PY'
+python3 - "$OUT/sitl-demo.json" "$OUT/records-check.json" "$OUT/voice-check.json" <<'PY'
 import json, sys
 a = json.load(open(sys.argv[1]))
-try: r = json.load(open(sys.argv[2]))
-except Exception: r = {"c": {"rec_check_ran": False}, "m": {}}
-a["checks"].update(r["c"]); a["metrics"].update(r["m"])
+for f, k in ((sys.argv[2], "rec_check_ran"), (sys.argv[3], "voice_check_ran")):
+    try: r = json.load(open(f))
+    except Exception: r = {"c": {k: False}, "m": {}}
+    a["checks"].update(r["c"]); a["metrics"].update(r["m"])
 json.dump(a, open(sys.argv[1], "w"), ensure_ascii=False)
 PY
 cat "$OUT/sitl-demo.json"
