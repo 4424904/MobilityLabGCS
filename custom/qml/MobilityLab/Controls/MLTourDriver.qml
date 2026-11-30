@@ -78,7 +78,7 @@ Item {
         [function() { MLState.tourSet("planEdit", "lclickMap:-120:-200") }, 3],
         [function() { MLState.tourSet("planEdit", "count"); shot("11d_plan_continuous") }, 2],
         [function() { log("key Escape") }, 2],
-        [function() { console.log("MLPLAN continuous after esc " + MLState.planEditing) ; MLState.tourSet("planEdit", "alt:42") }, 2],
+        [function() { MLState.tourSet("planEdit", "state"); MLState.tourSet("planEdit", "alt:42") }, 2],
         [function() { MLState.tourSet("planEdit", "defaults:1") }, 2],
         [function() { shot("11e_plan_defaults") }, 2],
         [function() { MLState.tourSet("planEdit", "defaults:0"); MLState.tourSet("planEdit", "selectLast") }, 2],

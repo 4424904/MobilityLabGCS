@@ -185,6 +185,8 @@ Item {
 
     function insertSimpleItemAfterCurrent(coordinate) {
         var nextIndex = _missionController.currentPlanViewVIIndex + 1
+        // MobilityLab: continuous add goes through the map editor (default altitude, undo, stays before Land/RTL)
+        if (mlPlanEditor.visible) { mlPlanEditor.addAt(coordinate, nextIndex); return }
         _missionController.insertSimpleMissionItem(coordinate, nextIndex, true /* makeCurrentItem */)
     }
 

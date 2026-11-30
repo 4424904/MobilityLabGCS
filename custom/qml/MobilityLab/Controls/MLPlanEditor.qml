@@ -69,11 +69,18 @@ Item {
         }
         return best
     }
+    // a mission that ends in Land / RTL keeps that ending: a point added "at the end" goes before it
+    function _isEnding(it) { return it && it.isSimpleItem && (it.command === 20 || it.command === 21 || it.command === 85) }
     function addAt(coord, index) {
         if (!mc || busy) return
+        if (index >= items.count && items.count > 1 && _isEnding(items.get(items.count - 1))) index = items.count - 1
         mlPlanEdit.checkpoint()
         mc.insertSimpleMissionItem(roundCoord(coord), index, true)
-        console.log("MLPLAN add " + index + " count " + items.count)
+        // QGC copies the previous item's altitude (0 m after a Land); a new point gets the editor's default altitude
+        var it = items.get(index)
+        if (it && it.isSimpleItem && it.specifiesAltitude && it.altitude && appSettings)
+            it.altitude.rawValue = appSettings.defaultMissionItemAltitude.rawValue
+        console.log("MLPLAN add " + index + " count " + items.count + " alt " + (it && it.altitude ? it.altitude.rawValue : "-"))
     }
     function removeIndex(i) {
         if (!mc || busy || i < 1 || i >= items.count) return
@@ -155,6 +162,7 @@ Item {
             }
             case "wpWhere": { var k = root._lastWp(), cc = root.items.get(k).coordinate; console.log("MLPLAN wp " + k + " after " + cc.latitude.toFixed(6) + " " + cc.longitude.toFixed(6)); break }
             case "continuous": root.planView._addWaypointOnClick = true; break
+            case "state": console.log("MLPLAN state continuous " + root.continuous + " menu " + menu.visible); break
             case "lclickMap": console.log("MLTOUR mouse click " + root._gpos(cx + Number(a[1]) * u, cy + Number(a[2]) * u) + " 1"); break
             case "selectLast": root.mc.setCurrentPlanViewSeqNum(root.items.get(root._lastWp()).sequenceNumber, true); break
             case "alt": { var n = root._lastWp(); console.log("MLPLAN alt " + root.setAltitude(n, Number(a[1])) + " " + root.items.get(n).altitude.rawValue); break }
@@ -269,7 +277,7 @@ Item {
             // status line: mode · selected waypoint · totals · not sent
             MLText {
                 width: parent.width
-                elide: Text.ElideRight
+                wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: MLTheme.fsLabel; color: MLTheme.label
                 text: {
                     var s = root.continuous ? qsTr("지도를 누르면 경유점 추가 · 우클릭 메뉴") : qsTr("우클릭: 경유점 추가·삽입·편집 · 경유점 끌기: 이동 · Delete: 삭제")
@@ -277,7 +285,8 @@ Item {
                         var c = root.cur
                         s = qsTr("선택 #%1 · 고도 %2 m · 이전 지점에서 %3 m").arg(c.sequenceNumber)
                               .arg(c.altitude ? Number(c.altitude.rawValue).toFixed(1) : "—")
-                              .arg(isFinite(c.distance) ? Number(c.distance).toFixed(0) : "—") + "   " + s
+                              .arg(isFinite(c.distance) ? Number(c.distance).toFixed(0) : "—")
+                              + (root.continuous ? "   " + s : "")
                     }
                     if (root.mc) s += "   ·   " + qsTr("총 %1 · 예상 %2").arg(MLTheme.distance(root.mc.missionTotalDistance).v + " " + MLTheme.distance(root.mc.missionTotalDistance).u).arg(MLTheme.duration(root.mc.missionTime))
                     if (root.planMasterController && root.planMasterController.dirtyForUpload && root.editVehicle) s += "   ·   " + qsTr("기체에 아직 보내지 않음 (업로드 필요)")
