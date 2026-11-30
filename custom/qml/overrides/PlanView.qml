@@ -39,6 +39,7 @@ Item {
     property bool   _promptForPlanUsageShowing: false
     property bool   _addROIOnClick: false
     property bool   _addWaypointOnClick: false
+    property bool   _mlArmedUploadConfirmed: false
 
     readonly property int _layerMission: PlanEditLayers.layerMission
     readonly property int _layerFence: PlanEditLayers.layerFence
@@ -113,6 +114,14 @@ Item {
 
         function upload() {
             if (!checkReadyForSaveUpload(false /* save */)) {
+                return
+            }
+            // MobilityLab: a plan is never sent while editing; sending to an armed / flying vehicle asks first
+            var mv = _planMasterController.managerVehicle
+            if (!_planMasterController.offline && mv && mv.armed && !_mlArmedUploadConfirmed) {
+                QGroundControl.showMessageDialog(_root, qsTr("시동 중인 기체에 미션 업로드"),
+                    qsTr("%1 은(는) 시동이 걸려 있습니다. 업로드하면 기체의 미션이 바뀝니다. 계속할까요?").arg(MLTheme.uavName(mv.id)),
+                    Dialog.Ok | Dialog.Cancel, function() { _mlArmedUploadConfirmed = true; planMasterController.upload(); _mlArmedUploadConfirmed = false })
                 return
             }
             switch (_missionController.sendToVehiclePreCheck()) {
@@ -224,6 +233,7 @@ Item {
         onAcceptedForSave: (file) => {
             if (planFiles) {
                 if (_planMasterController.saveToFile(file)) {
+                    if (typeof mlVoice !== "undefined") mlVoice.event("mission_saved", 0)
                     close()
                 }
             } else {
@@ -234,6 +244,7 @@ Item {
 
         onAcceptedForLoad: (file) => {
             _planMasterController.loadFromFile(file)
+            if (typeof mlVoice !== "undefined") mlVoice.event("mission_loaded", 0)
             _planMasterController.fitViewportToItems()
             _missionController.setCurrentPlanViewSeqNum(0, true)
             close()
@@ -338,7 +349,8 @@ Item {
             }
 
             // Add lines between waypoints
-            MissionLineView {
+            MLMissionLineView {
+                lineColor: _planMasterController.offline ? QGroundControl.globalPalette.mapMissionTrajectory : MLTheme.vehicleColor(_planMasterController.managerVehicle.id)
                 showSpecialVisual: _missionController.isROIBeginCurrentItem
                 model: _missionController.simpleFlightPathSegments
                 opacity: _editingLayer == _layerMission ? 1 : editorMap._nonInteractiveOpacity
@@ -546,6 +558,20 @@ Item {
             z:                      QGroundControl.zOrderWidgets
             planMasterController:   _planMasterController
             map:                    editorMap
+        }
+
+        // v1.3 mouse mission editing (right-click menus, continuous add, undo/redo, keys, defaults)
+        MLPlanEditor {
+            id: mlPlanEditor
+            anchors.fill:           parent
+            anchors.rightMargin:    _rightPanelWidth
+            z:                      QGroundControl.zOrderWidgets + 1
+            visible:                _root.visible && _editingLayer == _layerMission && !_planMasterController.showCreateFromTemplate
+            planView:               _root
+            map:                    editorMap
+            planMasterController:   _planMasterController
+            fitFunctions:           mapFitFunctions
+            onSaved:                if (typeof mlVoice !== "undefined") mlVoice.event("mission_saved", 0)
         }
 
         PlanViewRightPanel {

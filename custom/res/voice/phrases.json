@@ -1,0 +1,1446 @@
+{
+ "version": 1,
+ "language": "ko-KR",
+ "phrases": [
+  {
+   "id": "sys_start",
+   "file": "sys_start.wav",
+   "text": "모빌리티랩 비행 관제 시스템을 시작합니다.",
+   "speak": "모빌리티랩 비행 관제 시스템을 시작합니다.",
+   "en": "MobilityLab flight control system started.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "connected",
+   "file": "connected.wav",
+   "text": "기체가 연결되었습니다.",
+   "speak": "기체가 연결되었습니다.",
+   "en": "Vehicle connected.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "connected@1",
+   "file": "connected@1.wav",
+   "text": "1번 기체가 연결되었습니다.",
+   "speak": "1번 기체가 연결되었습니다.",
+   "en": "Vehicle 1 connected.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "connected@2",
+   "file": "connected@2.wav",
+   "text": "2번 기체가 연결되었습니다.",
+   "speak": "2번 기체가 연결되었습니다.",
+   "en": "Vehicle 2 connected.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "connected@3",
+   "file": "connected@3.wav",
+   "text": "3번 기체가 연결되었습니다.",
+   "speak": "3번 기체가 연결되었습니다.",
+   "en": "Vehicle 3 connected.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "connected@4",
+   "file": "connected@4.wav",
+   "text": "4번 기체가 연결되었습니다.",
+   "speak": "4번 기체가 연결되었습니다.",
+   "en": "Vehicle 4 connected.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "disconnected",
+   "file": "disconnected.wav",
+   "text": "기체 연결이 해제되었습니다.",
+   "speak": "기체 연결이 해제되었습니다.",
+   "en": "Vehicle disconnected.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "disconnected@1",
+   "file": "disconnected@1.wav",
+   "text": "1번 기체 연결이 해제되었습니다.",
+   "speak": "1번 기체 연결이 해제되었습니다.",
+   "en": "Vehicle 1 disconnected.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "disconnected@2",
+   "file": "disconnected@2.wav",
+   "text": "2번 기체 연결이 해제되었습니다.",
+   "speak": "2번 기체 연결이 해제되었습니다.",
+   "en": "Vehicle 2 disconnected.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "disconnected@3",
+   "file": "disconnected@3.wav",
+   "text": "3번 기체 연결이 해제되었습니다.",
+   "speak": "3번 기체 연결이 해제되었습니다.",
+   "en": "Vehicle 3 disconnected.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "disconnected@4",
+   "file": "disconnected@4.wav",
+   "text": "4번 기체 연결이 해제되었습니다.",
+   "speak": "4번 기체 연결이 해제되었습니다.",
+   "en": "Vehicle 4 disconnected.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "gps_ok",
+   "file": "gps_ok.wav",
+   "text": "GPS 신호가 확보되었습니다.",
+   "speak": "지피에스 신호가 확보되었습니다.",
+   "en": "Vehicle GPS fix acquired.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "gps_ok@1",
+   "file": "gps_ok@1.wav",
+   "text": "1번 기체, GPS 신호가 확보되었습니다.",
+   "speak": "1번 기체, 지피에스 신호가 확보되었습니다.",
+   "en": "Vehicle 1 GPS fix acquired.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "gps_ok@2",
+   "file": "gps_ok@2.wav",
+   "text": "2번 기체, GPS 신호가 확보되었습니다.",
+   "speak": "2번 기체, 지피에스 신호가 확보되었습니다.",
+   "en": "Vehicle 2 GPS fix acquired.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "gps_ok@3",
+   "file": "gps_ok@3.wav",
+   "text": "3번 기체, GPS 신호가 확보되었습니다.",
+   "speak": "3번 기체, 지피에스 신호가 확보되었습니다.",
+   "en": "Vehicle 3 GPS fix acquired.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "gps_ok@4",
+   "file": "gps_ok@4.wav",
+   "text": "4번 기체, GPS 신호가 확보되었습니다.",
+   "speak": "4번 기체, 지피에스 신호가 확보되었습니다.",
+   "en": "Vehicle 4 GPS fix acquired.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "preflight_ok",
+   "file": "preflight_ok.wav",
+   "text": "비행 전 점검이 완료되었습니다.",
+   "speak": "비행 전 점검이 완료되었습니다.",
+   "en": "Pre-flight check complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "ready",
+   "file": "ready.wav",
+   "text": "비행 준비가 완료되었습니다.",
+   "speak": "비행 준비가 완료되었습니다.",
+   "en": "Ready for flight.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "armed",
+   "file": "armed.wav",
+   "text": "기체가 시동되었습니다.",
+   "speak": "기체가 시동되었습니다.",
+   "en": "Vehicle armed.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "armed@1",
+   "file": "armed@1.wav",
+   "text": "1번 기체가 시동되었습니다.",
+   "speak": "1번 기체가 시동되었습니다.",
+   "en": "Vehicle 1 armed.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "armed@2",
+   "file": "armed@2.wav",
+   "text": "2번 기체가 시동되었습니다.",
+   "speak": "2번 기체가 시동되었습니다.",
+   "en": "Vehicle 2 armed.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "armed@3",
+   "file": "armed@3.wav",
+   "text": "3번 기체가 시동되었습니다.",
+   "speak": "3번 기체가 시동되었습니다.",
+   "en": "Vehicle 3 armed.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "armed@4",
+   "file": "armed@4.wav",
+   "text": "4번 기체가 시동되었습니다.",
+   "speak": "4번 기체가 시동되었습니다.",
+   "en": "Vehicle 4 armed.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "disarmed",
+   "file": "disarmed.wav",
+   "text": "기체 시동이 해제되었습니다.",
+   "speak": "기체 시동이 해제되었습니다.",
+   "en": "Vehicle disarmed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "disarmed@1",
+   "file": "disarmed@1.wav",
+   "text": "1번 기체, 시동이 해제되었습니다.",
+   "speak": "1번 기체, 시동이 해제되었습니다.",
+   "en": "Vehicle 1 disarmed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "disarmed@2",
+   "file": "disarmed@2.wav",
+   "text": "2번 기체, 시동이 해제되었습니다.",
+   "speak": "2번 기체, 시동이 해제되었습니다.",
+   "en": "Vehicle 2 disarmed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "disarmed@3",
+   "file": "disarmed@3.wav",
+   "text": "3번 기체, 시동이 해제되었습니다.",
+   "speak": "3번 기체, 시동이 해제되었습니다.",
+   "en": "Vehicle 3 disarmed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "disarmed@4",
+   "file": "disarmed@4.wav",
+   "text": "4번 기체, 시동이 해제되었습니다.",
+   "speak": "4번 기체, 시동이 해제되었습니다.",
+   "en": "Vehicle 4 disarmed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "takeoff",
+   "file": "takeoff.wav",
+   "text": "이륙을 시작합니다.",
+   "speak": "이륙을 시작합니다.",
+   "en": "Vehicle taking off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "takeoff@1",
+   "file": "takeoff@1.wav",
+   "text": "1번 기체, 이륙을 시작합니다.",
+   "speak": "1번 기체, 이륙을 시작합니다.",
+   "en": "Vehicle 1 taking off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "takeoff@2",
+   "file": "takeoff@2.wav",
+   "text": "2번 기체, 이륙을 시작합니다.",
+   "speak": "2번 기체, 이륙을 시작합니다.",
+   "en": "Vehicle 2 taking off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "takeoff@3",
+   "file": "takeoff@3.wav",
+   "text": "3번 기체, 이륙을 시작합니다.",
+   "speak": "3번 기체, 이륙을 시작합니다.",
+   "en": "Vehicle 3 taking off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "takeoff@4",
+   "file": "takeoff@4.wav",
+   "text": "4번 기체, 이륙을 시작합니다.",
+   "speak": "4번 기체, 이륙을 시작합니다.",
+   "en": "Vehicle 4 taking off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "takeoff_done",
+   "file": "takeoff_done.wav",
+   "text": "이륙이 완료되었습니다.",
+   "speak": "이륙이 완료되었습니다.",
+   "en": "Vehicle takeoff complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "takeoff_done@1",
+   "file": "takeoff_done@1.wav",
+   "text": "1번 기체, 이륙이 완료되었습니다.",
+   "speak": "1번 기체, 이륙이 완료되었습니다.",
+   "en": "Vehicle 1 takeoff complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "takeoff_done@2",
+   "file": "takeoff_done@2.wav",
+   "text": "2번 기체, 이륙이 완료되었습니다.",
+   "speak": "2번 기체, 이륙이 완료되었습니다.",
+   "en": "Vehicle 2 takeoff complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "takeoff_done@3",
+   "file": "takeoff_done@3.wav",
+   "text": "3번 기체, 이륙이 완료되었습니다.",
+   "speak": "3번 기체, 이륙이 완료되었습니다.",
+   "en": "Vehicle 3 takeoff complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "takeoff_done@4",
+   "file": "takeoff_done@4.wav",
+   "text": "4번 기체, 이륙이 완료되었습니다.",
+   "speak": "4번 기체, 이륙이 완료되었습니다.",
+   "en": "Vehicle 4 takeoff complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "mission_start",
+   "file": "mission_start.wav",
+   "text": "자동 비행 임무를 시작합니다.",
+   "speak": "자동 비행 임무를 시작합니다.",
+   "en": "Vehicle starting mission.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mission_start@1",
+   "file": "mission_start@1.wav",
+   "text": "1번 기체, 자동 비행 임무를 시작합니다.",
+   "speak": "1번 기체, 자동 비행 임무를 시작합니다.",
+   "en": "Vehicle 1 starting mission.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mission_start@2",
+   "file": "mission_start@2.wav",
+   "text": "2번 기체, 자동 비행 임무를 시작합니다.",
+   "speak": "2번 기체, 자동 비행 임무를 시작합니다.",
+   "en": "Vehicle 2 starting mission.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mission_start@3",
+   "file": "mission_start@3.wav",
+   "text": "3번 기체, 자동 비행 임무를 시작합니다.",
+   "speak": "3번 기체, 자동 비행 임무를 시작합니다.",
+   "en": "Vehicle 3 starting mission.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mission_start@4",
+   "file": "mission_start@4.wav",
+   "text": "4번 기체, 자동 비행 임무를 시작합니다.",
+   "speak": "4번 기체, 자동 비행 임무를 시작합니다.",
+   "en": "Vehicle 4 starting mission.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "wp_reached",
+   "file": "wp_reached.wav",
+   "text": "경유점에 도달하였습니다.",
+   "speak": "경유점에 도달하였습니다.",
+   "en": "Vehicle waypoint reached.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "wp_reached@1",
+   "file": "wp_reached@1.wav",
+   "text": "1번 기체, 경유점에 도달하였습니다.",
+   "speak": "1번 기체, 경유점에 도달하였습니다.",
+   "en": "Vehicle 1 waypoint reached.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "wp_reached@2",
+   "file": "wp_reached@2.wav",
+   "text": "2번 기체, 경유점에 도달하였습니다.",
+   "speak": "2번 기체, 경유점에 도달하였습니다.",
+   "en": "Vehicle 2 waypoint reached.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "wp_reached@3",
+   "file": "wp_reached@3.wav",
+   "text": "3번 기체, 경유점에 도달하였습니다.",
+   "speak": "3번 기체, 경유점에 도달하였습니다.",
+   "en": "Vehicle 3 waypoint reached.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "wp_reached@4",
+   "file": "wp_reached@4.wav",
+   "text": "4번 기체, 경유점에 도달하였습니다.",
+   "speak": "4번 기체, 경유점에 도달하였습니다.",
+   "en": "Vehicle 4 waypoint reached.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "mission_done",
+   "file": "mission_done.wav",
+   "text": "비행 임무가 완료되었습니다.",
+   "speak": "비행 임무가 완료되었습니다.",
+   "en": "Vehicle mission complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "mission_done@1",
+   "file": "mission_done@1.wav",
+   "text": "1번 기체, 비행 임무가 완료되었습니다.",
+   "speak": "1번 기체, 비행 임무가 완료되었습니다.",
+   "en": "Vehicle 1 mission complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "mission_done@2",
+   "file": "mission_done@2.wav",
+   "text": "2번 기체, 비행 임무가 완료되었습니다.",
+   "speak": "2번 기체, 비행 임무가 완료되었습니다.",
+   "en": "Vehicle 2 mission complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "mission_done@3",
+   "file": "mission_done@3.wav",
+   "text": "3번 기체, 비행 임무가 완료되었습니다.",
+   "speak": "3번 기체, 비행 임무가 완료되었습니다.",
+   "en": "Vehicle 3 mission complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "mission_done@4",
+   "file": "mission_done@4.wav",
+   "text": "4번 기체, 비행 임무가 완료되었습니다.",
+   "speak": "4번 기체, 비행 임무가 완료되었습니다.",
+   "en": "Vehicle 4 mission complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "rtl",
+   "file": "rtl.wav",
+   "text": "자동 복귀를 시작합니다.",
+   "speak": "자동 복귀를 시작합니다.",
+   "en": "Vehicle returning to launch.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rtl@1",
+   "file": "rtl@1.wav",
+   "text": "1번 기체, 자동 복귀를 시작합니다.",
+   "speak": "1번 기체, 자동 복귀를 시작합니다.",
+   "en": "Vehicle 1 returning to launch.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rtl@2",
+   "file": "rtl@2.wav",
+   "text": "2번 기체, 자동 복귀를 시작합니다.",
+   "speak": "2번 기체, 자동 복귀를 시작합니다.",
+   "en": "Vehicle 2 returning to launch.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rtl@3",
+   "file": "rtl@3.wav",
+   "text": "3번 기체, 자동 복귀를 시작합니다.",
+   "speak": "3번 기체, 자동 복귀를 시작합니다.",
+   "en": "Vehicle 3 returning to launch.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rtl@4",
+   "file": "rtl@4.wav",
+   "text": "4번 기체, 자동 복귀를 시작합니다.",
+   "speak": "4번 기체, 자동 복귀를 시작합니다.",
+   "en": "Vehicle 4 returning to launch.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "land",
+   "file": "land.wav",
+   "text": "착륙을 시작합니다.",
+   "speak": "착륙을 시작합니다.",
+   "en": "Vehicle landing.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "land@1",
+   "file": "land@1.wav",
+   "text": "1번 기체, 착륙을 시작합니다.",
+   "speak": "1번 기체, 착륙을 시작합니다.",
+   "en": "Vehicle 1 landing.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "land@2",
+   "file": "land@2.wav",
+   "text": "2번 기체, 착륙을 시작합니다.",
+   "speak": "2번 기체, 착륙을 시작합니다.",
+   "en": "Vehicle 2 landing.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "land@3",
+   "file": "land@3.wav",
+   "text": "3번 기체, 착륙을 시작합니다.",
+   "speak": "3번 기체, 착륙을 시작합니다.",
+   "en": "Vehicle 3 landing.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "land@4",
+   "file": "land@4.wav",
+   "text": "4번 기체, 착륙을 시작합니다.",
+   "speak": "4번 기체, 착륙을 시작합니다.",
+   "en": "Vehicle 4 landing.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "landed",
+   "file": "landed.wav",
+   "text": "착륙이 완료되었습니다.",
+   "speak": "착륙이 완료되었습니다.",
+   "en": "Vehicle landed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "landed@1",
+   "file": "landed@1.wav",
+   "text": "1번 기체, 착륙이 완료되었습니다.",
+   "speak": "1번 기체, 착륙이 완료되었습니다.",
+   "en": "Vehicle 1 landed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "landed@2",
+   "file": "landed@2.wav",
+   "text": "2번 기체, 착륙이 완료되었습니다.",
+   "speak": "2번 기체, 착륙이 완료되었습니다.",
+   "en": "Vehicle 2 landed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "landed@3",
+   "file": "landed@3.wav",
+   "text": "3번 기체, 착륙이 완료되었습니다.",
+   "speak": "3번 기체, 착륙이 완료되었습니다.",
+   "en": "Vehicle 3 landed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "landed@4",
+   "file": "landed@4.wav",
+   "text": "4번 기체, 착륙이 완료되었습니다.",
+   "speak": "4번 기체, 착륙이 완료되었습니다.",
+   "en": "Vehicle 4 landed.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "mode_manual",
+   "file": "mode_manual.wav",
+   "text": "수동 비행 모드로 전환되었습니다.",
+   "speak": "수동 비행 모드로 전환되었습니다.",
+   "en": "Vehicle manual mode.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_manual@1",
+   "file": "mode_manual@1.wav",
+   "text": "1번 기체, 수동 비행 모드로 전환되었습니다.",
+   "speak": "1번 기체, 수동 비행 모드로 전환되었습니다.",
+   "en": "Vehicle 1 manual mode.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_manual@2",
+   "file": "mode_manual@2.wav",
+   "text": "2번 기체, 수동 비행 모드로 전환되었습니다.",
+   "speak": "2번 기체, 수동 비행 모드로 전환되었습니다.",
+   "en": "Vehicle 2 manual mode.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_manual@3",
+   "file": "mode_manual@3.wav",
+   "text": "3번 기체, 수동 비행 모드로 전환되었습니다.",
+   "speak": "3번 기체, 수동 비행 모드로 전환되었습니다.",
+   "en": "Vehicle 3 manual mode.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_manual@4",
+   "file": "mode_manual@4.wav",
+   "text": "4번 기체, 수동 비행 모드로 전환되었습니다.",
+   "speak": "4번 기체, 수동 비행 모드로 전환되었습니다.",
+   "en": "Vehicle 4 manual mode.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_hold",
+   "file": "mode_hold.wav",
+   "text": "위치 유지 모드로 전환되었습니다.",
+   "speak": "위치 유지 모드로 전환되었습니다.",
+   "en": "Vehicle holding position.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_hold@1",
+   "file": "mode_hold@1.wav",
+   "text": "1번 기체, 위치 유지 모드로 전환되었습니다.",
+   "speak": "1번 기체, 위치 유지 모드로 전환되었습니다.",
+   "en": "Vehicle 1 holding position.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_hold@2",
+   "file": "mode_hold@2.wav",
+   "text": "2번 기체, 위치 유지 모드로 전환되었습니다.",
+   "speak": "2번 기체, 위치 유지 모드로 전환되었습니다.",
+   "en": "Vehicle 2 holding position.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_hold@3",
+   "file": "mode_hold@3.wav",
+   "text": "3번 기체, 위치 유지 모드로 전환되었습니다.",
+   "speak": "3번 기체, 위치 유지 모드로 전환되었습니다.",
+   "en": "Vehicle 3 holding position.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "mode_hold@4",
+   "file": "mode_hold@4.wav",
+   "text": "4번 기체, 위치 유지 모드로 전환되었습니다.",
+   "speak": "4번 기체, 위치 유지 모드로 전환되었습니다.",
+   "en": "Vehicle 4 holding position.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "acact_on",
+   "file": "acact_on.wav",
+   "text": "ACACT 시스템이 활성화되었습니다.",
+   "speak": "에이캑트 시스템이 활성화되었습니다.",
+   "en": "ACACT active.",
+   "level": 0,
+   "group": "acact"
+  },
+  {
+   "id": "acact_off",
+   "file": "acact_off.wav",
+   "text": "ACACT 시스템이 비활성화되었습니다.",
+   "speak": "에이캑트 시스템이 비활성화되었습니다.",
+   "en": "ACACT inactive.",
+   "level": 1,
+   "group": "acact"
+  },
+  {
+   "id": "acact_risk",
+   "file": "acact_risk.wav",
+   "text": "기체 간 충돌 위험이 감지되었습니다.",
+   "speak": "기체 간 충돌 위험이 감지되었습니다.",
+   "en": "Collision risk detected.",
+   "level": 3,
+   "group": "acact"
+  },
+  {
+   "id": "acact_avoid",
+   "file": "acact_avoid.wav",
+   "text": "자동 회피기동을 시작합니다.",
+   "speak": "자동 회피기동을 시작합니다.",
+   "en": "Vehicle avoidance manoeuvre.",
+   "level": 3,
+   "group": "acact"
+  },
+  {
+   "id": "acact_avoid@1",
+   "file": "acact_avoid@1.wav",
+   "text": "1번 기체, 자동 회피기동을 시작합니다.",
+   "speak": "1번 기체, 자동 회피기동을 시작합니다.",
+   "en": "Vehicle 1 avoidance manoeuvre.",
+   "level": 3,
+   "group": "acact"
+  },
+  {
+   "id": "acact_avoid@2",
+   "file": "acact_avoid@2.wav",
+   "text": "2번 기체, 자동 회피기동을 시작합니다.",
+   "speak": "2번 기체, 자동 회피기동을 시작합니다.",
+   "en": "Vehicle 2 avoidance manoeuvre.",
+   "level": 3,
+   "group": "acact"
+  },
+  {
+   "id": "acact_avoid@3",
+   "file": "acact_avoid@3.wav",
+   "text": "3번 기체, 자동 회피기동을 시작합니다.",
+   "speak": "3번 기체, 자동 회피기동을 시작합니다.",
+   "en": "Vehicle 3 avoidance manoeuvre.",
+   "level": 3,
+   "group": "acact"
+  },
+  {
+   "id": "acact_avoid@4",
+   "file": "acact_avoid@4.wav",
+   "text": "4번 기체, 자동 회피기동을 시작합니다.",
+   "speak": "4번 기체, 자동 회피기동을 시작합니다.",
+   "en": "Vehicle 4 avoidance manoeuvre.",
+   "level": 3,
+   "group": "acact"
+  },
+  {
+   "id": "acact_clear",
+   "file": "acact_clear.wav",
+   "text": "안전 이격거리가 확보되었습니다.",
+   "speak": "안전 이격거리가 확보되었습니다.",
+   "en": "Safe separation restored.",
+   "level": 1,
+   "group": "acact"
+  },
+  {
+   "id": "acact_resume",
+   "file": "acact_resume.wav",
+   "text": "회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "speak": "회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "en": "Vehicle avoidance complete, resuming mission.",
+   "level": 1,
+   "group": "acact"
+  },
+  {
+   "id": "acact_resume@1",
+   "file": "acact_resume@1.wav",
+   "text": "1번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "speak": "1번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "en": "Vehicle 1 avoidance complete, resuming mission.",
+   "level": 1,
+   "group": "acact"
+  },
+  {
+   "id": "acact_resume@2",
+   "file": "acact_resume@2.wav",
+   "text": "2번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "speak": "2번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "en": "Vehicle 2 avoidance complete, resuming mission.",
+   "level": 1,
+   "group": "acact"
+  },
+  {
+   "id": "acact_resume@3",
+   "file": "acact_resume@3.wav",
+   "text": "3번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "speak": "3번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "en": "Vehicle 3 avoidance complete, resuming mission.",
+   "level": 1,
+   "group": "acact"
+  },
+  {
+   "id": "acact_resume@4",
+   "file": "acact_resume@4.wav",
+   "text": "4번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "speak": "4번 기체, 회피기동을 마치고 기존 비행 임무로 복귀합니다.",
+   "en": "Vehicle 4 avoidance complete, resuming mission.",
+   "level": 1,
+   "group": "acact"
+  },
+  {
+   "id": "operator_ctrl",
+   "file": "operator_ctrl.wav",
+   "text": "운용자 제어 모드로 전환되었습니다.",
+   "speak": "운용자 제어 모드로 전환되었습니다.",
+   "en": "Vehicle under operator control.",
+   "level": 2,
+   "group": "acact"
+  },
+  {
+   "id": "operator_ctrl@1",
+   "file": "operator_ctrl@1.wav",
+   "text": "1번 기체, 운용자 제어 모드로 전환되었습니다.",
+   "speak": "1번 기체, 운용자 제어 모드로 전환되었습니다.",
+   "en": "Vehicle 1 under operator control.",
+   "level": 2,
+   "group": "acact"
+  },
+  {
+   "id": "operator_ctrl@2",
+   "file": "operator_ctrl@2.wav",
+   "text": "2번 기체, 운용자 제어 모드로 전환되었습니다.",
+   "speak": "2번 기체, 운용자 제어 모드로 전환되었습니다.",
+   "en": "Vehicle 2 under operator control.",
+   "level": 2,
+   "group": "acact"
+  },
+  {
+   "id": "operator_ctrl@3",
+   "file": "operator_ctrl@3.wav",
+   "text": "3번 기체, 운용자 제어 모드로 전환되었습니다.",
+   "speak": "3번 기체, 운용자 제어 모드로 전환되었습니다.",
+   "en": "Vehicle 3 under operator control.",
+   "level": 2,
+   "group": "acact"
+  },
+  {
+   "id": "operator_ctrl@4",
+   "file": "operator_ctrl@4.wav",
+   "text": "4번 기체, 운용자 제어 모드로 전환되었습니다.",
+   "speak": "4번 기체, 운용자 제어 모드로 전환되었습니다.",
+   "en": "Vehicle 4 under operator control.",
+   "level": 2,
+   "group": "acact"
+  },
+  {
+   "id": "batt_low",
+   "file": "batt_low.wav",
+   "text": "주의. 배터리 잔량이 부족합니다.",
+   "speak": "주의. 배터리 잔량이 부족합니다.",
+   "en": "Caution. Vehicle battery low.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "batt_low@1",
+   "file": "batt_low@1.wav",
+   "text": "주의. 1번 기체, 배터리 잔량이 부족합니다.",
+   "speak": "주의. 1번 기체, 배터리 잔량이 부족합니다.",
+   "en": "Caution. Vehicle 1 battery low.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "batt_low@2",
+   "file": "batt_low@2.wav",
+   "text": "주의. 2번 기체, 배터리 잔량이 부족합니다.",
+   "speak": "주의. 2번 기체, 배터리 잔량이 부족합니다.",
+   "en": "Caution. Vehicle 2 battery low.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "batt_low@3",
+   "file": "batt_low@3.wav",
+   "text": "주의. 3번 기체, 배터리 잔량이 부족합니다.",
+   "speak": "주의. 3번 기체, 배터리 잔량이 부족합니다.",
+   "en": "Caution. Vehicle 3 battery low.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "batt_low@4",
+   "file": "batt_low@4.wav",
+   "text": "주의. 4번 기체, 배터리 잔량이 부족합니다.",
+   "speak": "주의. 4번 기체, 배터리 잔량이 부족합니다.",
+   "en": "Caution. Vehicle 4 battery low.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "batt_crit",
+   "file": "batt_crit.wav",
+   "text": "경고. 배터리 잔량이 위험 수준입니다.",
+   "speak": "경고. 배터리 잔량이 위험 수준입니다.",
+   "en": "Warning. Vehicle battery critical.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "batt_crit@1",
+   "file": "batt_crit@1.wav",
+   "text": "경고. 1번 기체, 배터리 잔량이 위험 수준입니다.",
+   "speak": "경고. 1번 기체, 배터리 잔량이 위험 수준입니다.",
+   "en": "Warning. Vehicle 1 battery critical.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "batt_crit@2",
+   "file": "batt_crit@2.wav",
+   "text": "경고. 2번 기체, 배터리 잔량이 위험 수준입니다.",
+   "speak": "경고. 2번 기체, 배터리 잔량이 위험 수준입니다.",
+   "en": "Warning. Vehicle 2 battery critical.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "batt_crit@3",
+   "file": "batt_crit@3.wav",
+   "text": "경고. 3번 기체, 배터리 잔량이 위험 수준입니다.",
+   "speak": "경고. 3번 기체, 배터리 잔량이 위험 수준입니다.",
+   "en": "Warning. Vehicle 3 battery critical.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "batt_crit@4",
+   "file": "batt_crit@4.wav",
+   "text": "경고. 4번 기체, 배터리 잔량이 위험 수준입니다.",
+   "speak": "경고. 4번 기체, 배터리 잔량이 위험 수준입니다.",
+   "en": "Warning. Vehicle 4 battery critical.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "link_lost",
+   "file": "link_lost.wav",
+   "text": "경고. 기체와의 통신이 두절되었습니다.",
+   "speak": "경고. 기체와의 통신이 두절되었습니다.",
+   "en": "Warning. Vehicle link lost.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "link_lost@1",
+   "file": "link_lost@1.wav",
+   "text": "경고. 1번 기체와의 통신이 두절되었습니다.",
+   "speak": "경고. 1번 기체와의 통신이 두절되었습니다.",
+   "en": "Warning. Vehicle 1 link lost.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "link_lost@2",
+   "file": "link_lost@2.wav",
+   "text": "경고. 2번 기체와의 통신이 두절되었습니다.",
+   "speak": "경고. 2번 기체와의 통신이 두절되었습니다.",
+   "en": "Warning. Vehicle 2 link lost.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "link_lost@3",
+   "file": "link_lost@3.wav",
+   "text": "경고. 3번 기체와의 통신이 두절되었습니다.",
+   "speak": "경고. 3번 기체와의 통신이 두절되었습니다.",
+   "en": "Warning. Vehicle 3 link lost.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "link_lost@4",
+   "file": "link_lost@4.wav",
+   "text": "경고. 4번 기체와의 통신이 두절되었습니다.",
+   "speak": "경고. 4번 기체와의 통신이 두절되었습니다.",
+   "en": "Warning. Vehicle 4 link lost.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "link_back",
+   "file": "link_back.wav",
+   "text": "기체와의 통신이 복구되었습니다.",
+   "speak": "기체와의 통신이 복구되었습니다.",
+   "en": "Vehicle link restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "link_back@1",
+   "file": "link_back@1.wav",
+   "text": "1번 기체와의 통신이 복구되었습니다.",
+   "speak": "1번 기체와의 통신이 복구되었습니다.",
+   "en": "Vehicle 1 link restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "link_back@2",
+   "file": "link_back@2.wav",
+   "text": "2번 기체와의 통신이 복구되었습니다.",
+   "speak": "2번 기체와의 통신이 복구되었습니다.",
+   "en": "Vehicle 2 link restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "link_back@3",
+   "file": "link_back@3.wav",
+   "text": "3번 기체와의 통신이 복구되었습니다.",
+   "speak": "3번 기체와의 통신이 복구되었습니다.",
+   "en": "Vehicle 3 link restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "link_back@4",
+   "file": "link_back@4.wav",
+   "text": "4번 기체와의 통신이 복구되었습니다.",
+   "speak": "4번 기체와의 통신이 복구되었습니다.",
+   "en": "Vehicle 4 link restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "gps_bad",
+   "file": "gps_bad.wav",
+   "text": "경고. GPS 신호가 불안정합니다.",
+   "speak": "경고. 지피에스 신호가 불안정합니다.",
+   "en": "Warning. Vehicle GPS unstable.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "gps_bad@1",
+   "file": "gps_bad@1.wav",
+   "text": "경고. 1번 기체, GPS 신호가 불안정합니다.",
+   "speak": "경고. 1번 기체, 지피에스 신호가 불안정합니다.",
+   "en": "Warning. Vehicle 1 GPS unstable.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "gps_bad@2",
+   "file": "gps_bad@2.wav",
+   "text": "경고. 2번 기체, GPS 신호가 불안정합니다.",
+   "speak": "경고. 2번 기체, 지피에스 신호가 불안정합니다.",
+   "en": "Warning. Vehicle 2 GPS unstable.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "gps_bad@3",
+   "file": "gps_bad@3.wav",
+   "text": "경고. 3번 기체, GPS 신호가 불안정합니다.",
+   "speak": "경고. 3번 기체, 지피에스 신호가 불안정합니다.",
+   "en": "Warning. Vehicle 3 GPS unstable.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "gps_bad@4",
+   "file": "gps_bad@4.wav",
+   "text": "경고. 4번 기체, GPS 신호가 불안정합니다.",
+   "speak": "경고. 4번 기체, 지피에스 신호가 불안정합니다.",
+   "en": "Warning. Vehicle 4 GPS unstable.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "preflight_fail",
+   "file": "preflight_fail.wav",
+   "text": "경고. 비행 전 점검 조건을 충족하지 않습니다.",
+   "speak": "경고. 비행 전 점검 조건을 충족하지 않습니다.",
+   "en": "Warning. Pre-flight check not passed.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "check_vehicle",
+   "file": "check_vehicle.wav",
+   "text": "경고. 기체 상태를 확인해 주십시오.",
+   "speak": "경고. 기체 상태를 확인해 주십시오.",
+   "en": "Warning. Check vehicle.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "check_vehicle@1",
+   "file": "check_vehicle@1.wav",
+   "text": "경고. 1번 기체 상태를 확인해 주십시오.",
+   "speak": "경고. 1번 기체 상태를 확인해 주십시오.",
+   "en": "Warning. Check vehicle 1.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "check_vehicle@2",
+   "file": "check_vehicle@2.wav",
+   "text": "경고. 2번 기체 상태를 확인해 주십시오.",
+   "speak": "경고. 2번 기체 상태를 확인해 주십시오.",
+   "en": "Warning. Check vehicle 2.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "check_vehicle@3",
+   "file": "check_vehicle@3.wav",
+   "text": "경고. 3번 기체 상태를 확인해 주십시오.",
+   "speak": "경고. 3번 기체 상태를 확인해 주십시오.",
+   "en": "Warning. Check vehicle 3.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "check_vehicle@4",
+   "file": "check_vehicle@4.wav",
+   "text": "경고. 4번 기체 상태를 확인해 주십시오.",
+   "speak": "경고. 4번 기체 상태를 확인해 주십시오.",
+   "en": "Warning. Check vehicle 4.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "anomaly",
+   "file": "anomaly.wav",
+   "text": "경고. 비행 중 이상 상태가 감지되었습니다.",
+   "speak": "경고. 비행 중 이상 상태가 감지되었습니다.",
+   "en": "Warning. Vehicle abnormal state in flight.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "anomaly@1",
+   "file": "anomaly@1.wav",
+   "text": "경고. 1번 기체, 비행 중 이상 상태가 감지되었습니다.",
+   "speak": "경고. 1번 기체, 비행 중 이상 상태가 감지되었습니다.",
+   "en": "Warning. Vehicle 1 abnormal state in flight.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "anomaly@2",
+   "file": "anomaly@2.wav",
+   "text": "경고. 2번 기체, 비행 중 이상 상태가 감지되었습니다.",
+   "speak": "경고. 2번 기체, 비행 중 이상 상태가 감지되었습니다.",
+   "en": "Warning. Vehicle 2 abnormal state in flight.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "anomaly@3",
+   "file": "anomaly@3.wav",
+   "text": "경고. 3번 기체, 비행 중 이상 상태가 감지되었습니다.",
+   "speak": "경고. 3번 기체, 비행 중 이상 상태가 감지되었습니다.",
+   "en": "Warning. Vehicle 3 abnormal state in flight.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "anomaly@4",
+   "file": "anomaly@4.wav",
+   "text": "경고. 4번 기체, 비행 중 이상 상태가 감지되었습니다.",
+   "speak": "경고. 4번 기체, 비행 중 이상 상태가 감지되었습니다.",
+   "en": "Warning. Vehicle 4 abnormal state in flight.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "operator_needed",
+   "file": "operator_needed.wav",
+   "text": "운용자의 제어가 필요합니다.",
+   "speak": "운용자의 제어가 필요합니다.",
+   "en": "Operator control required.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "collision_emerg",
+   "file": "collision_emerg.wav",
+   "text": "경고. 기체 간 거리가 위험 수준입니다.",
+   "speak": "경고. 기체 간 거리가 위험 수준입니다.",
+   "en": "Warning. Vehicles dangerously close.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "gps_degraded",
+   "file": "gps_degraded.wav",
+   "text": "주의. GPS 정확도가 낮습니다.",
+   "speak": "주의. 지피에스 정확도가 낮습니다.",
+   "en": "Caution. Vehicle GPS accuracy low.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "gps_degraded@1",
+   "file": "gps_degraded@1.wav",
+   "text": "주의. 1번 기체, GPS 정확도가 낮습니다.",
+   "speak": "주의. 1번 기체, 지피에스 정확도가 낮습니다.",
+   "en": "Caution. Vehicle 1 GPS accuracy low.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "gps_degraded@2",
+   "file": "gps_degraded@2.wav",
+   "text": "주의. 2번 기체, GPS 정확도가 낮습니다.",
+   "speak": "주의. 2번 기체, 지피에스 정확도가 낮습니다.",
+   "en": "Caution. Vehicle 2 GPS accuracy low.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "gps_degraded@3",
+   "file": "gps_degraded@3.wav",
+   "text": "주의. 3번 기체, GPS 정확도가 낮습니다.",
+   "speak": "주의. 3번 기체, 지피에스 정확도가 낮습니다.",
+   "en": "Caution. Vehicle 3 GPS accuracy low.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "gps_degraded@4",
+   "file": "gps_degraded@4.wav",
+   "text": "주의. 4번 기체, GPS 정확도가 낮습니다.",
+   "speak": "주의. 4번 기체, 지피에스 정확도가 낮습니다.",
+   "en": "Caution. Vehicle 4 GPS accuracy low.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "acact_off_flying",
+   "file": "acact_off_flying.wav",
+   "text": "주의. 다기체 비행 중 ACACT가 꺼져 있습니다.",
+   "speak": "주의. 다기체 비행 중 에이캑트가 꺼져 있습니다.",
+   "en": "Caution. ACACT is off during multi-vehicle flight.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "mission_saved",
+   "file": "mission_saved.wav",
+   "text": "미션이 저장되었습니다.",
+   "speak": "미션이 저장되었습니다.",
+   "en": "Mission saved.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "mission_loaded",
+   "file": "mission_loaded.wav",
+   "text": "미션을 불러왔습니다.",
+   "speak": "미션을 불러왔습니다.",
+   "en": "Mission loaded.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "upload_ok",
+   "file": "upload_ok.wav",
+   "text": "미션 업로드가 완료되었습니다.",
+   "speak": "미션 업로드가 완료되었습니다.",
+   "en": "Vehicle mission upload complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "upload_ok@1",
+   "file": "upload_ok@1.wav",
+   "text": "1번 기체, 미션 업로드가 완료되었습니다.",
+   "speak": "1번 기체, 미션 업로드가 완료되었습니다.",
+   "en": "Vehicle 1 mission upload complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "upload_ok@2",
+   "file": "upload_ok@2.wav",
+   "text": "2번 기체, 미션 업로드가 완료되었습니다.",
+   "speak": "2번 기체, 미션 업로드가 완료되었습니다.",
+   "en": "Vehicle 2 mission upload complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "upload_ok@3",
+   "file": "upload_ok@3.wav",
+   "text": "3번 기체, 미션 업로드가 완료되었습니다.",
+   "speak": "3번 기체, 미션 업로드가 완료되었습니다.",
+   "en": "Vehicle 3 mission upload complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "upload_ok@4",
+   "file": "upload_ok@4.wav",
+   "text": "4번 기체, 미션 업로드가 완료되었습니다.",
+   "speak": "4번 기체, 미션 업로드가 완료되었습니다.",
+   "en": "Vehicle 4 mission upload complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "upload_fail",
+   "file": "upload_fail.wav",
+   "text": "미션 업로드에 실패하였습니다.",
+   "speak": "미션 업로드에 실패하였습니다.",
+   "en": "Vehicle mission upload failed.",
+   "level": 3,
+   "group": "general"
+  },
+  {
+   "id": "upload_fail@1",
+   "file": "upload_fail@1.wav",
+   "text": "1번 기체, 미션 업로드에 실패하였습니다.",
+   "speak": "1번 기체, 미션 업로드에 실패하였습니다.",
+   "en": "Vehicle 1 mission upload failed.",
+   "level": 3,
+   "group": "general"
+  },
+  {
+   "id": "upload_fail@2",
+   "file": "upload_fail@2.wav",
+   "text": "2번 기체, 미션 업로드에 실패하였습니다.",
+   "speak": "2번 기체, 미션 업로드에 실패하였습니다.",
+   "en": "Vehicle 2 mission upload failed.",
+   "level": 3,
+   "group": "general"
+  },
+  {
+   "id": "upload_fail@3",
+   "file": "upload_fail@3.wav",
+   "text": "3번 기체, 미션 업로드에 실패하였습니다.",
+   "speak": "3번 기체, 미션 업로드에 실패하였습니다.",
+   "en": "Vehicle 3 mission upload failed.",
+   "level": 3,
+   "group": "general"
+  },
+  {
+   "id": "upload_fail@4",
+   "file": "upload_fail@4.wav",
+   "text": "4번 기체, 미션 업로드에 실패하였습니다.",
+   "speak": "4번 기체, 미션 업로드에 실패하였습니다.",
+   "en": "Vehicle 4 mission upload failed.",
+   "level": 3,
+   "group": "general"
+  },
+  {
+   "id": "mission_checked",
+   "file": "mission_checked.wav",
+   "text": "미션 검증이 완료되었습니다.",
+   "speak": "미션 검증이 완료되었습니다.",
+   "en": "Mission check complete.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "demo_start",
+   "file": "demo_start.wav",
+   "text": "데모 비행을 시작합니다. 실제 기체가 아닙니다.",
+   "speak": "데모 비행을 시작합니다. 실제 기체가 아닙니다.",
+   "en": "Demo flight started. Not a real vehicle.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "demo_end",
+   "file": "demo_end.wav",
+   "text": "데모 비행이 종료되었습니다.",
+   "speak": "데모 비행이 종료되었습니다.",
+   "en": "Demo flight ended.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "record_saved",
+   "file": "record_saved.wav",
+   "text": "비행 기록이 저장되었습니다.",
+   "speak": "비행 기록이 저장되었습니다.",
+   "en": "Flight record saved.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "report_created",
+   "file": "report_created.wav",
+   "text": "시험 결과 보고서가 생성되었습니다.",
+   "speak": "시험 결과 보고서가 생성되었습니다.",
+   "en": "Test report created.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "pre_demo",
+   "file": "pre_demo.wav",
+   "text": "데모.",
+   "speak": "데모.",
+   "en": "Demo.",
+   "level": 0,
+   "group": "prefix"
+  },
+  {
+   "id": "test",
+   "file": "test.wav",
+   "text": "음성 안내 시험입니다. 모빌리티랩 비행 관제 시스템입니다.",
+   "speak": "음성 안내 시험입니다. 모빌리티랩 비행 관제 시스템입니다.",
+   "en": "Voice guidance test. MobilityLab flight control system.",
+   "level": 0,
+   "group": "general"
+  }
+ ]
+}

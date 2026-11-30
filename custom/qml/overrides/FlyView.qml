@@ -361,6 +361,7 @@ Item {
 
     // keyboard shortcuts (no flight commands — see MLShortcuts)
     MLShortcuts { id: mlShortcuts; window: typeof mainWindow !== "undefined" ? mainWindow : null }
+    MLVoiceEvents { }
 
     // SITL test hook (ML_TEST_UI_MODES=1): switch the screen mode every few seconds during a flight;
     // the flight result must be unaffected (tools/ci_sitl.sh case "modes")

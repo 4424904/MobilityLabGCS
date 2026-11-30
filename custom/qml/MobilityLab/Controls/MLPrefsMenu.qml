@@ -113,9 +113,37 @@ Rectangle {
                 }
             }
 
-            MLSectionTitle { text: qsTr("음성 · 경고음") }
+            MLSectionTitle { text: qsTr("음성 안내"); detail: qsTr("미리 만든 안내 음성을 GCS 상황에 맞춰 재생 · 인터넷 불필요") }
             RowItem {
-                title: qsTr("음성 경고"); hint: qsTr("경고 제목을 읽어 줍니다 — 같은 경고는 30초에 한 번")
+                title: qsTr("음성 안내"); hint: qsTr("끄면 음성 안내와 음성 경고를 모두 내지 않습니다 (화면 경고는 그대로)")
+                Seg {
+                    value: typeof mlVoice !== "undefined" && mlVoice.enabled ? "on" : "off"
+                    options: [{ k: "on", t: qsTr("켬") }, { k: "off", t: qsTr("끔") }]
+                    onPicked: (k) => { if (typeof mlVoice !== "undefined") mlVoice.enabled = k === "on" }
+                }
+            }
+            RowItem {
+                title: qsTr("음성"); hint: qsTr("기본: 이 PC 의 시스템 음성(TTS). 음성팩: 등록한 WAV 안내 음성")
+                Seg {
+                    value: typeof mlVoice !== "undefined" ? mlVoice.pack : "system"
+                    options: {
+                        var o = [{ k: "system", t: qsTr("기본 (시스템 음성)") }]
+                        if (typeof mlVoice !== "undefined") for (var i = 0; i < mlVoice.packs.length; i++) o.push({ k: mlVoice.packs[i].id, t: mlVoice.packs[i].name })
+                        return o
+                    }
+                    onPicked: (k) => { if (typeof mlVoice !== "undefined") mlVoice.pack = k }
+                }
+            }
+            RowItem {
+                title: qsTr("안내 종류"); hint: qsTr("안전 경고(통신 두절·배터리·GPS·근접)는 아래 경고 단계 설정을 따릅니다")
+                Row {
+                    spacing: 8 * MLTheme.u
+                    MLIconButton { size: 32 * MLTheme.u; label: qsTr("일반 안내 (연결·시동·이륙·임무·착륙)"); checked: typeof mlVoice !== "undefined" && mlVoice.general; onClicked: mlVoice.general = !mlVoice.general }
+                    MLIconButton { size: 32 * MLTheme.u; label: qsTr("ACACT 안내"); checked: typeof mlVoice !== "undefined" && mlVoice.acact; onClicked: mlVoice.acact = !mlVoice.acact }
+                }
+            }
+            RowItem {
+                title: qsTr("음성 경고"); hint: qsTr("이 단계 이상의 경고를 읽어 줍니다 — 같은 경고는 반복하지 않음, 긴급은 다른 안내를 끊고 먼저")
                 Seg {
                     value: !MLState.voiceAlerts ? "off" : String(MLState.voiceMinLevel)
                     options: [{ k: "off", t: qsTr("끔") }, { k: "4", t: qsTr("긴급만") }, { k: "3", t: qsTr("위험 이상") }, { k: "2", t: qsTr("주의 이상") }]
@@ -123,20 +151,66 @@ Rectangle {
                 }
             }
             RowItem {
-                title: qsTr("음량"); hint: qsTr("QGC 음성 출력 설정과 같은 값")
+                title: qsTr("음량"); hint: qsTr("음성팩 음량 · 시스템 음성 음량(QGC 설정)을 함께 바꿉니다")
                 Row {
                     spacing: 10 * MLTheme.u
                     readonly property var vol: QGroundControl.settingsManager.appSettings.audioVolume
                     readonly property var mute: QGroundControl.settingsManager.appSettings.audioMuted
                     Slider {
-                        width: 220 * MLTheme.u
+                        width: 200 * MLTheme.u
                         from: 0; to: 100; stepSize: 5
-                        value: parent.vol ? Number(parent.vol.rawValue) : 100
-                        onMoved: if (parent.vol) parent.vol.rawValue = value
+                        value: typeof mlVoice !== "undefined" ? mlVoice.volume * 100 : (parent.vol ? Number(parent.vol.rawValue) : 100)
+                        onMoved: { if (typeof mlVoice !== "undefined") mlVoice.volume = value / 100; if (parent.vol) parent.vol.rawValue = value }
                     }
-                    MLText { anchors.verticalCenter: parent.verticalCenter; text: parent.vol ? Number(parent.vol.rawValue).toFixed(0) + "%" : ""; font.pixelSize: MLTheme.fsSmall }
-                    MLIconButton { anchors.verticalCenter: parent.verticalCenter; size: 30 * MLTheme.u; label: parent.mute && parent.mute.rawValue ? qsTr("음소거됨") : qsTr("음소거"); checked: parent.mute && parent.mute.rawValue; onClicked: if (parent.mute) parent.mute.rawValue = !parent.mute.rawValue }
-                    MLIconButton { anchors.verticalCenter: parent.verticalCenter; size: 30 * MLTheme.u; label: qsTr("시험"); onClicked: if (typeof mlUi !== "undefined") mlUi.say(qsTr("음성 경고 시험")) }
+                    MLText { anchors.verticalCenter: parent.verticalCenter; text: (typeof mlVoice !== "undefined" ? (mlVoice.volume * 100).toFixed(0) : "—") + "%"; font.pixelSize: MLTheme.fsSmall }
+                    MLIconButton {
+                        anchors.verticalCenter: parent.verticalCenter; size: 30 * MLTheme.u
+                        visible: typeof mlVoice === "undefined" || mlVoice.pack === "system"
+                        label: parent.mute && parent.mute.rawValue ? qsTr("음소거됨") : qsTr("음소거"); checked: parent.mute && parent.mute.rawValue
+                        onClicked: if (parent.mute) parent.mute.rawValue = !parent.mute.rawValue
+                    }
+                }
+            }
+            RowItem {
+                visible: typeof mlVoice !== "undefined" && mlVoice.pack !== "system"
+                title: qsTr("QGC 영문 안내"); hint: qsTr("음성팩을 쓰는 동안 QGC 자체 음성(영문 비행 모드·시동 안내)을 끕니다 — 겹침 방지")
+                Seg {
+                    value: typeof mlVoice !== "undefined" && mlVoice.muteQgc ? "mute" : "keep"
+                    options: [{ k: "mute", t: qsTr("끄기") }, { k: "keep", t: qsTr("함께 듣기") }]
+                    onPicked: (k) => mlVoice.muteQgc = k === "mute"
+                }
+            }
+            RowItem {
+                title: qsTr("미리듣기")
+                Flow {
+                    width: parent.width; spacing: 6 * MLTheme.u
+                    Repeater {
+                        model: [{ id: "sys_start", s: 0, t: qsTr("시작") }, { id: "connected", s: 1, t: qsTr("1번 연결") }, { id: "armed", s: 2, t: qsTr("2번 시동") },
+                                { id: "mission_start", s: 1, t: qsTr("임무 시작") }, { id: "acact_avoid", s: 2, t: qsTr("회피 기동") }, { id: "batt_low", s: 1, t: qsTr("배터리 주의") },
+                                { id: "link_lost", s: 2, t: qsTr("통신 두절 (긴급)") }, { id: "test", s: 0, t: qsTr("시험 문장") }]
+                        MLIconButton { size: 30 * MLTheme.u; glyph: "▶"; label: modelData.t; onClicked: if (typeof mlVoice !== "undefined") mlVoice.preview(modelData.id, modelData.s) }
+                    }
+                    MLIconButton { size: 30 * MLTheme.u; glyph: "■"; label: qsTr("멈춤"); onClicked: if (typeof mlVoice !== "undefined") mlVoice.stop() }
+                }
+            }
+            RowItem {
+                title: qsTr("음성팩 등록"); hint: qsTr("voicepack.json 과 WAV 가 들어 있는 폴더를 고르면 이 PC 에 복사해 등록합니다")
+                Column {
+                    width: parent.width; spacing: 4 * MLTheme.u
+                    Row {
+                        spacing: 8 * MLTheme.u
+                        MLIconButton { size: 30 * MLTheme.u; glyph: "+"; label: qsTr("폴더 선택…"); onClicked: packDlg.open() }
+                        MLIconButton { size: 30 * MLTheme.u; glyph: "↻"; label: qsTr("다시 찾기"); onClicked: if (typeof mlVoice !== "undefined") mlVoice.rescan() }
+                    }
+                    MLText {
+                        id: packMsg
+                        width: parent.width; wrapMode: Text.WordWrap; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel
+                        text: typeof mlVoice === "undefined" ? "" : qsTr("음성팩 %1개 · 위치 %2").arg(mlVoice.packs.length).arg(mlVoice.packDir)
+                    }
+                    Repeater {
+                        model: typeof mlVoice !== "undefined" ? mlVoice.packs : []
+                        MLText { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: MLTheme.fsLabel; color: MLTheme.label; text: "· " + modelData.name + qsTr(" (%1개)").arg(modelData.clips) + (modelData.note ? " — " + modelData.note : "") }
+                    }
                 }
             }
 
@@ -249,6 +323,14 @@ Rectangle {
         }
     }
 
+    FolderDialog {
+        id: packDlg
+        title: qsTr("음성팩 폴더 선택")
+        onAccepted: {
+            var r = mlVoice.registerPack(String(selectedFolder))
+            packMsg.text = r === "" ? qsTr("등록했습니다 — 이 음성팩으로 바꿨습니다") : r
+        }
+    }
     FileDialog {
         id: restoreDlg
         nameFilters: ["MobilityLab GCS settings (*.ini)"]

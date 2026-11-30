@@ -71,7 +71,7 @@ Rectangle {
         id: pdfDialog
         fileMode: FileDialog.SaveFile
         nameFilters: [qsTr("PDF (*.pdf)")]
-        onAccepted: { var p = mlAnalysis.exportPdf(selectedFile); reportMsg.text = p !== "" ? qsTr("보고서 저장: %1").arg(p) : qsTr("※ 보고서를 저장하지 못했습니다") }
+        onAccepted: { var p = mlAnalysis.exportPdf(selectedFile); reportMsg.text = p !== "" ? qsTr("보고서 저장: %1").arg(p) : qsTr("※ 보고서를 저장하지 못했습니다"); if (p !== "" && typeof mlVoice !== "undefined") mlVoice.event("report_created", 0) }
     }
 
     component Caption: MLText { color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 0.8 * MLTheme.u }

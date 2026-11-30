@@ -85,7 +85,8 @@ Item {
         case "open.prefs":     MLState.prefsOpen = !MLState.prefsOpen; break
         case "open.help":      MLState.onboardingOpen = !MLState.onboardingOpen; break
         case "close.overlay":
-            if (MLState.prefsOpen) MLState.prefsOpen = false
+            if (MLState.planEditing && !MLState.prefsOpen) MLState.planEscape()
+            else if (MLState.prefsOpen) MLState.prefsOpen = false
             else if (MLState.recordsOpen) MLState.recordsOpen = false
             else if (MLState.onboardingOpen) MLState.onboardingOpen = false
             else if (MLState.preflightOpen) MLState.preflightOpen = false

@@ -87,11 +87,13 @@ Item {
     function _now() { return Qt.formatTime(new Date(), "HH:mm:ss") }
     function _rec(level, text, vid) { if (typeof mlRecords !== "undefined") mlRecords.event(level, "ALERT", text, vid) }
     function _say(a) {
-        if (!MLState.voiceAlerts || a.level < MLState.voiceMinLevel || typeof mlUi === "undefined") return
+        if (!MLState.voiceAlerts || a.level < MLState.voiceMinLevel) return
         var t = Date.now()
         if (_spoken[a.key] && t - _spoken[a.key] < 30000) return     // the same alert at most every 30 s
         _spoken[a.key] = t
-        mlUi.say(levelNames[a.level] + ". " + a.title)
+        // v1.3: through the voice guidance (pack clip or system voice, emergency first); v1.2 path as fallback
+        if (typeof mlVoice !== "undefined") mlVoice.alert(a.key, a.level, levelNames[a.level] + ". " + a.title, a.vid)
+        else if (typeof mlUi !== "undefined") mlUi.say(levelNames[a.level] + ". " + a.title)
     }
     onAlertsChanged: {
         var seen = ({}), open = Object.assign({}, _open)

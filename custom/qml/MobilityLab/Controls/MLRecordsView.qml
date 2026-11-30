@@ -197,7 +197,7 @@ Rectangle {
                 Row {
                     anchors.right: parent.right; anchors.rightMargin: 16 * u; anchors.verticalCenter: parent.verticalCenter
                     spacing: 6 * u
-                    MLIconButton { size: 34 * u; label: qsTr("PDF 보고서"); onClicked: { var p = mlRecords.exportPdf(""); exportNote.text = p !== "" ? qsTr("저장: %1").arg(p) : qsTr("PDF를 만들지 못했습니다"); if (typeof mlTour !== "undefined" && mlTour) console.log("MLTOUR recpdf " + p) } }
+                    MLIconButton { size: 34 * u; label: qsTr("PDF 보고서"); onClicked: { var p = mlRecords.exportPdf(""); exportNote.text = p !== "" ? qsTr("저장: %1").arg(p) : qsTr("PDF를 만들지 못했습니다"); if (p !== "" && typeof mlVoice !== "undefined") mlVoice.event("report_created", 0); if (typeof mlTour !== "undefined" && mlTour) console.log("MLTOUR recpdf " + p) } }
                     MLIconButton { size: 34 * u; label: "CSV"; onClicked: { var p = mlRecords.exportCsv(""); exportNote.text = p !== "" ? qsTr("저장: %1").arg(p) : qsTr("CSV를 만들지 못했습니다") } }
                     MLIconButton { size: 34 * u; label: qsTr("폴더 열기"); onClicked: Qt.openUrlExternally("file:///" + mlRecords.recordDir(mlRecords.stamp)) }
                 }

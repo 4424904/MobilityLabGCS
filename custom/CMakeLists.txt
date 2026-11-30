@@ -48,6 +48,10 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFlightRecords.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLSystem.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLSystem.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLPlanEdit.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLPlanEdit.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLVoice.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLVoice.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFlightRecords.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLDemo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLDemo.h

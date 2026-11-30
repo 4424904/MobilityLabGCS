@@ -65,6 +65,9 @@ QtObject {
     property bool   recordsOpen:    false       // v1.2 flight records
     // screen-capture tour only (ML_TOUR): asks a view to show a tab / filter / camera, like a click would
     signal tourSet(string what, string value)
+    // v1.3 Plan view editing: Esc goes to the mission editor (ends continuous add) while it is shown
+    property bool   planEditing:    false
+    signal planEscape()
     property bool   helpTips:       true        // hover help on buttons
     property string shortcutsJson:  ""          // operator's own key bindings (MLShortcuts)
     property bool   acactDetailOpen: false      // STANDARD: the ACACT details opened from the status strip
