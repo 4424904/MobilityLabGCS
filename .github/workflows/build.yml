@@ -331,13 +331,24 @@ jobs:
           build-type: Release
           save-cache: 'true'
 
+      # the runner image now carries Python 3.15, which CMake's FindPython picks for MAVLink header
+      # generation; lxml has no 3.15 wheel there and fails to build -> pin the interpreter
+      - name: Python for MAVLink generation
+        id: py
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python path with forward slashes
+        id: pyfs
+        run: echo "exe=$('${{ steps.py.outputs.python-path }}' -c 'import sys; print(sys.executable.replace(chr(92), "/"))')" >> "$GITHUB_OUTPUT"
+
       - name: Configure
         uses: ./.github/actions/cmake-configure
         with:
           build-dir: ${{ runner.temp }}/build
           build-type: Release
           stable: 'true'
-          extra-args: -DQGC_ENABLE_WERROR=OFF -DQGC_ENABLE_GST_VIDEOSTREAMING=ON
+          extra-args: -DQGC_ENABLE_WERROR=OFF -DQGC_ENABLE_GST_VIDEOSTREAMING=ON -DPython3_EXECUTABLE=${{ steps.pyfs.outputs.exe }} -DPython_EXECUTABLE=${{ steps.pyfs.outputs.exe }}
 
       - name: Resolve GStreamer root
         id: gst-root
