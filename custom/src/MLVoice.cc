@@ -162,8 +162,9 @@ void MLVoice::rescan()
     emit packsChanged();
 }
 
-void MLVoice::setPack(const QString &id)
+void MLVoice::setPack(const QString &idIn)
 {
+    const QString id = idIn;           // a copy: idIn may be _pack itself, which is reset below
     _packPath.clear();
     _packFiles.clear();
     _pack = QStringLiteral("system");
