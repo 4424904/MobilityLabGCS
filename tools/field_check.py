@@ -60,10 +60,11 @@ def main():
         c["%s_mode_voice" % fw] = bool(r.get("heartbeat")) and len(expect) >= (8 if fw == "px4" else 6) and not missing
         # a repeated command for the mode the FC is already in must not be announced again
         req = r.get("requested", [])
+        # (counted by the firmware's own mode name: PX4 "Position", ArduCopter "Stabilize")
         if fw == "px4":
-            c["px4_repeat_not_announced"] = voiced_ids.count("mode_position") <= expect.count("mode_position")
+            c["px4_repeat_not_announced"] = sum(1 for v in voiced if v[1] == "Position") <= expect.count("mode_position")
         else:
-            c["ap_repeat_not_announced"] = voiced_ids.count("mode_stab") <= sum(1 for e in expect if e == "mode_stab") + 0
+            c["ap_repeat_not_announced"] = sum(1 for v in voiced if v[1] == "Stabilize") <= expect.count("mode_stab")
         m["%s_requested" % fw] = req
 
     # ---- connections ---------------------------------------------------------------------------

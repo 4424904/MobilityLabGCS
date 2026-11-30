@@ -64,7 +64,7 @@ QString phraseForMode(const QString &mode)
         {"Altitude", "mode_althold"}, {"Altitude Hold", "mode_althold"}, {"Position", "mode_position"},
         {"Position Hold", "mode_poshold"}, {"Loiter", "mode_loiter"}, {"Hold", "mode_hold"}, {"Mission", "mode_mission"},
         {"Auto", "mode_auto"}, {"Return", "mode_return"}, {"RTL", "mode_return"}, {"AutoRTL", "mode_return"},
-        {"Smart RTL", "mode_smartrtl"}, {"Land", "mode_land"}, {"Precision Land", "mode_precland"},
+        {"Safe Recovery", "mode_return"}, {"Smart RTL", "mode_smartrtl"}, {"Land", "mode_land"}, {"Precision Land", "mode_precland"},
         {"Offboard", "mode_offboard"}, {"Guided", "mode_guided"}, {"Brake", "mode_brake"}, {"Takeoff", "mode_takeoff"},
         {"VTOL Takeoff", "mode_takeoff"}, {"Follow Me", "mode_follow"}, {"Follow", "mode_follow"}, {"Orbit", "mode_orbit"},
         {"Circle", "mode_orbit"}, {"Sport", "mode_sport"}, {"Drift", "mode_drift"}, {"Autotune", "mode_autotune"},

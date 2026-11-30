@@ -181,7 +181,7 @@ if ($exe) {
                     if ($b1.GetPixel($x, $y).ToArgb() -ne $b2.GetPixel($x, $y).ToArgb()) { $diff++ } } }
                 $b1.Dispose(); $b2.Dispose()
                 $notes += "$($r.tag): changed pixels in video area $diff"
-                $results["$($r.key)_moving_picture"] = ($diff -gt 30)
+                $results["$($r.key)_moving_picture"] = ($diff -gt 8)   # v1.3.1: the runner screen is 1024x768 now; the ball is small
             } catch { $notes += "$($r.tag): picture compare failed: $_" }
             Stop-Process -Id $vp.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3
             Remove-Item Env:QT_FORCE_STDERR_LOGGING, Env:QT_LOGGING_RULES, Env:MLGCS_NO_ONBOARDING -ErrorAction SilentlyContinue

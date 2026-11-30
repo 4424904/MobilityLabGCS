@@ -4,6 +4,7 @@ import QtPositioning
 import QtLocation
 
 import QGroundControl
+import QGroundControl.FactControls
 
 // v1.3 mouse mission editing on the Plan view map; v1.3.1 simple mission building:
 //   이륙지점 (the vehicle's Home once GPS is fixed, set once, never moved by the vehicle afterwards)
@@ -48,11 +49,12 @@ Item {
     readonly property var takeoffItem: takeoffIdx >= 0 ? items.get(takeoffIdx) : null
     readonly property int wpCount: { if (!items) return 0; var c = 0, n = items.count; for (var i = 1; i < n; i++) { var it = items.get(i); if (it.isSimpleItem && it.specifiesCoordinate && !it.isTakeoffItem && !_isEnding(it)) c++ } return c }
     // the FC's return altitude parameter (read only here)
+    // the FC's return altitude parameter (read only here; FactPanelController follows the active vehicle = the one edited)
+    FactPanelController { id: paramCtl }
     readonly property var rtlAltFact: {
         if (!editVehicle || !editVehicle.parameterManager || !editVehicle.parameterManager.parametersReady) return null
-        var pm = editVehicle.parameterManager
         var names = editVehicle.px4Firmware ? ["RTL_RETURN_ALT"] : ["RTL_ALT_M", "RTL_ALT"]
-        for (var i = 0; i < names.length; i++) if (pm.parameterExists(-1, names[i])) return pm.getParameter(-1, names[i])
+        for (var i = 0; i < names.length; i++) if (paramCtl.parameterExists(-1, names[i])) return paramCtl.getParameterFact(-1, names[i], false)
         return null
     }
     readonly property real rtlAltM: !rtlAltFact ? NaN : (rtlAltFact.name === "RTL_ALT" ? rtlAltFact.rawValue / 100 : rtlAltFact.rawValue)

@@ -236,13 +236,16 @@ run_field () {
     local applog="$OUT/sitl-field-app.log"
     local T0=$(date +%s)
     # operator Disconnect cycles from 5 min to 17 min (after the PX4 mode sequence, before ArduPilot)
-    sg dialout -c "ML_TEST_FIELD=1 ML_TEST_FIELD_DISCONNECT=300-1020 DISPLAY='$disp' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=1 nice -n 19 taskset -c $GCS_CPUS '$BIN' > '$applog' 2>&1" &
+    sg dialout -c "MLGCS_NO_ONBOARDING=1 ML_TEST_FIELD=1 ML_TEST_FIELD_DISCONNECT=300-1020 DISPLAY='$disp' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=1 nice -n 19 taskset -c $GCS_CPUS '$BIN' > '$applog' 2>&1" &
     sleep 12
     DISPLAY="$disp" xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r w; do
         DISPLAY="$disp" xdotool windowmove "$w" 0 0 windowsize "$w" 100% 100% || true
     done
     local gpid
-    gpid="$(pgrep -f "$KILLPAT" | while read -r p; do [[ "$(readlink -f /proc/$p/exe 2>/dev/null)" == *MobilityLabGCS* ]] && echo "$p"; done | head -n1)"
+    for i in $(seq 1 20); do
+        gpid="$(for d in /proc/[0-9]*; do e="$(readlink -f "$d/exe" 2>/dev/null)"; [[ "$e" == *squashfs-root* || "$e" == "$(readlink -f "$BIN")" || "$e" == */MobilityLabGCS ]] && [[ "$e" != */bash && "$e" != */sh ]] && echo "${d#/proc/}"; done | head -n1)"
+        [[ -n "$gpid" ]] && break; sleep 1
+    done
     echo "GCS pid $gpid"
     ( while kill -0 "$gpid" 2>/dev/null; do echo "$(date +%s) $(awk '/VmRSS/{print $2}' /proc/$gpid/status 2>/dev/null) $(ps -o %cpu= -p $gpid)" >> "$OUT/field-rss.txt"; sleep 15; done ) &
     local px4common="PX4_SIM_MODEL=sihsim_quadx PX4_PARAM_COM_RC_IN_MODE=1 PX4_PARAM_NAV_RCL_ACT=0 PX4_PARAM_COM_RCL_EXCEPT=7 \
