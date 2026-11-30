@@ -9,9 +9,9 @@ name: Build MobilityLab GCS
 
 on:
   push:
-    branches: ['**', '!ci-screens', '!ci-windows', '!ui-tour-results', '!ci-appimage', '!ui-tour-run', '!perf-results', '!soak-results', '!perf-run']
+    branches: ['**', '!ci-screens', '!ci-windows', '!ui-tour-results', '!ci-appimage', '!ui-tour-run', '!perf-results', '!soak-results', '!perf-run', '!voice-base', '!voice-base-run']
     tags: ['v*']
-    paths-ignore: ['**.md', 'docs/**', 'tools/ui_tour.sh', '.github/workflows/ui-tour.yml', '.github/workflows/perf.yml', 'tools/perf_run.py', 'tools/perf_packages.sh', 'tools/perf_soak.txt']
+    paths-ignore: ['**.md', 'docs/**', 'tools/ui_tour.sh', '.github/workflows/ui-tour.yml', '.github/workflows/perf.yml', 'tools/perf_run.py', 'tools/perf_packages.sh', 'tools/perf_soak.txt', 'tools/voice/**', '.github/workflows/voice-base.yml']
   workflow_dispatch:
 
 concurrency:

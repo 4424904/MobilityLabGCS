@@ -1,0 +1,54 @@
+name: Voice base assets
+
+# Tooling for the voice guidance (not part of the product build):
+#  - base Korean speech for tools/voice/phrases.json with MeloTTS (MIT, runs on CPU)
+#  - RVC base models hubert_base.pt / rmvpe.pt (MIT, RVC project) for converting that speech locally
+# Results → voice-base branch. No voice model of a person is used or stored here.
+# Start: git push -f origin HEAD:voice-base-run
+
+on:
+  push:
+    branches: ['voice-base-run']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  base:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: MeloTTS
+        run: |
+          python -m pip install -q --upgrade pip
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q git+https://github.com/myshell-ai/MeloTTS.git
+          python -m unidic download
+      - name: Base speech
+        run: |
+          python tools/voice/phrases.py phrases.json
+          python tools/voice/make_base_tts.py phrases.json base 0.92
+      - name: RVC base models
+        run: |
+          mkdir -p rvcbase && cd rvcbase
+          curl -sSfL -o hubert_base.pt https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/hubert_base.pt
+          curl -sSfL -o rmvpe.pt https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt
+          sha256sum *.pt | tee SHA256
+      - name: Publish → voice-base
+        run: |
+          mkdir pub && cd pub
+          (cd .. && zip -qr pub/base_wav.zip base phrases.json)
+          split -b 90m ../rvcbase/hubert_base.pt hubert_base.pt.part.
+          split -b 90m ../rvcbase/rmvpe.pt rmvpe.pt.part.
+          cp ../rvcbase/SHA256 .
+          pip freeze > env.txt
+          echo "MeloTTS KR (MIT) speed 0.92 · RVC base models from lj1995/VoiceConversionWebUI (MIT) · $(date -u +%FT%TZ)" > README.txt
+          git init -q . && git checkout -q -b voice-base
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A && git commit -qm "voice base ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" voice-base
