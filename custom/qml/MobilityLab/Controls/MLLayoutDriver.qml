@@ -14,7 +14,7 @@ import QGroundControl
 Item {
     id: drv
     readonly property var win: Window.window
-    readonly property var gc: globals.guidedControllerFlyView
+    readonly property var guided: globals.guidedControllerFlyView
     property int  step: 0
     property var  plan: []
     property real waitUntil: 0
@@ -142,9 +142,9 @@ Item {
                         p.push({ d: 3, f: function() { MLState.setUiMode(mode); mlUi.language = lang } })
                         p.push({ d: 2, f: function() { probe(drv._state(n, mode, lang)) } })
                         if ((mode === "standard" && lang === "ko") || (mode === "advanced" && n === 4)) {
-                            p.push({ d: 2, f: function() { if (gc) gc.confirmAction(gc.actionStartMission) } })
+                            p.push({ d: 2, f: function() { if (guided) guided.confirmAction(guided.actionStartMission) } })
                             p.push({ d: 2, f: function() { probe(drv._state(n, mode, lang, "confirm")) } })
-                            p.push({ d: 1, f: function() { if (gc) gc.closeAll() } })
+                            p.push({ d: 1, f: function() { if (guided) guided.closeAll() } })
                         }
                     })
                 })
