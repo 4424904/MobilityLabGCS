@@ -879,6 +879,8 @@ Item {
             anchors.left:               parent.left
             anchors.leftMargin:         78 * _u
             width:                      Math.max(0, Math.min(implicitWidth, _rightLimit - 78 * _u))
+            // v1.3.3: stops above the DEMO mark / the bottom of the map on short maps
+            maxHeight:                  (demoBanner.visible && demoBanner.x < x + width && demoBanner.x + demoBanner.width > x ? demoBanner.y : parent.height) - y - _gap * 2
             z:                          QGroundControl.zOrderWidgets + 3
             visible:                    _consoleVisible && MLState.isStandard && (QGroundControl.multiVehicleManager.vehicles.count > 1 || (typeof mlGuard !== "undefined" && mlGuard.active))
         }
@@ -897,7 +899,7 @@ Item {
             rightInset:     guidedValueSlider.visible ? guidedValueSlider.width : 0
             topInset:       mapHolder._dropBottom
             sideReserve:    Math.max(94 * _u, mapHud.visible ? parent.width - mapHud.x + _gap * 2 : 0)
-            rightTopReserve: mapHud.visible ? mapHud.y + mapHud.height : 0
+            rightTopReserve: Math.max(mapHud.visible ? mapHud.y + mapHud.height : 0, MLState.qgcTopRightHeight)
             rightBottomReserve: profileToggle.visible ? parent.height - profileToggle.y : 0
         }
 
@@ -909,6 +911,8 @@ Item {
             anchors.right:          guidedValueSlider.visible ? guidedValueSlider.left : parent.right
             anchors.margins:        _gap * 2
             anchors.topMargin:      _gap * 2 + (mapHolder._underDrop(x, x + width) ? mapHolder._dropBottom : 0)
+            // QGC's camera / video control (top-right column) starts below this panel
+            Binding { target: MLState; property: "mapTopRightReserve"; value: mapHud.visible ? mapHud.y + mapHud.height : 0 }
             z:                      QGroundControl.zOrderWidgets
             // v1.3.3: secondary — gives way on a small map (it is still in the instrument panel)
             visible:                _consoleVisible && !!_activeVehicle && !_is3DMode && MLState.showPositionHud && parent.width >= 560 * _u && parent.height >= 360 * _u

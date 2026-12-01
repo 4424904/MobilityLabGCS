@@ -16,6 +16,10 @@ Rectangle {
 
     implicitWidth:  Math.max(headProbe.implicitWidth + 16 * u, 420 * u) + 150 * u
     implicitHeight: col.implicitHeight + 20 * u
+    // v1.3.3: never taller than the map leaves (FlyView); the guidance line is the first to shorten
+    property real maxHeight: 1e6
+    height: Math.min(implicitHeight, Math.max(46 * u, maxHeight))
+    clip: true
     radius:         MLTheme.panelRadius
     color:          alarm ? MLTheme.warningFill : MLTheme.glassStrong
     border.color:   st.key === "off" ? MLTheme.glassEdge : MLTheme.alpha(tone, 0.8)
@@ -100,6 +104,7 @@ Rectangle {
         width: root.width - 16 * u - root._btnW
         spacing: 6 * u
         Flow {
+            id: flowRow
             width: col.width
             spacing: 12 * u
             Dot { }
@@ -113,6 +118,8 @@ Rectangle {
             visible: text !== ""
             text: root.st.action
             wrapMode: Text.WordWrap
+            maximumLineCount: root.maxHeight < 1e5 ? Math.max(1, Math.floor((root.maxHeight - 20 * u - flowRow.height - 6 * u) / (MLTheme.fsSmall * 1.4))) : 6
+            elide: Text.ElideRight
             color: root.alarm ? MLTheme.text : MLTheme.label
             font.pixelSize: MLTheme.fsSmall
         }

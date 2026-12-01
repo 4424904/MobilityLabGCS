@@ -10,6 +10,9 @@ import QGroundControl
 QtObject {
     id: root
 
+    // v1.3.3: map top-right corner shared by the console's position HUD and QGC's camera / video control
+    property real mapTopRightReserve: 0     // set by FlyView: bottom of the position HUD (map coordinates)
+    property real qgcTopRightHeight:  0     // set by the column override: bottom of QGC's camera control
     property real targetSpeed:      NaN
     property real targetAlt:        NaN     // relative to home, metres
     property real targetHeading:    NaN

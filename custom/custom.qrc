@@ -6,6 +6,7 @@
         <file alias="QGroundControl/FlyView/FlyViewCustomLayer.qml">qml/overrides/FlyViewCustomLayer.qml</file>
         <file alias="QGroundControl/FlyView/FlyViewBottomRightRowLayout.qml">qml/overrides/FlyViewBottomRightRowLayout.qml</file>
         <file alias="QGroundControl/FlyView/FlyViewTopRightPanel.qml">qml/overrides/FlyViewTopRightPanel.qml</file>
+        <file alias="QGroundControl/FlyView/FlyViewTopRightColumnLayout.qml">qml/overrides/FlyViewTopRightColumnLayout.qml</file>
         <file alias="QGroundControl/FlyView/FlyViewToolStripActionList.qml">qml/overrides/FlyViewToolStripActionList.qml</file>
         <file alias="QGroundControl/FlyView/GuidedActionConfirm.qml">qml/overrides/GuidedActionConfirm.qml</file>
         <file alias="QGroundControl/PlanView/PlanView.qml">qml/overrides/PlanView.qml</file>

@@ -204,6 +204,9 @@ if ($exe) {
     try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; $notes += 'layout: display set to 1920x1080' }
     catch { $notes += "layout: display resolution unchanged ($([System.Windows.Forms.SystemInformation]::VirtualScreen.Width)x$([System.Windows.Forms.SystemInformation]::VirtualScreen.Height))" }
     foreach ($sc in @(@{ tag = 'layout-s100'; f = '1' }, @{ tag = 'layout-s150'; f = '1.5' })) {
+        # the steps above stop the program by force; the next start would rightly show the
+        # "did not end normally" notice over the screens being checked
+        Remove-Item (Join-Path $env:APPDATA 'MobilityLab\MobilityLabGCS\Logs\running.json') -Force -ErrorAction SilentlyContinue
         $env:QT_FORCE_STDERR_LOGGING = '1'; $env:ML_LAYOUT_TEST = '1'; $env:MLGCS_NO_ONBOARDING = '1'; $env:QT_SCALE_FACTOR = $sc.f
         $err = Join-Path $Out "$($sc.tag)-app.err.log"
         $lp = Start-Process -FilePath $exe.FullName -PassThru -RedirectStandardOutput (Join-Path $Out "$($sc.tag)-app.out.log") -RedirectStandardError $err
