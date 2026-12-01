@@ -48,7 +48,7 @@
 * 영어 화면에서 QGC 기본 패널 일부가 한국어로 남음(QGC 한국어 보완 방식 때문, v1.3.1 이전부터)
 * 실기체 지상 점검 순서: [GROUND_TEST_CHECKLIST.md](GROUND_TEST_CHECKLIST.md)
 
-화면: `images/v132_*.png`(변경 전·후).
+화면(변경 전·후, v1.3.1 릴리스와 같은 투어): `images/v132_status_bar.png`(상태 막대), `images/v132_plan_summary.png`(미션 계획 요약 창), `images/v132_acact_criteria_en.png`(영어 기준표).
 
 ---
 

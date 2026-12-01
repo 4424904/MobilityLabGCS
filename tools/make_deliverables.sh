@@ -28,7 +28,7 @@ mkdir -p "$DOC/licenses"
 python3 mlgcs/tools/test_report.py "$RES" "$DOC/TEST_RESULTS.md"
 cp mlgcs/docs/BUILD.md mlgcs/docs/USER_MANUAL.md mlgcs/docs/ARCHITECTURE.md mlgcs/docs/STATUS.md mlgcs/docs/LICENSES.md "$DOC/"
 cp mlgcs/CHANGELOG.md "$DOC/"
-for f in SYSTEM_REQUIREMENTS INSTALL_UPDATE PERFORMANCE TECHNICAL_REPORT SECURITY_REVIEW; do
+for f in SYSTEM_REQUIREMENTS INSTALL_UPDATE PERFORMANCE TECHNICAL_REPORT SECURITY_REVIEW GROUND_TEST_CHECKLIST; do
     [ -f "mlgcs/docs/$f.md" ] && cp "mlgcs/docs/$f.md" "$DOC/"
 done
 if [ -d mlgcs/docs/images ]; then mkdir -p "$DOC/images" && cp -r mlgcs/docs/images/. "$DOC/images/"; fi
