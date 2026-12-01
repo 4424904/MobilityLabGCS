@@ -245,10 +245,11 @@ run_field () {
     # v1.3.2: voice pack with a real (null-sink) audio output, as in the demo case
     printf '\n[MLVoice]\npack=ci-base\nenabled=true\n' >> "$HOME/.config/MobilityLab/MobilityLabGCS.ini"
     sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends pulseaudio pulseaudio-utils > /dev/null 2>&1 || true
-    local VP="$OUT/.voice"; mkdir -p "$VP"
+    python3 -m pip install --quiet numpy 2>/dev/null || python3 -m pip install --quiet --break-system-packages numpy
+    local VP; VP="$(mktemp -d)"
     if git clone -q --depth 1 -b voice-base "https://github.com/${GITHUB_REPOSITORY:-4424904/MobilityLabGCS}.git" "$VP/vb" 2>/dev/null; then
         (cd "$VP" && unzip -q vb/base_wav.zip)
-        python3 "$HERE/voice/build_pack.py" "$HERE/voice/phrases.json" "$VP/base" "$VP/packs/ci-base" ci-base "CI base speech" "CI" > /dev/null 2>&1 || true
+        python3 "$HERE/voice/build_pack.py" "$HERE/voice/phrases.json" "$VP/base" "$VP/packs/ci-base" ci-base "CI base speech" "CI" > "$OUT/voicepack-build.txt" 2>&1 || echo "::warning::field: voice pack build failed (see voicepack-build.txt)"
     fi
     export MLGCS_VOICEPACK_DIR="$VP/packs"
     pulseaudio --start --exit-idle-time=-1 > /dev/null 2>&1 || true

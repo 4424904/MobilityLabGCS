@@ -24,6 +24,7 @@ Item {
     readonly property var  _pairs: _chk && _chk.pairs ? _chk.pairs : []
     readonly property var  _active: QGroundControl.multiVehicleManager.activeVehicle
     property bool expanded: true
+    property real bottomReserve: 0
 
     function sevColor(l) { return l >= 2 ? MLTheme.warning : (l === 1 ? MLTheme.caution : MLTheme.active) }
 
@@ -83,9 +84,9 @@ Item {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.leftMargin: 70 * u
-        anchors.bottomMargin: 70 * u
+        anchors.bottomMargin: Math.max(70 * u, root.bottomReserve + 10 * u)
         width: 380 * u
-        height: root.expanded ? Math.min(col.implicitHeight + 24 * u, root.height - 160 * u) : 46 * u
+        height: root.expanded ? Math.min(col.implicitHeight + 24 * u, root.height - 90 * u - anchors.bottomMargin) : 46 * u
         radius: MLTheme.panelRadius
         color: MLTheme.glassStrong
         border.color: MLTheme.glassEdge

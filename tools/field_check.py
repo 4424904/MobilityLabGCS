@@ -88,6 +88,10 @@ def main():
     m["voice_interrupts"] = len(re.findall(r"MLVOICE interrupt", log))
     m["voice_errors"] = re.findall(r"MLVOICE error.*", log)[:5]
     c["voice_mode_prompt"] = bool(lat) and max(lat) < 6.5 and not m["voice_errors"]
+    # the announcements must come from the voice pack through a real audio output (not the system TTS fallback)
+    pk = re.search(r"MLVOICE pack (\S+) clips (\d+)", log)
+    m["voice_pack"] = "%s (%s clips)" % (pk.group(1), pk.group(2)) if pk else None
+    c["voice_pack_audio"] = bool(pk) and pk.group(1) != "system" and int(pk.group(2)) > 0 and m["voice_plays"] >= 10
 
     # ---- map follow (v1.3.2): first fix once per vehicle connection, GPS loss → untrusted → trusted ------
     m["map_first_fix"] = len(re.findall(r"MLMAP first fix", log))

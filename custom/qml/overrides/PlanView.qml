@@ -427,7 +427,8 @@ Item {
                 model: QGroundControl.multiVehicleManager.vehicles
                 delegate: VehicleMapItem {
                     vehicle: object
-                    coordinate: object.coordinate
+                    // object is undefined for a moment while a vehicle is being removed (disconnect)
+                    coordinate: object ? object.coordinate : QtPositioning.coordinate()
                     map: editorMap
                     size: ScreenTools.defaultFontPixelHeight * 3
                     z: QGroundControl.zOrderMapItems - 1
@@ -577,6 +578,8 @@ Item {
             z:                      QGroundControl.zOrderWidgets
             planMasterController:   _planMasterController
             map:                    editorMap
+            // v1.3.2: keep the panel above QGC's altitude profile / mission status strip (it overlapped it)
+            bottomReserve:          missionStatus.visible ? missionStatus.height + missionStatus.anchors.margins : 0
         }
 
         // v1.3.2: checked first-fix centring (only while the plan is empty) + "기체로" / "전체 기체" in the editor bar

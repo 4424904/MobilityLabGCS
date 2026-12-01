@@ -306,8 +306,12 @@ Item {
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8 * u; height: 8 * u; radius: width / 2; color: ledColor; visible: ledColor.a > 0 }
                     Text { text: label; color: MLTheme.dim; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 0.9 * u }
                 }
-                Text { text: value; color: valueColor; font.family: MLTheme.mono; font.pixelSize: 17 * u; font.weight: Font.DemiBold }
-                Text { text: sub; visible: sub !== ""; color: MLTheme.dim; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel }
+                // the sub text sits on the value line (a third line does not fit the bar height)
+                Row {
+                    spacing: 6 * u
+                    Text { id: valueText; text: value; color: valueColor; font.family: MLTheme.mono; font.pixelSize: 17 * u; font.weight: Font.DemiBold }
+                    Text { text: sub; visible: sub !== ""; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; anchors.baseline: valueText.baseline }
+                }
             }
         }
 

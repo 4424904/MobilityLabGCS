@@ -14,6 +14,9 @@ sudo usermod -a -G dialout "$USER" || true
 
 seed () {
     rm -rf "$HOME/.config/MobilityLab" "$HOME/Documents/MobilityLab"
+    # each scale run is stopped mid-demo (the app does not quit on SIGINT while vehicles fly, so it is killed);
+    # the next start would then rightly show the "did not end normally" notice over the screenshots
+    rm -rf "$HOME/.local/share/MobilityLab/MobilityLabGCS/Logs/running.json" "$HOME/.local/share/MobilityLab/MobilityLabGCS/Autosave"
     mkdir -p "$HOME/.config/MobilityLab"
     printf '[FlightMap]\nmapProvider=Esri\nmapType=World Satellite\n[Viewer3D]\nenabled=true\n' > "$HOME/.config/MobilityLab/MobilityLabGCS.ini"
 }

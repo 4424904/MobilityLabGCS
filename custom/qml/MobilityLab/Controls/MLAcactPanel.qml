@@ -238,8 +238,11 @@ Item {
             // ---- limits -------------------------------------------------------------------
             MLSectionTitle { text: qsTr("판단 기준") }
             Grid {
+                id: limitGrid
                 width: parent.width
-                columns: 2
+                // two columns when every "name value" pair fits half the width (English labels are longer)
+                property real _need: 0
+                columns: _need > 0 && _need + 8 * u > width / 2 ? 1 : 2
                 rowSpacing: 4 * u
                 Repeater {
                     model: [
@@ -249,8 +252,10 @@ Item {
                         { k: qsTr("예측 구간 T_LOOK"), v: root.tLook.toFixed(1) + " s" }
                     ]
                     Row {
-                        width: col.width / 2
+                        width: limitGrid.width / limitGrid.columns
                         spacing: 6 * u
+                        onImplicitWidthChanged: limitGrid._need = Math.max(limitGrid._need, implicitWidth)
+                        Component.onCompleted: limitGrid._need = Math.max(limitGrid._need, implicitWidth)
                         Text { text: modelData.k; color: MLTheme.dim; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel }
                         Text { text: modelData.v; color: MLTheme.text; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel }
                     }
