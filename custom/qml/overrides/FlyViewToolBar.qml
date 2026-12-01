@@ -74,7 +74,7 @@ Item {
     // ======================================================================================
     TextMetrics { id: tmBrand;      font.family: MLTheme.sans; font.pixelSize: 13 * u; font.weight: Font.DemiBold; font.letterSpacing: 2.3 * u; text: "MOBILITY LAB" }
     TextMetrics { id: tmChip;       font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 1.2 * u; text: modeText.text }
-    TextMetrics { id: tmFleet;      font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: fleetText.text }
+    TextMetrics { id: tmFleet;      font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: qsTr("편대 명령") }
     TextMetrics { id: tmFleetShort; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: qsTr("편대") }
     TextMetrics { id: tmMore;       font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: qsTr("상세 ▾") }
     TextMetrics { id: tmTime;       font.family: MLTheme.mono; font.pixelSize: 19 * u; font.weight: Font.Medium; text: "00:00:00" }
@@ -85,13 +85,14 @@ Item {
     readonly property bool _fleetCmd:   _nV > 1 && MLState.isAdvanced
     readonly property var  _tabW:       ({ full: (MLState.isStandard ? 168 : 196) * u, mid: 132 * u, small: 100 * u, tiny: 60 * u })
     readonly property real _selW:       176 * u
+    readonly property real _selNarrowW: 116 * u
     readonly property real _safety:     12 * u          // never plan to the last pixel (rounding, font hinting)
 
     function _brandW(c) {
         var w = 20 * u + logo.implicitWidth + 12 * u + (c.brandText ? tmBrand.advanceWidth + 12 * u : 0) + (modeChip.visible ? tmChip.advanceWidth + 16 * u : 0) + 16 * u
         return Math.ceil(c.stretch ? Math.max(leftWidth, w) : w)
     }
-    function _tabsW(c) { return c.tabs === "selector" ? (_nV > 0 ? _selW : 0) : _nV * _tabW[c.tabs] }
+    function _tabsW(c) { return c.tabs === "selector" ? (_nV > 0 ? (c.selNarrow ? _selNarrowW : _selW) : 0) : _nV * _tabW[c.tabs] }
     function _fleetW(c) { return !_fleetCmd || c.fleet === "menu" ? 0 : Math.ceil((c.fleet === "short" ? tmFleetShort.advanceWidth : tmFleet.advanceWidth) + 32 * u) }
     function _iconCount(c) { return c.collapsed ? 3 : (MLState.isAdvanced ? 7 : 5) }
     function _iconsW(c) { var n = _iconCount(c); return n * 34 * u + (n - 1) * 4 * u + 20 * u }
@@ -125,7 +126,7 @@ Item {
         var d = { rows: 2, stretch: false, brandText: true, utc: MLState.isAdvanced || width > 2000 * u, date: true, clock: true,
                   fc: true, modeCell: true, collapsed: false, ms: true, msCompact: false, tabs: "full", fleet: "full", level: 20 }
         var r1 = [ {}, { tabs: "mid" }, { collapsed: true }, { brandText: false }, { msCompact: true }, { tabs: "small" },
-                   { tabs: "tiny" }, { tabs: "selector" }, { fleet: "short" }, { fleet: "menu" } ]
+                   { tabs: "tiny" }, { tabs: "selector" }, { fleet: "short" }, { fleet: "menu" }, { selNarrow: true }, { ms: false } ]
         for (i = 0; i < r1.length; i++) {
             for (k in r1[i]) d[k] = r1[i][k]
             d.level = 20 + i
@@ -387,7 +388,7 @@ Item {
             id: selector
             objectName: "mlbar_selector"
             visible: control._cfg.tabs === "selector" && control._nV > 0
-            width:  visible ? control._selW : 0
+            width:  visible ? (control._cfg.selNarrow ? control._selNarrowW : control._selW) : 0
             height: leftRow.height
             readonly property var v: control._activeVehicle
             readonly property bool _lost: v && v.vehicleLinkManager.communicationLost
@@ -411,6 +412,7 @@ Item {
                     }
                 }
                 Text {
+                    visible: !control._cfg.selNarrow
                     width: parent.width
                     elide: Text.ElideRight
                     text: !selector.v ? "" : (selector._lost ? qsTr("통신 두절") : selector.v.flightMode)
@@ -483,7 +485,7 @@ Item {
     }
     Rectangle {
         id:         confirmHost
-        objectName: "mlbar_confirm"
+        objectName: _shown ? "mlbar_confirm" : ""
         readonly property bool _fits:   centerPanel.width >= guidedActionConfirm.width + 24 * u
         readonly property bool _shown:  guidedActionConfirm.visible
         width:      guidedActionConfirm.width + (_fits ? 0 : 28 * u)
@@ -865,6 +867,8 @@ Item {
                     MLText { width: parent.width; text: control._fcText; color: control._fcWarn ? MLTheme.caution : MLTheme.text; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsSmall }
                 }
             }
+            MenuRow { visible: !control._cfg.ms; glyph: "●"; text: "STANDARD · " + qsTr("기본 운용"); hint: "F1"; on: MLState.isStandard; onActivated: { MLState.setUiMode("standard"); morePop.close() } }
+            MenuRow { visible: !control._cfg.ms; glyph: "●"; text: "ADVANCED · " + qsTr("전문 관제"); hint: "F2"; on: MLState.isAdvanced; onActivated: { MLState.setUiMode("advanced"); morePop.close() } }
             MenuRow { visible: control._fleetCmd && control._cfg.fleet === "menu"; glyph: "⇶"; text: qsTr("편대 명령"); on: MLState.fleetOpen; onActivated: { MLState.fleetOpen = !MLState.fleetOpen; morePop.close() } }
             MenuRow { visible: MLState.isAdvanced; glyph: MLTheme.day ? "☀" : "☾"; text: MLTheme.day ? qsTr("주간 테마 — 눌러서 야간으로") : qsTr("야간 테마 — 눌러서 주간으로"); onActivated: MLTheme.setDay(!MLTheme.day) }
             MenuRow { visible: MLState.isAdvanced; glyph: "▦"; text: qsTr("화면 구성 · 레이아웃"); on: layoutMenu.opened; onActivated: { morePop.close(); MLState.layoutMenuOpen = true } }

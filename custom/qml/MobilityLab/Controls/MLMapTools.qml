@@ -20,6 +20,7 @@ Item {
     property real rightInset: 0          // keep clear of widgets on the right edge
     property real topInset:   0          // v1.3.3: room taken at the top centre (a dropped confirm)
     property real rightTopReserve: 0     // v1.3.3: bottom of what sits at the top of the right edge (position HUD)
+    property real rightBottomReserve: 0  // v1.3.3: height kept free at the bottom of the right edge (고도 단면 button)
     property real sideReserve: 110 * MLTheme.u   // v1.3.3: kept free on each side of the centred search (tool strip, position HUD)
     readonly property real searchBottom: searchBox.visible ? searchBox.y + searchBox.height : topInset
 
@@ -179,11 +180,12 @@ Item {
         id: strip
         objectName: "mlmap_strip"
         readonly property real _top: root.rightTopReserve + 8 * u
+        readonly property real _bottom: parent.height - Math.max(10 * u, root.rightBottomReserve + 8 * u)
         anchors.right: parent.right
         anchors.rightMargin: root.rightInset + 10 * u
         width: 46 * u
-        height: Math.min(tools.implicitHeight + 12 * u, Math.max(130 * u, parent.height - _top - 10 * u))
-        y: Math.max(_top, (parent.height - height) / 2)
+        height: Math.min(tools.implicitHeight + 12 * u, Math.max(84 * u, _bottom - _top))
+        y: Math.max(_top, Math.min((parent.height - height) / 2, _bottom - height))
         radius: 10 * u
         color: MLTheme.glassStrong
         border.color: MLTheme.glassEdge
@@ -355,7 +357,7 @@ Item {
         readonly property bool busy: root._hasSvc && mlMap.status === "checking"
         anchors.right: strip.right
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 10 * u
+        anchors.bottomMargin: Math.max(10 * u, root.rightBottomReserve + 8 * u)
         width: Math.min(err ? 520 * u : stText.implicitWidth + 40 * u, root.width - 40 * u)
         height: stCol.implicitHeight + 16 * u
         radius: 8 * u

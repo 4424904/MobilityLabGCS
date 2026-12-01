@@ -69,10 +69,8 @@ for c in "${configs[@]}"; do
             else
                 sleep 0.4
             fi
-            DISPLAY=$D import -window root "$C/full.png" 2>/dev/null
-            convert "$C/full.png" -quality 82 "$C/$n.jpg"
-            convert "$C/full.png" -crop "${SW}x$(( SH < 1000 ? 200 : 260 ))+0+0" +repage "$C/${n}_bar.png"
-            rm -f "$C/full.png"
+            # capture only (fast); converting is done after the run so a slow 4K convert never lags the driver
+            DISPLAY=$D import -window root "$C/$n.raw.png" 2>/dev/null
             echo "captured $name $n"
         done < <(grep -o "MLTOUR shot [0-9A-Za-z_]*" "$L" 2>/dev/null | awk '{print $3}')
         if [[ "$MODE" == "before" ]]; then
@@ -83,6 +81,13 @@ for c in "${configs[@]}"; do
         pgrep -f squashfs-root/ > /dev/null || { echo "app exited early ($name)"; break; }
     done
     stop_app; kill $XV 2>/dev/null; sleep 1
+    for f in "$C"/*.raw.png; do
+        [ -f "$f" ] || continue
+        n="$(basename "$f" .raw.png)"
+        convert "$f" -quality 82 "$C/$n.jpg"
+        convert "$f" -crop "${SW}x$(( SH < 1000 ? 200 : 260 ))+0+0" +repage "$C/${n}_bar.png"
+        rm -f "$f"
+    done
     grep -E "MLLAYOUT|MLTOUR|qml.*(Error|TypeError|ReferenceError|Binding loop|binding loop)|\.qml:[0-9]+" "$L" > "$C/layout.log" || true
     gzip -f "$L"
 done

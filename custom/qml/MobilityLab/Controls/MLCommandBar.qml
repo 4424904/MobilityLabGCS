@@ -79,6 +79,14 @@ Rectangle {
     TextMetrics { id: tmTgtName;  font.family: MLTheme.mono; font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold; text: root._connected ? MLTheme.uavName(root._vehicle.id) : "" }
     TextMetrics { id: tmTgtType;  font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: root._connected ? MLTheme.vehicleTypeName(root._vehicle) + " · " + root._mode : "" }
     TextMetrics { id: tmTgtHint;  font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; text: qsTr("다른 기체: 위쪽 탭 · Ctrl+Tab") }
+    // the five phase names side by side (English names are longer)
+    readonly property var _phases: [ qsTr("연결"), qsTr("준비"), qsTr("시동"), qsTr("비행"), qsTr("착륙") ]
+    TextMetrics { id: tmP0; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.7 * u; text: root._phases[0] }
+    TextMetrics { id: tmP1; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.7 * u; text: root._phases[1] }
+    TextMetrics { id: tmP2; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.7 * u; text: root._phases[2] }
+    TextMetrics { id: tmP3; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.7 * u; text: root._phases[3] }
+    TextMetrics { id: tmP4; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.7 * u; text: root._phases[4] }
+    readonly property real _phaseMin: Math.ceil(40 * u + 16 * u + 5 * (Math.max(tmP0.advanceWidth, tmP1.advanceWidth, tmP2.advanceWidth, tmP3.advanceWidth, tmP4.advanceWidth) + 4 * u))
     readonly property var _btns: [bArm, bTakeoff, bStart, bContinue, bPause, bRtl, bLand, bSetpoint]
     function _btnsW(compact) {
         var w = 0, n = 0
@@ -92,8 +100,8 @@ Rectangle {
     }
     function _need(c) { return (c.phase ? c.phaseW : 0) + 20 * u + _btnsW(c.btnCompact) + 20 * u + _tgtW(c) + 20 * u + c.killW + 4 * u }
     function _solve() {
-        var c = { phase: true, phaseW: leftWidth, btnCompact: false, tgtType: true, tgtHint: true, killW: rightWidth, level: 0 }
-        var steps = [ { tgtHint: false }, { phaseW: Math.min(leftWidth, 250 * u) }, { btnCompact: true }, { tgtType: false },
+        var c = { phase: true, phaseW: Math.max(leftWidth, _phaseMin), btnCompact: false, tgtType: true, tgtHint: true, killW: rightWidth, level: 0 }
+        var steps = [ { tgtHint: false }, { phaseW: Math.min(leftWidth, Math.max(250 * u, _phaseMin)) }, { btnCompact: true }, { tgtType: false },
                       { killW: Math.min(rightWidth, 230 * u) }, { phase: false } ]
         for (var i = 0; i <= steps.length; i++) {
             if (i > 0) { for (var k in steps[i - 1]) c[k] = steps[i - 1][k]; c.level = i }
@@ -127,7 +135,7 @@ Rectangle {
                 width:      parent.width
                 spacing:    4 * u
                 Repeater {
-                    model: [ qsTr("연결"), qsTr("준비"), qsTr("시동"), qsTr("비행"), qsTr("착륙") ]
+                    model: root._phases
                     Column {
                         width:      (parent.width - 16 * u) / 5
                         spacing:    6 * u
@@ -137,6 +145,7 @@ Rectangle {
                             color:  index < root._phase ? String(MLTheme.faint) : (index === root._phase ? (root._commLost ? MLTheme.warning : MLTheme.accent) : String(MLTheme.line))
                         }
                         MLText {
+                            width:              parent.width
                             text:               modelData
                             color:              index === root._phase ? MLTheme.bright : (index < root._phase ? MLTheme.dim : MLTheme.faint)
                             font.pixelSize:     MLTheme.fsLabel

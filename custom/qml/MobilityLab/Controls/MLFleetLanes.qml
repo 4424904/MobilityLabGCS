@@ -25,7 +25,10 @@ Rectangle {
     readonly property real laneH:    44 * u
     readonly property real headerH:  40 * u
 
-    implicitHeight: headerH + Math.max(1, _vehicles.count) * laneH + 1
+    // v1.3.3: the console caps this (FlyView); the lanes scroll instead of pushing the map away
+    property real maxHeight: 1e6
+    readonly property real fullHeight: headerH + Math.max(1, _vehicles.count) * laneH + 1
+    implicitHeight: Math.min(fullHeight, Math.max(headerH + laneH + 1, maxHeight))
     radius:         MLTheme.panelRadius
     color:          MLTheme.glass
     border.color:   MLTheme.glassEdge
@@ -173,8 +176,20 @@ Rectangle {
     }
 
     // ---- lanes ---------------------------------------------------------------
-    Column {
+    Flickable {
+        id:             laneScroll
         anchors.top:    header.bottom
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 1
+        width:          parent.width
+        contentWidth:   width
+        contentHeight:  laneCol.implicitHeight
+        clip:           contentHeight > height + 1
+        interactive:    contentHeight > height + 1
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollIndicator.vertical: ScrollIndicator { active: laneScroll.interactive; visible: laneScroll.interactive }
+    Column {
+        id:             laneCol
         width:          parent.width
 
         MLText {
@@ -321,6 +336,8 @@ Rectangle {
                 }
             }
         }
+    }
+
     }
 
     MLPanelChrome { radius: root.radius }

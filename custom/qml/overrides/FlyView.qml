@@ -69,6 +69,18 @@ Item {
     readonly property real _profileH:       height > 900 * _u ? 176 * _u : 132 * _u
     readonly property real _gap:            Math.round(ScreenTools.defaultFontPixelWidth * 0.6)
 
+    // v1.3.3: on a narrow window only one side panel is shown (the map keeps at least 420 px): the one
+    // opened last. The saved choice (MLState.leftOpen / rightOpen) is not changed, so both come back
+    // as soon as the window is wide enough; the edge tab brings the hidden one forward.
+    readonly property bool _wantL:      _consoleVisible && MLState.leftOpen && !MLState.leftDetached
+    readonly property bool _wantR:      _consoleVisible && !MLState.rightDetached && (MLState.isStandard ? MLState.acactDetailOpen : MLState.rightOpen)
+    readonly property bool _bothFit:    width >= _leftW + _rightW + 420 * _u + 4 * _m
+    property string _narrowSide:        "left"
+    on_WantLChanged: if (_wantL) _narrowSide = "left"
+    on_WantRChanged: if (_wantR) _narrowSide = "right"
+    readonly property bool _showL:      _wantL && (_bothFit || !_wantR || _narrowSide === "left")
+    readonly property bool _showR:      _wantR && (_bothFit || !_wantL || _narrowSide === "right")
+
     property real   _fullItemZorder:    0
     property real   _pipItemZorder:     QGroundControl.zOrderWidgets
 
@@ -111,6 +123,7 @@ Item {
 
     MLSideDock {
         id:                 flightColumn
+        objectName:         "mlpanel_left"
         side:               "left"
         anchors.top:        toolbar.bottom
         anchors.topMargin:  _m
@@ -118,7 +131,7 @@ Item {
         anchors.bottomMargin: _m
         anchors.left:       parent.left
         anchors.leftMargin: _m
-        open:               _consoleVisible && MLState.leftOpen && !MLState.leftDetached
+        open:               _showL
         openWidth:          _leftW
         detachable:         MLState.isAdvanced
         onDetachRequested:  MLState.leftDetached = true
@@ -145,6 +158,7 @@ Item {
 
     MLSideDock {
         id:                 systemsColumn
+        objectName:         "mlpanel_right"
         side:               "right"
         anchors.top:        toolbar.bottom
         anchors.topMargin:  _m
@@ -152,7 +166,7 @@ Item {
         anchors.bottomMargin: _m
         anchors.right:      parent.right
         anchors.rightMargin: _m
-        open:               _consoleVisible && !MLState.rightDetached && (MLState.isStandard ? MLState.acactDetailOpen : MLState.rightOpen)
+        open:               _showR
         openWidth:          _rightW
         detachable:         MLState.isAdvanced
         onDetachRequested:  MLState.rightDetached = true
@@ -229,23 +243,24 @@ Item {
     MLEdgeTab {
         anchors.left:           parent.left
         anchors.verticalCenter: flightColumn.verticalCenter
-        visible:                _consoleVisible && !MLState.leftOpen && !MLState.leftDetached
+        visible:                _consoleVisible && !_showL && !MLState.leftDetached
         side:                   "left"
         text:                   qsTr("계기 · 편대")
-        onClicked:              { MLState.leftOpen = true; MLState.markCustom() }
+        onClicked:              { if (!MLState.leftOpen) { MLState.leftOpen = true; MLState.markCustom() } _narrowSide = "left" }
     }
     MLEdgeTab {
         anchors.right:          parent.right
         anchors.verticalCenter: systemsColumn.verticalCenter
-        visible:                _consoleVisible && MLState.isAdvanced && !MLState.rightOpen && !MLState.rightDetached
+        visible:                _consoleVisible && MLState.isAdvanced && !_showR && !MLState.rightDetached
         side:                   "right"
         text:                   qsTr("시스템 · ACACT")
-        onClicked:              { MLState.rightOpen = true; MLState.markCustom() }
+        onClicked:              { if (!MLState.rightOpen) { MLState.rightOpen = true; MLState.markCustom() } _narrowSide = "right" }
     }
 
     // bottom dock: fleet lanes (+ ACACT Guard) and the command bar
     Column {
         id:                 dock
+        objectName:         "mlpanel_dock"
         anchors.left:       parent.left
         anchors.right:      parent.right
         anchors.bottom:     parent.bottom
@@ -258,6 +273,8 @@ Item {
             width:   parent.width
             height:  implicitHeight
             visible: MLState.dockOpen && MLState.isAdvanced
+            // v1.3.3: never more than what leaves the map and side panels usable; the lanes scroll
+            maxHeight: _root.height - toolbar.height - commandBar.height - 4 * _m - 360 * _u
         }
         MLCommandBar {
             id:             commandBar
@@ -591,6 +608,7 @@ Item {
         }
         Rectangle {
             id:                 profileToggle
+            objectName:         "mlmap_profiletoggle"
             anchors.right:      parent.right
             anchors.bottom:     profile.visible ? profile.top : parent.bottom
             anchors.bottomMargin: profile.visible ? _m : 0
@@ -815,19 +833,23 @@ Item {
 
         // selected-vehicle HUD over the map (instrument panel folded, or chosen in 화면 구성)
         MLVehicleHud {
+            objectName:                 "mlmap_vehiclehud"
             anchors.horizontalCenter:   parent.horizontalCenter
             anchors.bottom:             acactTimeline.visible ? acactTimeline.top : (profile.visible ? profile.top : parent.bottom)
             anchors.bottomMargin:       _gap * 2
             z:                          QGroundControl.zOrderWidgets + 2
-            visible:                    _consoleVisible && !!_activeVehicle && !_is3DMode && (MLState.showVehicleHud || !MLState.leftOpen)
+            visible:                    _consoleVisible && !!_activeVehicle && !_is3DMode && (MLState.showVehicleHud || !_showL)
         }
 
         // built-in demo: banner (always while running) and the control panel
         MLDemoBanner {
+            objectName:                 "mlmap_demobanner"
             anchors.bottom:             parent.bottom
             anchors.bottomMargin:       _gap * 2
             anchors.left:               parent.left
-            anchors.leftMargin:         _gap * 2
+            // v1.3.3: clear of QGC's tool strip on the map's left edge (short maps) and of the right tools
+            anchors.leftMargin:         78 * _u
+            maxWidth:                   parent.width - 78 * _u - 66 * _u
             z:                          QGroundControl.zOrderTopMost
         }
         MLDemoPanel {
@@ -843,12 +865,14 @@ Item {
             objectName:                 "mlmap_acactstrip"
             // top-left of the map, under the search bar (which itself moves under a dropped confirm);
             // v1.3.3: never under the position HUD or the right tool strip
-            readonly property real _rightLimit: mapHud.visible && mapHud.y + mapHud.height > y ? mapHud.x - _gap * 2 : parent.width - 66 * _u
+            // beside the HUD when there is room for a usable strip, otherwise under it at full width
+            readonly property bool _besideHud: !mapHud.visible || mapHud.x - _gap * 2 - 78 * _u >= 400 * _u
+            readonly property real _rightLimit: mapHud.visible && _besideHud && mapHud.y + mapHud.height > y ? mapHud.x - _gap * 2 : parent.width - 66 * _u
             anchors.top:                parent.top
-            anchors.topMargin:          Math.max(mapTools.searchBottom, mapHolder._dropBottom) + 10 * _u
+            anchors.topMargin:          Math.max(mapTools.searchBottom, mapHolder._dropBottom, mapHud.visible && !_besideHud ? mapHud.y + mapHud.height : 0) + 10 * _u
             anchors.left:               parent.left
             anchors.leftMargin:         78 * _u
-            width:                      Math.max(0, Math.min(implicitWidth, parent.width * 0.62, _rightLimit - 78 * _u))
+            width:                      Math.max(0, Math.min(implicitWidth, _rightLimit - 78 * _u))
             z:                          QGroundControl.zOrderWidgets + 3
             visible:                    _consoleVisible && MLState.isStandard && (QGroundControl.multiVehicleManager.vehicles.count > 1 || (typeof mlGuard !== "undefined" && mlGuard.active))
         }
@@ -868,6 +892,7 @@ Item {
             topInset:       mapHolder._dropBottom
             sideReserve:    Math.max(94 * _u, mapHud.visible ? parent.width - mapHud.x + _gap * 2 : 0)
             rightTopReserve: mapHud.visible ? mapHud.y + mapHud.height : 0
+            rightBottomReserve: profileToggle.visible ? parent.height - profileToggle.y : 0
         }
 
         // Position readout

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 
 import QGroundControl
 import QGroundControl.Controls
@@ -40,6 +41,19 @@ Rectangle {
     }
 
     color: MLTheme.panelSolid
+
+    // v1.3.3: on short windows the instruments scroll instead of being cut off at the bottom; the PFD
+    // gives up height first (down to 200 px), the numbers never
+    readonly property real _minContent: fma.height + 1 + 4 * u + 200 * u + 4 * u + numbers.height
+    Flickable {
+        id:             scroller
+        anchors.fill:   parent
+        contentWidth:   width
+        contentHeight:  Math.max(height, root._minContent)
+        clip:           contentHeight > height + 1
+        interactive:    contentHeight > height + 1
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollIndicator.vertical: ScrollIndicator { active: scroller.interactive; visible: scroller.interactive }
 
     // ---- Flight mode annunciator -------------------------------------------
     Row {
@@ -104,7 +118,7 @@ Rectangle {
         anchors.top:    fmaRule.bottom
         anchors.topMargin: 4 * u
         width:          parent.width
-        height:         Math.max(240 * u, Math.min(400 * u * width / (460 * u), root.height - fma.height - root._belowHeight - 8 * u))
+        height:         Math.max(200 * u, Math.min(400 * u * width / (460 * u), root.height - fma.height - root._belowHeight - 8 * u))
         vehicle:        root.vehicle
         targetSpeed:    MLState.targetSpeed
         targetAlt:      !isNaN(MLState.targetAlt) ? MLState.targetAlt : (root._mission ? root._wpAlt : NaN)
@@ -250,6 +264,7 @@ Rectangle {
         anchors.bottom: parent.bottom
         width:          parent.width
         visible:        height > 90 * u
+    }
     }
 
     MLPanelChrome { radius: root.radius }

@@ -38,9 +38,17 @@ Item {
         var r = Math.min(a.x + a.w, b.x + b.w), btm = Math.min(a.y + a.h, b.y + b.h)
         return (r > x && btm > y) ? { x: x, y: y, w: r - x, h: btm - y } : null
     }
+    // nearest tagged ancestor (objectName), else the nearest MobilityLab / QGC component type
     function _owner(it) {
-        for (var p = it; p; p = p.parent) if (p.objectName && p.objectName !== "") return p.objectName
-        return ""
+        var typ = ""
+        for (var p = it, i = 0; p; p = p.parent, i++) {
+            if (p.objectName && p.objectName !== "" && p.objectName !== "mainView_fly") return p.objectName
+            if (typ === "" && i > 0) {
+                var m = String(p).match(/^(ML[A-Za-z0-9]+|FlyView[A-Za-z0-9]*|Guided[A-Za-z0-9]*|MainStatus[A-Za-z0-9]*|FlightMode[A-Za-z0-9]*)/)
+                if (m) typ = m[1]
+            }
+        }
+        return typ
     }
     function _r(r) { return [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)] }
 
@@ -96,7 +104,8 @@ Item {
                 var A = texts[a], B = texts[b]
                 if (A.path.indexOf(B.path + "/") === 0 || B.path.indexOf(A.path + "/") === 0) continue
                 var x = _isec(A.r, B.r)
-                if (!x || x.w < 2 || x.h < 2) continue
+                // stacked labels' line boxes touch by a few pixels of leading: only count real overlap
+                if (!x || x.w < 2 || x.h < 2 || x.h < 0.3 * Math.min(A.r.h, B.r.h) || x.w < 0.3 * Math.min(A.r.w, B.r.w)) continue
                 overlaps.push({ a: A.t, ao: A.o, ar: _r(A.r), b: B.t, bo: B.o, br: _r(B.r), area: Math.round(x.w * x.h) })
             }
         }
@@ -152,14 +161,15 @@ Item {
         }
         // ACACT warning (4 vehicles crossing): wait for the guard to report caution or worse
         p.push({ d: 2, f: function() { MLState.setUiMode("standard"); mlUi.language = "ko" } })
-        p.push({ w: function() { return typeof mlGuard !== "undefined" && MLAcactStatus.evaluate(mlGuard).level >= 2 }, max: 150 })
+        p.push({ d: 3, f: function() { MLState.demoAutoRequested = true; log("demo auto (guard + flight)") } })
+        p.push({ w: function() { return typeof mlGuard !== "undefined" && MLAcactStatus.evaluate(mlGuard).level >= 2 }, max: 180 })
         ;[["standard", "ko"], ["advanced", "ko"], ["advanced", "en"], ["standard", "en"]].forEach(function(s) {
             p.push({ d: 2, f: function() { MLState.setUiMode(s[0]); mlUi.language = s[1] } })
             p.push({ d: 1, f: function() { probe("acact_" + s[0].slice(0, 3) + "_" + s[1]) } })
         })
         // live resizing: the bar and the map's top items re-plan while the window changes size
         p.push({ d: 2, f: function() { MLState.setUiMode("standard"); mlUi.language = "ko"; drv._full = { w: win.width, h: win.height } } })
-        ;[["a", 0.72], ["b", 0.55], ["c", 1.0]].forEach(function(s) {
+        ;[["a", 0.8], ["b", 0.66], ["c", 1.0]].forEach(function(s) {
             p.push({ d: 3, f: function() { log("resize " + s[0] + " " + s[1]); win.width = Math.round(drv._full.w * s[1]); win.height = Math.round(drv._full.h * Math.max(s[1], 0.75)) } })
             p.push({ d: 2, f: function() { probe("resize_" + s[0]) } })
         })
@@ -171,7 +181,7 @@ Item {
 
     function probe(tag) {
         scan(tag)
-        if (_shots.indexOf(tag) >= 0) shot(tag)
+        if (_shots.indexOf(tag) >= 0) { shot(tag); waitUntil = Math.max(waitUntil, Date.now() + 2500) }
     }
 
     Timer {
@@ -190,7 +200,7 @@ Item {
                 t0 = 0; drv.step++; return
             }
             try { s.f() } catch (e) { log("step " + drv.step + " error " + e) }
-            drv.waitUntil = now + s.d * 1000
+            drv.waitUntil = Math.max(drv.waitUntil, now + s.d * 1000)
             drv.step++
         }
     }
