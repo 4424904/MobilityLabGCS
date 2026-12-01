@@ -1,0 +1,141 @@
+{
+ "summary": {
+  "1280x720_s100": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "1280x720_s125": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "1280x720_s150": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "1366x768_s100": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "1366x768_s125": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "1366x768_s150": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "1920x1080_s100": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "1920x1080_s125": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "1920x1080_s150": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "2560x1440_s100": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "2560x1440_s125": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "2560x1440_s150": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "3840x2160_s100": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "3840x2160_s125": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  },
+  "3840x2160_s150": {
+   "states": 0,
+   "fail_states": 0,
+   "errors": [],
+   "timeouts": [],
+   "bar_overflow": [],
+   "bar_levels": [],
+   "ok": true
+  }
+ },
+ "rows": [],
+ "issues": []
+}
