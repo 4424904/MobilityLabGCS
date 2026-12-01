@@ -13,6 +13,8 @@ QtObject {
     // v1.3.3: map top-right corner shared by the console's position HUD and QGC's camera / video control
     property real mapTopRightReserve: 0     // set by FlyView: bottom of the position HUD (map coordinates)
     property real qgcTopRightHeight:  0     // set by the column override: bottom of QGC's camera control
+    property bool qgcVideoPresent:    false // QGC's camera / video control is shown
+    property real qgcVideoWidth:      0
     property real targetSpeed:      NaN
     property real targetAlt:        NaN     // relative to home, metres
     property real targetHeading:    NaN

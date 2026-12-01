@@ -26,8 +26,8 @@ Rectangle {
     TextMetrics { id: tmShort; font.family: MLTheme.mono; font.pixelSize: 11.5 * u; font.weight: Font.DemiBold; font.letterSpacing: 1.1 * u; text: root._short[root._cur.key] }
     TextMetrics { id: tmSub;   font.family: MLTheme.sans; font.pixelSize: 10.5 * u; text: root._cur.sub }
     TextMetrics { id: tmArrow; font.pixelSize: 12 * u; text: "▾" }
-    readonly property real fullWidth:    Math.ceil(7 * u + 8 * u + Math.max(tmLabel.advanceWidth + tmLabel.text.length * 1.1 * u, tmSub.advanceWidth) + 8 * u + tmArrow.advanceWidth + 26 * u)
-    readonly property real compactWidth: Math.ceil(7 * u + 6 * u + tmShort.advanceWidth + tmShort.text.length * 1.1 * u + 6 * u + tmArrow.advanceWidth + 18 * u)
+    readonly property real fullWidth:    Math.ceil(7 * u + 8 * u + Math.max(tmLabel.advanceWidth + root._cur.label.length * 1.1 * u, tmSub.advanceWidth) + 8 * u + tmArrow.advanceWidth + 26 * u)
+    readonly property real compactWidth: Math.ceil(7 * u + 6 * u + tmShort.advanceWidth + root._short[root._cur.key].length * 1.1 * u + 6 * u + tmArrow.advanceWidth + 18 * u)
 
     implicitWidth:  compact ? compactWidth : fullWidth
     implicitHeight: 36 * u

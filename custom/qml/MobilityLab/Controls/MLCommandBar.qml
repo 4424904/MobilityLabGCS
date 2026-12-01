@@ -86,7 +86,7 @@ Rectangle {
     TextMetrics { id: tmP2; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.7 * u; text: root._phases[2] }
     TextMetrics { id: tmP3; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.7 * u; text: root._phases[3] }
     TextMetrics { id: tmP4; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.7 * u; text: root._phases[4] }
-    readonly property real _phaseMin: Math.ceil(40 * u + 16 * u + 5 * (Math.max(tmP0.advanceWidth + tmP0.text.length * 0.7 * u, tmP1.advanceWidth + tmP1.text.length * 0.7 * u, tmP2.advanceWidth + tmP2.text.length * 0.7 * u, tmP3.advanceWidth + tmP3.text.length * 0.7 * u, tmP4.advanceWidth + tmP4.text.length * 0.7 * u) + 4 * u))
+    readonly property real _phaseMin: Math.ceil(40 * u + 16 * u + 5 * (Math.max(tmP0.advanceWidth + root._phases[0].length * 0.7 * u, tmP1.advanceWidth + root._phases[1].length * 0.7 * u, tmP2.advanceWidth + root._phases[2].length * 0.7 * u, tmP3.advanceWidth + root._phases[3].length * 0.7 * u, tmP4.advanceWidth + root._phases[4].length * 0.7 * u) + 4 * u))
     readonly property var _btns: [bArm, bTakeoff, bStart, bContinue, bPause, bRtl, bLand, bSetpoint]
     function _btnsW(compact) {
         var w = 0, n = 0
@@ -95,7 +95,7 @@ Rectangle {
     }
     function _tgtW(c) {
         if (!_connected) return 0
-        var main = c.tgtType ? Math.max(tmTgtLabel.advanceWidth + tmTgtLabel.text.length * 0.6 * u, tmTgtName.advanceWidth + 8 * u + tmTgtType.advanceWidth) : Math.max(tmTgtLabel.advanceWidth + tmTgtLabel.text.length * 0.6 * u, tmTgtName.advanceWidth)
+        var main = c.tgtType ? Math.max(tmTgtLabel.advanceWidth + qsTr("명령 대상").length * 0.6 * u, tmTgtName.advanceWidth + 8 * u + tmTgtType.advanceWidth) : Math.max(tmTgtLabel.advanceWidth + qsTr("명령 대상").length * 0.6 * u, tmTgtName.advanceWidth)
         return Math.ceil(16 * u + main + (c.tgtHint && QGroundControl.multiVehicleManager.vehicles.count > 1 ? 12 * u + tmTgtHint.advanceWidth : 0) + 16 * u)
     }
     function _need(c) { return (c.phase ? c.phaseW : 0) + 20 * u + _btnsW(c.btnCompact) + 20 * u + _tgtW(c) + 20 * u + c.killW + 4 * u }

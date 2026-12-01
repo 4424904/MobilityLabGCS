@@ -41,6 +41,8 @@ ColumnLayout {
         }
     }
 
+    Binding { target: MLState; property: "qgcVideoPresent"; value: col.visible && !!photoVideoControlLoader.item }
+    Binding { target: MLState; property: "qgcVideoWidth"; value: photoVideoControlLoader.item ? photoVideoControlLoader.width : 0 }
     Binding {
         target:   MLState
         property: "qgcTopRightHeight"

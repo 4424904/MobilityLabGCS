@@ -873,7 +873,8 @@ Item {
             // v1.3.3: never under the position HUD or the right tool strip
             // beside the HUD when there is room for a usable strip, otherwise under it at full width
             readonly property bool _besideHud: !mapHud.visible || mapHud.x - _gap * 2 - 78 * _u >= 400 * _u
-            readonly property real _rightLimit: mapHud.visible && _besideHud && mapHud.y + mapHud.height > y ? mapHud.x - _gap * 2 : parent.width - 66 * _u
+            readonly property real _rightLimit: mapHud.visible && _besideHud && mapHud.y + mapHud.height > y ? mapHud.x - _gap * 2
+                                              : parent.width - Math.max(66 * _u, MLState.qgcVideoPresent && MLState.qgcTopRightHeight > y ? MLState.qgcVideoWidth + 3 * _gap : 0)
             anchors.top:                parent.top
             anchors.topMargin:          Math.max(mapTools.searchBottom, mapHolder._dropBottom, mapHud.visible && !_besideHud ? mapHud.y + mapHud.height : 0) + 10 * _u
             anchors.left:               parent.left
@@ -915,7 +916,9 @@ Item {
             Binding { target: MLState; property: "mapTopRightReserve"; value: mapHud.visible ? mapHud.y + mapHud.height : 0 }
             z:                      QGroundControl.zOrderWidgets
             // v1.3.3: secondary — gives way on a small map (it is still in the instrument panel)
-            visible:                _consoleVisible && !!_activeVehicle && !_is3DMode && MLState.showPositionHud && parent.width >= 560 * _u && parent.height >= 360 * _u
+            // (with QGC's camera / video control also in that corner it needs a taller map)
+            visible:                _consoleVisible && !!_activeVehicle && !_is3DMode && MLState.showPositionHud && parent.width >= 560 * _u
+                                    && parent.height >= (MLState.qgcVideoPresent ? 640 * _u : 360 * _u)
         }
 
 

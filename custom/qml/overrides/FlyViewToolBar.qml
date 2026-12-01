@@ -89,7 +89,7 @@ Item {
     readonly property real _safety:     12 * u          // never plan to the last pixel (rounding, font hinting)
 
     function _brandW(c) {
-        var w = 20 * u + logo.implicitWidth + 12 * u + (c.brandText ? tmBrand.advanceWidth + tmBrand.text.length * 2.3 * u + 12 * u : 0) + (modeChip.visible ? tmChip.advanceWidth + tmChip.text.length * 1.2 * u + 16 * u : 0) + 16 * u
+        var w = 20 * u + logo.implicitWidth + 12 * u + (c.brandText ? tmBrand.advanceWidth + 12 * 2.3 * u + 12 * u : 0) + (modeChip.visible ? tmChip.advanceWidth + modeText.text.length * 1.2 * u + 16 * u : 0) + 16 * u
         return Math.ceil(c.stretch ? Math.max(leftWidth, w) : w)
     }
     function _tabsW(c) { return c.tabs === "selector" ? (_nV > 0 ? (c.selNarrow ? _selNarrowW : _selW) : 0) : _nV * _tabW[c.tabs] }
@@ -217,7 +217,7 @@ Item {
                 anchors.right:          parent.right
                 anchors.rightMargin:    16 * u
                 anchors.verticalCenter: parent.verticalCenter
-                width:  Math.ceil(tmChip.advanceWidth + tmChip.text.length * 1.2 * u) + 16 * u
+                width:  Math.ceil(tmChip.advanceWidth + modeText.text.length * 1.2 * u) + 16 * u
                 height: 20 * u
                 radius: 3 * u
                 color:  Qt.rgba(tone.r, tone.g, tone.b, 0.14)
