@@ -1,0 +1,102 @@
+{
+ "label": "base",
+ "env": "GitHub ubuntu-24.04 runner, Xvfb 1920x1080, Mesa llvmpipe (no GPU)",
+ "phases": {
+  "startup": [
+   {
+    "window_s": 8.55,
+    "ready_s": 10.96
+   },
+   {
+    "window_s": 1.03,
+    "ready_s": 2.83
+   },
+   {
+    "window_s": 0.93,
+    "ready_s": 2.93
+   }
+  ],
+  "idle": {
+   "seconds": 90,
+   "cpu_pct": {
+    "mean": 174.5,
+    "p95": 175.5,
+    "max": 177.0,
+    "first": 176.5,
+    "last": 174.5
+   },
+   "rss_mb": {
+    "mean": 398.0,
+    "p95": 399.4,
+    "max": 399.7,
+    "first": 397.2,
+    "last": 397.4
+   },
+   "perf": {
+    "fps": {
+     "mean": 60.0,
+     "min": 60.0,
+     "samples": 21
+    }
+   }
+  },
+  "demo": {
+   "seconds": 240,
+   "demo_started": true,
+   "cpu_pct": {
+    "mean": 109.3,
+    "p95": 246.4,
+    "max": 257.0,
+    "first": 186.0,
+    "last": 63.5
+   },
+   "rss_mb": {
+    "mean": 550.9,
+    "p95": 554.9,
+    "max": 555.1,
+    "first": 471.3,
+    "last": 551.1
+   },
+   "perf": {
+    "fps": {
+     "mean": 27.9,
+     "min": 15.0,
+     "samples": 52
+    },
+    "acact_tick_ms": {
+     "mean": 1.823,
+     "max": 20.544,
+     "samples": 24
+    }
+   },
+   "acact_interventions": 2
+  },
+  "modes": {
+   "seconds": 120,
+   "cpu_pct": {
+    "mean": 222.1,
+    "p95": 308.4,
+    "max": 311.5,
+    "first": 209.5,
+    "last": 165.0
+   },
+   "perf": {
+    "fps": {
+     "mean": 46.3,
+     "min": 18.0,
+     "samples": 28
+    },
+    "mode_switch_ms": {
+     "mean": 21.4,
+     "max": 36.0,
+     "samples": 14
+    },
+    "acact_tick_ms": {
+     "mean": 2.296,
+     "max": 18.686,
+     "samples": 12
+    }
+   }
+  }
+ }
+}
