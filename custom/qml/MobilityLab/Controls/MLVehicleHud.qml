@@ -20,6 +20,18 @@ Rectangle {
     readonly property color col: v ? MLTheme.vehicleColor(v.id) : MLTheme.dim
 
     visible: !!v
+    // v1.3.3: kept inside maxWidth (narrow maps): tighter spacing first, then V/S, HDG and HOME give
+    // way; ALT, GS and BATT always stay. Cell widths are planned from the widest usual values.
+    property real maxWidth: 1e6
+    TextMetrics { id: tmVal; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBig; font.weight: Font.Medium; text: "000.0" }
+    TextMetrics { id: tmUnit; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsSmall; text: "m/s" }
+    readonly property real _cellW: Math.ceil(tmVal.advanceWidth + 3 * u + tmUnit.advanceWidth)
+    readonly property var  _drops: [[], [], ["V/S"], ["V/S", "HDG"], ["V/S", "HDG", "HOME"]]
+    function _need(level) {
+        var sp = level === 0 ? 26 * u : 16 * u, n = 6 - _drops[level].length
+        return 36 * u + head.implicitWidth + 2 * sp + 1 + n * _cellW + (n - 1) * sp
+    }
+    readonly property int level: _need(0) <= maxWidth ? 0 : (_need(1) <= maxWidth ? 1 : (_need(2) <= maxWidth ? 2 : (_need(3) <= maxWidth ? 3 : 4)))
     width: row.implicitWidth + 36 * u
     height: 76 * u
     radius: MLTheme.panelRadius
@@ -30,8 +42,9 @@ Rectangle {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: 26 * root.u
+        spacing: (root.level === 0 ? 26 : 16) * root.u
         Column {
+            id: head
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4 * root.u
             Row {
@@ -56,6 +69,7 @@ Rectangle {
                 { k: "BATT", v: isNaN(root.pct) ? "—" : root.pct.toFixed(0), u: "%", c: isNaN(root.pct) ? MLTheme.text : (root.pct < 15 ? MLTheme.warning : (root.pct < 30 ? MLTheme.caution : MLTheme.text)) }
             ]
             Column {
+                visible: root._drops[root.level].indexOf(modelData.k) < 0
                 anchors.verticalCenter: parent.verticalCenter
                 Text { text: modelData.k; color: MLTheme.dim; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 1 * root.u }
                 Row {

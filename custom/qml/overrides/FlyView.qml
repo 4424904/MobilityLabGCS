@@ -833,7 +833,10 @@ Item {
 
         // selected-vehicle HUD over the map (instrument panel folded, or chosen in 화면 구성)
         MLVehicleHud {
+            id:                         vehicleHud
             objectName:                 "mlmap_vehiclehud"
+            // v1.3.3: clear of the tool strips on both edges and of the 고도 단면 button
+            maxWidth:                   parent.width - 2 * Math.max(78 * _u, profileToggle.visible ? profileToggle.width + 2 * _gap + 10 * _u : 0, 66 * _u)
             anchors.horizontalCenter:   parent.horizontalCenter
             anchors.bottom:             acactTimeline.visible ? acactTimeline.top : (profile.visible ? profile.top : parent.bottom)
             anchors.bottomMargin:       _gap * 2
@@ -843,8 +846,11 @@ Item {
 
         // built-in demo: banner (always while running) and the control panel
         MLDemoBanner {
+            id:                         demoBanner
             objectName:                 "mlmap_demobanner"
-            anchors.bottom:             parent.bottom
+            // v1.3.3: above the vehicle HUD when they would meet
+            readonly property bool _overHud: vehicleHud.visible && vehicleHud.x < 78 * _u + width && vehicleHud.x + vehicleHud.width > 78 * _u
+            anchors.bottom:             _overHud ? vehicleHud.top : parent.bottom
             anchors.bottomMargin:       _gap * 2
             anchors.left:               parent.left
             // v1.3.3: clear of QGC's tool strip on the map's left edge (short maps) and of the right tools

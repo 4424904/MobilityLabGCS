@@ -25,7 +25,7 @@ Rectangle {
         Rectangle { width: 1; height: 14 * root.u; color: "#80FFFFFF"; anchors.verticalCenter: parent.verticalCenter }
         Text {
             id: msg
-            width: root._short ? root.width - 28 * root.u - tmDemo.advanceWidth - 20 * root.u - 1 : implicitWidth
+            width: root._short ? root.width - 28 * root.u - tmDemo.advanceWidth - 20 * root.u - 1 : Math.ceil(tmText.advanceWidth) + 1
             wrapMode: Text.WordWrap
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("시뮬레이션 기체 · 실기체 링크 차단됨 · 시험 기록 아님") + (root.on && mlDemo.timeScale !== 1 ? "  ·  " + mlDemo.timeScale + "×" : "")

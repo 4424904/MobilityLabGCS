@@ -52,7 +52,28 @@ Item {
     }
     function _r(r) { return [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)] }
 
+    function _key(o) { return JSON.stringify(o) }
+    function _both(a, b) { var k = {}; b.forEach(function(o) { k[_key(o)] = true }); return a.filter(function(o) { return k[_key(o)] }) }
+    property var _first: null
     function scan(tag) {
+        _first = { tag: tag, r: _scan() }
+        scanAgain.restart()
+    }
+    Timer {
+        id: scanAgain
+        interval: 400
+        onTriggered: {
+            var a = drv._first.r, b = drv._scan()
+            var ov = drv._both(a.overlaps, b.overlaps)
+            log("probe " + JSON.stringify({ tag: drv._first.tag, w: b.w, h: b.h, u: MLTheme.u, texts: b.texts,
+                                            overlaps: ov.slice(0, 30), nOverlaps: ov.length,
+                                            clipped: drv._both(a.clipped, b.clipped).slice(0, 30), offscreen: drv._both(a.offscreen, b.offscreen).slice(0, 30),
+                                            panels: drv._both(a.panels, b.panels).slice(0, 30), elided: b.elided.slice(0, 40),
+                                            vehicles: QGroundControl.multiVehicleManager.vehicles.count,
+                                            mode: MLState.uiMode, lang: typeof mlUi !== "undefined" ? mlUi.language : "" }))
+        }
+    }
+    function _scan() {
         var W = win.width, H = win.height
         var texts = [], panels = [], clipped = [], offscreen = [], seen = new Set()
         var winRect = { x: 0, y: 0, w: W, h: H }
@@ -64,8 +85,9 @@ Item {
             if (o < 0.15) return
             if (_isMap(it)) return
             if (it.objectName && it.objectName.indexOf("ml_overlap_ok") === 0) return
-            var g = it.mapToItem(null, 0, 0)
-            var ir = { x: g.x, y: g.y, w: it.width, h: it.height }
+            // bounding box in the window (rotated items, e.g. the vertical edge tabs, included)
+            var gr = it.mapToItem(null, 0, 0, it.width, it.height)
+            var ir = { x: gr.x, y: gr.y, w: gr.width, h: gr.height }
             var cr = clipR
             if (it.clip) { cr = _isec(cr, ir); if (!cr) return }
             var sc = scroll || _isScroll(it)
@@ -78,7 +100,8 @@ Item {
                 var ha = it.effectiveHorizontalAlignment !== undefined ? it.effectiveHorizontalAlignment : it.horizontalAlignment
                 var ox = over ? 0 : (ha === Text.AlignHCenter ? (it.width - cw) / 2 : (ha === Text.AlignRight ? it.width - cw : 0))
                 var oy = it.verticalAlignment === Text.AlignVCenter ? (it.height - ch) / 2 : (it.verticalAlignment === Text.AlignBottom ? it.height - ch : 0)
-                var tr = { x: g.x + ox, y: g.y + oy, w: cw, h: ch }
+                var tg = it.mapToItem(null, ox, oy, cw, ch)
+                var tr = { x: tg.x, y: tg.y, w: tg.width, h: tg.height }
                 if (tr.w > 1 && tr.h > 1) {
                     var vis = _isec(tr, cr)
                     if (vis) {
@@ -120,12 +143,7 @@ Item {
             }
         }
         var trunc = texts.filter(function(t) { return t.trunc }).map(function(t) { return { t: t.t, o: t.o } })
-        log("probe " + JSON.stringify({ tag: tag, w: W, h: H, u: MLTheme.u, texts: texts.length,
-                                        overlaps: overlaps.slice(0, 30), nOverlaps: overlaps.length,
-                                        clipped: clipped.slice(0, 30), offscreen: offscreen.slice(0, 30),
-                                        panels: pan.slice(0, 30), elided: trunc.slice(0, 40),
-                                        vehicles: QGroundControl.multiVehicleManager.vehicles.count,
-                                        mode: MLState.uiMode, lang: typeof mlUi !== "undefined" ? mlUi.language : "" }))
+        return { w: W, h: H, texts: texts.length, overlaps: overlaps, clipped: clipped, offscreen: offscreen, panels: pan, elided: trunc }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -134,7 +152,7 @@ Item {
     readonly property var _sc: ["single", "duo", "trio", "quad"]
     function _state(n, mode, lang, extra) { return "v" + n + "_" + mode.slice(0, 3) + "_" + lang + (extra ? "_" + extra : "") }
     // screenshots for these states (the rest are probed only)
-    readonly property var _shots: ["v1_sta_ko", "v2_adv_ko", "v3_sta_ko", "v3_sta_ko_confirm", "v4_adv_en", "v4_adv_ko_confirm",
+    readonly property var _shots: ["v1_sta_ko", "v2_sta_ko", "v2_adv_ko", "v3_sta_ko", "v3_sta_ko_confirm", "v4_adv_en", "v4_adv_ko_confirm",
                                    "v4_sta_ko", "v4_sta_en", "acact_sta_ko", "acact_adv_en", "resize_a", "resize_b", "resize_c", "v0_sta_ko"]
 
     function _build() {
