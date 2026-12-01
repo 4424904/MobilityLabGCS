@@ -202,6 +202,8 @@ private:
     QVector<double> _ground;            // empty while unknown
     double _groundRel(const MLDemoVehicle &v) const;   // ground height under v relative to its home (0 if unknown)
     void _queryTerrain();
+    void _queryHomeTerrain();
+    int _terrainTries = 0;
     QString _scenario;
     QString _planDir;
     std::vector<MLDemoVehicle> _v;

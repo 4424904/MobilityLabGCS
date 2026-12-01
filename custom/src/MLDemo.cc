@@ -241,24 +241,34 @@ MLDemoVehicle *MLDemo::_veh(int sysid)
 // so where the elevation database says e.g. 24 m, QGC showed AGL -4 m on the ground. The heights
 // come from QGC's terrain query (the same source as the AGL readout); while unknown the 20 m
 // assumption stays and is shown as such.
-void MLDemo::_queryTerrain()
+void MLDemo::_queryHomeTerrain()
 {
+    if (_v.empty()) {
+        return;
+    }
     QList<QGeoCoordinate> coords;
     for (const MLDemoVehicle &v : _v) {
         coords.append(QGeoCoordinate(v.homeLat, v.homeLon));
     }
-    _altRef = tr("고도 기준: 지형 고도 조회 중 — 그동안 이륙점 AMSL 20 m 가정");
-    emit altRefChanged();
     auto apply = [this](bool ok, const QList<double> &h) {
         if (!_active && _v.empty()) {
             return;
         }
         if (!ok || h.size() != static_cast<qsizetype>(_v.size())) {
             _altRef = tr("고도 기준: 지형 고도 없음(오프라인 등) — 이륙점 AMSL 20 m 가정 · AGL은 지형 DB와 다를 수 있음");
-            qCWarning(MLDemoLog).noquote() << "MLDEMO terrain unavailable";
+            qCWarning(MLDemoLog).noquote() << "MLDEMO terrain unavailable (try" << (_terrainTries + 1) << ")";
+            // v1.3.2: the terrain server may answer later (slow / momentary failure) — ask again while on the ground
+            if (++_terrainTries < 8) {
+                QTimer::singleShot(8000, this, &MLDemo::_queryHomeTerrain);
+            }
         } else {
             QStringList hs;
             for (size_t i = 0; i < _v.size(); i++) {
+                // a vehicle already in the air keeps its reference (no jump in its reported altitude)
+                if (_v[i].armed && _v[i].alt > 0.5) {
+                    hs << QStringLiteral("(%1)").arg(_v[i].homeAmsl, 0, 'f', 1);
+                    continue;
+                }
                 _v[i].homeAmsl = h[static_cast<qsizetype>(i)];
                 hs << QString::number(h[static_cast<qsizetype>(i)], 'f', 1);
             }
@@ -276,6 +286,15 @@ void MLDemo::_queryTerrain()
         connect(q, &TerrainAtCoordinateQuery::terrainDataReceived, this, apply);
         q->requestData(coords);
     }
+
+}
+
+void MLDemo::_queryTerrain()
+{
+    _terrainTries = 0;
+    _altRef = tr("고도 기준: 지형 고도 조회 중 — 그동안 이륙점 AMSL 20 m 가정");
+    emit altRefChanged();
+    _queryHomeTerrain();
 
     // the ground of the whole demo area: a vehicle that lands away from home touches down on the
     // terrain there (relative altitude = terrain − home), as a real vehicle would report
