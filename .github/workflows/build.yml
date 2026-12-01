@@ -9,9 +9,9 @@ name: Build MobilityLab GCS
 
 on:
   push:
-    branches: ['**', '!ci-screens', '!ci-windows', '!ui-tour-results', '!ci-appimage', '!ui-tour-run', '!perf-results', '!soak-results', '!perf-run', '!voice-base', '!voice-base-run', '!voice-variants', '!voice-variants-run']
+    branches: ['**', '!ci-screens', '!ci-windows', '!ui-tour-results', '!ci-appimage', '!ui-tour-run', '!perf-results', '!soak-results', '!perf-run', '!voice-base', '!voice-base-run', '!voice-variants', '!voice-variants-run', '!layout-run', '!layout-results', '!layout-before', '!layout-before-run']
     tags: ['v*']
-    paths-ignore: ['**.md', 'docs/**', 'tools/ui_tour.sh', '.github/workflows/ui-tour.yml', '.github/workflows/perf.yml', 'tools/perf_run.py', 'tools/perf_packages.sh', 'tools/perf_soak.txt', 'tools/voice/**', '.github/workflows/voice-base.yml', '.github/workflows/voice-variants.yml']
+    paths-ignore: ['**.md', 'docs/**', 'tools/ui_tour.sh', '.github/workflows/ui-tour.yml', '.github/workflows/perf.yml', 'tools/perf_run.py', 'tools/perf_packages.sh', 'tools/perf_soak.txt', 'tools/voice/**', '.github/workflows/voice-base.yml', '.github/workflows/voice-variants.yml', '.github/workflows/layout.yml', 'tools/layout_check.sh', 'tools/layout_report.py', 'tools/layout_before_release.txt']
   workflow_dispatch:
 
 concurrency:
@@ -141,7 +141,7 @@ jobs:
           retention-days: 30
 
       - name: Development AppImage → ci-appimage branch (interactive checks; not a release)
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/dev-1.1' || github.ref == 'refs/heads/dev-1.2' || github.ref == 'refs/heads/dev-1.3' || github.ref == 'refs/heads/dev-1.3.1' || github.ref == 'refs/heads/dev-1.3.2'
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/dev-1.1' || github.ref == 'refs/heads/dev-1.2' || github.ref == 'refs/heads/dev-1.3' || github.ref == 'refs/heads/dev-1.3.1' || github.ref == 'refs/heads/dev-1.3.2' || github.ref == 'refs/heads/dev-1.3.3'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

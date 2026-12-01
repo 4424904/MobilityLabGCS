@@ -18,7 +18,18 @@ Rectangle {
     readonly property var _cur: MLState.isShowcase ? _modes[2] : (MLState.isAdvanced ? _modes[1] : _modes[0])
     readonly property color _tone: MLState.isShowcase ? MLTheme.demo : (MLState.isAdvanced ? MLTheme.accent : MLTheme.active)
 
-    implicitWidth:  curRow.implicitWidth + 26 * u
+    // v1.3.3: compact form for narrow top bars ("STD ▾"); widths of both forms are measured from the
+    // fonts (TextMetrics) so the bar can plan its layout without looking at what is currently shown
+    property bool compact: false
+    readonly property var _short: ({ standard: "STD", advanced: "ADV", showcase: "SHOW" })
+    TextMetrics { id: tmLabel; font.family: MLTheme.mono; font.pixelSize: 11.5 * u; font.weight: Font.DemiBold; font.letterSpacing: 1.1 * u; text: root._cur.label }
+    TextMetrics { id: tmShort; font.family: MLTheme.mono; font.pixelSize: 11.5 * u; font.weight: Font.DemiBold; font.letterSpacing: 1.1 * u; text: root._short[root._cur.key] }
+    TextMetrics { id: tmSub;   font.family: MLTheme.sans; font.pixelSize: 10.5 * u; text: root._cur.sub }
+    TextMetrics { id: tmArrow; font.pixelSize: 12 * u; text: "▾" }
+    readonly property real fullWidth:    Math.ceil(7 * u + 8 * u + Math.max(tmLabel.advanceWidth, tmSub.advanceWidth) + 8 * u + tmArrow.advanceWidth + 26 * u)
+    readonly property real compactWidth: Math.ceil(7 * u + 6 * u + tmShort.advanceWidth + 6 * u + tmArrow.advanceWidth + 18 * u)
+
+    implicitWidth:  compact ? compactWidth : fullWidth
     implicitHeight: 36 * u
     radius:         7 * u
     color:          pop.opened ? MLTheme.alpha(_tone, 0.16) : (ma.containsMouse ? MLTheme.hover : MLTheme.tile)
@@ -27,12 +38,18 @@ Rectangle {
     Row {
         id: curRow
         anchors.centerIn: parent
-        spacing: 8 * u
+        spacing: root.compact ? 6 * u : 8 * u
         Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7 * u; height: width; radius: width / 2; color: root._tone }
         Column {
+            visible: !root.compact
             anchors.verticalCenter: parent.verticalCenter
             Text { text: root._cur.label; color: root._tone; font.family: MLTheme.mono; font.pixelSize: 11.5 * u; font.weight: Font.DemiBold; font.letterSpacing: 1.1 * u }
-            MLText { text: root._cur.sub; color: MLTheme.dim; font.pixelSize: 10.5 * u }
+            MLText { text: root._cur.sub; color: MLTheme.dim; font.pixelSize: 10.5 * u; elide: Text.ElideNone }
+        }
+        Text {
+            visible: root.compact
+            anchors.verticalCenter: parent.verticalCenter
+            text: root._short[root._cur.key]; color: root._tone; font.family: MLTheme.mono; font.pixelSize: 11.5 * u; font.weight: Font.DemiBold; font.letterSpacing: 1.1 * u
         }
         Text { anchors.verticalCenter: parent.verticalCenter; text: "▾"; color: MLTheme.dim; font.pixelSize: 12 * u }
     }
@@ -45,13 +62,18 @@ Rectangle {
     }
     ToolTip.visible: MLState.helpTips && ma.containsMouse && !pop.opened
     ToolTip.delay: 600
-    ToolTip.text: qsTr("화면 모드 — 바꿔도 비행·연결·ACACT 상태는 그대로입니다")
+    ToolTip.text: (root.compact ? root._cur.label + " · " + root._cur.sub + "\n" : "") + qsTr("화면 모드 — 바꿔도 비행·연결·ACACT 상태는 그대로입니다")
 
     Popup {
         id: pop
         y: root.height + 8 * u
-        x: Math.min(0, -(width - root.width) / 2)
-        width: 420 * u
+        width: Math.min(420 * u, (root.Window.window ? root.Window.window.width : 1e6) - 16 * u)
+        // centred under the button, kept inside the window (the button moves with the bar layout)
+        onAboutToShow: {
+            var w = root.Window.window, gx = root.mapToItem(null, 0, 0).x
+            var want = -(width - root.width) / 2
+            x = w ? Math.max(8 * u - gx, Math.min(want, w.width - 8 * u - gx - width)) : want
+        }
         padding: 8 * u
         background: Rectangle { color: MLTheme.panelSolid; radius: 10 * u; border.color: MLTheme.lineStrong }
         Column {

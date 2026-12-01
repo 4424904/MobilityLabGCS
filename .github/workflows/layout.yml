@@ -1,0 +1,108 @@
+name: Layout check (resolutions × display scales)
+
+# v1.3.3: runs a built AppImage — the latest dev build (ci-appimage branch) or a release asset — at
+# 1280x720 … 3840x2160 under display scales 100–200 %, a smaller window and text scaling, steps
+# the console through its states (tools/layout_check.sh + MLLayoutDriver.qml) and checks every
+# visible text for overlap / clipping. Results → layout-results branch (layout-before for a
+# release run with mode=before). Tooling only.
+
+on:
+  push:
+    branches: [layout-run, layout-before-run]   # layout-run: latest dev build (ci-appimage);
+                                                # layout-before-run: the release in tools/layout_before_release.txt, mode before
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'release tag to take the AppImage from (empty: latest dev build)'
+        required: false
+        default: ''
+      mode:
+        description: 'layout (layout driver) or before (screen tour of a build without the driver)'
+        required: false
+        default: 'layout'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        res: [1280x720, 1366x768, 1920x1080, 2560x1440, 3840x2160]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REL: ${{ github.event.inputs.release }}
+        run: |
+          [ "${GITHUB_REF}" = refs/heads/layout-before-run ] && REL="$(cat tools/layout_before_release.txt)"
+          mkdir -p "${RUNNER_TEMP}/rel" && cd "${RUNNER_TEMP}/rel"
+          if [ -n "$REL" ]; then
+            gh release download "$REL" -R "$GITHUB_REPOSITORY" -p '*AppImage' -p 'SHA256SUMS*'
+            grep AppImage SHA256SUMS* | sha256sum -c -
+            mv *.AppImage app.AppImage
+            echo "release $REL" > WHAT.txt
+          else
+            git clone -q --depth 1 -b ci-appimage "https://github.com/${GITHUB_REPOSITORY}.git" cia
+            cat cia/app.part.* > app.AppImage
+            sed 's/MobilityLabGCS-x86_64.AppImage/app.AppImage/' cia/SHA256 | sha256sum -c -
+            echo "dev build of $(cat cia/COMMIT)" > WHAT.txt
+          fi
+          cat WHAT.txt
+          chmod +x app.AppImage
+
+      - name: Packages
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends \
+            xvfb xauth xdotool imagemagick libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 \
+            libxcb-xinerama0 libxcb-xkb1 libfontconfig1 libpulse0 libspeechd2 libasound2t64
+
+      - name: Check ${{ matrix.res }}
+        timeout-minutes: 80
+        env:
+          MODE: ${{ github.ref == 'refs/heads/layout-before-run' && 'before' || github.event.inputs.mode || 'layout' }}
+        run: |
+          bash tools/layout_check.sh "${RUNNER_TEMP}/rel/app.AppImage" "${RUNNER_TEMP}/out" "${{ matrix.res }}" "$MODE"
+          cp "${RUNNER_TEMP}/rel/WHAT.txt" "${RUNNER_TEMP}/out/WHAT-${{ matrix.res }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layout-${{ matrix.res }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  publish:
+    needs: check
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: layout-*
+          path: ${{ runner.temp }}/all
+          merge-multiple: true
+      - name: Report → layout-results / layout-before
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.ref == 'refs/heads/layout-before-run' && 'before' || github.event.inputs.mode || 'layout' }}
+        run: |
+          cd "${RUNNER_TEMP}/all"
+          python3 "${GITHUB_WORKSPACE}/tools/layout_report.py" . $([ "$MODE" = before ] && echo --before) | tee report.txt; rc=${PIPESTATUS[0]}
+          br=layout-results; [ "$MODE" = before ] && br=layout-before
+          git init -q -b "$br"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "layout check (run ${GITHUB_RUN_ID}, $(cat WHAT-1920x1080.txt 2>/dev/null))"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$br"
+          exit $rc

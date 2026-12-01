@@ -18,7 +18,10 @@ Item {
     property var map                     // FlyViewMap
     property var follow: null            // MLMapFollow (v1.3.2)
     property real rightInset: 0          // keep clear of widgets on the right edge
-    property real topInset:   0
+    property real topInset:   0          // v1.3.3: room taken at the top centre (a dropped confirm)
+    property real rightTopReserve: 0     // v1.3.3: bottom of what sits at the top of the right edge (position HUD)
+    property real sideReserve: 110 * MLTheme.u   // v1.3.3: kept free on each side of the centred search (tool strip, position HUD)
+    readonly property real searchBottom: searchBox.visible ? searchBox.y + searchBox.height : topInset
 
     readonly property real u:       MLTheme.u
     readonly property bool _hasSvc: typeof mlMap !== "undefined"
@@ -55,13 +58,14 @@ Item {
     Rectangle {
         id: searchBox
         anchors.horizontalCenter: parent.horizontalCenter
+        objectName: "mlmap_search"
         y: root.topInset + 10 * u
-        width: Math.min(460 * u, parent.width - 220 * u)
+        width: Math.min(460 * u, parent.width - 2 * root.sideReserve)
         height: 38 * u
         radius: height / 2
         color: MLTheme.glassStrong
         border.color: field.activeFocus ? MLTheme.accent : MLTheme.glassEdge
-        visible: root.width > 520 * u
+        visible: width >= 220 * u
         Text { x: 14 * u; anchors.verticalCenter: parent.verticalCenter; text: "⌕"; color: MLTheme.dim; font.pixelSize: 18 * u }
         TextInput {
             id: field
@@ -77,6 +81,8 @@ Item {
             Text {
                 visible: !field.text && !field.activeFocus
                 anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                elide: Text.ElideRight
                 text: qsTr("장소 · 주소 · 좌표(위도, 경도 / MGRS) 검색")
                 color: MLTheme.dim
                 font: field.font
@@ -167,20 +173,33 @@ Item {
     }
 
     // ================= tool strip ==============================================================
+    // v1.3.3: centred on the right edge but kept below the position HUD; on short maps it scrolls
+    // instead of running under the HUD or off the bottom
     Rectangle {
         id: strip
+        objectName: "mlmap_strip"
+        readonly property real _top: root.rightTopReserve + 8 * u
         anchors.right: parent.right
         anchors.rightMargin: root.rightInset + 10 * u
-        anchors.verticalCenter: parent.verticalCenter
         width: 46 * u
-        height: tools.implicitHeight + 12 * u
+        height: Math.min(tools.implicitHeight + 12 * u, Math.max(130 * u, parent.height - _top - 10 * u))
+        y: Math.max(_top, (parent.height - height) / 2)
         radius: 10 * u
         color: MLTheme.glassStrong
         border.color: MLTheme.glassEdge
+        Flickable {
+            anchors.fill: parent
+            anchors.topMargin: 6 * u
+            anchors.bottomMargin: 6 * u
+            contentWidth: width
+            contentHeight: tools.implicitHeight
+            clip: contentHeight > height
+            interactive: contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollIndicator.vertical: ScrollIndicator { active: true; visible: parent.interactive }
         Column {
             id: tools
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 6 * u
             spacing: 2 * u
             MLIconButton { size: 38 * root.u; glyph: "⤢"; tip: qsTr("전체 기체 화면 맞춤"); onClicked: MLState.fitAllRequested() }
             MLIconButton {
@@ -210,6 +229,7 @@ Item {
             MLIconButton { id: layerBtn; size: 38 * root.u; glyph: "◫"; tip: qsTr("지도 공급자 · 유형"); checked: layerPop.opened; onClicked: layerPop.opened ? layerPop.close() : layerPop.open() }
             MLIconButton { size: 38 * root.u; glyph: "+"; tip: qsTr("확대"); onClicked: if (root.map) root.map.zoomLevel = Math.min(root.map.maximumZoomLevel, root.map.zoomLevel + 1) }
             MLIconButton { size: 38 * root.u; glyph: "−"; tip: qsTr("축소"); onClicked: if (root.map) root.map.zoomLevel = Math.max(root.map.minimumZoomLevel, root.map.zoomLevel - 1) }
+        }
         }
     }
 

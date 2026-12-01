@@ -277,6 +277,8 @@ QQmlApplicationEngine *MLPlugin::createQmlApplicationEngine(QObject *parent)
         }
     }
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlTour"), qEnvironmentVariable("ML_TOUR") == QStringLiteral("1"));
+    // v1.3.3 layout test (CI): states × window sizes, text overlap / clipping probe (MLLayoutDriver.qml)
+    _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlLayoutTest"), qEnvironmentVariable("ML_LAYOUT_TEST") == QStringLiteral("1"));
     // v1.3.1 field-style CI test: mission editing + view switching while real SITL vehicles connect / drop
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlTestField"), qEnvironmentVariable("ML_TEST_FIELD") == QStringLiteral("1"));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlTestFieldDisconnect"), qEnvironmentVariable("ML_TEST_FIELD_DISCONNECT"));

@@ -1389,5 +1389,11 @@
  "회피 진행 확인 — 필요 시 전체 HOLD": "Check the avoidance — HOLD all if needed",
  "회피 최대 수평속도": "Max horizontal avoidance speed",
  "회피가 끝나 미션으로 돌아갔습니다.": "Avoidance finished; back on the mission.",
- "후방 로터": "Rear rotor"
+ "후방 로터": "Rear rotor",
+ "%1대": "%1 vehicles",
+ "더 보기 — 기록 · 도움말 · 설정": "More — records · help · settings",
+ "상세 표시기 (RTK · 짐벌 · Remote ID …)": "Detail indicators (RTK · gimbal · Remote ID …)",
+ "선택됨 · 명령 대상": "Selected · command target",
+ "테마 · 화면 구성 · 상세 표시기": "theme · layout · detail indicators",
+ "편대": "Fleet"
 }

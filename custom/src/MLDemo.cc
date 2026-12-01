@@ -65,10 +65,15 @@ std::vector<DemoVeh> scenarioDef(const QString &s)
         {15, 0, 3.0, {{MAV_CMD_NAV_TAKEOFF, 15, 0, 10, 0}, {MAV_CMD_NAV_WAYPOINT, 40, 40, 10, 0}, {MAV_CMD_NAV_WAYPOINT, -20, 100, 10, 0},
                       {MAV_CMD_NAV_WAYPOINT, -20, 125, 10, 0}, {MAV_CMD_NAV_LAND, -20, 130, 0, 0}}},
     };
-    if (s == QLatin1String("trio")) {
+    if (s == QLatin1String("trio") || s == QLatin1String("quad")) {
         // third vehicle crosses the same point 8 m higher: vertical separation, no avoidance needed
         v.push_back({30, 0, 3.0, {{MAV_CMD_NAV_TAKEOFF, 30, 0, 18, 0}, {MAV_CMD_NAV_WAYPOINT, 10, 40, 18, 0}, {MAV_CMD_NAV_WAYPOINT, 10, 100, 18, 0},
                                   {MAV_CMD_NAV_WAYPOINT, 10, 125, 18, 0}, {MAV_CMD_NAV_LAND, 10, 130, 0, 0}}});
+    }
+    if (s == QLatin1String("quad")) {
+        // v1.3.3, layout test only (not listed in scenarios()): a fourth vehicle 8 m above the third
+        v.push_back({45, 0, 3.0, {{MAV_CMD_NAV_TAKEOFF, 45, 0, 26, 0}, {MAV_CMD_NAV_WAYPOINT, 25, 40, 26, 0}, {MAV_CMD_NAV_WAYPOINT, 25, 100, 26, 0},
+                                  {MAV_CMD_NAV_WAYPOINT, 25, 125, 26, 0}, {MAV_CMD_NAV_LAND, 25, 130, 0, 0}}});
     }
     return v;
 }

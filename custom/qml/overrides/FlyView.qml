@@ -286,8 +286,10 @@ Item {
     // Non-blocking notice when another vehicle connects / disconnects
     MLToast {
         id:                         toast
-        anchors.top:                toolbar.bottom
-        anchors.topMargin:          _gap * 3
+        objectName:                 "mltoast"
+        readonly property bool _overStrip: acactStrip.visible && x < mapHolder.x + acactStrip.x + acactStrip.width
+        anchors.top:                mapHolder.top
+        anchors.topMargin:          (_overStrip ? acactStrip.y + acactStrip.height : Math.max(mapTools.searchBottom, mapHolder._dropBottom)) + _gap * 2
         anchors.horizontalCenter:   mapHolder.horizontalCenter
         z:                          QGroundControl.zOrderTopMost + 1
     }
@@ -409,6 +411,11 @@ Item {
     Loader {
         active: typeof mlTour !== "undefined" && mlTour
         sourceComponent: Component { MLTourDriver { } }
+    }
+    // v1.3.3 layout test (ML_LAYOUT_TEST=1): window sizes × states, text overlap / clipping probe
+    Loader {
+        active: typeof mlLayoutTest !== "undefined" && mlLayoutTest
+        sourceComponent: Component { MLLayoutDriver { } }
     }
 
     // field-style CI test (ML_TEST_FIELD=1): plan editing + view switching while SITL vehicles come and go
@@ -554,6 +561,12 @@ Item {
     // Visible map region: widgets, banners and the 목표 조정 panel live here
     Item {
         id:                 mapHolder
+        // v1.3.3: bottom of a confirm dropped from the top bar, in map coordinates (0: none), and
+        // whether a span of the map's top edge lies under it
+        readonly property real _dropBottom: toolbar.confirmDropped ? toolbar.dropBottom - y : 0
+        function _underDrop(x0, x1) {
+            return toolbar.confirmDropped && x1 > toolbar.dropLeft - x - 8 * _u && x0 < toolbar.dropRight - x + 8 * _u
+        }
         anchors.top:        _consoleVisible ? toolbar.bottom : parent.top
         anchors.topMargin:  _consoleVisible ? _m : 0
         anchors.bottom:     _consoleVisible ? dock.top : parent.bottom
@@ -826,12 +839,16 @@ Item {
 
         // STANDARD: ACACT at a glance, below the search bar
         MLAcactStrip {
-            // top-left of the map: clear of the search bar and of QGC's centred confirm slider
+            id:                         acactStrip
+            objectName:                 "mlmap_acactstrip"
+            // top-left of the map, under the search bar (which itself moves under a dropped confirm);
+            // v1.3.3: never under the position HUD or the right tool strip
+            readonly property real _rightLimit: mapHud.visible && mapHud.y + mapHud.height > y ? mapHud.x - _gap * 2 : parent.width - 66 * _u
             anchors.top:                parent.top
-            anchors.topMargin:          58 * _u
+            anchors.topMargin:          Math.max(mapTools.searchBottom, mapHolder._dropBottom) + 10 * _u
             anchors.left:               parent.left
             anchors.leftMargin:         78 * _u
-            width:                      Math.min(implicitWidth, parent.width * 0.62)
+            width:                      Math.max(0, Math.min(implicitWidth, parent.width * 0.62, _rightLimit - 78 * _u))
             z:                          QGroundControl.zOrderWidgets + 3
             visible:                    _consoleVisible && MLState.isStandard && (QGroundControl.multiVehicleManager.vehicles.count > 1 || (typeof mlGuard !== "undefined" && mlGuard.active))
         }
@@ -841,19 +858,26 @@ Item {
         MLMapFollow { id: mlMapFollow; map: mapControl }
 
         MLMapTools {
+            id:             mapTools
             anchors.fill:   parent
             z:              QGroundControl.zOrderWidgets + 1
             map:            mapControl
             follow:         mlMapFollow
             visible:        _consoleVisible && !_is3DMode
             rightInset:     guidedValueSlider.visible ? guidedValueSlider.width : 0
+            topInset:       mapHolder._dropBottom
+            sideReserve:    Math.max(94 * _u, mapHud.visible ? parent.width - mapHud.x + _gap * 2 : 0)
+            rightTopReserve: mapHud.visible ? mapHud.y + mapHud.height : 0
         }
 
         // Position readout
         MLMapHud {
+            id:                     mapHud
+            objectName:             "mlmap_hud"
             anchors.top:            parent.top
             anchors.right:          guidedValueSlider.visible ? guidedValueSlider.left : parent.right
             anchors.margins:        _gap * 2
+            anchors.topMargin:      _gap * 2 + (mapHolder._underDrop(x, x + width) ? mapHolder._dropBottom : 0)
             z:                      QGroundControl.zOrderWidgets
             visible:                _consoleVisible && !!_activeVehicle && !_is3DMode && MLState.showPositionHud
         }
@@ -938,6 +962,13 @@ Item {
         leftWidth:          _leftW + _m
         guidedValueSlider:  _guidedValueSlider
         visible:            !QGroundControl.videoManager.fullScreen
+        // v1.3.3: a confirm that does not fit in the bar goes to the top centre of the map (not over
+        // the side panels), clear of QGC's tool strip on the map's left edge; the map's top-centre
+        // items move below it (mapHolder._dropBottom)
+        dropCenterX:        mapHolder.x + mapHolder.width / 2
+        dropTop:            mapHolder.y + 10 * _u
+        dropMinX:           mapHolder.x + 84 * _u
+        dropMaxX:           mapHolder.x + mapHolder.width - 8 * _u
     }
 
     // MOBILITY LAB start screen (real start-up state), fades out by itself
