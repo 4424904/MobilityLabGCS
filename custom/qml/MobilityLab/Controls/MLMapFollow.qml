@@ -27,7 +27,9 @@ Item {
                                     && (Math.abs(coord.latitude) > 0.0001 || Math.abs(coord.longitude) > 0.0001)
     // gps fact missing (some FCs) → the position itself decides
     readonly property bool fixOk: gpsLock < 0 || gpsLock >= 2
-    readonly property bool stale: ageS > 5 && !(veh && !veh.armed && ageS < 30)   // parked vehicles barely move
+    // a flying vehicle's position changes all the time; a parked one may not (no "stale" on the ground —
+    // a dead link is caught by commLost)
+    readonly property bool stale: !!veh && veh.armed && ageS > 5
     readonly property bool trusted: !!veh && coordOk && fixOk && !commLost && !stale
     readonly property string followState: !veh ? "none" : (!coordOk || !fixOk ? "nogps" : (commLost ? "lost" : (stale ? "stale"
                                     : (!MLState.mapFollow ? "off" : (MLState.mapFollowPaused ? "paused" : "on")))))
@@ -49,7 +51,7 @@ Item {
         if (map.zoomLevel < 15 || map.zoomLevel > 19.5) map.zoomLevel = 17
         console.log("MLMAP first fix " + veh.id + " " + coord.latitude.toFixed(6) + " " + coord.longitude.toFixed(6) + " zoom " + map.zoomLevel.toFixed(1) + (planView ? " (plan)" : ""))
     }
-    onTrustedChanged: { if (trusted) firstFix(); console.log("MLMAP position " + (trusted ? "trusted" : "untrusted (" + followState + ")")) }
+    onTrustedChanged: Qt.callLater(function() { if (root.trusted) root.firstFix(); console.log("MLMAP position " + (root.trusted ? "trusted" : "untrusted (" + root.followState + ")")) })
 
     // ---- follow (Fly view): QGC's edge re-centre runs only while we allow it ---------------------------
     readonly property bool _block: !MLState.mapFollow || MLState.mapFollowPaused || !trusted

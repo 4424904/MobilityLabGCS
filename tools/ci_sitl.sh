@@ -106,6 +106,17 @@ run_fw () {
 
 status=0
 
+# Simulator flake: a starved PX4 SIH reports "BARO #0 failed: TIMEOUT" and lands at once (not a GCS bug).
+# When a case fails AND its PX4 log shows that, the first try is kept under try1/ and the case runs once more;
+# a failure without that sign is never retried. The retry is written to bench-retries.txt for the report.
+sih_flaked () { grep -qhE "BARO #0 failed: +TIMEOUT|No valid data from Baro" "$@" 2>/dev/null; }
+keep_try1 () {   # keep_try1 <name> <files...>
+    local name="$1"; shift
+    mkdir -p "$OUT/try1-$name"; mv "$@" "$OUT/try1-$name/" 2>/dev/null || true
+    echo "$name: PX4 SIH sensor timeout on the first try (logs in try1-$name/); case run again" >> "$OUT/bench-retries.txt"
+    echo "::warning::$name: PX4 SIH sensor timeout (simulator) on the first try; running the case once more"
+}
+
 # ---- ACACT cases: two PX4 SIH quadcopters (oregon layout, D2 15 m east of D1, facing north) ------
 start_app () {   # start_app <case> <log>   (case "modes" = the "user" flight with ML_TEST_UI_MODES=1)
     local drv="$1" modes=0
@@ -335,7 +346,14 @@ fi
 
 if [[ "$CASE" != targets ]]; then
     [[ -n "$PX4_BUILD" && -x "$PX4_BUILD/bin/px4" ]] || { echo "::error::PX4 SITL missing"; exit 1; }
-    run_acact "$CASE" || status=1
+    if ! run_acact "$CASE"; then
+        if sih_flaked "$OUT"/sitl-acact-$CASE-px4-*.log; then
+            keep_try1 "acact-$CASE" "$OUT"/sitl-acact-$CASE-* "$OUT/acact-logs-$CASE"
+            run_acact "$CASE" || status=1
+        else
+            status=1
+        fi
+    fi
     exit $status
 fi
 
@@ -352,10 +370,20 @@ else
 fi
 
 if [[ -n "$PX4_BUILD" && -x "$PX4_BUILD/bin/px4" ]]; then
-    rm -rf "$PX4_BUILD/rootfs" && mkdir -p "$PX4_BUILD/rootfs"
-    run_fw px4 \
-        "PX4_SIM_MODEL=sihsim_quadx PX4_HOME_LAT=37.21 PX4_HOME_LON=126.83 PX4_HOME_ALT=20 ../bin/px4 -d ../etc" \
-        "$PX4_BUILD/rootfs" "udpin:0.0.0.0:14540" || status=1
+    px4_target () {
+        rm -rf "$PX4_BUILD/rootfs" && mkdir -p "$PX4_BUILD/rootfs"
+        run_fw px4 \
+            "PX4_SIM_MODEL=sihsim_quadx PX4_HOME_LAT=37.21 PX4_HOME_LON=126.83 PX4_HOME_ALT=20 ../bin/px4 -d ../etc" \
+            "$PX4_BUILD/rootfs" "udpin:0.0.0.0:14540"
+    }
+    if ! px4_target; then
+        if sih_flaked "$OUT/sitl-px4-sim.log"; then
+            keep_try1 "px4" "$OUT"/sitl-px4*
+            px4_target || status=1
+        else
+            status=1
+        fi
+    fi
 else
     echo "::warning::PX4 SITL not available"
     echo '{"fw":"px4","checks":{},"notes":["PX4 SITL build missing"]}' > "$OUT/sitl-px4.json"

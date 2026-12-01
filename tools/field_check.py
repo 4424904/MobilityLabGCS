@@ -95,6 +95,9 @@ def main():
     m["map_trusted"] = len(re.findall(r"MLMAP position trusted", log))
     m["map_first_fix_bad_coord"] = len(re.findall(r"MLMAP first fix \d+ (?:0\.0000|-0\.0000)\d* (?:0\.0000|-0\.0000)", log))
     c["map_first_fix"] = m["map_first_fix"] >= 1 and m["map_first_fix_bad_coord"] == 0
+    # the GCS must have seen the GPS fix go (gps lock < 2); if the simulator did not drop the fix this is a
+    # simulator limitation, recorded as such and not as a pass
+    m["gcs_saw_gps_loss"] = bool(re.search(r"MLVOICE queue gps_bad", log)) or m["map_untrusted_nogps"] >= 1
     c["map_gps_loss_handled"] = m["map_untrusted_nogps"] >= 1 and m["map_trusted"] >= 2
     m["second_vehicle_connected"] = len(re.findall(r"MLVOICE queue connected@2", log))
     c["multi_vehicle_join_leave"] = m["second_vehicle_connected"] >= 1

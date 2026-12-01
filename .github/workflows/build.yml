@@ -365,6 +365,10 @@ jobs:
               ok = bool(ch) and all(ch.values())
               m = {k: v for k, v in r.get("metrics", {}).items() if k in ("min_horizontal_same_layer_m", "takeovers", "failsafe_after_kill", "d2_failsafe", "killed_at_s", "cut_at_s")}
               print(f"| {r.get('case') or r.get('fw') or f} | {'PASS' if ok else 'FAIL'} | {', '.join(k + ('' if v else ' ✗') for k, v in ch.items())} | {json.dumps(m, ensure_ascii=False)} |")
+          retries = [l.strip() for f in sorted(glob.glob("*/bench-retries.txt")) for l in open(f) if l.strip()]
+          if retries:
+              print("\n## Test-bench retries (simulator sensor timeout, first try kept)\n")
+              for l in retries: print(f"- {l}")
           EOF
           cat README.md >> "$GITHUB_STEP_SUMMARY"
           git init -q -b ci-screens

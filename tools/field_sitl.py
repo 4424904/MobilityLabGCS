@@ -138,9 +138,14 @@ def run_px4(d, out):
     # v1.3.2: GPS lost and back (PX4 failure injection, SYS_FAILURE_EN=1) on the ground
     d.gps_events = []
     d.cmd(mavutil.mavlink.MAV_CMD_INJECT_FAILURE, mavutil.mavlink.FAILURE_UNIT_SENSOR_GPS, mavutil.mavlink.FAILURE_TYPE_OFF, 0)
+    # SIH: the simulated receiver also follows SIM_GPS_USED (satellites in use; 0 → no fix)
+    with d.lock:
+        d.m.mav.param_set_send(d.target[0], 1, b"SIM_GPS_USED", 0, mavutil.mavlink.MAV_PARAM_TYPE_INT32)
     d.gps_events.append([round(time.time() - d.t0, 1), "gps off"])
     d.pump(20)
     d.cmd(mavutil.mavlink.MAV_CMD_INJECT_FAILURE, mavutil.mavlink.FAILURE_UNIT_SENSOR_GPS, mavutil.mavlink.FAILURE_TYPE_OK, 0)
+    with d.lock:
+        d.m.mav.param_set_send(d.target[0], 1, b"SIM_GPS_USED", 10, mavutil.mavlink.MAV_PARAM_TYPE_INT32)
     d.gps_events.append([round(time.time() - d.t0, 1), "gps ok"])
     d.pump(25)
     return requested
