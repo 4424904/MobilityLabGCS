@@ -134,11 +134,15 @@ QtObject {
         property alias planAdvanced:    root.planAdvanced
         property alias planTakeoffAlt:  root.planTakeoffAlt
         property alias planReturnMode:  root.planReturnMode
+        property alias mapFollow:       root.mapFollow
     }
     // v1.3.1 simple mission building (Plan view): QGC's own tool strip and templates only in "고급"
     property bool   planAdvanced:   false
     property real   planTakeoffAlt: 10
     property string planReturnMode: "rtl"      // rtl · land (land at the takeoff point) · none
+    // v1.3.2 map follow (MLMapFollow): keep the selected vehicle in view; paused when the operator moves the map
+    property bool   mapFollow:       true
+    property bool   mapFollowPaused: false
     // a recovered plan file to open in the Plan view (set by the crash notice; the Plan view loads it)
     property string planRestorePath: ""
     // the saved mode: SHOWCASE is never restored at start (it needs the operator to pick a source)

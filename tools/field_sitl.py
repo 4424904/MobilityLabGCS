@@ -135,6 +135,14 @@ def run_px4(d, out):
     d.pump(25)
     d.cmd(mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0)
     d.pump(5)
+    # v1.3.2: GPS lost and back (PX4 failure injection, SYS_FAILURE_EN=1) on the ground
+    d.gps_events = []
+    d.cmd(mavutil.mavlink.MAV_CMD_INJECT_FAILURE, mavutil.mavlink.FAILURE_UNIT_SENSOR_GPS, mavutil.mavlink.FAILURE_TYPE_OFF, 0)
+    d.gps_events.append([round(time.time() - d.t0, 1), "gps off"])
+    d.pump(20)
+    d.cmd(mavutil.mavlink.MAV_CMD_INJECT_FAILURE, mavutil.mavlink.FAILURE_UNIT_SENSOR_GPS, mavutil.mavlink.FAILURE_TYPE_OK, 0)
+    d.gps_events.append([round(time.time() - d.t0, 1), "gps ok"])
+    d.pump(25)
     return requested
 
 
@@ -160,7 +168,7 @@ def main():
     if ok:
         requested = run_px4(d, a.out) if a.fw == "px4" else run_ap(d, a.out)
     d.stop = True
-    res = {"fw": a.fw, "heartbeat": ok, "requested": requested, "reported": d.reported}
+    res = {"fw": a.fw, "heartbeat": ok, "requested": requested, "reported": d.reported, "gps_events": getattr(d, "gps_events", [])}
     json.dump(res, open(os.path.join(a.out, "field-%s-modes.json" % a.fw), "w"), indent=1)
     print(json.dumps(res), flush=True)
 

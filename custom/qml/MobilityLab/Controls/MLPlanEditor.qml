@@ -36,6 +36,7 @@ Item {
     readonly property var cur: mc ? mc.currentPlanViewItem : null
     readonly property bool curIsWp: !!cur && cur.isSimpleItem && cur.specifiesCoordinate && cur.sequenceNumber > 0
     readonly property var appSettings: QGroundControl.settingsManager.appSettings
+    property var mapFollow: null      // MLMapFollow of the Plan view map (v1.3.2)
     // ---- v1.3.1 takeoff point · FC Home · return ---------------------------------------------------
     readonly property var  vehHome: editVehicle ? editVehicle.homePosition : QtPositioning.coordinate()
     readonly property int  gpsLock: editVehicle && editVehicle.gps && editVehicle.gps.lock ? editVehicle.gps.lock.rawValue : 0
@@ -472,6 +473,16 @@ Item {
                     MLIconButton { glyph: "↺"; tip: qsTr("실행 취소 (Ctrl+Z)"); size: 28 * root.u; enabledState: mlPlanEdit.canUndo && !root.busy; onClicked: mlPlanEdit.undo() }
                     MLIconButton { glyph: "↻"; tip: qsTr("다시 실행 (Ctrl+Y)"); size: 28 * root.u; enabledState: mlPlanEdit.canRedo && !root.busy; onClicked: mlPlanEdit.redo() }
                     MLIconButton { glyph: "⤢"; tip: qsTr("전체 경로 화면 맞춤"); size: 28 * root.u; onClicked: root.fitFunctions.fitMapViewportToMissionItems() }
+                    MLIconButton {
+                        label: qsTr("기체로"); glyph: "◎"; size: 28 * root.u; tip: qsTr("편집 기체 위치로 지도 이동 (미션·Home 은 그대로)")
+                        enabledState: !!root.mapFollow && !!root.editVehicle && root.mapFollow.coordOk
+                        onClicked: root.mapFollow.goToVehicle()
+                    }
+                    MLIconButton {
+                        label: qsTr("전체 기체"); glyph: "⊞"; size: 28 * root.u; tip: qsTr("연결된 모든 기체가 보이게")
+                        visible: QGroundControl.multiVehicleManager.vehicles.count > 1
+                        onClicked: root.mapFollow.fitVehicles()
+                    }
                     MLIconButton { label: qsTr("불러오기"); glyph: "↑"; size: 28 * root.u; enabledState: !root.busy; onClicked: root.planMasterController.loadFromSelectedFile() }
                     MLIconButton {
                         label: qsTr("일괄 변경"); glyph: "≡"; size: 28 * root.u; checked: defaults.visible
@@ -804,7 +815,8 @@ Item {
         }
     }
     property var _fcHomeMarker: MapQuickItem {
-        visible: root.visible && root.vehHome.isValid && root.homeOffset >= 5
+        // v1.3.2: also whenever the mission returns with RTL — the FC returns to its own Home, not to the plan
+        visible: root.visible && root.vehHome.isValid && (root.homeOffset >= 5 || root.endingKind === "rtl")
         coordinate: root.vehHome
         z: 49
         anchorPoint.x: fcPin.width / 2
@@ -813,7 +825,7 @@ Item {
             id: fcPin
             width: fcTxt.implicitWidth + 14 * root.u; height: 22 * root.u; radius: 11 * root.u
             color: MLTheme.caution; border.color: "white"; border.width: 1
-            Text { id: fcTxt; anchors.centerIn: parent; text: qsTr("FC Home"); color: "black"; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold }
+            Text { id: fcTxt; anchors.centerIn: parent; text: root.endingKind === "rtl" ? qsTr("⌂ RTL 복귀지점 (FC Home)") : qsTr("FC Home"); color: "black"; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold }
         }
     }
     property bool _markersAdded: false

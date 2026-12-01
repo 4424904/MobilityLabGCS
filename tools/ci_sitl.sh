@@ -231,12 +231,23 @@ run_field () {
     local xvfb=$!
     sleep 2
     seed_settings
+    # v1.3.2: voice pack with a real (null-sink) audio output, as in the demo case
+    printf '\n[MLVoice]\npack=ci-base\nenabled=true\n' >> "$HOME/.config/MobilityLab/MobilityLabGCS.ini"
+    sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends pulseaudio pulseaudio-utils > /dev/null 2>&1 || true
+    local VP="$OUT/.voice"; mkdir -p "$VP"
+    if git clone -q --depth 1 -b voice-base "https://github.com/${GITHUB_REPOSITORY:-4424904/MobilityLabGCS}.git" "$VP/vb" 2>/dev/null; then
+        (cd "$VP" && unzip -q vb/base_wav.zip)
+        python3 "$HERE/voice/build_pack.py" "$HERE/voice/phrases.json" "$VP/base" "$VP/packs/ci-base" ci-base "CI base speech" "CI" > /dev/null 2>&1 || true
+    fi
+    export MLGCS_VOICEPACK_DIR="$VP/packs"
+    pulseaudio --start --exit-idle-time=-1 > /dev/null 2>&1 || true
+    pactl load-module module-null-sink sink_name=mlnull > /dev/null 2>&1 && pactl set-default-sink mlnull 2>/dev/null || true
     local logs="$HOME/.local/share/MobilityLab/MobilityLabGCS/Logs"
     rm -rf "$logs" "$HOME/.local/share/MobilityLab/MobilityLabGCS/Autosave"
     local applog="$OUT/sitl-field-app.log"
     local T0=$(date +%s)
     # operator Disconnect cycles from 5 min to 17 min (after the PX4 mode sequence, before ArduPilot)
-    sg dialout -c "MLGCS_NO_ONBOARDING=1 ML_TEST_FIELD=1 ML_TEST_FIELD_DISCONNECT=300-1020 DISPLAY='$disp' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=1 nice -n 19 taskset -c $GCS_CPUS '$BIN' > '$applog' 2>&1" &
+    sg dialout -c "MLGCS_VOICEPACK_DIR='$MLGCS_VOICEPACK_DIR' MLGCS_NO_ONBOARDING=1 ML_TEST_FIELD=1 ML_TEST_FIELD_DISCONNECT=300-1020 DISPLAY='$disp' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=1 nice -n 19 taskset -c $GCS_CPUS '$BIN' > '$applog' 2>&1" &
     sleep 12
     DISPLAY="$disp" xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r w; do
         DISPLAY="$disp" xdotool windowmove "$w" 0 0 windowsize "$w" 100% 100% || true
@@ -251,11 +262,13 @@ run_field () {
     ( while kill -0 "$gpid" 2>/dev/null; do echo "$(date +%s) $(awk '/VmRSS/{print $2}' /proc/$gpid/status 2>/dev/null) $(ps -o %cpu= -p $gpid)" >> "$OUT/field-rss.txt"; sleep 15; done ) &
     local px4common="PX4_SIM_MODEL=sihsim_quadx PX4_PARAM_COM_RC_IN_MODE=1 PX4_PARAM_NAV_RCL_ACT=0 PX4_PARAM_COM_RCL_EXCEPT=7 \
 PX4_PARAM_NAV_DLL_ACT=0 PX4_PARAM_COM_OF_LOSS_T=2.0 PX4_PARAM_COM_OBL_RC_ACT=5 PX4_PARAM_MIS_TAKEOFF_ALT=8.0 PX4_PARAM_SIM_BAT_DRAIN=3600 \
-PX4_PARAM_SIH_LOC_LAT0=37.2100856 PX4_PARAM_SIH_LOC_LON0=126.8307462 PX4_PARAM_RTL_RETURN_ALT=20"
+PX4_PARAM_SIH_LOC_LAT0=37.2100856 PX4_PARAM_SIH_LOC_LON0=126.8307462 PX4_PARAM_RTL_RETURN_ALT=20 PX4_PARAM_SYS_FAILURE_EN=1"
     px4_prio () { for pid in $(pgrep -f "bin/px4"); do for t in /proc/$pid/task/*; do sudo renice -n -10 -p "${t##*/}" > /dev/null 2>&1; done; done; }
     start_px4 () {
-        rm -rf "$PX4_BUILD/rootfs0"; mkdir -p "$PX4_BUILD/rootfs0"
-        (cd "$PX4_BUILD/rootfs0" && eval "$px4common ../bin/px4 -i 0 -d ../etc") >> "$OUT/sitl-field-px4.log" 2>&1 &
+        local i="${1:-0}"
+        rm -rf "$PX4_BUILD/rootfs$i"; mkdir -p "$PX4_BUILD/rootfs$i"
+        local extra=""; [[ "$i" != 0 ]] && extra="PX4_PARAM_SIH_LOC_LAT0=37.2102856 PX4_PARAM_SIH_LOC_LON0=126.8309462"
+        (cd "$PX4_BUILD/rootfs$i" && eval "$px4common $extra ../bin/px4 -i $i -d ../etc") >> "$OUT/sitl-field-px4-$i.log" 2>&1 &
         sleep 2; px4_prio; ( sleep 15; px4_prio ) &
     }
     start_px4
@@ -270,10 +283,18 @@ PX4_PARAM_SIH_LOC_LAT0=37.2100856 PX4_PARAM_SIH_LOC_LON0=126.8307462 PX4_PARAM_R
     done
     for i in 1 2; do link cut 0; sleep 12; link restore 0; sleep 25; echo "link cut $i done"; done
     shot "$disp" "$OUT/sitl-field-2-reconnect.png"
-    # 3. connected, telemetry flowing, editing + operator disconnects going on
+    # 3. connected, telemetry flowing, editing + operator disconnects going on; a second vehicle joins and
+    #    leaves twice (multi-vehicle connect / disconnect)
     local soak="${FIELD_SOAK:-420}"
     local n=0
-    while (( n * 30 < soak )); do sleep 30; n=$((n + 1)); done
+    while (( n * 30 < soak )); do
+        sleep 30; n=$((n + 1))
+        case $n in
+            1|7) start_px4 1; echo "second vehicle on ($n)" ;;
+            4|10) pkill -9 -f "bin/px4 -i 1"; echo "second vehicle off ($n)" ;;
+        esac
+    done
+    pkill -9 -f "bin/px4 -i 1" 2>/dev/null
     shot "$disp" "$OUT/sitl-field-3-soak.png"
     pkill -9 -f "bin/px4"
     # 4. ArduCopter mode changes (after the operator-disconnect window)

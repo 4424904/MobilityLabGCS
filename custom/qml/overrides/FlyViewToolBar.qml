@@ -290,8 +290,11 @@ Item {
             property string sub
             property color  valueColor: MLTheme.text
             property color  ledColor:   "transparent"
+            // v1.3.2 (field readability): larger values; a warning / caution state also tints the cell
+            readonly property bool _alarm: ledColor === MLTheme.warning || ledColor === MLTheme.caution
             width:  Math.max(84 * u, cellCol.implicitWidth + 30 * u)
             height: rightRow.height
+            Rectangle { anchors.fill: parent; anchors.margins: 3 * u; radius: 6 * u; visible: _alarm; color: MLTheme.alpha(ledColor, 0.16); border.color: MLTheme.alpha(ledColor, 0.55) }
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: MLTheme.line }
             Column {
                 id:                     cellCol
@@ -300,10 +303,10 @@ Item {
                 spacing:                1 * u
                 Row {
                     spacing: 6 * u
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 5 * u; height: 5 * u; radius: width / 2; color: ledColor; visible: ledColor.a > 0 }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8 * u; height: 8 * u; radius: width / 2; color: ledColor; visible: ledColor.a > 0 }
                     Text { text: label; color: MLTheme.dim; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 0.9 * u }
                 }
-                Text { text: value; color: valueColor; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBody; font.weight: Font.Medium }
+                Text { text: value; color: valueColor; font.family: MLTheme.mono; font.pixelSize: 17 * u; font.weight: Font.DemiBold }
                 Text { text: sub; visible: sub !== ""; color: MLTheme.dim; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel }
             }
         }
@@ -326,6 +329,16 @@ Item {
         readonly property real _rssi:  _has ? control._fv(control._activeVehicle.radioStatus.lrssi) : NaN
         readonly property var  _fw:    MLTheme.fwInfo(control._activeVehicle)
 
+        // v1.3.2: the flight mode of the vehicle these values belong to (selected = command target)
+        StatusCell {
+            readonly property string m: rightRow._has ? control._activeVehicle.flightMode : ""
+            readonly property bool  ret: /return|rtl|land|recovery|termination/i.test(m)
+            label:      rightRow._has ? MLTheme.uavName(control._activeVehicle.id) + " · MODE" : "MODE"
+            value:      !rightRow._has ? "—" : (m === "" ? "?" : m)
+            valueColor: !rightRow._has ? MLTheme.text : (ret ? MLTheme.caution : (m === "" || /unknown/i.test(m) ? MLTheme.caution : MLTheme.bright))
+            ledColor:   !rightRow._has ? MLTheme.faint : (control._activeVehicle.armed ? (ret ? MLTheme.caution : MLTheme.active) : MLTheme.faint)
+            sub:        rightRow._has ? (control._activeVehicle.armed ? qsTr("시동") : qsTr("시동 꺼짐")) : ""
+        }
         StatusCell {
             label:      "LINK"
             value:      !rightRow._has ? "—" : (control._communicationLost ? qsTr("두절") : (!isNaN(rightRow._rssi) && rightRow._rssi !== 0 ? rightRow._rssi.toFixed(0) + " dBm" : "OK"))

@@ -579,6 +579,14 @@ Item {
             map:                    editorMap
         }
 
+        // v1.3.2: checked first-fix centring (only while the plan is empty) + "기체로" / "전체 기체" in the editor bar
+        MLMapFollow {
+            id: mlPlanMapFollow
+            map: editorMap
+            planView: true
+            planEmpty: _missionController.visualItems ? _missionController.visualItems.count <= 1 : true
+        }
+
         // v1.3.1 simple mission building: no template picker (QGC templates stay under "고급")
         Connections {
             target: _planMasterController
@@ -588,6 +596,7 @@ Item {
 
         // v1.3 mouse mission editing (right-click menus, continuous add, undo/redo, keys, defaults)
         MLPlanEditor {
+            mapFollow: mlPlanMapFollow
             id: mlPlanEditor
             anchors.fill:           parent
             anchors.rightMargin:    _rightPanelWidth

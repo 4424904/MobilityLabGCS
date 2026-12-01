@@ -67,6 +67,38 @@ def main():
             c["ap_repeat_not_announced"] = sum(1 for v in voiced if v[1] == "Stabilize") <= expect.count("mode_stab")
         m["%s_requested" % fw] = req
 
+    # ---- voice timing: mode change seen → announced (said / played) -----------------------------------
+    lat = []
+    lines = log.splitlines()
+    for i, l in enumerate(lines):
+        mm = re.match(r"\s*([0-9.]+) .*MLVOICE mode .+? -> .+? @ (\d+) (mode_\w+)", l)
+        if not mm:
+            continue
+        t0, key = float(mm.group(1)), "%s@%s" % (mm.group(3), mm.group(2))
+        for l2 in lines[i + 1:i + 400]:
+            m2 = re.match(r"\s*([0-9.]+) .*MLVOICE (play|say|replace|stale|drop) (\S+)", l2)
+            if m2 and m2.group(3).startswith(key):
+                if m2.group(2) in ("play", "say"):
+                    lat.append(round(float(m2.group(1)) - t0, 2))
+                break
+    m["voice_mode_latency_s"] = {"n": len(lat), "max": max(lat) if lat else None, "median": sorted(lat)[len(lat) // 2] if lat else None}
+    m["voice_plays"] = len(re.findall(r"MLVOICE play ", log))
+    m["voice_stale_dropped"] = len(re.findall(r"MLVOICE stale ", log))
+    m["voice_replaced"] = len(re.findall(r"MLVOICE replace ", log))
+    m["voice_interrupts"] = len(re.findall(r"MLVOICE interrupt", log))
+    m["voice_errors"] = re.findall(r"MLVOICE error.*", log)[:5]
+    c["voice_mode_prompt"] = bool(lat) and max(lat) < 6.5 and not m["voice_errors"]
+
+    # ---- map follow (v1.3.2): first fix once per vehicle connection, GPS loss → untrusted → trusted ------
+    m["map_first_fix"] = len(re.findall(r"MLMAP first fix", log))
+    m["map_untrusted_nogps"] = len(re.findall(r"MLMAP position untrusted \(nogps\)", log))
+    m["map_trusted"] = len(re.findall(r"MLMAP position trusted", log))
+    m["map_first_fix_bad_coord"] = len(re.findall(r"MLMAP first fix \d+ (?:0\.0000|-0\.0000)\d* (?:0\.0000|-0\.0000)", log))
+    c["map_first_fix"] = m["map_first_fix"] >= 1 and m["map_first_fix_bad_coord"] == 0
+    c["map_gps_loss_handled"] = m["map_untrusted_nogps"] >= 1 and m["map_trusted"] >= 2
+    m["second_vehicle_connected"] = len(re.findall(r"MLVOICE queue connected@2", log))
+    c["multi_vehicle_join_leave"] = m["second_vehicle_connected"] >= 1
+
     # ---- connections ---------------------------------------------------------------------------
     m["voice_connected"] = len(re.findall(r"MLVOICE queue connected", log))
     m["voice_disconnected"] = len(re.findall(r"MLVOICE queue disconnected", log))

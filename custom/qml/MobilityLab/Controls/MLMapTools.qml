@@ -16,6 +16,7 @@ import QGroundControl.Viewer3D
 Item {
     id: root
     property var map                     // FlyViewMap
+    property var follow: null            // MLMapFollow (v1.3.2)
     property real rightInset: 0          // keep clear of widgets on the right edge
     property real topInset:   0
 
@@ -45,6 +46,7 @@ Item {
     function goTo(lat, lon, zoom) {
         if (!map) return
         _fly.keepMapCenteredOnVehicle.rawValue = false
+        if (MLState.mapFollow) MLState.mapFollowPaused = true     // looking elsewhere: follow waits for ◎
         map.center = QtPositioning.coordinate(lat, lon)
         if (zoom !== undefined && zoom > 0) map.zoomLevel = zoom
     }
@@ -140,6 +142,30 @@ Item {
         }
     }
 
+    // ================= follow state (v1.3.2) =========================================================
+    Rectangle {
+        id: followChip
+        readonly property string st: root.follow ? root.follow.followState : "none"
+        visible: st !== "none" && st !== "on"
+        anchors.right: strip.left; anchors.rightMargin: 8 * u
+        anchors.top: strip.top
+        height: 30 * u; width: fcTxt.implicitWidth + 20 * u; radius: 15 * u
+        color: MLTheme.glassStrong
+        border.color: st === "nogps" || st === "lost" || st === "stale" ? MLTheme.caution : MLTheme.glassEdgeHi
+        MLText {
+            id: fcTxt
+            anchors.centerIn: parent
+            font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold
+            color: followChip.border.color === MLTheme.caution ? MLTheme.caution : MLTheme.text
+            text: followChip.st === "paused" ? qsTr("추적 일시정지 · ◎ 로 기체에 돌아가기")
+                : followChip.st === "off"    ? qsTr("자동 추적 꺼짐")
+                : followChip.st === "nogps"  ? qsTr("GPS 미수신 — 지도 자동 이동 안 함")
+                : followChip.st === "lost"   ? qsTr("통신 두절 — 마지막 위치")
+                : followChip.st === "stale"  ? qsTr("위치 갱신 없음 %1초").arg(root.follow ? Math.round(root.follow.ageS) : 0) : ""
+        }
+        MouseArea { anchors.fill: parent; enabled: followChip.st === "paused"; cursorShape: Qt.PointingHandCursor; onClicked: root.follow.goToVehicle() }
+    }
+
     // ================= tool strip ==============================================================
     Rectangle {
         id: strip
@@ -157,12 +183,16 @@ Item {
             y: 6 * u
             spacing: 2 * u
             MLIconButton { size: 38 * root.u; glyph: "⤢"; tip: qsTr("전체 기체 화면 맞춤"); onClicked: MLState.fitAllRequested() }
-            MLIconButton { size: 38 * root.u; glyph: "◎"; tip: qsTr("선택 기체로 이동"); enabledState: !!root._active; onClicked: if (root._active) root.goTo(root._active.coordinate.latitude, root._active.coordinate.longitude) }
+            MLIconButton {
+                size: 38 * root.u; glyph: "◎"; tip: qsTr("선택 기체로 돌아가기 (추적 다시 시작)"); enabledState: !!root._active
+                checked: MLState.mapFollow && MLState.mapFollowPaused
+                onClicked: if (root.follow) root.follow.goToVehicle(); else if (root._active) root.goTo(root._active.coordinate.latitude, root._active.coordinate.longitude)
+            }
             MLIconButton {
                 size: 38 * root.u; glyph: "⌖"
-                tip: checked ? qsTr("기체 추적 중 — 눌러서 해제") : qsTr("선택 기체 추적")
-                checked: root._fly.keepMapCenteredOnVehicle.rawValue
-                onClicked: root._fly.keepMapCenteredOnVehicle.rawValue = !checked
+                tip: checked ? qsTr("자동 추적 켬 — 눌러서 끄기") : qsTr("자동 추적 끔 — 눌러서 켜기")
+                checked: MLState.mapFollow
+                onClicked: { MLState.mapFollow = !MLState.mapFollow; MLState.mapFollowPaused = false; console.log("MLMAP follow " + MLState.mapFollow) }
             }
             Rectangle { width: 30 * root.u; height: 1; color: MLTheme.line; anchors.horizontalCenter: parent.horizontalCenter }
             MLIconButton { id: favBtn; size: 38 * root.u; glyph: "★"; tip: qsTr("비행시험장 즐겨찾기"); checked: favPop.opened; onClicked: favPop.opened ? favPop.close() : favPop.open() }

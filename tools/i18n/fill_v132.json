@@ -1,0 +1,15 @@
+{
+ "GPS 미수신 — 지도 자동 이동 안 함": "No GPS — map does not move by itself",
+ "⌂ RTL 복귀지점 (FC Home)": "⌂ RTL return point (FC Home)",
+ "기체로": "To vehicle",
+ "선택 기체로 돌아가기 (추적 다시 시작)": "Back to the selected vehicle (follow again)",
+ "연결된 모든 기체가 보이게": "Show every connected vehicle",
+ "위치 갱신 없음 %1초": "No position update for %1 s",
+ "자동 추적 꺼짐": "Auto follow off",
+ "자동 추적 끔 — 눌러서 켜기": "Auto follow off — press to turn on",
+ "자동 추적 켬 — 눌러서 끄기": "Auto follow on — press to turn off",
+ "전체 기체": "All vehicles",
+ "추적 일시정지 · ◎ 로 기체에 돌아가기": "Follow paused · ◎ to go back to the vehicle",
+ "통신 두절 — 마지막 위치": "Link lost — last position",
+ "편집 기체 위치로 지도 이동 (미션·Home 은 그대로)": "Move the map to the edited vehicle (mission and Home unchanged)"
+}

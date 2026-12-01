@@ -837,10 +837,14 @@ Item {
         }
 
         // map tools: search, favourites, measurement, provider, fit / centre / follow, server state
+        // v1.3.2: checked first-fix centring + follow / pause / off (map view only, never Home or mission)
+        MLMapFollow { id: mlMapFollow; map: mapControl }
+
         MLMapTools {
             anchors.fill:   parent
             z:              QGroundControl.zOrderWidgets + 1
             map:            mapControl
+            follow:         mlMapFollow
             visible:        _consoleVisible && !_is3DMode
             rightInset:     guidedValueSlider.visible ? guidedValueSlider.width : 0
         }
