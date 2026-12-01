@@ -105,16 +105,16 @@ for res in 2560x1440 3840x2160; do
     sleep 2
     L="$OUT/tour-$res.log"
     run_app :56 "$L"
-    end=$((SECONDS + 300)); got=""
+    end=$((SECONDS + 420)); got=""
     while (( SECONDS < end )); do
         sleep 1
         maximise :56 "${res%x*}" "${res#*x}"
-        for n in 03_standard_no_vehicle 09_standard_single_flying 12_advanced_single; do
+        for n in 03_standard_no_vehicle 09_standard_single_flying 11d_plan_continuous 15_standard_multi_flying 12_advanced_single; do
             if grep -q "MLTOUR shot $n" "$L" && [[ " $got " != *" $n "* ]]; then
                 sleep 1; DISPLAY=:56 import -window root "$OUT/scale_${res}_$n.png"; got="$got $n"
             fi
         done
-        [[ "$got" == *12_advanced_single* ]] && break
+        [[ "$got" == *15_standard_multi_flying* ]] && break
     done
     stop_app; kill $XV 2>/dev/null; sleep 1
 done

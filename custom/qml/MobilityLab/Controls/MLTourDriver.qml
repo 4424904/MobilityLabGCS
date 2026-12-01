@@ -171,6 +171,9 @@ Item {
         [function() { shot("29_english_standard") }, 2],
         [function() { MLState.setUiMode("advanced"); MLState.rightTab = "acact" }, 2],
         [function() { shot("30_english_advanced") }, 2],
+        [function() { MLState.setUiMode("standard"); mainWindow.showPlanView() }, 4],
+        [function() { shot("30b_english_plan") }, 2],
+        [function() { mainWindow.showFlyView() }, 3],
         [function() { mlUi.language = "ko"; MLState.setUiMode("standard") }, 2],
         [function() { log("done") }, 0]
     ]
