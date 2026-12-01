@@ -261,7 +261,12 @@ jobs:
           FIELD_SOAK: '300'
         run: |
           mkdir -p "${RUNNER_TEMP}/screens"
-          bash mlgcs/tools/ci_sitl.sh "${RUNNER_TEMP}/build" "${RUNNER_TEMP}/screens" "${RUNNER_TEMP}/px4sitl" field || echo "field checks failed (see sitl-field.json)"
+          bash mlgcs/tools/ci_sitl.sh "${RUNNER_TEMP}/build" "${RUNNER_TEMP}/screens" "${RUNNER_TEMP}/px4sitl" field || {
+            echo "field checks failed (see sitl-field.json)"
+            # artifacts are not always reachable: put what tells a product fault from a slow-build artefact in the log
+            grep -hE "MLVOICE (mode|stale|queue mode_|play mode_)|MLVEHICLE|MLVOICE (say|play) (connected|disconnected)" "${RUNNER_TEMP}"/screens/sitl-field-app*.log | head -n 150 || true
+            cat "${RUNNER_TEMP}"/screens/field-px4-modes.json 2>/dev/null | head -c 3000 || true
+          }
           if ls "${RUNNER_TEMP}"/screens/asan* >/dev/null 2>&1; then
             echo "::error::AddressSanitizer reports"; head -n 120 "${RUNNER_TEMP}"/screens/asan*; exit 1
           fi

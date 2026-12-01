@@ -48,7 +48,8 @@ Item {
                 visible: show
                 coordinate: show ? QtPositioning.coordinate(vd.path[0].lat, vd.path[0].lon) : QtPositioning.coordinate()
                 anchorPoint.x: tagBox.width / 2
-                anchorPoint.y: tagBox.height + 6 * root.u
+                // stacked by index: vehicles of one site start a few metres apart, so the tags would overlap
+                anchorPoint.y: tagBox.height + 6 * root.u + index * (tagBox.height + 4 * root.u)
                 sourceItem: Rectangle {
                     id: tagBox
                     width: tagText.implicitWidth + 12 * root.u; height: 22 * root.u; radius: 4 * root.u

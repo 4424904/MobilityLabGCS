@@ -1,0 +1,22 @@
+diff --git a/src/FlyView/FlyViewMap.qml b/src/FlyView/FlyViewMap.qml
+index 23cf25d..519b98b 100644
+--- a/src/FlyView/FlyViewMap.qml
++++ b/src/FlyView/FlyViewMap.qml
+@@ -264,7 +264,7 @@ FlightMap {
+         model: QGroundControl.multiVehicleManager.vehicles
+         delegate: VehicleMapItem {
+             vehicle:        object
+-            coordinate:     object.coordinate
++            coordinate:     object ? object.coordinate : QtPositioning.coordinate()   // undefined while a vehicle is removed
+             map:            _root
+             size:           pipMode ? ScreenTools.defaultFontPixelHeight : ScreenTools.defaultFontPixelHeight * 3
+             z:              QGroundControl.zOrderVehicles
+@@ -275,7 +275,7 @@ FlightMap {
+         model: QGroundControl.multiVehicleManager.vehicles
+         delegate: ProximityRadarMapView {
+             vehicle:        object
+-            coordinate:     object.coordinate
++            coordinate:     object ? object.coordinate : QtPositioning.coordinate()   // undefined while a vehicle is removed
+             map:            _root
+             z:              QGroundControl.zOrderVehicles
+         }
