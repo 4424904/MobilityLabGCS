@@ -69,7 +69,9 @@ Rectangle {
             spacing:                14 * u
 
             MLText {
+                id:                 fleetTitle
                 anchors.verticalCenter: parent.verticalCenter
+                elide:              Text.ElideNone
                 text:               qsTr("편대 · %1기").arg(root._vehicles.count)
                 font.pixelSize:     MLTheme.fsSmall
                 font.weight:        Font.DemiBold
@@ -96,12 +98,20 @@ Rectangle {
                     }
                 }
                 Text {
+                    id: acactTag
                     anchors.verticalCenter: parent.verticalCenter
                     text: "ACACT"
                     color: root._g ? MLTheme.text : MLTheme.dim
                     font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 1.2 * u
                 }
+                // v1.3.3: the status text takes what is left before the guard buttons (elided, never under them)
                 MLText {
+                    id: guardStatus
+                    readonly property real _room: guardRow.x - 16 * u - fleetTitle.implicitWidth - 14 * u - 1 - 14 * u - 7 * u - 8 * u - acactTag.implicitWidth - 8 * u
+                                                  - (closestText.visible ? closestText.implicitWidth + 8 * u : 0) - (avoidText.visible ? avoidText.implicitWidth + 8 * u : 0) - 12 * u
+                    TextMetrics { id: tmGuardStatus; font: guardStatus.font; text: guardStatus.text }
+                    visible: _room >= 48 * u
+                    width: Math.max(0, Math.min(Math.ceil(tmGuardStatus.advanceWidth) + 1, _room))
                     anchors.verticalCenter: parent.verticalCenter
                     font.pixelSize: MLTheme.fsSmall
                     color: root._g ? MLTheme.label : (root._gSeen ? MLTheme.warning : MLTheme.dim)
@@ -112,6 +122,7 @@ Rectangle {
                     }
                 }
                 Text {
+                    id: closestText
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root._g && !isNaN(mlGuard.closest)
                     text: qsTr("최근접 %1 m").arg(Number(mlGuard.closest).toFixed(1))
@@ -119,6 +130,7 @@ Rectangle {
                     font.family: MLTheme.mono; font.pixelSize: MLTheme.fsSmall
                 }
                 Text {
+                    id: avoidText
                     anchors.verticalCenter: parent.verticalCenter
                     visible: root._g && mlGuard.avoiding > 0
                     text: qsTr("회피 중 %1기").arg(mlGuard.avoiding)
@@ -130,6 +142,7 @@ Rectangle {
 
         // guard commands
         Row {
+            id:                     guardRow
             anchors.right:          parent.right
             anchors.rightMargin:    8 * u
             anchors.verticalCenter: parent.verticalCenter

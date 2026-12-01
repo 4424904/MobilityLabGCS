@@ -855,7 +855,7 @@ Item {
             anchors.left:               parent.left
             // v1.3.3: clear of QGC's tool strip on the map's left edge (short maps) and of the right tools
             anchors.leftMargin:         78 * _u
-            maxWidth:                   parent.width - 78 * _u - 66 * _u
+            maxWidth:                   parent.width - 78 * _u - Math.max(66 * _u, profileToggle.visible ? profileToggle.width + 2 * _gap + 10 * _u : 0)
             z:                          QGroundControl.zOrderTopMost
         }
         MLDemoPanel {
@@ -910,7 +910,8 @@ Item {
             anchors.margins:        _gap * 2
             anchors.topMargin:      _gap * 2 + (mapHolder._underDrop(x, x + width) ? mapHolder._dropBottom : 0)
             z:                      QGroundControl.zOrderWidgets
-            visible:                _consoleVisible && !!_activeVehicle && !_is3DMode && MLState.showPositionHud
+            // v1.3.3: secondary — gives way on a small map (it is still in the instrument panel)
+            visible:                _consoleVisible && !!_activeVehicle && !_is3DMode && MLState.showPositionHud && parent.width >= 560 * _u && parent.height >= 360 * _u
         }
 
 

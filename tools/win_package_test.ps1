@@ -195,6 +195,41 @@ if ($exe) {
     }
 }
 
+# ---- 3e. layout on Windows (v1.3.3): the same layout driver as the Linux layout check -------------
+# (ML_LAYOUT_TEST=1: demo 1–4 vehicles × STANDARD/ADVANCED × 한/영, confirm, ACACT warning, resizing;
+# every visible text checked for overlap / clipping). Display scale 100 % and 150 % (QT_SCALE_FACTOR,
+# as Windows scaling does). Reported, not a gate: the runner is a server with a virtual display.
+if ($exe) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; $notes += 'layout: display set to 1920x1080' }
+    catch { $notes += "layout: display resolution unchanged ($([System.Windows.Forms.SystemInformation]::VirtualScreen.Width)x$([System.Windows.Forms.SystemInformation]::VirtualScreen.Height))" }
+    foreach ($sc in @(@{ tag = 'layout-s100'; f = '1' }, @{ tag = 'layout-s150'; f = '1.5' })) {
+        $env:QT_FORCE_STDERR_LOGGING = '1'; $env:ML_LAYOUT_TEST = '1'; $env:MLGCS_NO_ONBOARDING = '1'; $env:QT_SCALE_FACTOR = $sc.f
+        $err = Join-Path $Out "$($sc.tag)-app.err.log"
+        $lp = Start-Process -FilePath $exe.FullName -PassThru -RedirectStandardOutput (Join-Path $Out "$($sc.tag)-app.out.log") -RedirectStandardError $err
+        $seen = @{}; $deadline = (Get-Date).AddMinutes(11); $done = $false
+        while ((Get-Date) -lt $deadline -and -not $lp.HasExited) {
+            Start-Sleep -Milliseconds 700
+            $txt = Get-Content $err -Raw -ErrorAction SilentlyContinue
+            if (-not $txt) { continue }
+            foreach ($m in [regex]::Matches($txt, 'MLTOUR shot (L_[0-9A-Za-z_]+)')) {
+                $n = $m.Groups[1].Value
+                if (-not $seen.ContainsKey($n)) { $seen[$n] = $true; Shot "$($sc.tag)-$n.png" }
+            }
+            if ($txt -match 'MLLAYOUT done') { $done = $true; break }
+        }
+        Stop-Process -Id $lp.Id -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3
+        Remove-Item Env:QT_FORCE_STDERR_LOGGING, Env:ML_LAYOUT_TEST, Env:MLGCS_NO_ONBOARDING, Env:QT_SCALE_FACTOR -ErrorAction SilentlyContinue
+        $txt = [string](Get-Content $err -Raw -ErrorAction SilentlyContinue)
+        $probes = @([regex]::Matches($txt, 'MLLAYOUT probe (\{.*?\})(?= - |\r?\n|$)') | ForEach-Object { try { $_.Groups[1].Value | ConvertFrom-Json } catch { $null } } | Where-Object { $_ })
+        $clean = @($probes | Where-Object { $_.nOverlaps -eq 0 -and $_.clipped.Count -eq 0 -and $_.offscreen.Count -eq 0 -and $_.panels.Count -eq 0 })
+        ($txt -split "`n" | Where-Object { $_ -match 'MLLAYOUT|Binding loop|TypeError|ReferenceError' }) | Set-Content (Join-Path $Out "$($sc.tag).log") -Encoding utf8
+        $size = if ($probes.Count) { "$($probes[0].w)x$($probes[0].h)" } else { '?' }
+        $notes += "$($sc.tag): $($probes.Count) states probed (window $size), $($clean.Count) with no finding; finished: $done"
+        $results["$($sc.tag -replace '-', '_')_ran"] = $done -and $probes.Count -ge 20
+    }
+}
+
 # ---- 4. portable ------------------------------------------------------------------------
 if ($exe) {
     $stage = Join-Path $env:RUNNER_TEMP 'portable\MobilityLabGCS'

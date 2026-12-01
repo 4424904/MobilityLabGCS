@@ -493,7 +493,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\prev" | Out-Null
-          gh release download v1.3.1-build.125 -R "$env:GITHUB_REPOSITORY" -p "*Windows-Setup.exe" -D "$env:RUNNER_TEMP\prev"
+          gh release download v1.3.2-build.130 -R "$env:GITHUB_REPOSITORY" -p "*Windows-Setup.exe" -D "$env:RUNNER_TEMP\prev"
           Get-ChildItem "$env:RUNNER_TEMP\prev"
 
       - name: Install / launch / portable / uninstall test

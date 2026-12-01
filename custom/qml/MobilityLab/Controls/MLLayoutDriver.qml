@@ -225,6 +225,10 @@ Item {
     Timer {
         // after the start screen; the capture script has maximised the window by then
         interval: 9000; running: true
-        onTriggered: { drv.plan = drv._build(); log("start " + drv.win.width + "x" + drv.win.height + " u " + MLTheme.u); tick.start() }
+        onTriggered: {
+            // Windows CI has a window manager: maximise as an operator would (Linux CI sizes the window itself)
+            if (Qt.platform.os === "windows") drv.win.showMaximized()
+            drv.plan = drv._build(); log("start " + drv.win.width + "x" + drv.win.height + " u " + MLTheme.u + " " + Qt.platform.os); tick.start()
+        }
     }
 }

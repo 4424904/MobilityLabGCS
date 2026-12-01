@@ -184,7 +184,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: root.rightInset + 10 * u
         width: 46 * u
-        height: Math.min(tools.implicitHeight + 12 * u, Math.max(84 * u, _bottom - _top))
+        height: Math.min(tools.implicitHeight + 12 * u, Math.max(44 * u, _bottom - _top))
         y: Math.max(_top, Math.min((parent.height - height) / 2, _bottom - height))
         radius: 10 * u
         color: MLTheme.glassStrong
