@@ -9,7 +9,7 @@ Rectangle {
     visible: on
     // v1.3.3: on a narrow map the explanation wraps onto more lines instead of running off the map
     property real maxWidth: 1e6
-    readonly property real _full: tmDemo.advanceWidth + 10 * u + 1 + 10 * u + tmText.advanceWidth + 28 * u
+    readonly property real _full: tmDemo.advanceWidth + 4 * 2 * u + 10 * u + 1 + 10 * u + tmText.advanceWidth + 28 * u
     readonly property bool _short: _full > maxWidth
     TextMetrics { id: tmDemo; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsSmall; font.weight: Font.Bold; font.letterSpacing: 2 * root.u; text: "DEMO" }
     TextMetrics { id: tmText; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: msg.text }
