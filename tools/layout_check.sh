@@ -38,6 +38,8 @@ place () {   # place <display> <w> <h>   main window only
 
 configs=("s100:1" "s125:1.25" "s150:1.5" "s200:2" "win100:1:window")
 [[ "$RES" == "1920x1080" ]] && configs+=("font120:1:font")
+# with a video stream configured: the video window and QGC's camera / video control are on screen
+[[ "$RES" == "1920x1080" || "$RES" == "1366x768" ]] && configs+=("video125:1.25:video")
 [[ "$MODE" == "before" ]] && configs=("s100:1" "s125:1.25" "s150:1.5")
 
 D=:57
@@ -45,6 +47,7 @@ for c in "${configs[@]}"; do
     IFS=: read -r name scale kind <<< "$c"
     C="$OUT/${RES}_$name"; mkdir -p "$C"
     seed
+    [[ "$kind" == "video" ]] && printf '[Video]\nvideoSource=UDP h.264 Video Stream\nudpUrl=0.0.0.0:5600\n' >> "$HOME/.config/MobilityLab/MobilityLabGCS.ini"
     Xvfb $D -screen 0 "${SW}x${SH}x24" -nolisten tcp > /dev/null 2>&1 & XV=$!
     sleep 2
     ww=$SW; wh=$SH
