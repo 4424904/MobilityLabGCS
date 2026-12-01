@@ -21,7 +21,9 @@ Item {
     property real topInset:   0          // v1.3.3: room taken at the top centre (a dropped confirm)
     property real rightTopReserve: 0     // v1.3.3: bottom of what sits at the top of the right edge (position HUD)
     property real rightBottomReserve: 0  // v1.3.3: height kept free at the bottom of the right edge (고도 단면 button)
-    property real sideReserve: 110 * MLTheme.u   // v1.3.3: kept free on each side of the centred search (tool strip, position HUD)
+    property real sideReserve: 110 * MLTheme.u   // v1.3.3: kept free right of the search (position HUD)
+    property real leftReserve: 94 * MLTheme.u    // v1.3.3: kept free left of the search (QGC tool strip)
+    property real scaleRight:  0                 // v1.3.3: right end of QGC's map scale (top left); the search goes below it when it would meet it
     readonly property real searchBottom: searchBox.visible ? searchBox.y + searchBox.height : topInset
 
     readonly property real u:       MLTheme.u
@@ -58,10 +60,11 @@ Item {
     // ================= search ==================================================================
     Rectangle {
         id: searchBox
-        anchors.horizontalCenter: parent.horizontalCenter
         objectName: "mlmap_search"
-        y: root.topInset + 10 * u
-        width: Math.min(460 * u, parent.width - 2 * root.sideReserve)
+        // centred on the map while it fits between the left and right reserves, then shifted right
+        x: Math.min(Math.max(root.leftReserve, (parent.width - width) / 2), parent.width - root.sideReserve - width)
+        y: root.topInset + (x < root.scaleRight + 8 * u ? 44 * u : 10 * u)
+        width: Math.min(460 * u, parent.width - root.leftReserve - root.sideReserve)
         height: 38 * u
         radius: height / 2
         color: MLTheme.glassStrong

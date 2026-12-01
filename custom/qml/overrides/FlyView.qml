@@ -900,6 +900,8 @@ Item {
             rightInset:     guidedValueSlider.visible ? guidedValueSlider.width : 0
             topInset:       mapHolder._dropBottom
             sideReserve:    Math.max(94 * _u, mapHud.visible ? parent.width - mapHud.x + _gap * 2 : 0)
+            // QGC's map scale sits next to its tool strip at the top left (up to about 170 px wide)
+            scaleRight:     QGroundControl.corePlugin.options.flyView.showMapScale ? 84 * _u + 176 * _u : 0
             rightTopReserve: Math.max(mapHud.visible ? mapHud.y + mapHud.height : 0, MLState.qgcTopRightHeight)
             rightBottomReserve: profileToggle.visible ? parent.height - profileToggle.y : 0
         }
