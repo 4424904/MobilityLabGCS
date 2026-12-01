@@ -69,13 +69,53 @@ Rectangle {
     color:          MLTheme.panelSolid
     implicitHeight: 84 * u
 
+    // ---- v1.3.3 layout by width budget -------------------------------------------------------
+    // Widths come from the fonts (TextMetrics / the buttons' own fullWidth / compactWidth), never from
+    // what is on screen. Given up in this order when the bar is narrow: the "other vehicles" hint, a
+    // narrower phase block, compact buttons, the vehicle type / mode in the target box, a narrower
+    // emergency-stop block, and finally the phase block. The command target and the emergency stop
+    // are always shown in full.
+    TextMetrics { id: tmTgtLabel; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 0.6 * u; text: qsTr("명령 대상") }
+    TextMetrics { id: tmTgtName;  font.family: MLTheme.mono; font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold; text: root._connected ? MLTheme.uavName(root._vehicle.id) : "" }
+    TextMetrics { id: tmTgtType;  font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: root._connected ? MLTheme.vehicleTypeName(root._vehicle) + " · " + root._mode : "" }
+    TextMetrics { id: tmTgtHint;  font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; text: qsTr("다른 기체: 위쪽 탭 · Ctrl+Tab") }
+    readonly property var _btns: [bArm, bTakeoff, bStart, bContinue, bPause, bRtl, bLand, bSetpoint]
+    function _btnsW(compact) {
+        var w = 0, n = 0
+        for (var i = 0; i < _btns.length; i++) if (_btns[i] && _btns[i].visible) { w += compact ? _btns[i].compactWidth : _btns[i].fullWidth; n++ }
+        return w + Math.max(0, n - 1) * 10 * u
+    }
+    function _tgtW(c) {
+        if (!_connected) return 0
+        var main = c.tgtType ? Math.max(tmTgtLabel.advanceWidth, tmTgtName.advanceWidth + 8 * u + tmTgtType.advanceWidth) : Math.max(tmTgtLabel.advanceWidth, tmTgtName.advanceWidth)
+        return Math.ceil(16 * u + main + (c.tgtHint && QGroundControl.multiVehicleManager.vehicles.count > 1 ? 12 * u + tmTgtHint.advanceWidth : 0) + 16 * u)
+    }
+    function _need(c) { return (c.phase ? c.phaseW : 0) + 20 * u + _btnsW(c.btnCompact) + 20 * u + _tgtW(c) + 20 * u + c.killW + 4 * u }
+    function _solve() {
+        var c = { phase: true, phaseW: leftWidth, btnCompact: false, tgtType: true, tgtHint: true, killW: rightWidth, level: 0 }
+        var steps = [ { tgtHint: false }, { phaseW: Math.min(leftWidth, 250 * u) }, { btnCompact: true }, { tgtType: false },
+                      { killW: Math.min(rightWidth, 230 * u) }, { phase: false } ]
+        for (var i = 0; i <= steps.length; i++) {
+            if (i > 0) { for (var k in steps[i - 1]) c[k] = steps[i - 1][k]; c.level = i }
+            if (_need(c) <= width) return c
+        }
+        c.overflow = true
+        return c
+    }
+    readonly property var _cfg: _solve()
+    on_CfgChanged: if (typeof mlLayoutTest !== "undefined" && mlLayoutTest)
+                       console.log("MLLAYOUT cmdbar " + JSON.stringify({ w: Math.round(width), cfg: _cfg }))
+
     Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: MLTheme.line }
 
     // ---- phase strip + next step -------------------------------------------
     Item {
         id:     phaseBlock
-        width:  root.leftWidth
+        objectName: "mlpanel_cmd_phase"
+        visible: root._cfg.phase
+        width:  visible ? root._cfg.phaseW : 0
         height: parent.height
+        clip:   true
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: MLTheme.line }
         Column {
             anchors.left:           parent.left
@@ -118,6 +158,7 @@ Rectangle {
     // ---- commands ------------------------------------------------------------
     Row {
         id:                     buttons
+        objectName:             "mlpanel_cmd_buttons"
         anchors.left:           phaseBlock.right
         anchors.leftMargin:     20 * u
         anchors.verticalCenter: parent.verticalCenter
@@ -125,6 +166,9 @@ Rectangle {
 
         // --- on the ground ---
         MLCommandButton {
+            id:             bArm
+            compact:        root._cfg.btnCompact
+            width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        !root._flying
             text:           root._armed ? qsTr("시동 끄기") : qsTr("시동 걸기")
             subText:        root._armed ? "DISARM" : "ARM"
@@ -134,6 +178,9 @@ Rectangle {
             onClicked:      root.execute(root._armed ? root._guided.actionDisarm : root._guided.actionArm)
         }
         MLCommandButton {
+            id:             bTakeoff
+            compact:        root._cfg.btnCompact
+            width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        !root._flying
             text:           qsTr("이륙")
             subText:        "TAKEOFF"
@@ -143,6 +190,9 @@ Rectangle {
             onClicked:      root._guided.confirmAction(root._guided.actionTakeoff)
         }
         MLCommandButton {
+            id:             bStart
+            compact:        root._cfg.btnCompact
+            width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        !root._flying
             text:           qsTr("미션 시작")
             subText:        "START"
@@ -154,6 +204,9 @@ Rectangle {
 
         // --- in the air ---
         MLCommandButton {
+            id:             bContinue
+            compact:        root._cfg.btnCompact
+            width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        root._flying && root.show("showContinueMission")
             text:           qsTr("미션 재개")
             subText:        "CONTINUE"
@@ -161,6 +214,9 @@ Rectangle {
             onClicked:      root.execute(root._guided.actionContinueMission)
         }
         MLCommandButton {
+            id:             bPause
+            compact:        root._cfg.btnCompact
+            width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        root._flying && !root.show("showContinueMission")
             text:           qsTr("일시정지")
             subText:        "PAUSE"
@@ -170,6 +226,9 @@ Rectangle {
             onClicked:      if (root._vehicle) root._vehicle.pauseVehicle()
         }
         MLCommandButton {
+            id:             bRtl
+            compact:        root._cfg.btnCompact
+            width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        root._flying
             text:           qsTr("복귀")
             subText:        "RTL"
@@ -178,6 +237,9 @@ Rectangle {
             onClicked:      root.execute(root._guided.actionRTL)
         }
         MLCommandButton {
+            id:             bLand
+            compact:        root._cfg.btnCompact
+            width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        root._flying
             text:           qsTr("착륙")
             subText:        "LAND"
@@ -186,6 +248,9 @@ Rectangle {
             onClicked:      root.execute(root._guided.actionLand)
         }
         MLCommandButton {
+            id:             bSetpoint
+            compact:        root._cfg.btnCompact
+            width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        root._flying
             twoStep:        false
             text:           qsTr("목표 조정")
@@ -211,9 +276,11 @@ Rectangle {
         readonly property color _vc:    root._connected ? MLTheme.vehicleColor(root._vehicle.id) : MLTheme.faint
         Rectangle {
             id: target
+            objectName: "mlpanel_cmd_target"
             visible: root._connected
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(parent.width, tgtRow.implicitWidth + 28 * u)
+            width: Math.min(parent.width, root._tgtW(root._cfg))
+            clip: true
             height: 56 * u
             radius: 8 * u
             color: parent._n > 1 ? MLTheme.alpha(parent._vc, 0.12) : "transparent"
@@ -226,16 +293,17 @@ Rectangle {
                 spacing: 12 * u
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    MLText { text: qsTr("명령 대상"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 0.6 * u }
+                    MLText { text: qsTr("명령 대상"); elide: Text.ElideNone; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 0.6 * u }
                     Row {
                         spacing: 8 * u
                         Text { text: root._connected ? MLTheme.uavName(root._vehicle.id) : ""; color: tgtHost._vc; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold }
-                        MLText { anchors.verticalCenter: parent.verticalCenter; text: root._connected ? MLTheme.vehicleTypeName(root._vehicle) + " · " + root._mode : ""; color: MLTheme.label; font.pixelSize: MLTheme.fsSmall }
+                        MLText { visible: root._cfg.tgtType; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideNone; text: root._connected ? MLTheme.vehicleTypeName(root._vehicle) + " · " + root._mode : ""; color: MLTheme.label; font.pixelSize: MLTheme.fsSmall }
                     }
                 }
                 MLText {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: tgtHost._n > 1
+                    visible: tgtHost._n > 1 && root._cfg.tgtHint
+                    elide: Text.ElideNone
                     text: qsTr("다른 기체: 위쪽 탭 · Ctrl+Tab")
                     color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel
                 }
@@ -246,6 +314,9 @@ Rectangle {
             anchors.leftMargin: target.visible ? 16 * u : 0
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            // only where there is room for it (two lines at most)
+            visible: width >= 150 * u
+            maximumLineCount: 2
             text: qsTr("명령은 두 번 눌러 실행 · 비상정지는 2초 누름")
             wrapMode: Text.WordWrap
             color: MLTheme.faint
@@ -257,8 +328,9 @@ Rectangle {
     // ---- emergency stop ------------------------------------------------------
     Item {
         id:             killBlock
+        objectName:     "mlpanel_cmd_kill"
         anchors.right:  parent.right
-        width:          root.rightWidth
+        width:          root._cfg.killW
         height:         parent.height
         MLHoldButton {
             anchors.right:          parent.right

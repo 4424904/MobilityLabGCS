@@ -42,6 +42,14 @@ Rectangle {
     onAvailableChanged: if (!available) cancel()
     onVisibleChanged:   if (!visible) cancel()
 
+    // v1.3.3: both widths from the fonts (TextMetrics), so a bar can plan its layout before choosing
+    // the form (MLCommandBar); they include the "press again" line, so an armed button keeps its width
+    TextMetrics { id: tmText;    font.family: MLTheme.sans; font.pixelSize: MLTheme.fsValue; font.weight: Font.DemiBold; text: root.text }
+    TextMetrics { id: tmTextC;   font.family: MLTheme.sans; font.pixelSize: MLTheme.fsBody;  font.weight: Font.DemiBold; text: root.text }
+    TextMetrics { id: tmSub;     font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel - 1; text: root.subText }
+    TextMetrics { id: tmPending; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel - 1; text: root.twoStep ? qsTr("한 번 더 누르면 실행") : "" }
+    readonly property real fullWidth:    Math.ceil(Math.max(132 * MLTheme.u, Math.max(tmText.advanceWidth, tmSub.advanceWidth, tmPending.advanceWidth) + 28 * MLTheme.u))
+    readonly property real compactWidth: Math.ceil(Math.max(88 * MLTheme.u, Math.max(tmTextC.advanceWidth, tmPending.advanceWidth) + 20 * MLTheme.u))
     implicitWidth:  Math.max((compact ? 88 : 132) * MLTheme.u, content.implicitWidth + (compact ? 20 : 28) * MLTheme.u)
     implicitHeight: (compact ? 38 : 52) * MLTheme.u
 
