@@ -28,9 +28,10 @@ jobs:
         env:
           OUT_SR: '24000'
           SPEED: '0.8'
+          IDS: tools/voice/acact41_ids.json
         run: |
           for sd in 1 2 3; do
-            SEED=$sd python tools/voice/make_base_supertonic.py tools/voice/phrases_st.json out/k$sd supertonic-3 F4 $SPEED 16 > /dev/null
+            SEED=$sd python tools/voice/make_base_supertonic.py tools/voice/phrases_acact41.json out/k$sd supertonic-3 F4 $SPEED 16 > /dev/null
           done
           ls out/k1 | wc -l
       - name: Publish → voice-takes2
