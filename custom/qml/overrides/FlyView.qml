@@ -860,6 +860,8 @@ Item {
         }
         MLDemoPanel {
             anchors.centerIn:   parent
+            maxHeight:          parent.height - 2 * _gap
+            maxWidth:           parent.width - 2 * _gap
             z:                  QGroundControl.zOrderTopMost + 3
             visible:            _consoleVisible && MLState.demoOpen
             onCloseRequested:   MLState.demoOpen = false

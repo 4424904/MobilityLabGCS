@@ -91,6 +91,7 @@ Item {
             else if (MLState.onboardingOpen) MLState.onboardingOpen = false
             else if (MLState.preflightOpen) MLState.preflightOpen = false
             else if (MLState.analysisOpen) MLState.analysisOpen = false
+            else if (MLState.demoOpen) MLState.demoOpen = false
             else if (MLState.isShowcase) MLState.leaveShowcase()
             break
         }

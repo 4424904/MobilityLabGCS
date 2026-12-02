@@ -141,7 +141,7 @@ jobs:
           retention-days: 30
 
       - name: Development AppImage → ci-appimage branch (interactive checks; not a release)
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/dev-1.1' || github.ref == 'refs/heads/dev-1.2' || github.ref == 'refs/heads/dev-1.3' || github.ref == 'refs/heads/dev-1.3.1' || github.ref == 'refs/heads/dev-1.3.2' || github.ref == 'refs/heads/dev-1.3.3' || github.ref == 'refs/heads/dev-1.3.4'
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/dev-1.1' || github.ref == 'refs/heads/dev-1.2' || github.ref == 'refs/heads/dev-1.3' || github.ref == 'refs/heads/dev-1.3.1' || github.ref == 'refs/heads/dev-1.3.2' || github.ref == 'refs/heads/dev-1.3.3' || github.ref == 'refs/heads/dev-1.3.4' || github.ref == 'refs/heads/dev-1.3.5'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -495,7 +495,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\prev" | Out-Null
-          gh release download v1.3.3-build.143 -R "$env:GITHUB_REPOSITORY" -p "*Windows-Setup.exe" -D "$env:RUNNER_TEMP\prev"
+          gh release download v1.3.4-build.154 -R "$env:GITHUB_REPOSITORY" -p "*Windows-Setup.exe" -D "$env:RUNNER_TEMP\prev"
           Get-ChildItem "$env:RUNNER_TEMP\prev"
 
       - name: Install / launch / portable / uninstall test

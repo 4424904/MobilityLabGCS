@@ -18,8 +18,12 @@ Rectangle {
     property string autoText: ""
     property string prevOpMode: ""      // the demo runs in SITL mode; the operator's mode comes back at the end
 
-    width: 520 * u
-    height: col.implicitHeight + 32 * u
+    // v1.3.5: never taller / wider than the space it is shown in; the title bar (✕) always stays on
+    // screen and the rest scrolls (small or high-DPI laptop screens)
+    property real maxHeight: 100000
+    property real maxWidth: 100000
+    width: Math.min(520 * u, maxWidth)
+    height: Math.min(header.height + col.implicitHeight + 42 * u, maxHeight)
     radius: MLTheme.panelRadius
     color: MLTheme.panelSolid
     border.color: MLTheme.demo
@@ -117,21 +121,34 @@ Rectangle {
         }
     }
 
+    Item {
+        id: header
+        x: 16 * u; y: 16 * u
+        width: parent.width - 32 * u; height: 30 * u
+        Row {
+            spacing: 10 * u; anchors.verticalCenter: parent.verticalCenter
+            MLChip { text: "DEMO"; tone: MLTheme.demo; filled: true; anchors.verticalCenter: parent.verticalCenter }
+            MLText { text: qsTr("데모 · 시뮬레이션 모드"); font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+        }
+        MLIconButton { objectName: "demoPanelClose"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; glyph: "✕"; tip: qsTr("닫기"); onClicked: root.closeRequested() }
+    }
+
+    Flickable {
+        id: scroller
+        x: 16 * u
+        anchors.top: header.bottom; anchors.topMargin: 10 * u
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 16 * u
+        width: parent.width - 32 * u
+        contentHeight: col.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { policy: scroller.contentHeight > scroller.height ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded }
+
     Column {
         id: col
-        x: 16 * u; y: 16 * u
-        width: parent.width - 32 * u
+        width: scroller.width - (scroller.contentHeight > scroller.height ? 10 * u : 0)
         spacing: 10 * u
 
-        Item {
-            width: parent.width; height: 30 * u
-            Row {
-                spacing: 10 * u; anchors.verticalCenter: parent.verticalCenter
-                MLChip { text: "DEMO"; tone: MLTheme.demo; filled: true; anchors.verticalCenter: parent.verticalCenter }
-                MLText { text: qsTr("데모 · 시뮬레이션 모드"); font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
-            }
-            MLIconButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; glyph: "✕"; tip: qsTr("닫기"); onClicked: root.closeRequested() }
-        }
         MLText {
             visible: root._on && mlDemo.altRef !== ""
             width: col.width; wrapMode: Text.WordWrap
@@ -300,5 +317,6 @@ Rectangle {
                     + "\n" + qsTr("직접 만든 미션을 계속 돌리려면: 계획 화면에서 미션 끝에 '항목으로 이동(Jump)'을 넣고 이동할 항목 번호와 반복 횟수(예: 999)를 정해 데모 기체에 전송하세요.")
             }
         }
+    }
     }
 }
