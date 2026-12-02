@@ -106,11 +106,18 @@ void MLUi::_retranslateSettings()
             name.chop(8);
         }
         const QByteArray ctx = (name + QStringLiteral(".SettingsGroup.json")).toUtf8();
+        const QByteArray cls(group->metaObject()->className());
+        // JSON metadata first; texts some groups set in C++ (e.g. UnitsSettings::tr) come from the
+        // source translation in the class's own context
         auto xl = [&](const QString &s) {
-            if (english || !tr || s.isEmpty()) {
+            if (english || s.isEmpty()) {
                 return s;
             }
-            const QString t = tr->translate(ctx.constData(), s.toUtf8().constData());
+            const QByteArray src = s.toUtf8();
+            QString t = tr ? tr->translate(ctx.constData(), src.constData()) : QString();
+            if (t.isEmpty()) {
+                t = QCoreApplication::translate(cls.constData(), src.constData());
+            }
             return t.isEmpty() ? s : t;
         };
         const QMetaObject *gmo = group->metaObject();
@@ -128,8 +135,16 @@ void MLUi::_retranslateSettings()
             md->setShortDescription(xl(o.shortDesc));
             md->setLongDescription(xl(o.longDesc));
             if (!o.enums.isEmpty() && o.enums.size() == md->enumValues().size()) {
-                const QStringList e = xl(o.enums.join(QLatin1Char(','))).split(QLatin1Char(','));
-                md->setEnumInfo(e.size() == o.enums.size() ? e : o.enums, md->enumValues());
+                const QString joined = o.enums.join(QLatin1Char(','));
+                const QString joinedTr = xl(joined);
+                QStringList e = joinedTr.split(QLatin1Char(','));
+                if (joinedTr == joined || e.size() != o.enums.size()) {   // not one JSON entry: item by item
+                    e.clear();
+                    for (const QString &item : o.enums) {
+                        e << xl(item);
+                    }
+                }
+                md->setEnumInfo(e, md->enumValues());
             }
             changed++;
         }
