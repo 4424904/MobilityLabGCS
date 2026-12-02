@@ -1244,6 +1244,7 @@ void MLDemo::_stepVehicle(MLDemoVehicle &v, double dt)
                     if (target >= 0 && target != v.cur && target < static_cast<int>(v.mission.size()) && (repeat < 0 || j.jumps < repeat)) {
                         j.jumps++;
                         for (int i = target; i < v.cur; i++) v.mission[i].jumps = 0;   // inner (earlier) jumps start over
+                        qCWarning(MLDemoLog).noquote() << QStringLiteral("MLDEMO jump D%1 -> item %2 (%3/%4)").arg(v.sysid).arg(target).arg(j.jumps).arg(repeat);
                         _goToItem(v, target);
                     } else {
                         j.jumps = 0;

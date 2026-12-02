@@ -14,7 +14,7 @@ done
 
 # Korean UI: fill strings QGC's Korean translation still has in English
 PY=$(command -v python3 || command -v python)
-"$PY" mlgcs/tools/apply_ko.py mlgcs/custom/i18n/ko_overrides.json
+"$PY" mlgcs/tools/apply_ko.py mlgcs/custom/i18n/ko_full.json mlgcs/custom/i18n/ko_overrides.json
 
 # Windows installer: desktop shortcut, launch after install, Korean pages
 "$PY" mlgcs/tools/patch_installer.py

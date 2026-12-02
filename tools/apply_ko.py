@@ -1,28 +1,31 @@
 #!/usr/bin/env python3
-"""Fill English-only entries of QGC's Korean translation with custom/i18n/ko_overrides.json.
+"""Fill English-only entries of QGC's Korean translations with custom/i18n/ko_overrides.json and
+(v1.3.4) custom/i18n/ko_full.json, in both translations/qgc_source_ko_KR.ts (C++/QML strings) and
+translations/qgc_json_ko_KR.ts (settings, vehicle setup and mission command texts from JSON).
 
 Run from the QGC source root before configuring (tools/ci_prepare.sh does this).
-Only operational UI contexts are touched (fly/plan view, toolbar indicators,
-guided actions, multi-vehicle); firmware-plugin contexts are left alone so
-flight-mode names keep matching the autopilot documentation.
+Left alone: firmware-plugin contexts (flight-mode names keep matching the autopilot documentation
+and the voice announcements) and the generic QObject context (map provider names there are also
+the keys of saved settings and the tile cache). Entries that already have Korean are not changed.
+   usage: apply_ko.py [overrides.json ...]
 """
 import html
 import json
 import re
 import sys
 
-TS = "translations/qgc_source_ko_KR.ts"
-OVR = sys.argv[1] if len(sys.argv) > 1 else "mlgcs/custom/i18n/ko_overrides.json"
+TS_FILES = ["translations/qgc_source_ko_KR.ts", "translations/qgc_json_ko_KR.ts"]
+OVR = sys.argv[1:] or ["mlgcs/custom/i18n/ko_full.json", "mlgcs/custom/i18n/ko_overrides.json"]
 
-CONTEXTS = re.compile(
-    r"^(GuidedAction|FlyView|MultiVehicle|Plan|Mission|SimpleItem|Takeoff|Transect|Survey|PreFlight|"
-    r"MainStatus|FlightMode|Battery|GPS|Message|Telemetry|RC|Toolbar|MainWindow|QGroundControl|"
-    r"VehicleWarnings|GeoFence|Rally|Land|MapScale|QGCMap|Vehicle$|MultiVehicleManager|VTOL|"
-    r"ComplexMission|FWLanding|MissionCommandTree|MissionSettings|MissionItem|PlanMaster|ToolStrip)")
+EXCLUDE = re.compile(r"^(QObject$|.*FirmwarePlugin$)")
 HANGUL = re.compile("[가-힣]")
 
-overrides = {k: v for k, v in json.load(open(OVR, encoding="utf-8")).items() if not k.startswith("_")}
-text = open(TS, encoding="utf-8").read()
+overrides = {}
+for path in OVR:   # later files win (ko_overrides.json: hand-checked operational wording)
+    try:
+        overrides.update({k: v for k, v in json.load(open(path, encoding="utf-8")).items() if not k.startswith("_")})
+    except FileNotFoundError:
+        print(f"apply_ko: {path} not found, skipped")
 
 count = 0
 
@@ -31,7 +34,7 @@ def fix_context(match):
     global count
     block = match.group(0)
     name = re.search(r"<name>(.*?)</name>", block, re.S).group(1)
-    if not CONTEXTS.match(name):
+    if EXCLUDE.match(name):
         return block
 
     def fix_message(m):
@@ -52,6 +55,9 @@ def fix_context(match):
     return re.sub(r"<message[^>]*>.*?</message>", fix_message, block, flags=re.S)
 
 
-text = re.sub(r"<context>.*?</context>", fix_context, text, flags=re.S)
-open(TS, "w", encoding="utf-8").write(text)
-print(f"apply_ko: {count} Korean strings filled in {TS}")
+for TS in TS_FILES:
+    count = 0
+    text = open(TS, encoding="utf-8").read()
+    text = re.sub(r"<context>.*?</context>", fix_context, text, flags=re.S)
+    open(TS, "w", encoding="utf-8").write(text)
+    print(f"apply_ko: {count} Korean strings filled in {TS}")
