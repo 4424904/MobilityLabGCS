@@ -4,6 +4,7 @@
 #include "AppSettings.h"
 #include "AudioOutput.h"
 #include "Fact.h"
+#include "JsonParsing.h"
 #include "SettingsManager.h"
 
 #include <QtCore/QCoreApplication>
@@ -11,8 +12,12 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QLocale>
+#include <QtCore/QLoggingCategory>
+#include <QtCore/QMetaProperty>
 #include <QtCore/QSettings>
 #include <QtQml/QQmlApplicationEngine>
+
+Q_LOGGING_CATEGORY(MLUiLog, "MobilityLab.Ui")
 
 bool MLJsonTranslator::loadJson(const QString &path)
 {
@@ -75,6 +80,63 @@ void MLUi::setLanguage(const QString &lang)
     emit languageChanged();
 }
 
+// QGC builds the settings groups' Fact metadata (labels, descriptions, choices from
+// <Name>.SettingsGroup.json) before its JSON translator is loaded, so those texts stay English
+// in the application settings even with Korean selected. Re-apply the JSON translation to them
+// (v1.3.4); the English originals are kept so switching back to English restores them.
+void MLUi::_retranslateSettings()
+{
+    struct Orig { QString label, shortDesc, longDesc; QStringList enums; };
+    static QHash<FactMetaData *, Orig> orig;
+    SettingsManager *sm = SettingsManager::instance();
+    if (!sm) {
+        return;
+    }
+    const bool english = _lang == QLatin1String("en");
+    QTranslator *tr = JsonParsing::translator();
+    int changed = 0;
+    const QMetaObject *smo = sm->metaObject();
+    for (int i = smo->propertyOffset(); i < smo->propertyCount(); i++) {
+        QObject *group = smo->property(i).read(sm).value<QObject *>();
+        if (!group) {
+            continue;
+        }
+        QString name = QString::fromLatin1(group->metaObject()->className());
+        if (name.endsWith(QLatin1String("Settings"))) {
+            name.chop(8);
+        }
+        const QByteArray ctx = (name + QStringLiteral(".SettingsGroup.json")).toUtf8();
+        auto xl = [&](const QString &s) {
+            if (english || !tr || s.isEmpty()) {
+                return s;
+            }
+            const QString t = tr->translate(ctx.constData(), s.toUtf8().constData());
+            return t.isEmpty() ? s : t;
+        };
+        const QMetaObject *gmo = group->metaObject();
+        for (int k = gmo->propertyOffset(); k < gmo->propertyCount(); k++) {
+            Fact *fact = qobject_cast<Fact *>(gmo->property(k).read(group).value<QObject *>());
+            FactMetaData *md = fact ? fact->metaData() : nullptr;
+            if (!md) {
+                continue;
+            }
+            if (!orig.contains(md)) {
+                orig.insert(md, {md->label(), md->shortDescription(), md->longDescription(), md->enumStrings()});
+            }
+            const Orig &o = orig.value(md);
+            md->setLabel(xl(o.label));
+            md->setShortDescription(xl(o.shortDesc));
+            md->setLongDescription(xl(o.longDesc));
+            if (!o.enums.isEmpty() && o.enums.size() == md->enumValues().size()) {
+                const QStringList e = xl(o.enums.join(QLatin1Char(','))).split(QLatin1Char(','));
+                md->setEnumInfo(e.size() == o.enums.size() ? e : o.enums, md->enumValues());
+            }
+            changed++;
+        }
+    }
+    qCInfo(MLUiLog) << "settings texts retranslated:" << changed << (english ? "en" : "ko");
+}
+
 void MLUi::_apply(bool retranslate)
 {
     if (_installed) {
@@ -85,6 +147,7 @@ void MLUi::_apply(bool retranslate)
         QCoreApplication::installTranslator(&_tr);
         _installed = true;
     }
+    _retranslateSettings();
     if (retranslate && _engine) {
         _engine->retranslate();
     }

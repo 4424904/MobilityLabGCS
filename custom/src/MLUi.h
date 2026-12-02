@@ -40,6 +40,7 @@ signals:
 
 private:
     void _apply(bool retranslate);
+    void _retranslateSettings();
     QString _lang = QStringLiteral("ko");
     MLJsonTranslator _tr;
     bool _installed = false;
