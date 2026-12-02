@@ -1,0 +1,87 @@
+name: Voice base candidates (Korean pronunciation)
+
+# Generates the same sample sentences with several free, offline Korean TTS engines and scores
+# each with speech recognition, so the base speech for the voice pack can be chosen by ear and by
+# numbers. Only engines whose licence allows company use: Supertonic 2/3 (OpenRAIL-M), MeloTTS
+# (MIT), Chatterbox Multilingual (MIT). Nothing here contains a person's voice: the voice
+# conversion to the local test voice is done offline, outside CI. Results → voice-cand branch.
+
+on:
+  push:
+    branches: ['voice-cand-run']
+
+permissions:
+  contents: write
+
+jobs:
+  cand:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Tools
+        run: |
+          python -m pip install -q --upgrade pip
+          pip install -q supertonic soundfile numpy faster-whisper huggingface_hub
+      - name: Supertonic 3 and 2 (female voices, two speeds)
+        run: |
+          set -x
+          for v in F1 F2 F3 F4 F5; do
+            python tools/voice/make_base_supertonic.py tools/voice/cand.json out/st3_${v}_105 supertonic-3 $v 1.05 16 || true
+            python tools/voice/make_base_supertonic.py tools/voice/cand.json out/st3_${v}_125 supertonic-3 $v 1.25 16 || true
+            python tools/voice/make_base_supertonic.py tools/voice/cand.json out/st2_${v}_105 supertonic-2 $v 1.05 16 || true
+          done
+          python -c "from supertonic import TTS; t=TTS(model='supertonic-3'); print(t.voice_style_names)" || true
+      - name: MeloTTS (current base, reference)
+        continue-on-error: true
+        run: |
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q git+https://github.com/myshell-ai/MeloTTS.git
+          python -m unidic download
+          python tools/voice/make_base_tts.py tools/voice/cand.json out/melo_115 1.15
+      - name: Chatterbox Multilingual (built-in voice)
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          python -m venv /tmp/cb && /tmp/cb/bin/pip install -q --upgrade pip
+          /tmp/cb/bin/pip install -q chatterbox-tts soundfile
+          /tmp/cb/bin/python - <<'PY'
+          import json, os, torch, soundfile as sf
+          from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+          ph = json.load(open("tools/voice/cand.json", encoding="utf-8"))["phrases"]
+          m = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
+          os.makedirs("out/chatterbox", exist_ok=True)
+          for p in ph:
+              w = m.generate(p["speak"], language_id="ko")
+              sf.write("out/chatterbox/" + p["file"], w.squeeze(0).cpu().numpy(), m.sr, subtype="PCM_16")
+              print(p["id"], flush=True)
+          PY
+      - name: Score (speech recognition)
+        run: |
+          for d in out/*/; do
+            n=$(basename "$d"); [ "$(ls "$d" | wc -l)" -gt 0 ] || continue
+            python tools/voice/asr_score.py tools/voice/cand.json "$d" "out/score_$n.json" medium > /dev/null 2>&1 || echo "score failed $n"
+          done
+          python - <<'PY'
+          import json, glob, os
+          rows = []
+          for f in sorted(glob.glob("out/score_*.json")):
+              d = json.load(open(f)); rows.append((d["mean_cer"], -d["mean_logprob"], os.path.basename(f)[6:-5], d["mean_sec"]))
+          rows.sort()
+          with open("out/RANKING.md", "w") as o:
+              o.write("| engine_voice_speed | mean CER (lower better) | mean -logprob (lower better) | mean length s |\n|---|---|---|---|\n")
+              for c, lp, n, s in rows:
+                  o.write(f"| {n} | {c} | {lp:.3f} | {s} |\n")
+          print(open("out/RANKING.md").read())
+          PY
+      - name: Publish → voice-cand
+        run: |
+          cd out
+          echo "Korean base TTS candidates · $(date -u +%FT%TZ) · commit ${GITHUB_SHA::7}" > README.txt
+          git init -q . && git checkout -q -b voice-cand
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A && git commit -qm "voice candidates ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" voice-cand

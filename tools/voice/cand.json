@@ -1,0 +1,130 @@
+{
+ "phrases": [
+  {
+   "id": "sys_start",
+   "file": "sys_start.wav",
+   "text": "관제 시스템을 시작합니다.",
+   "speak": "관제 시스템을 시작합니다.",
+   "en": "Flight control system started.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "connected@1",
+   "file": "connected@1.wav",
+   "text": "1번 기체, 연결 완료.",
+   "speak": "일번 기체, 연결 완료.",
+   "en": "Vehicle 1 connected.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "takeoff@2",
+   "file": "takeoff@2.wav",
+   "text": "2번 기체, 이륙 시작.",
+   "speak": "이번 기체, 이륙 시작.",
+   "en": "Vehicle 2 taking off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "link_lost@1",
+   "file": "link_lost@1.wav",
+   "text": "위험. 1번 기체, 통신 두절.",
+   "speak": "위험. 일번 기체, 통신 두절.",
+   "en": "Warning. Vehicle 1 link lost.",
+   "level": 4,
+   "group": "safety"
+  },
+  {
+   "id": "batt_low@3",
+   "file": "batt_low@3.wav",
+   "text": "주의. 3번 기체, 배터리 부족.",
+   "speak": "주의. 삼번 기체, 배터리 부족.",
+   "en": "Caution. Vehicle 3 battery low.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "acact_avoid@1",
+   "file": "acact_avoid@1.wav",
+   "text": "1번 기체, 자동 회피 시작.",
+   "speak": "일번 기체, 자동 회피 시작.",
+   "en": "Vehicle 1 avoiding.",
+   "level": 3,
+   "group": "acact"
+  },
+  {
+   "id": "acact_off_flying",
+   "file": "acact_off_flying.wav",
+   "text": "주의. 다기체 비행 중 ACACT 꺼짐.",
+   "speak": "주의. 다기체 비행 중 에이캑트 꺼짐.",
+   "en": "Caution. ACACT off in multi-vehicle flight.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "mode_althold@3",
+   "file": "mode_althold@3.wav",
+   "text": "3번 기체, 고도 유지 모드.",
+   "speak": "삼번 기체, 고도 유지 모드.",
+   "en": "Vehicle 3 Altitude hold mode.",
+   "level": 1,
+   "group": "mode"
+  },
+  {
+   "id": "mode_return@2",
+   "file": "mode_return@2.wav",
+   "text": "2번 기체, 자동 복귀 모드.",
+   "speak": "이번 기체, 자동 복귀 모드.",
+   "en": "Vehicle 2 Return mode.",
+   "level": 2,
+   "group": "mode"
+  },
+  {
+   "id": "gps_degraded@4",
+   "file": "gps_degraded@4.wav",
+   "text": "주의. 4번 기체, GPS 정확도 저하.",
+   "speak": "주의. 사번 기체, 지피에스 정확도 저하.",
+   "en": "Caution. Vehicle 4 GPS accuracy low.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "demo_start",
+   "file": "demo_start.wav",
+   "text": "데모 비행 시작. 실제 기체가 아닙니다.",
+   "speak": "데모 비행 시작. 실제 기체가 아닙니다.",
+   "en": "Demo flight. Not a real vehicle.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "upload_fail@1",
+   "file": "upload_fail@1.wav",
+   "text": "1번 기체, 미션 전송 실패.",
+   "speak": "일번 기체, 미션 전송 실패.",
+   "en": "Warning. Vehicle 1 mission send failed.",
+   "level": 3,
+   "group": "general"
+  },
+  {
+   "id": "mode_stab@1",
+   "file": "mode_stab@1.wav",
+   "text": "1번 기체, 스테빌라이즈 모드.",
+   "speak": "일번 기체, 스테빌라이즈 모드.",
+   "en": "Vehicle 1 Stabilize mode.",
+   "level": 1,
+   "group": "mode"
+  },
+  {
+   "id": "acact_resume@2",
+   "file": "acact_resume@2.wav",
+   "text": "2번 기체, 회피 종료, 임무 복귀.",
+   "speak": "이번 기체, 회피 종료, 임무 복귀.",
+   "en": "Vehicle 2 avoidance complete, resuming mission.",
+   "level": 1,
+   "group": "acact"
+  }
+ ]
+}
