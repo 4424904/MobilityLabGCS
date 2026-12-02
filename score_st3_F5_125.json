@@ -1,0 +1,119 @@
+{
+ "mean_cer": 0.2238,
+ "mean_logprob": -0.2144,
+ "mean_sec": 2.305,
+ "rows": [
+  {
+   "id": "sys_start",
+   "speak": "관제 시스템을 시작합니다.",
+   "heard": "관제 시스템을 시작함.",
+   "cer": 0.273,
+   "logprob": -0.165,
+   "sec": 1.88
+  },
+  {
+   "id": "connected@1",
+   "speak": "일번 기체, 연결 완료.",
+   "heard": "1번 기체 연결",
+   "cer": 0.25,
+   "logprob": -0.259,
+   "sec": 1.81
+  },
+  {
+   "id": "takeoff@2",
+   "speak": "이번 기체, 이륙 시작.",
+   "heard": "이번 기체 이륙.",
+   "cer": 0.25,
+   "logprob": -0.159,
+   "sec": 1.74
+  },
+  {
+   "id": "link_lost@1",
+   "speak": "위험. 일번 기체, 통신 두절.",
+   "heard": "위험 1번 기체 통신 두절",
+   "cer": 0.0,
+   "logprob": -0.102,
+   "sec": 2.58
+  },
+  {
+   "id": "batt_low@3",
+   "speak": "주의. 삼번 기체, 배터리 부족.",
+   "heard": "주의 3번 기체 배터리 부족.",
+   "cer": 0.0,
+   "logprob": -0.071,
+   "sec": 2.58
+  },
+  {
+   "id": "acact_avoid@1",
+   "speak": "일번 기체, 자동 회피 시작.",
+   "heard": "1번 기체 자동 회피",
+   "cer": 0.2,
+   "logprob": -0.308,
+   "sec": 2.02
+  },
+  {
+   "id": "acact_off_flying",
+   "speak": "주의. 다기체 비행 중 에이캑트 꺼짐.",
+   "heard": "주의 다기체 비행중 A 캑트 꺼짐",
+   "cer": 0.143,
+   "logprob": -0.26,
+   "sec": 2.86
+  },
+  {
+   "id": "mode_althold@3",
+   "speak": "삼번 기체, 고도 유지 모드.",
+   "heard": "3번 기체 고두",
+   "cer": 0.5,
+   "logprob": -0.551,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_return@2",
+   "speak": "이번 기체, 자동 복귀 모드.",
+   "heard": "이번 기체 자동 복귀",
+   "cer": 0.2,
+   "logprob": -0.17,
+   "sec": 2.02
+  },
+  {
+   "id": "gps_degraded@4",
+   "speak": "주의. 사번 기체, 지피에스 정확도 저하.",
+   "heard": "주의 4번 기체 GPS 정확도 저하",
+   "cer": 0.0,
+   "logprob": -0.109,
+   "sec": 3.07
+  },
+  {
+   "id": "demo_start",
+   "speak": "데모 비행 시작. 실제 기체가 아닙니다.",
+   "heard": "데모비행 시작 실제 기체가 아닙니다.",
+   "cer": 0.0,
+   "logprob": -0.173,
+   "sec": 3.0
+  },
+  {
+   "id": "upload_fail@1",
+   "speak": "일번 기체, 미션 전송 실패.",
+   "heard": "1번 기션 전송",
+   "cer": 0.4,
+   "logprob": -0.183,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_stab@1",
+   "speak": "일번 기체, 스테빌라이즈 모드.",
+   "heard": "이 1번 기체",
+   "cer": 0.75,
+   "logprob": -0.339,
+   "sec": 2.09
+  },
+  {
+   "id": "acact_resume@2",
+   "speak": "이번 기체, 회피 종료, 임무 복귀.",
+   "heard": "이번 기체 회피 종료 임무부",
+   "cer": 0.167,
+   "logprob": -0.153,
+   "sec": 2.51
+  }
+ ]
+}
