@@ -19,5 +19,9 @@ sr = tts.sample_rate if hasattr(tts, "sample_rate") else 44100
 for p in ph:
     wav, dur = tts.synthesize(p["speak"], voice_style=style, lang="ko", speed=speed, total_steps=steps, silence_duration=0.15)
     wav = np.asarray(wav, dtype=np.float32).reshape(-1)
-    sf.write(os.path.join(out, p["file"]), wav, sr, subtype="PCM_16")
-    print(p["id"], round(len(wav) / sr, 2), flush=True)
+    osr = int(os.environ.get("OUT_SR", "0")) or sr
+    if osr != sr:   # smaller files; the voice conversion reads 16 kHz anyway
+        t = np.arange(int(len(wav) * osr / sr)) * (sr / osr)
+        wav = np.interp(t, np.arange(len(wav)), wav).astype(np.float32)
+    sf.write(os.path.join(out, p["file"]), wav, osr, subtype="PCM_16")
+    print(p["id"], round(len(wav) / osr, 2), flush=True)

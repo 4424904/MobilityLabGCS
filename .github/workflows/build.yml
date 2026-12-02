@@ -9,9 +9,9 @@ name: Build MobilityLab GCS
 
 on:
   push:
-    branches: ['**', '!ci-screens', '!ci-windows', '!ui-tour-results', '!ci-appimage', '!ui-tour-run', '!perf-results', '!soak-results', '!perf-run', '!voice-base', '!voice-base-run', '!voice-variants', '!voice-variants-run', '!layout-run', '!layout-results', '!layout-before', '!layout-before-run', '!voice-cand-run', '!voice-cand']
+    branches: ['**', '!ci-screens', '!ci-windows', '!ui-tour-results', '!ci-appimage', '!ui-tour-run', '!perf-results', '!soak-results', '!perf-run', '!voice-base', '!voice-base-run', '!voice-variants', '!voice-variants-run', '!layout-run', '!layout-results', '!layout-before', '!layout-before-run', '!voice-cand-run', '!voice-cand', '!voice-full-run', '!voice-full']
     tags: ['v*']
-    paths-ignore: ['**.md', 'docs/**', 'tools/ui_tour.sh', '.github/workflows/ui-tour.yml', '.github/workflows/perf.yml', 'tools/perf_run.py', 'tools/perf_packages.sh', 'tools/perf_soak.txt', 'tools/voice/**', '.github/workflows/voice-base.yml', '.github/workflows/voice-variants.yml', '.github/workflows/layout.yml', 'tools/layout_check.sh', 'tools/layout_report.py', 'tools/layout_before_release.txt', '.github/workflows/voice-cand.yml', 'tools/voice/**']
+    paths-ignore: ['**.md', 'docs/**', 'tools/ui_tour.sh', '.github/workflows/ui-tour.yml', '.github/workflows/perf.yml', 'tools/perf_run.py', 'tools/perf_packages.sh', 'tools/perf_soak.txt', 'tools/voice/**', '.github/workflows/voice-base.yml', '.github/workflows/voice-variants.yml', '.github/workflows/layout.yml', 'tools/layout_check.sh', 'tools/layout_report.py', 'tools/layout_before_release.txt', '.github/workflows/voice-cand.yml', '.github/workflows/voice-full.yml', 'tools/voice/**']
   workflow_dispatch:
 
 concurrency:
