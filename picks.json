@@ -1,0 +1,1250 @@
+[
+ {
+  "id": "acact_off",
+  "rank": 1,
+  "take": "s1.05_k3",
+  "cer": 0.75,
+  "logprob": -0.988,
+  "heard": "에이킥2pr송왕"
+ },
+ {
+  "id": "acact_off",
+  "rank": 2,
+  "take": "s1.05_k5",
+  "cer": 0.875,
+  "logprob": -0.972,
+  "heard": "A. KIK2PR 성화"
+ },
+ {
+  "id": "acact_off",
+  "rank": 3,
+  "take": "s1.0_k4",
+  "cer": 1.0,
+  "logprob": -0.75,
+  "heard": "A. KIKTO PR 성화"
+ },
+ {
+  "id": "acact_off_flying",
+  "rank": 1,
+  "take": "s1.05_k1",
+  "cer": 0.143,
+  "logprob": -0.267,
+  "heard": "주의, 다기체 비행중 A 캑트 꺼짐"
+ },
+ {
+  "id": "acact_off_flying",
+  "rank": 2,
+  "take": "s1.05_k4",
+  "cer": 0.143,
+  "logprob": -0.287,
+  "heard": "주의, 다기체 비행 중 A 캑트 꺼짐."
+ },
+ {
+  "id": "acact_off_flying",
+  "rank": 3,
+  "take": "s1.05_k2",
+  "cer": 0.143,
+  "logprob": -0.291,
+  "heard": "주의! 다기체 비행중 A 캑트 꺼짐"
+ },
+ {
+  "id": "acact_on",
+  "rank": 1,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.564,
+  "heard": "ACACT 활성화"
+ },
+ {
+  "id": "acact_on",
+  "rank": 2,
+  "take": "s1.0_k3",
+  "cer": 0.286,
+  "logprob": -0.688,
+  "heard": "에이킥투활성화"
+ },
+ {
+  "id": "acact_on",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.286,
+  "logprob": -0.703,
+  "heard": "에이킥투 활성화"
+ },
+ {
+  "id": "armed",
+  "rank": 1,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.211,
+  "heard": "시동"
+ },
+ {
+  "id": "armed",
+  "rank": 2,
+  "take": "s1.05_k2",
+  "cer": 0.0,
+  "logprob": -0.224,
+  "heard": "시동"
+ },
+ {
+  "id": "armed",
+  "rank": 3,
+  "take": "s1.0_k4",
+  "cer": 0.0,
+  "logprob": -0.245,
+  "heard": "시동."
+ },
+ {
+  "id": "armed@1",
+  "rank": 1,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.13,
+  "heard": "1번 기체 시동"
+ },
+ {
+  "id": "armed@1",
+  "rank": 2,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.137,
+  "heard": "1번 기체 시동"
+ },
+ {
+  "id": "armed@1",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.156,
+  "heard": "1번 기체 시동."
+ },
+ {
+  "id": "connected@1",
+  "rank": 1,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.071,
+  "heard": "1번 기체 연결 완료."
+ },
+ {
+  "id": "connected@1",
+  "rank": 2,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.075,
+  "heard": "1번 기체 연결 완료."
+ },
+ {
+  "id": "connected@1",
+  "rank": 3,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.076,
+  "heard": "1번 기체 연결 완료."
+ },
+ {
+  "id": "disarmed",
+  "rank": 1,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.202,
+  "heard": "시동해제"
+ },
+ {
+  "id": "disarmed",
+  "rank": 2,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.248,
+  "heard": "시동해제"
+ },
+ {
+  "id": "disarmed",
+  "rank": 3,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.249,
+  "heard": "시동해제"
+ },
+ {
+  "id": "disconnected@3",
+  "rank": 1,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.131,
+  "heard": "3번 기체 연결 해제."
+ },
+ {
+  "id": "disconnected@3",
+  "rank": 2,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.143,
+  "heard": "3번 기체 연결 해제."
+ },
+ {
+  "id": "disconnected@3",
+  "rank": 3,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.177,
+  "heard": "3번 기체 연결해제"
+ },
+ {
+  "id": "landed@1",
+  "rank": 1,
+  "take": "s1.05_k4",
+  "cer": 0.0,
+  "logprob": -0.091,
+  "heard": "1번 기체 착륙 완료."
+ },
+ {
+  "id": "landed@1",
+  "rank": 2,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.096,
+  "heard": "1번 기체 착륙 완료."
+ },
+ {
+  "id": "landed@1",
+  "rank": 3,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.139,
+  "heard": "1번 기체 착륙 완료"
+ },
+ {
+  "id": "link_back@1",
+  "rank": 1,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.12,
+  "heard": "1번 기체 통신복구"
+ },
+ {
+  "id": "link_back@1",
+  "rank": 2,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.189,
+  "heard": "1번 기체 통신복구"
+ },
+ {
+  "id": "link_back@1",
+  "rank": 3,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.215,
+  "heard": "1번 기체 통신복구"
+ },
+ {
+  "id": "mission_loaded",
+  "rank": 1,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.119,
+  "heard": "미션 불러오기 완료"
+ },
+ {
+  "id": "mission_loaded",
+  "rank": 2,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.122,
+  "heard": "미션 불러오기 완료."
+ },
+ {
+  "id": "mission_loaded",
+  "rank": 3,
+  "take": "s1.0_k2",
+  "cer": 0.0,
+  "logprob": -0.123,
+  "heard": "미션 불러오기 완료"
+ },
+ {
+  "id": "mission_restored",
+  "rank": 1,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.12,
+  "heard": "미션 복구 완료"
+ },
+ {
+  "id": "mission_restored",
+  "rank": 2,
+  "take": "s1.0_k4",
+  "cer": 0.0,
+  "logprob": -0.134,
+  "heard": "미션 복구 완료"
+ },
+ {
+  "id": "mission_restored",
+  "rank": 3,
+  "take": "s1.05_k2",
+  "cer": 0.0,
+  "logprob": -0.134,
+  "heard": "미션 복구 완료."
+ },
+ {
+  "id": "mode_acro",
+  "rank": 1,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.237,
+  "heard": "아크로모드"
+ },
+ {
+  "id": "mode_acro",
+  "rank": 2,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.446,
+  "heard": "아크로 모드"
+ },
+ {
+  "id": "mode_acro",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.4,
+  "logprob": -0.764,
+  "heard": "아크로몬스"
+ },
+ {
+  "id": "mode_acro@2",
+  "rank": 1,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.182,
+  "heard": "이번 기체 아크로모드"
+ },
+ {
+  "id": "mode_acro@2",
+  "rank": 2,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.194,
+  "heard": "이번 기체 아크로모드"
+ },
+ {
+  "id": "mode_acro@2",
+  "rank": 3,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.221,
+  "heard": "이번 기체 아크로모드"
+ },
+ {
+  "id": "mode_althold",
+  "rank": 1,
+  "take": "s1.0_k2",
+  "cer": 0.167,
+  "logprob": -0.251,
+  "heard": "코도 유지 모드"
+ },
+ {
+  "id": "mode_althold",
+  "rank": 2,
+  "take": "s1.0_k4",
+  "cer": 0.167,
+  "logprob": -0.252,
+  "heard": "코도 유지 모드"
+ },
+ {
+  "id": "mode_althold",
+  "rank": 3,
+  "take": "s1.05_k1",
+  "cer": 0.333,
+  "logprob": -0.188,
+  "heard": "코드 유지 모드"
+ },
+ {
+  "id": "mode_althold@1",
+  "rank": 1,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.21,
+  "heard": "1번 기체 고도 유지 모드"
+ },
+ {
+  "id": "mode_althold@1",
+  "rank": 2,
+  "take": "s1.05_k6",
+  "cer": 0.1,
+  "logprob": -0.197,
+  "heard": "일반 기체 고도 유지 모드"
+ },
+ {
+  "id": "mode_althold@1",
+  "rank": 3,
+  "take": "s1.0_k5",
+  "cer": 0.1,
+  "logprob": -0.22,
+  "heard": "일반 기체 고도 유지 모드"
+ },
+ {
+  "id": "mode_auto",
+  "rank": 1,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.1,
+  "heard": "오토 모드"
+ },
+ {
+  "id": "mode_auto",
+  "rank": 2,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.115,
+  "heard": "오토 모드"
+ },
+ {
+  "id": "mode_auto",
+  "rank": 3,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.116,
+  "heard": "오토 모드"
+ },
+ {
+  "id": "mode_auto@1",
+  "rank": 1,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.139,
+  "heard": "1번 기체 오토 모드"
+ },
+ {
+  "id": "mode_auto@1",
+  "rank": 2,
+  "take": "s1.05_k4",
+  "cer": 0.0,
+  "logprob": -0.198,
+  "heard": "1번 기체 오토 모드"
+ },
+ {
+  "id": "mode_auto@1",
+  "rank": 3,
+  "take": "s1.0_k6",
+  "cer": 0.125,
+  "logprob": -0.103,
+  "heard": "일반 기체 오토 모드"
+ },
+ {
+  "id": "mode_autotune",
+  "rank": 1,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.52,
+  "heard": "오토 튠 모드"
+ },
+ {
+  "id": "mode_autotune",
+  "rank": 2,
+  "take": "s1.0_k1",
+  "cer": 0.2,
+  "logprob": -0.342,
+  "heard": "오토팀 모드"
+ },
+ {
+  "id": "mode_autotune",
+  "rank": 3,
+  "take": "s1.05_k1",
+  "cer": 0.2,
+  "logprob": -0.356,
+  "heard": "오토팀 모드"
+ },
+ {
+  "id": "mode_autotune@1",
+  "rank": 1,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.219,
+  "heard": "1번 기체 오토튠 모드"
+ },
+ {
+  "id": "mode_autotune@1",
+  "rank": 2,
+  "take": "s1.05_k2",
+  "cer": 0.111,
+  "logprob": -0.235,
+  "heard": "1번 기체 오토튬모드"
+ },
+ {
+  "id": "mode_autotune@1",
+  "rank": 3,
+  "take": "s1.0_k6",
+  "cer": 0.111,
+  "logprob": -0.253,
+  "heard": "1번 기체 오토튼모드"
+ },
+ {
+  "id": "mode_autotune@2",
+  "rank": 1,
+  "take": "s1.05_k3",
+  "cer": 0.111,
+  "logprob": -0.205,
+  "heard": "이번 기체 오토팀 모드"
+ },
+ {
+  "id": "mode_autotune@2",
+  "rank": 2,
+  "take": "s1.05_k5",
+  "cer": 0.111,
+  "logprob": -0.208,
+  "heard": "이번 기체 오토튼모드"
+ },
+ {
+  "id": "mode_autotune@2",
+  "rank": 3,
+  "take": "s1.05_k1",
+  "cer": 0.111,
+  "logprob": -0.237,
+  "heard": "이번 기체 오토튼모드"
+ },
+ {
+  "id": "mode_autotune@3",
+  "rank": 1,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.263,
+  "heard": "3번 기체 오토튠 모드"
+ },
+ {
+  "id": "mode_autotune@3",
+  "rank": 2,
+  "take": "s1.0_k2",
+  "cer": 0.0,
+  "logprob": -0.267,
+  "heard": "3번 기체 오토튠 모드"
+ },
+ {
+  "id": "mode_autotune@3",
+  "rank": 3,
+  "take": "s1.0_k6",
+  "cer": 0.111,
+  "logprob": -0.209,
+  "heard": "3번 기체 오토튼모드"
+ },
+ {
+  "id": "mode_autotune@4",
+  "rank": 1,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.101,
+  "heard": "4번 기체 오토튠 모드"
+ },
+ {
+  "id": "mode_autotune@4",
+  "rank": 2,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.246,
+  "heard": "4번 기체 오토튠 모드"
+ },
+ {
+  "id": "mode_autotune@4",
+  "rank": 3,
+  "take": "s1.0_k4",
+  "cer": 0.0,
+  "logprob": -0.28,
+  "heard": "4번 기체 오토튠 모드"
+ },
+ {
+  "id": "mode_brake",
+  "rank": 1,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.065,
+  "heard": "브레이크 모드"
+ },
+ {
+  "id": "mode_brake",
+  "rank": 2,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.069,
+  "heard": "브레이크 모드"
+ },
+ {
+  "id": "mode_brake",
+  "rank": 3,
+  "take": "s1.05_k4",
+  "cer": 0.0,
+  "logprob": -0.081,
+  "heard": "브레이크 모드"
+ },
+ {
+  "id": "mode_drift",
+  "rank": 1,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.102,
+  "heard": "드리프트 모드"
+ },
+ {
+  "id": "mode_drift",
+  "rank": 2,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.138,
+  "heard": "드리프트 모드"
+ },
+ {
+  "id": "mode_drift",
+  "rank": 3,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.203,
+  "heard": "드리프트 모드"
+ },
+ {
+  "id": "mode_follow",
+  "rank": 1,
+  "take": "s1.05_k2",
+  "cer": 0.0,
+  "logprob": -0.224,
+  "heard": "추종모드"
+ },
+ {
+  "id": "mode_follow",
+  "rank": 2,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.253,
+  "heard": "추종모드"
+ },
+ {
+  "id": "mode_follow",
+  "rank": 3,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.316,
+  "heard": "추종모드"
+ },
+ {
+  "id": "mode_follow@1",
+  "rank": 1,
+  "take": "s1.05_k4",
+  "cer": 0.125,
+  "logprob": -0.264,
+  "heard": "1번 기체 추정 모드"
+ },
+ {
+  "id": "mode_follow@1",
+  "rank": 2,
+  "take": "s1.0_k6",
+  "cer": 0.125,
+  "logprob": -0.267,
+  "heard": "일반 기체 추종 모드"
+ },
+ {
+  "id": "mode_follow@1",
+  "rank": 3,
+  "take": "s1.05_k3",
+  "cer": 0.125,
+  "logprob": -0.274,
+  "heard": "일반 기체 추종 모드"
+ },
+ {
+  "id": "mode_follow@3",
+  "rank": 1,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.191,
+  "heard": "3번 기체 추종모드"
+ },
+ {
+  "id": "mode_follow@3",
+  "rank": 2,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.214,
+  "heard": "3번 기체 추종모드"
+ },
+ {
+  "id": "mode_follow@3",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.281,
+  "heard": "3번 기체 추종모드"
+ },
+ {
+  "id": "mode_follow@4",
+  "rank": 1,
+  "take": "s1.05_k2",
+  "cer": 0.0,
+  "logprob": -0.177,
+  "heard": "4번 기체 추종 모드"
+ },
+ {
+  "id": "mode_follow@4",
+  "rank": 2,
+  "take": "s1.0_k6",
+  "cer": 0.125,
+  "logprob": -0.179,
+  "heard": "4번 기체 추적 모드"
+ },
+ {
+  "id": "mode_follow@4",
+  "rank": 3,
+  "take": "s1.05_k1",
+  "cer": 0.125,
+  "logprob": -0.186,
+  "heard": "4번 기체 추적 모드"
+ },
+ {
+  "id": "mode_guided@1",
+  "rank": 1,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.051,
+  "heard": "1번 기체 가이드 모드"
+ },
+ {
+  "id": "mode_guided@1",
+  "rank": 2,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.058,
+  "heard": "1번 기체 가이드 모드"
+ },
+ {
+  "id": "mode_guided@1",
+  "rank": 3,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.062,
+  "heard": "1번 기체 가이드 모드"
+ },
+ {
+  "id": "mode_guided@2",
+  "rank": 1,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.075,
+  "heard": "이번 기체 가이드 모드"
+ },
+ {
+  "id": "mode_guided@2",
+  "rank": 2,
+  "take": "s1.05_k2",
+  "cer": 0.0,
+  "logprob": -0.087,
+  "heard": "이번 기체 가이드 모드"
+ },
+ {
+  "id": "mode_guided@2",
+  "rank": 3,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.096,
+  "heard": "이번 기체 가이드 모드"
+ },
+ {
+  "id": "mode_land",
+  "rank": 1,
+  "take": "s1.05_k4",
+  "cer": 0.0,
+  "logprob": -0.231,
+  "heard": "착륙모드"
+ },
+ {
+  "id": "mode_land",
+  "rank": 2,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.233,
+  "heard": "착륙모드"
+ },
+ {
+  "id": "mode_land",
+  "rank": 3,
+  "take": "s1.05_k5",
+  "cer": 0.0,
+  "logprob": -0.244,
+  "heard": "착륙모드"
+ },
+ {
+  "id": "mode_land@1",
+  "rank": 1,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.158,
+  "heard": "1번 기체 착륙모드"
+ },
+ {
+  "id": "mode_land@1",
+  "rank": 2,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.194,
+  "heard": "1번 기체 착륙 모드"
+ },
+ {
+  "id": "mode_land@1",
+  "rank": 3,
+  "take": "s1.05_k5",
+  "cer": 0.0,
+  "logprob": -0.262,
+  "heard": "1번 기체 착륙모드"
+ },
+ {
+  "id": "mode_land@4",
+  "rank": 1,
+  "take": "s1.0_k2",
+  "cer": 0.0,
+  "logprob": -0.142,
+  "heard": "4번 기체 착륙 모드"
+ },
+ {
+  "id": "mode_land@4",
+  "rank": 2,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.185,
+  "heard": "4번 기체 착륙모드"
+ },
+ {
+  "id": "mode_land@4",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.192,
+  "heard": "4번 기체 착륙모드"
+ },
+ {
+  "id": "mode_loiter@1",
+  "rank": 1,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.086,
+  "heard": "1번 기체로이터 모드"
+ },
+ {
+  "id": "mode_loiter@1",
+  "rank": 2,
+  "take": "s1.05_k2",
+  "cer": 0.0,
+  "logprob": -0.132,
+  "heard": "1번 기체로이터 모드"
+ },
+ {
+  "id": "mode_loiter@1",
+  "rank": 3,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.134,
+  "heard": "1번 기체 로이터 모드"
+ },
+ {
+  "id": "mode_manual@1",
+  "rank": 1,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.214,
+  "heard": "1번 기체 수동 모드"
+ },
+ {
+  "id": "mode_manual@1",
+  "rank": 2,
+  "take": "s1.05_k1",
+  "cer": 0.125,
+  "logprob": -0.143,
+  "heard": "일반 기체 수동 모드"
+ },
+ {
+  "id": "mode_manual@1",
+  "rank": 3,
+  "take": "s1.05_k5",
+  "cer": 0.125,
+  "logprob": -0.149,
+  "heard": "일반 기체 수동모드"
+ },
+ {
+  "id": "mode_offboard",
+  "rank": 1,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.143,
+  "heard": "오프보드 모드"
+ },
+ {
+  "id": "mode_offboard",
+  "rank": 2,
+  "take": "s1.05_k5",
+  "cer": 0.0,
+  "logprob": -0.17,
+  "heard": "오프보드 모드"
+ },
+ {
+  "id": "mode_offboard",
+  "rank": 3,
+  "take": "s1.0_k4",
+  "cer": 0.0,
+  "logprob": -0.179,
+  "heard": "오프보드 모드"
+ },
+ {
+  "id": "mode_orbit",
+  "rank": 1,
+  "take": "s1.0_k5",
+  "cer": 0.25,
+  "logprob": -0.217,
+  "heard": "선의 모드"
+ },
+ {
+  "id": "mode_orbit",
+  "rank": 2,
+  "take": "s1.05_k4",
+  "cer": 0.25,
+  "logprob": -0.226,
+  "heard": "선의 모드"
+ },
+ {
+  "id": "mode_orbit",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.25,
+  "logprob": -0.263,
+  "heard": "선의 모드"
+ },
+ {
+  "id": "mode_orbit@1",
+  "rank": 1,
+  "take": "s1.0_k4",
+  "cer": 0.125,
+  "logprob": -0.098,
+  "heard": "1번 기체선의 모드"
+ },
+ {
+  "id": "mode_orbit@1",
+  "rank": 2,
+  "take": "s1.05_k5",
+  "cer": 0.125,
+  "logprob": -0.139,
+  "heard": "1번 기체선의 모드"
+ },
+ {
+  "id": "mode_orbit@1",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.125,
+  "logprob": -0.337,
+  "heard": "일반 기체선회 모드"
+ },
+ {
+  "id": "mode_orbit@2",
+  "rank": 1,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.372,
+  "heard": "이번 기체 선회 모드."
+ },
+ {
+  "id": "mode_orbit@2",
+  "rank": 2,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.401,
+  "heard": "이번 기체 선회 모드."
+ },
+ {
+  "id": "mode_orbit@2",
+  "rank": 3,
+  "take": "s1.05_k4",
+  "cer": 0.0,
+  "logprob": -0.417,
+  "heard": "이번 기체 선회 모드"
+ },
+ {
+  "id": "mode_orbit@3",
+  "rank": 1,
+  "take": "s1.0_k3",
+  "cer": 0.0,
+  "logprob": -0.33,
+  "heard": "3번 기체 선회 모드"
+ },
+ {
+  "id": "mode_orbit@3",
+  "rank": 2,
+  "take": "s1.0_k2",
+  "cer": 0.125,
+  "logprob": -0.109,
+  "heard": "3번 기체선의 모드"
+ },
+ {
+  "id": "mode_orbit@3",
+  "rank": 3,
+  "take": "s1.05_k4",
+  "cer": 0.125,
+  "logprob": -0.115,
+  "heard": "3번 기체선의 모드"
+ },
+ {
+  "id": "mode_orbit@4",
+  "rank": 1,
+  "take": "s1.0_k2",
+  "cer": 0.125,
+  "logprob": -0.161,
+  "heard": "4번 기체선의 모드"
+ },
+ {
+  "id": "mode_orbit@4",
+  "rank": 2,
+  "take": "s1.0_k1",
+  "cer": 0.125,
+  "logprob": -0.268,
+  "heard": "4번 기체선의 모드"
+ },
+ {
+  "id": "mode_orbit@4",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.125,
+  "logprob": -0.271,
+  "heard": "4번 기체선의 모드"
+ },
+ {
+  "id": "mode_position@1",
+  "rank": 1,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.187,
+  "heard": "1번 기체 포지션 모드"
+ },
+ {
+  "id": "mode_position@1",
+  "rank": 2,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.192,
+  "heard": "1번 기체 포지션 모드"
+ },
+ {
+  "id": "mode_position@1",
+  "rank": 3,
+  "take": "s1.0_k5",
+  "cer": 0.111,
+  "logprob": -0.092,
+  "heard": "일반 기체 포지션 모드"
+ },
+ {
+  "id": "mode_precland@1",
+  "rank": 1,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.096,
+  "heard": "1번 기체 정밀 착륙 모드"
+ },
+ {
+  "id": "mode_precland@1",
+  "rank": 2,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.099,
+  "heard": "1번 기체 정밀 착륙 모드"
+ },
+ {
+  "id": "mode_precland@1",
+  "rank": 3,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.116,
+  "heard": "1번 기체 정밀 착륙 모드"
+ },
+ {
+  "id": "mode_sport",
+  "rank": 1,
+  "take": "s1.05_k5",
+  "cer": 0.0,
+  "logprob": -0.058,
+  "heard": "스포츠 모드"
+ },
+ {
+  "id": "mode_sport",
+  "rank": 2,
+  "take": "s1.0_k4",
+  "cer": 0.0,
+  "logprob": -0.07,
+  "heard": "스포츠 모드"
+ },
+ {
+  "id": "mode_sport",
+  "rank": 3,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.073,
+  "heard": "스포츠 모드"
+ },
+ {
+  "id": "mode_sport@1",
+  "rank": 1,
+  "take": "s1.0_k4",
+  "cer": 0.111,
+  "logprob": -0.065,
+  "heard": "일반 기체 스포츠 모드"
+ },
+ {
+  "id": "mode_sport@1",
+  "rank": 2,
+  "take": "s1.0_k6",
+  "cer": 0.111,
+  "logprob": -0.072,
+  "heard": "일반 기체 스포츠 모드"
+ },
+ {
+  "id": "mode_sport@1",
+  "rank": 3,
+  "take": "s1.05_k5",
+  "cer": 0.111,
+  "logprob": -0.074,
+  "heard": "일반 기체 스포츠 모드"
+ },
+ {
+  "id": "mode_stab",
+  "rank": 1,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.124,
+  "heard": "스테빌라이즈 모드"
+ },
+ {
+  "id": "mode_stab",
+  "rank": 2,
+  "take": "s1.0_k4",
+  "cer": 0.0,
+  "logprob": -0.129,
+  "heard": "스테빌라이즈 모드"
+ },
+ {
+  "id": "mode_stab",
+  "rank": 3,
+  "take": "s1.05_k2",
+  "cer": 0.0,
+  "logprob": -0.13,
+  "heard": "스테빌라이즈 모드"
+ },
+ {
+  "id": "pre_demo",
+  "rank": 1,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.373,
+  "heard": "데모"
+ },
+ {
+  "id": "pre_demo",
+  "rank": 2,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.559,
+  "heard": "데모"
+ },
+ {
+  "id": "pre_demo",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.686,
+  "heard": "데모"
+ },
+ {
+  "id": "takeoff",
+  "rank": 1,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.177,
+  "heard": "이륙 시작."
+ },
+ {
+  "id": "takeoff",
+  "rank": 2,
+  "take": "s1.0_k1",
+  "cer": 0.0,
+  "logprob": -0.213,
+  "heard": "이륙 시작."
+ },
+ {
+  "id": "takeoff",
+  "rank": 3,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.258,
+  "heard": "이륙 시작."
+ },
+ {
+  "id": "upload_fail",
+  "rank": 1,
+  "take": "s1.0_k6",
+  "cer": 0.0,
+  "logprob": -0.07,
+  "heard": "미션 전송 실패."
+ },
+ {
+  "id": "upload_fail",
+  "rank": 2,
+  "take": "s1.0_k2",
+  "cer": 0.0,
+  "logprob": -0.092,
+  "heard": "미션 전송 실패"
+ },
+ {
+  "id": "upload_fail",
+  "rank": 3,
+  "take": "s1.05_k3",
+  "cer": 0.0,
+  "logprob": -0.095,
+  "heard": "미션 전송 실패."
+ },
+ {
+  "id": "upload_ok",
+  "rank": 1,
+  "take": "s1.05_k1",
+  "cer": 0.0,
+  "logprob": -0.087,
+  "heard": "미션 전송 완료"
+ },
+ {
+  "id": "upload_ok",
+  "rank": 2,
+  "take": "s1.05_k5",
+  "cer": 0.0,
+  "logprob": -0.103,
+  "heard": "미션 전송 완료."
+ },
+ {
+  "id": "upload_ok",
+  "rank": 3,
+  "take": "s1.0_k5",
+  "cer": 0.0,
+  "logprob": -0.105,
+  "heard": "미션 전송 완료"
+ },
+ {
+  "id": "wp_reached",
+  "rank": 1,
+  "take": "s1.05_k2",
+  "cer": 0.0,
+  "logprob": -0.201,
+  "heard": "웨이포인트 도달"
+ },
+ {
+  "id": "wp_reached",
+  "rank": 2,
+  "take": "s1.05_k5",
+  "cer": 0.0,
+  "logprob": -0.516,
+  "heard": "웨이 포인트 도달."
+ },
+ {
+  "id": "wp_reached",
+  "rank": 3,
+  "take": "s1.05_k6",
+  "cer": 0.0,
+  "logprob": -0.52,
+  "heard": "웨이 포인트 도달"
+ }
+]
