@@ -121,6 +121,13 @@ Rectangle {
         }
     }
 
+    // the map under the panel must not zoom when the list is scrolled past its end
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        onWheel: (wheel) => wheel.accepted = true
+    }
+
     Item {
         id: header
         x: 16 * u; y: 16 * u
