@@ -14,10 +14,21 @@ ToolIndicatorPage {
     id: root
 
     contentComponent: Component {
+      Item {
+        implicitWidth: menu.width
+        implicitHeight: menu.implicitHeight
+        // QGC's drawer background is 85 % opaque; the menu gets a solid one so the map does not show through
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -ScreenTools.defaultFontPixelHeight / 2
+            radius: 8 * MLTheme.u
+            color: MLTheme.panelSolid
+            border.color: MLTheme.line
+        }
         Column {
             id: menu
             readonly property real u: MLTheme.u
-            width: 460 * u
+            width: 540 * u
             spacing: 10 * u
 
             function go(fn) {
@@ -49,7 +60,7 @@ ToolIndicatorPage {
                         { key: "analyze",   name: "toolbar_viewAnalyze",   t: qsTr("비행 분석"),   d: qsTr("로그 다운로드 · 진동 · 콘솔"),     icon: "/MobilityLab/ui/pulse.svg",   show: QGroundControl.corePlugin.showAdvancedUI },
                         { key: "configure", name: "toolbar_viewConfigure", t: qsTr("기체 설정"),   d: qsTr("센서 보정 · 비행 모드 · 파라미터"), icon: "/MobilityLab/ui/cube.svg",    show: true },
                         { key: "settings",  name: "toolbar_viewSettings",  t: qsTr("앱 설정"),     d: qsTr("연결 · 지도 · 단위 · 화면"),       icon: "/MobilityLab/ui/gear.svg",    show: !QGroundControl.corePlugin.options.combineSettingsAndSetup },
-                        { key: "close",     name: "toolbar_viewClose",     t: qsTr("프로그램 종료"), d: qsTr("저장 안 된 미션 · 연결을 확인한 뒤 종료"), icon: "/MobilityLab/ui/close.svg", show: true }
+                        { key: "close",     name: "toolbar_viewClose",     t: qsTr("프로그램 종료"), d: qsTr("저장 안 된 미션 확인 후 종료"), icon: "/MobilityLab/ui/close.svg", show: true }
                     ]
                     Rectangle {
                         objectName: modelData.name
@@ -106,7 +117,7 @@ ToolIndicatorPage {
                     id: verText
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    text: QGroundControl.appName + "  " + QGroundControl.qgcVersion
+                    text: "MobilityLab GCS " + (typeof mlVersion !== "undefined" ? "v" + mlVersion : "") + "  ·  QGroundControl " + QGroundControl.qgcVersion
                     font.pixelSize: MLTheme.fsLabel; color: MLTheme.faint
                     wrapMode: Text.WrapAnywhere
                 }
@@ -124,5 +135,6 @@ ToolIndicatorPage {
                 }
             }
         }
+      }
     }
 }

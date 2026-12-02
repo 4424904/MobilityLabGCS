@@ -36,8 +36,8 @@ Rectangle {
 
     function _downloadClicked() {
         if (_saveDirty) {
-            QGroundControl.showMessageDialog(_root, qsTr("Download"),
-                                             qsTr("You have unsaved changes. Downloading from the Vehicle will lose these changes. Are you sure?"),
+            QGroundControl.showMessageDialog(_root, qsTr("내려받기"),
+                                             qsTr("저장하지 않은 변경이 있습니다. 기체에서 내려받으면 이 변경이 사라집니다. 계속할까요?"),
                                              Dialog.Yes | Dialog.Cancel,
                                              function() { planMasterController.loadFromVehicle() })
         } else {
@@ -51,13 +51,13 @@ Rectangle {
         if (_saveDirty || unsentChanges) {
             let msg
             if (_saveDirty && unsentChanges) {
-                msg = qsTr("You have unsaved/unsent changes. Loading a new Plan will lose these changes. Are you sure?")
+                msg = qsTr("저장하지 않았거나 기체에 보내지 않은 변경이 있습니다. 새 계획을 불러오면 이 변경이 사라집니다. 계속할까요?")
             } else if (_saveDirty) {
-                msg = qsTr("You have unsaved changes. Loading a new Plan will lose these changes. Are you sure?")
+                msg = qsTr("저장하지 않은 변경이 있습니다. 새 계획을 불러오면 이 변경이 사라집니다. 계속할까요?")
             } else {
-                msg = qsTr("You have unsent changes. Loading a new Plan will lose these changes. Are you sure?")
+                msg = qsTr("기체에 보내지 않은 변경이 있습니다. 새 계획을 불러오면 이 변경이 사라집니다. 계속할까요?")
             }
-            QGroundControl.showMessageDialog(_root, qsTr("Open Plan"), msg, Dialog.Yes | Dialog.Cancel,
+            QGroundControl.showMessageDialog(_root, qsTr("계획 열기"), msg, Dialog.Yes | Dialog.Cancel,
                                              function() { planMasterController.loadFromSelectedFile() })
         } else {
             planMasterController.loadFromSelectedFile()
@@ -80,13 +80,13 @@ Rectangle {
 
     function _clearClicked() {
         if (planMasterController.offline) {
-            QGroundControl.showMessageDialog(_root, qsTr("Clear"),
-                                             qsTr("Are you sure you want to remove all the items from the plan editor?"),
+            QGroundControl.showMessageDialog(_root, qsTr("지우기"),
+                                             qsTr("계획 편집기의 모든 항목을 지울까요?"),
                                              Dialog.Yes | Dialog.Cancel,
                                              function() { planMasterController.removeAll() })
         } else {
-            QGroundControl.showMessageDialog(_root, qsTr("Clear"),
-                                             qsTr("Are you sure you want to remove the plan from the vehicle and the plan editor?"),
+            QGroundControl.showMessageDialog(_root, qsTr("지우기"),
+                                             qsTr("기체와 계획 편집기에서 계획을 지울까요?"),
                                              Dialog.Yes | Dialog.Cancel,
                                              function() { planMasterController.removeAllFromVehicle() })
         }
@@ -149,13 +149,13 @@ Rectangle {
             Rectangle { width: 1; height: _root._btnH * 0.6; anchors.verticalCenter: parent.verticalCenter; color: MLTheme.line }
             MLIconButton {
                 objectName: "planToolbar_openButton"
-                size: _root._btnH; label: qsTr("Open")
+                size: _root._btnH; label: qsTr("열기")
                 enabledState: !_root._syncInProgress
                 onClicked: if (enabledState) { _root.toolbarButtonClicked(); _root._openButtonClicked() }
             }
             MLIconButton {
                 objectName: "planToolbar_saveButton"
-                size: _root._btnH; label: qsTr("Save")
+                size: _root._btnH; label: qsTr("저장")
                 enabledState: !_root._syncInProgress && _root._hasPlanItems
                 checked: _root._saveDirty && enabledState
                 tip: _root._saveDirty ? qsTr("저장하지 않은 변경이 있습니다") : ""
@@ -164,7 +164,7 @@ Rectangle {
             MLIconButton {
                 objectName: "planToolbar_uploadButton"
                 visible: !_root._syncInProgress
-                size: _root._btnH; label: qsTr("Upload")
+                size: _root._btnH; label: qsTr("업로드")
                 tone: MLTheme.active
                 enabledState: !_root._syncInProgress && _root._hasPlanItems && !_root._controllerOffline
                 checked: _root._uploadDirty && enabledState
@@ -174,13 +174,13 @@ Rectangle {
             MLIconButton {
                 objectName: "planToolbar_downloadButton"
                 visible: !_root._syncInProgress
-                size: _root._btnH; glyph: "⇩"; label: qsTr("Download")
+                size: _root._btnH; glyph: "⇩"; label: qsTr("내려받기")
                 enabledState: !_root._syncInProgress && !_root._controllerOffline
                 onClicked: if (enabledState) { _root.toolbarButtonClicked(); _root._downloadClicked() }
             }
             MLIconButton {
                 objectName: "planToolbar_clearButton"
-                size: _root._btnH; glyph: "⌫"; label: qsTr("Clear")
+                size: _root._btnH; glyph: "⌫"; label: qsTr("지우기")
                 tone: MLTheme.caution
                 enabledState: !_root._syncInProgress
                 onClicked: if (enabledState) { _root.toolbarButtonClicked(); _root._clearClicked() }
@@ -195,13 +195,13 @@ Rectangle {
             MLText {
                 visible: _root.showRallyPointsHelp
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Click in map to add rally points")
+                text: qsTr("지도를 클릭해 집결 지점을 추가하세요")
                 color: MLTheme.label; font.pixelSize: MLTheme.fsSmall
             }
             MLText {
                 visible: _root._syncInProgress
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Syncing Mission") + "  " + Math.round(_root._controllerProgressPct * 100) + "%"
+                text: qsTr("미션 동기화 중") + "  " + Math.round(_root._controllerProgressPct * 100) + "%"
                 color: MLTheme.accent; font.pixelSize: MLTheme.fsSmall
             }
         }
@@ -217,12 +217,12 @@ Rectangle {
             spacing: 4 * u
             MLIconButton {
                 objectName: "planToolbar_saveAsButton"
-                size: 32 * u; label: qsTr("Save as...")
+                size: 32 * u; label: qsTr("다른 이름으로 저장...")
                 enabledState: !_root._syncInProgress && _root._hasPlanItems
                 onClicked: if (enabledState) { morePopup.close(); planMasterController.saveToSelectedFile() }
             }
             MLIconButton {
-                size: 32 * u; label: qsTr("Save as KML")
+                size: 32 * u; label: qsTr("KML로 저장")
                 enabledState: !_root._syncInProgress && _root._hasPlanItems
                 onClicked: if (enabledState) { morePopup.close(); _root._saveAsKMLClicked() }
             }

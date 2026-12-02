@@ -1430,5 +1430,18 @@
  "앱 설정": "App settings",
  "연결 · 지도 · 단위 · 화면": "Links · maps · units · display",
  "프로그램 종료": "Quit",
- "저장 안 된 미션 · 연결을 확인한 뒤 종료": "Checks unsaved missions and links, then quits"
+ "저장 안 된 미션 확인 후 종료": "Checks unsaved missions, then quits",
+ "내려받기": "Download",
+ "저장하지 않은 변경이 있습니다. 기체에서 내려받으면 이 변경이 사라집니다. 계속할까요?": "You have unsaved changes. Downloading from the Vehicle will lose these changes. Are you sure?",
+ "저장하지 않았거나 기체에 보내지 않은 변경이 있습니다. 새 계획을 불러오면 이 변경이 사라집니다. 계속할까요?": "You have unsaved/unsent changes. Loading a new Plan will lose these changes. Are you sure?",
+ "저장하지 않은 변경이 있습니다. 새 계획을 불러오면 이 변경이 사라집니다. 계속할까요?": "You have unsaved changes. Loading a new Plan will lose these changes. Are you sure?",
+ "기체에 보내지 않은 변경이 있습니다. 새 계획을 불러오면 이 변경이 사라집니다. 계속할까요?": "You have unsent changes. Loading a new Plan will lose these changes. Are you sure?",
+ "계획 열기": "Open Plan",
+ "계획 편집기의 모든 항목을 지울까요?": "Are you sure you want to remove all the items from the plan editor?",
+ "기체와 계획 편집기에서 계획을 지울까요?": "Are you sure you want to remove the plan from the vehicle and the plan editor?",
+ "열기": "Open",
+ "지도를 클릭해 집결 지점을 추가하세요": "Click in map to add rally points",
+ "미션 동기화 중": "Syncing Mission",
+ "다른 이름으로 저장...": "Save as...",
+ "KML로 저장": "Save as KML"
 }
