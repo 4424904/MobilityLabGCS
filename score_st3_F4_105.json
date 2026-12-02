@@ -1,0 +1,2095 @@
+{
+ "mean_cer": 0.0887,
+ "mean_logprob": -0.2036,
+ "mean_sec": 2.108,
+ "rows": [
+  {
+   "id": "sys_start",
+   "speak": "관제 시스템을 시작합니다.",
+   "heard": "관제 시스템을 시작합니다.",
+   "cer": 0.0,
+   "logprob": -0.071,
+   "sec": 2.16
+  },
+  {
+   "id": "connected",
+   "speak": "연결 완료.",
+   "heard": "연결 완료.",
+   "cer": 0.0,
+   "logprob": -0.175,
+   "sec": 1.32
+  },
+  {
+   "id": "connected@1",
+   "speak": "일번 기체, 연결 완료.",
+   "heard": "1번 기체에 연결 완료.",
+   "cer": 0.125,
+   "logprob": -0.125,
+   "sec": 2.02
+  },
+  {
+   "id": "connected@2",
+   "speak": "이번 기체, 연결 완료.",
+   "heard": "이번 기체 연결 완료.",
+   "cer": 0.0,
+   "logprob": -0.157,
+   "sec": 2.02
+  },
+  {
+   "id": "connected@3",
+   "speak": "삼번 기체, 연결 완료.",
+   "heard": "3번 기체 연결 완료.",
+   "cer": 0.0,
+   "logprob": -0.094,
+   "sec": 2.09
+  },
+  {
+   "id": "connected@4",
+   "speak": "사번 기체, 연결 완료.",
+   "heard": "4번 기체 연결 완료.",
+   "cer": 0.0,
+   "logprob": -0.247,
+   "sec": 2.02
+  },
+  {
+   "id": "disconnected",
+   "speak": "연결 해제.",
+   "heard": "연결해제.",
+   "cer": 0.0,
+   "logprob": -0.191,
+   "sec": 1.25
+  },
+  {
+   "id": "disconnected@1",
+   "speak": "일번 기체, 연결 해제.",
+   "heard": "1번 기체 연결 해제",
+   "cer": 0.0,
+   "logprob": -0.197,
+   "sec": 1.95
+  },
+  {
+   "id": "disconnected@2",
+   "speak": "이번 기체, 연결 해제.",
+   "heard": "이번 기체 연결 해제.",
+   "cer": 0.0,
+   "logprob": -0.185,
+   "sec": 1.95
+  },
+  {
+   "id": "disconnected@3",
+   "speak": "삼번 기체, 연결 해제.",
+   "heard": "3번 기체에 연결해제",
+   "cer": 0.125,
+   "logprob": -0.164,
+   "sec": 2.02
+  },
+  {
+   "id": "disconnected@4",
+   "speak": "사번 기체, 연결 해제.",
+   "heard": "4번 기체 연결해제",
+   "cer": 0.0,
+   "logprob": -0.293,
+   "sec": 1.95
+  },
+  {
+   "id": "gps_ok",
+   "speak": "지피에스 확보.",
+   "heard": "GPS 확보",
+   "cer": 0.0,
+   "logprob": -0.337,
+   "sec": 1.46
+  },
+  {
+   "id": "gps_ok@1",
+   "speak": "일번 기체, 지피에스 확보.",
+   "heard": "일반 기체 GPS 확보.",
+   "cer": 0.1,
+   "logprob": -0.215,
+   "sec": 2.16
+  },
+  {
+   "id": "gps_ok@2",
+   "speak": "이번 기체, 지피에스 확보.",
+   "heard": "이번 기체 GPS 확보.",
+   "cer": 0.0,
+   "logprob": -0.196,
+   "sec": 2.16
+  },
+  {
+   "id": "gps_ok@3",
+   "speak": "삼번 기체, 지피에스 확보.",
+   "heard": "3번 기체 GPS 확보",
+   "cer": 0.0,
+   "logprob": -0.122,
+   "sec": 2.23
+  },
+  {
+   "id": "gps_ok@4",
+   "speak": "사번 기체, 지피에스 확보.",
+   "heard": "4번 기체 GPS 확보.",
+   "cer": 0.0,
+   "logprob": -0.318,
+   "sec": 2.16
+  },
+  {
+   "id": "preflight_ok",
+   "speak": "비행 전 점검 완료.",
+   "heard": "비행전 점검 완료",
+   "cer": 0.0,
+   "logprob": -0.12,
+   "sec": 1.74
+  },
+  {
+   "id": "ready",
+   "speak": "비행 준비 완료.",
+   "heard": "비행준비 완료",
+   "cer": 0.0,
+   "logprob": -0.196,
+   "sec": 1.53
+  },
+  {
+   "id": "armed",
+   "speak": "시동.",
+   "heard": "MBC 뉴스 이덕영입니다.",
+   "cer": 5.5,
+   "logprob": -0.557,
+   "sec": 1.18
+  },
+  {
+   "id": "armed@1",
+   "speak": "일번 기체, 시동.",
+   "heard": "일반 기체 시동.",
+   "cer": 0.167,
+   "logprob": -0.178,
+   "sec": 1.74
+  },
+  {
+   "id": "armed@2",
+   "speak": "이번 기체, 시동.",
+   "heard": "이번 기체 시동.",
+   "cer": 0.0,
+   "logprob": -0.153,
+   "sec": 1.67
+  },
+  {
+   "id": "armed@3",
+   "speak": "삼번 기체, 시동.",
+   "heard": "3번 기체 시동",
+   "cer": 0.0,
+   "logprob": -0.091,
+   "sec": 1.74
+  },
+  {
+   "id": "armed@4",
+   "speak": "사번 기체, 시동.",
+   "heard": "4번 기체 시동",
+   "cer": 0.0,
+   "logprob": -0.298,
+   "sec": 1.74
+  },
+  {
+   "id": "disarmed",
+   "speak": "시동 해제.",
+   "heard": "추동해제",
+   "cer": 0.25,
+   "logprob": -0.403,
+   "sec": 1.25
+  },
+  {
+   "id": "disarmed@1",
+   "speak": "일번 기체, 시동 해제.",
+   "heard": "1번 기체 시동해제",
+   "cer": 0.0,
+   "logprob": -0.295,
+   "sec": 1.95
+  },
+  {
+   "id": "disarmed@2",
+   "speak": "이번 기체, 시동 해제.",
+   "heard": "이번 기체 시동 해제.",
+   "cer": 0.0,
+   "logprob": -0.226,
+   "sec": 1.88
+  },
+  {
+   "id": "disarmed@3",
+   "speak": "삼번 기체, 시동 해제.",
+   "heard": "3번 기체 시동해제",
+   "cer": 0.0,
+   "logprob": -0.176,
+   "sec": 1.95
+  },
+  {
+   "id": "disarmed@4",
+   "speak": "사번 기체, 시동 해제.",
+   "heard": "4번 기체 시동 해제.",
+   "cer": 0.0,
+   "logprob": -0.26,
+   "sec": 1.95
+  },
+  {
+   "id": "takeoff",
+   "speak": "이륙 시작.",
+   "heard": "이륙 시작.",
+   "cer": 0.0,
+   "logprob": -0.394,
+   "sec": 1.32
+  },
+  {
+   "id": "takeoff@1",
+   "speak": "일번 기체, 이륙 시작.",
+   "heard": "1번 기체 이륙 시작.",
+   "cer": 0.0,
+   "logprob": -0.24,
+   "sec": 2.02
+  },
+  {
+   "id": "takeoff@2",
+   "speak": "이번 기체, 이륙 시작.",
+   "heard": "이번 기체 이륙 시작.",
+   "cer": 0.0,
+   "logprob": -0.129,
+   "sec": 2.02
+  },
+  {
+   "id": "takeoff@3",
+   "speak": "삼번 기체, 이륙 시작.",
+   "heard": "3번 기체 이륙시작",
+   "cer": 0.0,
+   "logprob": -0.147,
+   "sec": 2.09
+  },
+  {
+   "id": "takeoff@4",
+   "speak": "사번 기체, 이륙 시작.",
+   "heard": "4번 기체 이륙시작.",
+   "cer": 0.0,
+   "logprob": -0.221,
+   "sec": 2.02
+  },
+  {
+   "id": "takeoff_done",
+   "speak": "이륙 완료.",
+   "heard": "이륙 완료.",
+   "cer": 0.0,
+   "logprob": -0.148,
+   "sec": 1.32
+  },
+  {
+   "id": "takeoff_done@1",
+   "speak": "일번 기체, 이륙 완료.",
+   "heard": "1번 기체 이륙 완료.",
+   "cer": 0.0,
+   "logprob": -0.123,
+   "sec": 2.02
+  },
+  {
+   "id": "takeoff_done@2",
+   "speak": "이번 기체, 이륙 완료.",
+   "heard": "이번 기체 이륙 완료.",
+   "cer": 0.0,
+   "logprob": -0.202,
+   "sec": 1.95
+  },
+  {
+   "id": "takeoff_done@3",
+   "speak": "삼번 기체, 이륙 완료.",
+   "heard": "3번 기체 이륙 완료.",
+   "cer": 0.0,
+   "logprob": -0.201,
+   "sec": 2.02
+  },
+  {
+   "id": "takeoff_done@4",
+   "speak": "사번 기체, 이륙 완료.",
+   "heard": "4번 기체 이륙 완료.",
+   "cer": 0.0,
+   "logprob": -0.197,
+   "sec": 2.02
+  },
+  {
+   "id": "wp_reached",
+   "speak": "웨이포인트 도달.",
+   "heard": "Waypoint 도달.",
+   "cer": 1.143,
+   "logprob": -0.741,
+   "sec": 1.53
+  },
+  {
+   "id": "wp_reached@1",
+   "speak": "일번 기체, 웨이포인트 도달.",
+   "heard": "1번 기체 웨이포인트 도달.",
+   "cer": 0.0,
+   "logprob": -0.078,
+   "sec": 2.3
+  },
+  {
+   "id": "wp_reached@2",
+   "speak": "이번 기체, 웨이포인트 도달.",
+   "heard": "이번 기체 웨이포인트 도달.",
+   "cer": 0.0,
+   "logprob": -0.132,
+   "sec": 2.23
+  },
+  {
+   "id": "wp_reached@3",
+   "speak": "삼번 기체, 웨이포인트 도달.",
+   "heard": "3번 기체 웨이포인트 도달.",
+   "cer": 0.0,
+   "logprob": -0.115,
+   "sec": 2.37
+  },
+  {
+   "id": "wp_reached@4",
+   "speak": "사번 기체, 웨이포인트 도달.",
+   "heard": "4번 기체 웨이포인트 도달.",
+   "cer": 0.0,
+   "logprob": -0.142,
+   "sec": 2.3
+  },
+  {
+   "id": "mission_done",
+   "speak": "임무 완료.",
+   "heard": "임무 완료",
+   "cer": 0.0,
+   "logprob": -0.134,
+   "sec": 1.32
+  },
+  {
+   "id": "mission_done@1",
+   "speak": "일번 기체, 임무 완료.",
+   "heard": "1번 기체 임무 완료.",
+   "cer": 0.0,
+   "logprob": -0.101,
+   "sec": 2.02
+  },
+  {
+   "id": "mission_done@2",
+   "speak": "이번 기체, 임무 완료.",
+   "heard": "이번 기체 임무 완료.",
+   "cer": 0.0,
+   "logprob": -0.112,
+   "sec": 1.95
+  },
+  {
+   "id": "mission_done@3",
+   "speak": "삼번 기체, 임무 완료.",
+   "heard": "3번 기체 임무 완료.",
+   "cer": 0.0,
+   "logprob": -0.139,
+   "sec": 2.09
+  },
+  {
+   "id": "mission_done@4",
+   "speak": "사번 기체, 임무 완료.",
+   "heard": "4번 기체 임무 완료.",
+   "cer": 0.0,
+   "logprob": -0.151,
+   "sec": 2.02
+  },
+  {
+   "id": "landed",
+   "speak": "착륙 완료.",
+   "heard": "착륙 완료",
+   "cer": 0.0,
+   "logprob": -0.239,
+   "sec": 1.32
+  },
+  {
+   "id": "landed@1",
+   "speak": "일번 기체, 착륙 완료.",
+   "heard": "일반 기체 착륙 완료.",
+   "cer": 0.125,
+   "logprob": -0.282,
+   "sec": 2.09
+  },
+  {
+   "id": "landed@2",
+   "speak": "이번 기체, 착륙 완료.",
+   "heard": "이번 기체 착륙 완료.",
+   "cer": 0.0,
+   "logprob": -0.149,
+   "sec": 2.02
+  },
+  {
+   "id": "landed@3",
+   "speak": "삼번 기체, 착륙 완료.",
+   "heard": "3번 기체 착륙 완료.",
+   "cer": 0.0,
+   "logprob": -0.171,
+   "sec": 2.16
+  },
+  {
+   "id": "landed@4",
+   "speak": "사번 기체, 착륙 완료.",
+   "heard": "4번 기체 착륙 완료.",
+   "cer": 0.0,
+   "logprob": -0.195,
+   "sec": 2.09
+  },
+  {
+   "id": "acact_on",
+   "speak": "에이캑트 활성화.",
+   "heard": "에이킥트 활성화",
+   "cer": 0.143,
+   "logprob": -0.67,
+   "sec": 1.6
+  },
+  {
+   "id": "acact_off",
+   "speak": "에이캑트 비활성화.",
+   "heard": "A. CAC2PR성화",
+   "cer": 0.875,
+   "logprob": -0.849,
+   "sec": 1.74
+  },
+  {
+   "id": "acact_risk",
+   "speak": "충돌 위험 감지.",
+   "heard": "충돌 위험감지",
+   "cer": 0.0,
+   "logprob": -0.124,
+   "sec": 1.67
+  },
+  {
+   "id": "acact_avoid",
+   "speak": "자동 회피 시작.",
+   "heard": "자동 회피 시작",
+   "cer": 0.0,
+   "logprob": -0.173,
+   "sec": 1.6
+  },
+  {
+   "id": "acact_avoid@1",
+   "speak": "일번 기체, 자동 회피 시작.",
+   "heard": "1번 기체 자동 회피 시작.",
+   "cer": 0.0,
+   "logprob": -0.168,
+   "sec": 2.3
+  },
+  {
+   "id": "acact_avoid@2",
+   "speak": "이번 기체, 자동 회피 시작.",
+   "heard": "이번 기체 자동 회피 시작.",
+   "cer": 0.0,
+   "logprob": -0.158,
+   "sec": 2.23
+  },
+  {
+   "id": "acact_avoid@3",
+   "speak": "삼번 기체, 자동 회피 시작.",
+   "heard": "3번 기체 자동 회피 시작",
+   "cer": 0.0,
+   "logprob": -0.189,
+   "sec": 2.3
+  },
+  {
+   "id": "acact_avoid@4",
+   "speak": "사번 기체, 자동 회피 시작.",
+   "heard": "4번 기체 자동 회피 시작.",
+   "cer": 0.0,
+   "logprob": -0.242,
+   "sec": 2.3
+  },
+  {
+   "id": "acact_clear",
+   "speak": "안전 거리 확보.",
+   "heard": "안전거리 확보",
+   "cer": 0.0,
+   "logprob": -0.12,
+   "sec": 1.6
+  },
+  {
+   "id": "acact_resume",
+   "speak": "회피 종료, 임무 복귀.",
+   "heard": "회피 종료, 임무복귀",
+   "cer": 0.0,
+   "logprob": -0.185,
+   "sec": 1.95
+  },
+  {
+   "id": "acact_resume@1",
+   "speak": "일번 기체, 회피 종료, 임무 복귀.",
+   "heard": "일반 기체 회피 종료, 임무복귀.",
+   "cer": 0.083,
+   "logprob": -0.154,
+   "sec": 2.79
+  },
+  {
+   "id": "acact_resume@2",
+   "speak": "이번 기체, 회피 종료, 임무 복귀.",
+   "heard": "이번 기체 회피 종료 임무복기",
+   "cer": 0.083,
+   "logprob": -0.156,
+   "sec": 2.72
+  },
+  {
+   "id": "acact_resume@3",
+   "speak": "삼번 기체, 회피 종료, 임무 복귀.",
+   "heard": "3번 기체 회피 종료 임무복귀",
+   "cer": 0.0,
+   "logprob": -0.135,
+   "sec": 2.86
+  },
+  {
+   "id": "acact_resume@4",
+   "speak": "사번 기체, 회피 종료, 임무 복귀.",
+   "heard": "4번 기체 회피 종료, 임무복귀.",
+   "cer": 0.0,
+   "logprob": -0.182,
+   "sec": 2.79
+  },
+  {
+   "id": "operator_ctrl",
+   "speak": "운용자 제어 전환.",
+   "heard": "운용자 제어 전환.",
+   "cer": 0.0,
+   "logprob": -0.205,
+   "sec": 1.74
+  },
+  {
+   "id": "operator_ctrl@1",
+   "speak": "일번 기체, 운용자 제어 전환.",
+   "heard": "1번 기체 운용자 제어 전환",
+   "cer": 0.0,
+   "logprob": -0.11,
+   "sec": 2.44
+  },
+  {
+   "id": "operator_ctrl@2",
+   "speak": "이번 기체, 운용자 제어 전환.",
+   "heard": "이번 기체 운용자 제어 전환.",
+   "cer": 0.0,
+   "logprob": -0.121,
+   "sec": 2.44
+  },
+  {
+   "id": "operator_ctrl@3",
+   "speak": "삼번 기체, 운용자 제어 전환.",
+   "heard": "3번 기체 운용자 제어 전환.",
+   "cer": 0.0,
+   "logprob": -0.187,
+   "sec": 2.51
+  },
+  {
+   "id": "operator_ctrl@4",
+   "speak": "사번 기체, 운용자 제어 전환.",
+   "heard": "4번 기체 운용자 제어 전환.",
+   "cer": 0.0,
+   "logprob": -0.184,
+   "sec": 2.44
+  },
+  {
+   "id": "batt_low",
+   "speak": "주의. 배터리 부족.",
+   "heard": "주의 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.112,
+   "sec": 2.09
+  },
+  {
+   "id": "batt_low@1",
+   "speak": "주의. 일번 기체, 배터리 부족.",
+   "heard": "주의 1번 기체 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.123,
+   "sec": 2.79
+  },
+  {
+   "id": "batt_low@2",
+   "speak": "주의. 이번 기체, 배터리 부족.",
+   "heard": "주의 이번 기체 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.073,
+   "sec": 2.79
+  },
+  {
+   "id": "batt_low@3",
+   "speak": "주의. 삼번 기체, 배터리 부족.",
+   "heard": "주의 3번 기체 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.099,
+   "sec": 2.86
+  },
+  {
+   "id": "batt_low@4",
+   "speak": "주의. 사번 기체, 배터리 부족.",
+   "heard": "주의 4번 기체 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.183,
+   "sec": 2.79
+  },
+  {
+   "id": "batt_crit",
+   "speak": "위험. 배터리 부족.",
+   "heard": "위험. 배터리 부족.",
+   "cer": 0.0,
+   "logprob": -0.179,
+   "sec": 2.16
+  },
+  {
+   "id": "batt_crit@1",
+   "speak": "위험. 일번 기체, 배터리 부족.",
+   "heard": "위험 1번 기체 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.095,
+   "sec": 2.86
+  },
+  {
+   "id": "batt_crit@2",
+   "speak": "위험. 이번 기체, 배터리 부족.",
+   "heard": "위험 이번 기체 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.142,
+   "sec": 2.86
+  },
+  {
+   "id": "batt_crit@3",
+   "speak": "위험. 삼번 기체, 배터리 부족.",
+   "heard": "위험 3번 기체 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.115,
+   "sec": 2.86
+  },
+  {
+   "id": "batt_crit@4",
+   "speak": "위험. 사번 기체, 배터리 부족.",
+   "heard": "위험 4번 기체 배터리 부족",
+   "cer": 0.0,
+   "logprob": -0.119,
+   "sec": 2.86
+  },
+  {
+   "id": "link_lost",
+   "speak": "위험. 통신 두절.",
+   "heard": "위험 통신 두절",
+   "cer": 0.0,
+   "logprob": -0.178,
+   "sec": 2.16
+  },
+  {
+   "id": "link_lost@1",
+   "speak": "위험. 일번 기체, 통신 두절.",
+   "heard": "위험 1번 기체 통신 두절",
+   "cer": 0.0,
+   "logprob": -0.266,
+   "sec": 2.79
+  },
+  {
+   "id": "link_lost@2",
+   "speak": "위험. 이번 기체, 통신 두절.",
+   "heard": "위험, 이번 기체 통신 두절.",
+   "cer": 0.0,
+   "logprob": -0.297,
+   "sec": 2.79
+  },
+  {
+   "id": "link_lost@3",
+   "speak": "위험. 삼번 기체, 통신 두절.",
+   "heard": "위험 3번 기체 통신 두절",
+   "cer": 0.0,
+   "logprob": -0.16,
+   "sec": 2.79
+  },
+  {
+   "id": "link_lost@4",
+   "speak": "위험. 사번 기체, 통신 두절.",
+   "heard": "위험 4번 기체 통신주절",
+   "cer": 0.1,
+   "logprob": -0.203,
+   "sec": 2.79
+  },
+  {
+   "id": "link_back",
+   "speak": "통신 복구.",
+   "heard": "통신복구",
+   "cer": 0.0,
+   "logprob": -0.096,
+   "sec": 1.39
+  },
+  {
+   "id": "link_back@1",
+   "speak": "일번 기체, 통신 복구.",
+   "heard": "일반 기체 통신복구",
+   "cer": 0.125,
+   "logprob": -0.14,
+   "sec": 2.09
+  },
+  {
+   "id": "link_back@2",
+   "speak": "이번 기체, 통신 복구.",
+   "heard": "이번 기체 통신복구",
+   "cer": 0.0,
+   "logprob": -0.102,
+   "sec": 2.02
+  },
+  {
+   "id": "link_back@3",
+   "speak": "삼번 기체, 통신 복구.",
+   "heard": "3번 기체 통신복구",
+   "cer": 0.0,
+   "logprob": -0.229,
+   "sec": 2.09
+  },
+  {
+   "id": "link_back@4",
+   "speak": "사번 기체, 통신 복구.",
+   "heard": "4번 기체 통신복구",
+   "cer": 0.0,
+   "logprob": -0.08,
+   "sec": 2.09
+  },
+  {
+   "id": "gps_bad",
+   "speak": "위험. 지피에스 불안정.",
+   "heard": "위험 GPS 불안정",
+   "cer": 0.0,
+   "logprob": -0.133,
+   "sec": 2.51
+  },
+  {
+   "id": "gps_bad@1",
+   "speak": "위험. 일번 기체, 지피에스 불안정.",
+   "heard": "위험 1번 기체 GPS 불안정",
+   "cer": 0.0,
+   "logprob": -0.156,
+   "sec": 3.2
+  },
+  {
+   "id": "gps_bad@2",
+   "speak": "위험. 이번 기체, 지피에스 불안정.",
+   "heard": "위험, 이번 기체 GPS 불안정",
+   "cer": 0.0,
+   "logprob": -0.254,
+   "sec": 3.13
+  },
+  {
+   "id": "gps_bad@3",
+   "speak": "위험. 삼번 기체, 지피에스 불안정.",
+   "heard": "위험 3번 기체 GPS 불안정",
+   "cer": 0.0,
+   "logprob": -0.13,
+   "sec": 3.2
+  },
+  {
+   "id": "gps_bad@4",
+   "speak": "위험. 사번 기체, 지피에스 불안정.",
+   "heard": "위험 4번 기체 GPS 불안정",
+   "cer": 0.0,
+   "logprob": -0.171,
+   "sec": 3.13
+  },
+  {
+   "id": "preflight_fail",
+   "speak": "주의. 비행 전 점검 미충족.",
+   "heard": "주의 비행전 점검비 충족",
+   "cer": 0.1,
+   "logprob": -0.185,
+   "sec": 2.79
+  },
+  {
+   "id": "check_vehicle",
+   "speak": "주의. 상태 확인 필요.",
+   "heard": "주의 상태 확인 필요",
+   "cer": 0.0,
+   "logprob": -0.262,
+   "sec": 2.37
+  },
+  {
+   "id": "check_vehicle@1",
+   "speak": "주의. 일번 기체, 상태 확인.",
+   "heard": "주의 1번 기체 상태 확인.",
+   "cer": 0.0,
+   "logprob": -0.093,
+   "sec": 2.72
+  },
+  {
+   "id": "check_vehicle@2",
+   "speak": "주의. 이번 기체, 상태 확인.",
+   "heard": "주의 이번 기체의 상태 확인.",
+   "cer": 0.1,
+   "logprob": -0.2,
+   "sec": 2.72
+  },
+  {
+   "id": "check_vehicle@3",
+   "speak": "주의. 삼번 기체, 상태 확인.",
+   "heard": "주의 3번 기체 상태 확인",
+   "cer": 0.0,
+   "logprob": -0.128,
+   "sec": 2.79
+  },
+  {
+   "id": "check_vehicle@4",
+   "speak": "주의. 사번 기체, 상태 확인.",
+   "heard": "주의 4번 기체 상태 확인.",
+   "cer": 0.0,
+   "logprob": -0.156,
+   "sec": 2.72
+  },
+  {
+   "id": "anomaly",
+   "speak": "위험. 비행 중 이상 감지.",
+   "heard": "위험 비행중 이상감지",
+   "cer": 0.0,
+   "logprob": -0.21,
+   "sec": 2.65
+  },
+  {
+   "id": "anomaly@1",
+   "speak": "위험. 일번 기체, 이상 감지.",
+   "heard": "위험 1번 기체 이상감지",
+   "cer": 0.0,
+   "logprob": -0.146,
+   "sec": 2.86
+  },
+  {
+   "id": "anomaly@2",
+   "speak": "위험. 이번 기체, 이상 감지.",
+   "heard": "위험 이번 기체 이상감지",
+   "cer": 0.0,
+   "logprob": -0.253,
+   "sec": 2.79
+  },
+  {
+   "id": "anomaly@3",
+   "speak": "위험. 삼번 기체, 이상 감지.",
+   "heard": "위험 3번 기체 이상감지",
+   "cer": 0.0,
+   "logprob": -0.129,
+   "sec": 2.86
+  },
+  {
+   "id": "anomaly@4",
+   "speak": "위험. 사번 기체, 이상 감지.",
+   "heard": "위험 4번 기체 이상감지",
+   "cer": 0.0,
+   "logprob": -0.194,
+   "sec": 2.79
+  },
+  {
+   "id": "operator_needed",
+   "speak": "운용자 제어 필요.",
+   "heard": "운용자 제어 필요",
+   "cer": 0.0,
+   "logprob": -0.119,
+   "sec": 1.74
+  },
+  {
+   "id": "collision_emerg",
+   "speak": "위험. 근접 충돌 위험.",
+   "heard": "위험. 근접 충돌 위험.",
+   "cer": 0.0,
+   "logprob": -0.178,
+   "sec": 2.58
+  },
+  {
+   "id": "gps_degraded",
+   "speak": "주의. 지피에스 정확도 저하.",
+   "heard": "주의 GPS 정확도 저하.",
+   "cer": 0.0,
+   "logprob": -0.144,
+   "sec": 2.65
+  },
+  {
+   "id": "gps_degraded@1",
+   "speak": "주의. 일번 기체, 지피에스 정확도 저하.",
+   "heard": "주의 1번 기체 GPS 정확도 저하",
+   "cer": 0.0,
+   "logprob": -0.193,
+   "sec": 3.34
+  },
+  {
+   "id": "gps_degraded@2",
+   "speak": "주의. 이번 기체, 지피에스 정확도 저하.",
+   "heard": "주의 이번 기체 GPS 정확도 저하",
+   "cer": 0.0,
+   "logprob": -0.287,
+   "sec": 3.34
+  },
+  {
+   "id": "gps_degraded@3",
+   "speak": "주의. 삼번 기체, 지피에스 정확도 저하.",
+   "heard": "주의 3번 기체 GPS 정확도 저하",
+   "cer": 0.0,
+   "logprob": -0.196,
+   "sec": 3.41
+  },
+  {
+   "id": "gps_degraded@4",
+   "speak": "주의. 사번 기체, 지피에스 정확도 저하.",
+   "heard": "주의 4번 기체 GPS 정확도 저하",
+   "cer": 0.0,
+   "logprob": -0.195,
+   "sec": 3.34
+  },
+  {
+   "id": "acact_off_flying",
+   "speak": "주의. 다기체 비행 중 에이캑트 꺼짐.",
+   "heard": "주의, 다기체 비행 중 A 캑트 꺼짐.",
+   "cer": 0.143,
+   "logprob": -0.368,
+   "sec": 3.13
+  },
+  {
+   "id": "mission_saved",
+   "speak": "미션 저장 완료.",
+   "heard": "미션 저장 완료.",
+   "cer": 0.0,
+   "logprob": -0.265,
+   "sec": 1.53
+  },
+  {
+   "id": "mission_loaded",
+   "speak": "미션 불러오기 완료.",
+   "heard": "미션 블록이 완료.",
+   "cer": 0.5,
+   "logprob": -0.199,
+   "sec": 1.74
+  },
+  {
+   "id": "mission_restored",
+   "speak": "미션 복구 완료.",
+   "heard": "비션 복구하려.",
+   "cer": 0.5,
+   "logprob": -0.713,
+   "sec": 1.53
+  },
+  {
+   "id": "upload_ok",
+   "speak": "미션 전송 완료.",
+   "heard": "미션 존송 완료.",
+   "cer": 0.167,
+   "logprob": -0.832,
+   "sec": 1.6
+  },
+  {
+   "id": "upload_ok@1",
+   "speak": "일번 기체, 미션 전송 완료.",
+   "heard": "1번 기체 미션 전송 완료.",
+   "cer": 0.0,
+   "logprob": -0.156,
+   "sec": 2.37
+  },
+  {
+   "id": "upload_ok@2",
+   "speak": "이번 기체, 미션 전송 완료.",
+   "heard": "이번 기체 미션 전송 완료.",
+   "cer": 0.0,
+   "logprob": -0.077,
+   "sec": 2.3
+  },
+  {
+   "id": "upload_ok@3",
+   "speak": "삼번 기체, 미션 전송 완료.",
+   "heard": "3번 기체 미션 전송 완료.",
+   "cer": 0.0,
+   "logprob": -0.111,
+   "sec": 2.44
+  },
+  {
+   "id": "upload_ok@4",
+   "speak": "사번 기체, 미션 전송 완료.",
+   "heard": "4번 기체 미션 전송 완료.",
+   "cer": 0.0,
+   "logprob": -0.161,
+   "sec": 2.37
+  },
+  {
+   "id": "upload_fail",
+   "speak": "미션 전송 실패.",
+   "heard": "미션 전송 실패",
+   "cer": 0.0,
+   "logprob": -0.419,
+   "sec": 1.6
+  },
+  {
+   "id": "upload_fail@1",
+   "speak": "일번 기체, 미션 전송 실패.",
+   "heard": "1번 기체 미션 전송 실패.",
+   "cer": 0.0,
+   "logprob": -0.188,
+   "sec": 2.37
+  },
+  {
+   "id": "upload_fail@2",
+   "speak": "이번 기체, 미션 전송 실패.",
+   "heard": "이번 기체 미션 전송 실패.",
+   "cer": 0.0,
+   "logprob": -0.095,
+   "sec": 2.3
+  },
+  {
+   "id": "upload_fail@3",
+   "speak": "삼번 기체, 미션 전송 실패.",
+   "heard": "3번 기체 미션 전송 실패",
+   "cer": 0.0,
+   "logprob": -0.144,
+   "sec": 2.37
+  },
+  {
+   "id": "upload_fail@4",
+   "speak": "사번 기체, 미션 전송 실패.",
+   "heard": "4번 기체 미션 송 실패",
+   "cer": 0.1,
+   "logprob": -0.317,
+   "sec": 2.37
+  },
+  {
+   "id": "mission_checked",
+   "speak": "미션 검증 완료.",
+   "heard": "미션 검증 완료.",
+   "cer": 0.0,
+   "logprob": -0.183,
+   "sec": 1.6
+  },
+  {
+   "id": "demo_start",
+   "speak": "데모 비행 시작. 실제 기체가 아닙니다.",
+   "heard": "데모비행 시작 실제 기체가 아닙니다.",
+   "cer": 0.0,
+   "logprob": -0.185,
+   "sec": 3.27
+  },
+  {
+   "id": "demo_end",
+   "speak": "데모 비행 종료.",
+   "heard": "데모 비행 종료",
+   "cer": 0.0,
+   "logprob": -0.203,
+   "sec": 1.53
+  },
+  {
+   "id": "record_saved",
+   "speak": "비행 기록 저장 완료.",
+   "heard": "비행 기록 저장 완료.",
+   "cer": 0.0,
+   "logprob": -0.147,
+   "sec": 1.81
+  },
+  {
+   "id": "report_created",
+   "speak": "보고서 생성 완료.",
+   "heard": "보고서 생성 완료",
+   "cer": 0.0,
+   "logprob": -0.121,
+   "sec": 1.74
+  },
+  {
+   "id": "pre_demo",
+   "speak": "데모.",
+   "heard": "태모",
+   "cer": 0.5,
+   "logprob": -0.861,
+   "sec": 1.18
+  },
+  {
+   "id": "test",
+   "speak": "음성 안내 시험. 모빌리티랩 관제 시스템.",
+   "heard": "음성 안내시험 모빌리티랩 관제 시스템",
+   "cer": 0.0,
+   "logprob": -0.153,
+   "sec": 3.48
+  },
+  {
+   "id": "mode_manual",
+   "speak": "수동 모드.",
+   "heard": "수동모드",
+   "cer": 0.0,
+   "logprob": -0.212,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_manual@1",
+   "speak": "일번 기체, 수동 모드.",
+   "heard": "일반 기체 수동 모드",
+   "cer": 0.125,
+   "logprob": -0.19,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_manual@2",
+   "speak": "이번 기체, 수동 모드.",
+   "heard": "이번 기체 수동 모드.",
+   "cer": 0.0,
+   "logprob": -0.239,
+   "sec": 1.88
+  },
+  {
+   "id": "mode_manual@3",
+   "speak": "삼번 기체, 수동 모드.",
+   "heard": "3번 기체 수동모드",
+   "cer": 0.0,
+   "logprob": -0.204,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_manual@4",
+   "speak": "사번 기체, 수동 모드.",
+   "heard": "4번 기체 수동모드",
+   "cer": 0.0,
+   "logprob": -0.204,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_stab",
+   "speak": "스테빌라이즈 모드.",
+   "heard": "Stabilize Mode",
+   "cer": 1.625,
+   "logprob": -0.334,
+   "sec": 1.6
+  },
+  {
+   "id": "mode_stab@1",
+   "speak": "일번 기체, 스테빌라이즈 모드.",
+   "heard": "1번 기체 스테빌라이즈 모드",
+   "cer": 0.0,
+   "logprob": -0.129,
+   "sec": 2.37
+  },
+  {
+   "id": "mode_stab@2",
+   "speak": "이번 기체, 스테빌라이즈 모드.",
+   "heard": "이번 기체 스테빌라이즈 모드",
+   "cer": 0.0,
+   "logprob": -0.124,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_stab@3",
+   "speak": "삼번 기체, 스테빌라이즈 모드.",
+   "heard": "3번 기체 스테빌라이즈 모드",
+   "cer": 0.0,
+   "logprob": -0.111,
+   "sec": 2.37
+  },
+  {
+   "id": "mode_stab@4",
+   "speak": "사번 기체, 스테빌라이즈 모드.",
+   "heard": "4번 기체 스테빌라이즈 모드",
+   "cer": 0.0,
+   "logprob": -0.121,
+   "sec": 2.37
+  },
+  {
+   "id": "mode_acro",
+   "speak": "아크로 모드.",
+   "heard": "아크로 모드",
+   "cer": 0.0,
+   "logprob": -0.563,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_acro@1",
+   "speak": "일번 기체, 아크로 모드.",
+   "heard": "1번 기체 아크로 모드",
+   "cer": 0.0,
+   "logprob": -0.154,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_acro@2",
+   "speak": "이번 기체, 아크로 모드.",
+   "heard": "이번 기체의 아크로모드",
+   "cer": 0.111,
+   "logprob": -0.206,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_acro@3",
+   "speak": "삼번 기체, 아크로 모드.",
+   "heard": "3번 기체 아크로 모드",
+   "cer": 0.0,
+   "logprob": -0.158,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_acro@4",
+   "speak": "사번 기체, 아크로 모드.",
+   "heard": "4번 기체 아크로 모드",
+   "cer": 0.0,
+   "logprob": -0.173,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_althold",
+   "speak": "고도 유지 모드.",
+   "heard": "코도 유지 모드",
+   "cer": 0.167,
+   "logprob": -0.417,
+   "sec": 1.46
+  },
+  {
+   "id": "mode_althold@1",
+   "speak": "일번 기체, 고도 유지 모드.",
+   "heard": "1번 기체 코드 유지 모드",
+   "cer": 0.2,
+   "logprob": -0.245,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_althold@2",
+   "speak": "이번 기체, 고도 유지 모드.",
+   "heard": "이번 기체 고도 유지 모드.",
+   "cer": 0.0,
+   "logprob": -0.216,
+   "sec": 2.16
+  },
+  {
+   "id": "mode_althold@3",
+   "speak": "삼번 기체, 고도 유지 모드.",
+   "heard": "3번 기체 고도 유지 모드",
+   "cer": 0.0,
+   "logprob": -0.246,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_althold@4",
+   "speak": "사번 기체, 고도 유지 모드.",
+   "heard": "4번 기체 고도 유지 모드",
+   "cer": 0.0,
+   "logprob": -0.228,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_position",
+   "speak": "포지션 모드.",
+   "heard": "포지션 모드",
+   "cer": 0.0,
+   "logprob": -0.151,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_position@1",
+   "speak": "일번 기체, 포지션 모드.",
+   "heard": "일반 기체의 포지션 모드",
+   "cer": 0.222,
+   "logprob": -0.191,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_position@2",
+   "speak": "이번 기체, 포지션 모드.",
+   "heard": "이번 기체 포지션 모드",
+   "cer": 0.0,
+   "logprob": -0.165,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_position@3",
+   "speak": "삼번 기체, 포지션 모드.",
+   "heard": "3번 기체 포지션 모드",
+   "cer": 0.0,
+   "logprob": -0.071,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_position@4",
+   "speak": "사번 기체, 포지션 모드.",
+   "heard": "4번 기체 포지션 모드",
+   "cer": 0.0,
+   "logprob": -0.148,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_poshold",
+   "speak": "포지션 홀드 모드.",
+   "heard": "포지션 홀드 모드",
+   "cer": 0.0,
+   "logprob": -0.128,
+   "sec": 1.53
+  },
+  {
+   "id": "mode_poshold@1",
+   "speak": "일번 기체, 포지션 홀드 모드.",
+   "heard": "일반 기체 포지션 홀드 모드",
+   "cer": 0.091,
+   "logprob": -0.133,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_poshold@2",
+   "speak": "이번 기체, 포지션 홀드 모드.",
+   "heard": "이번 기체의 포지션 홀드 모드",
+   "cer": 0.091,
+   "logprob": -0.175,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_poshold@3",
+   "speak": "삼번 기체, 포지션 홀드 모드.",
+   "heard": "3번 기체 포지션 홀드 모드",
+   "cer": 0.0,
+   "logprob": -0.129,
+   "sec": 2.37
+  },
+  {
+   "id": "mode_poshold@4",
+   "speak": "사번 기체, 포지션 홀드 모드.",
+   "heard": "4번 기체 포션 홀드 모드",
+   "cer": 0.091,
+   "logprob": -0.169,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_loiter",
+   "speak": "로이터 모드.",
+   "heard": "로이터 모드",
+   "cer": 0.0,
+   "logprob": -0.171,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_loiter@1",
+   "speak": "일번 기체, 로이터 모드.",
+   "heard": "일반 기체로이터 모드",
+   "cer": 0.111,
+   "logprob": -0.208,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_loiter@2",
+   "speak": "이번 기체, 로이터 모드.",
+   "heard": "이번 기체 로이터 모드",
+   "cer": 0.0,
+   "logprob": -0.25,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_loiter@3",
+   "speak": "삼번 기체, 로이터 모드.",
+   "heard": "3번 기체 로이터 모드",
+   "cer": 0.0,
+   "logprob": -0.097,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_loiter@4",
+   "speak": "사번 기체, 로이터 모드.",
+   "heard": "4번 기체 로이터 모드",
+   "cer": 0.0,
+   "logprob": -0.118,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_hold",
+   "speak": "위치 유지 모드.",
+   "heard": "위치 유지 모드",
+   "cer": 0.0,
+   "logprob": -0.114,
+   "sec": 1.46
+  },
+  {
+   "id": "mode_hold@1",
+   "speak": "일번 기체, 위치 유지 모드.",
+   "heard": "일반 기체 위치 유지 모드",
+   "cer": 0.1,
+   "logprob": -0.125,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_hold@2",
+   "speak": "이번 기체, 위치 유지 모드.",
+   "heard": "이번 기체의 위치 유지 모드",
+   "cer": 0.1,
+   "logprob": -0.259,
+   "sec": 2.16
+  },
+  {
+   "id": "mode_hold@3",
+   "speak": "삼번 기체, 위치 유지 모드.",
+   "heard": "3번 기체 위치 유지 모드",
+   "cer": 0.0,
+   "logprob": -0.1,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_hold@4",
+   "speak": "사번 기체, 위치 유지 모드.",
+   "heard": "4번 기체 위치 유지 모드",
+   "cer": 0.0,
+   "logprob": -0.209,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_mission",
+   "speak": "미션 모드.",
+   "heard": "미션 모드",
+   "cer": 0.0,
+   "logprob": -0.167,
+   "sec": 1.25
+  },
+  {
+   "id": "mode_mission@1",
+   "speak": "일번 기체, 미션 모드.",
+   "heard": "1번 기체 미션 모드",
+   "cer": 0.0,
+   "logprob": -0.138,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_mission@2",
+   "speak": "이번 기체, 미션 모드.",
+   "heard": "이번 기체 미션 모드",
+   "cer": 0.0,
+   "logprob": -0.32,
+   "sec": 1.88
+  },
+  {
+   "id": "mode_mission@3",
+   "speak": "삼번 기체, 미션 모드.",
+   "heard": "3번 기체 미션 모드",
+   "cer": 0.0,
+   "logprob": -0.084,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_mission@4",
+   "speak": "사번 기체, 미션 모드.",
+   "heard": "4번 기체 미션 모드",
+   "cer": 0.0,
+   "logprob": -0.149,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_auto",
+   "speak": "오토 모드.",
+   "heard": "오토 모드",
+   "cer": 0.0,
+   "logprob": -0.412,
+   "sec": 1.25
+  },
+  {
+   "id": "mode_auto@1",
+   "speak": "일번 기체, 오토 모드.",
+   "heard": "일반 기체 오토 모드",
+   "cer": 0.125,
+   "logprob": -0.135,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_auto@2",
+   "speak": "이번 기체, 오토 모드.",
+   "heard": "이번 기체 오토 모드",
+   "cer": 0.0,
+   "logprob": -0.141,
+   "sec": 1.88
+  },
+  {
+   "id": "mode_auto@3",
+   "speak": "삼번 기체, 오토 모드.",
+   "heard": "3번 기체 오토 모드",
+   "cer": 0.0,
+   "logprob": -0.058,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_auto@4",
+   "speak": "사번 기체, 오토 모드.",
+   "heard": "4번 기체 오토 모드",
+   "cer": 0.0,
+   "logprob": -0.133,
+   "sec": 1.88
+  },
+  {
+   "id": "mode_return",
+   "speak": "자동 복귀 모드.",
+   "heard": "자동 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.112,
+   "sec": 1.6
+  },
+  {
+   "id": "mode_return@1",
+   "speak": "일번 기체, 자동 복귀 모드.",
+   "heard": "1번 기체 자동 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.094,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_return@2",
+   "speak": "이번 기체, 자동 복귀 모드.",
+   "heard": "이번 기체 자동 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.157,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_return@3",
+   "speak": "삼번 기체, 자동 복귀 모드.",
+   "heard": "3번 기체 자동 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.111,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_return@4",
+   "speak": "사번 기체, 자동 복귀 모드.",
+   "heard": "4번 기체 자동 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.084,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_smartrtl",
+   "speak": "스마트 복귀 모드.",
+   "heard": "스마트 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.182,
+   "sec": 1.6
+  },
+  {
+   "id": "mode_smartrtl@1",
+   "speak": "일번 기체, 스마트 복귀 모드.",
+   "heard": "1번 기체 스마트 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.142,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_smartrtl@2",
+   "speak": "이번 기체, 스마트 복귀 모드.",
+   "heard": "이번 기체 스마트 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.168,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_smartrtl@3",
+   "speak": "삼번 기체, 스마트 복귀 모드.",
+   "heard": "3번 기체 스마트 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.159,
+   "sec": 2.37
+  },
+  {
+   "id": "mode_smartrtl@4",
+   "speak": "사번 기체, 스마트 복귀 모드.",
+   "heard": "4번 기체 스마트 복귀 모드",
+   "cer": 0.0,
+   "logprob": -0.13,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_land",
+   "speak": "착륙 모드.",
+   "heard": "창륙모드",
+   "cer": 0.25,
+   "logprob": -0.282,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_land@1",
+   "speak": "일번 기체, 착륙 모드.",
+   "heard": "일반 기체 착륙모드",
+   "cer": 0.125,
+   "logprob": -0.215,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_land@2",
+   "speak": "이번 기체, 착륙 모드.",
+   "heard": "이번 기체 착륙모드",
+   "cer": 0.0,
+   "logprob": -0.325,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_land@3",
+   "speak": "삼번 기체, 착륙 모드.",
+   "heard": "3번 기체 착륙모드",
+   "cer": 0.0,
+   "logprob": -0.188,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_land@4",
+   "speak": "사번 기체, 착륙 모드.",
+   "heard": "사방 기체 착륙모드",
+   "cer": 0.125,
+   "logprob": -0.231,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_precland",
+   "speak": "정밀 착륙 모드.",
+   "heard": "정밀 착륙 모드",
+   "cer": 0.0,
+   "logprob": -0.244,
+   "sec": 1.6
+  },
+  {
+   "id": "mode_precland@1",
+   "speak": "일번 기체, 정밀 착륙 모드.",
+   "heard": "일반 기체 정밀 착용 모드",
+   "cer": 0.2,
+   "logprob": -0.22,
+   "sec": 2.37
+  },
+  {
+   "id": "mode_precland@2",
+   "speak": "이번 기체, 정밀 착륙 모드.",
+   "heard": "이번 기체 정밀 착륙 모드",
+   "cer": 0.0,
+   "logprob": -0.176,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_precland@3",
+   "speak": "삼번 기체, 정밀 착륙 모드.",
+   "heard": "3번 기체 정밀 착륙 모드",
+   "cer": 0.0,
+   "logprob": -0.21,
+   "sec": 2.37
+  },
+  {
+   "id": "mode_precland@4",
+   "speak": "사번 기체, 정밀 착륙 모드.",
+   "heard": "4번 기체 정밀 장륙 모드",
+   "cer": 0.1,
+   "logprob": -0.273,
+   "sec": 2.37
+  },
+  {
+   "id": "mode_offboard",
+   "speak": "오프보드 모드.",
+   "heard": "오프보드.",
+   "cer": 0.333,
+   "logprob": -0.472,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_offboard@1",
+   "speak": "일번 기체, 오프보드 모드.",
+   "heard": "일반 기체 오프보드 모드",
+   "cer": 0.1,
+   "logprob": -0.118,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_offboard@2",
+   "speak": "이번 기체, 오프보드 모드.",
+   "heard": "이번 기체 오프보드 모드",
+   "cer": 0.0,
+   "logprob": -0.132,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_offboard@3",
+   "speak": "삼번 기체, 오프보드 모드.",
+   "heard": "3번 기체 오프보드 모드",
+   "cer": 0.0,
+   "logprob": -0.094,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_offboard@4",
+   "speak": "사번 기체, 오프보드 모드.",
+   "heard": "4번 기체 오프보드 모드",
+   "cer": 0.0,
+   "logprob": -0.094,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_guided",
+   "speak": "가이드 모드.",
+   "heard": "가이드 모드",
+   "cer": 0.0,
+   "logprob": -0.11,
+   "sec": 1.25
+  },
+  {
+   "id": "mode_guided@1",
+   "speak": "일번 기체, 가이드 모드.",
+   "heard": "일반 기체 가이드 모드",
+   "cer": 0.111,
+   "logprob": -0.159,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_guided@2",
+   "speak": "이번 기체, 가이드 모드.",
+   "heard": "이번 기체의 가이드 모드",
+   "cer": 0.111,
+   "logprob": -0.173,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_guided@3",
+   "speak": "삼번 기체, 가이드 모드.",
+   "heard": "3번 기체 가이드 모드",
+   "cer": 0.0,
+   "logprob": -0.061,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_guided@4",
+   "speak": "사번 기체, 가이드 모드.",
+   "heard": "4번 기체 가이드 모드",
+   "cer": 0.0,
+   "logprob": -0.066,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_brake",
+   "speak": "브레이크 모드.",
+   "heard": "모두.",
+   "cer": 0.833,
+   "logprob": -0.85,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_brake@1",
+   "speak": "일번 기체, 브레이크 모드.",
+   "heard": "1번 기체 브레이크 모드",
+   "cer": 0.0,
+   "logprob": -0.078,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_brake@2",
+   "speak": "이번 기체, 브레이크 모드.",
+   "heard": "이번 기체의 브레이크 모드",
+   "cer": 0.1,
+   "logprob": -0.205,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_brake@3",
+   "speak": "삼번 기체, 브레이크 모드.",
+   "heard": "3번 기체 브레이크 모드",
+   "cer": 0.0,
+   "logprob": -0.152,
+   "sec": 2.16
+  },
+  {
+   "id": "mode_brake@4",
+   "speak": "사번 기체, 브레이크 모드.",
+   "heard": "4번 기체 브레이크 모드",
+   "cer": 0.0,
+   "logprob": -0.141,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_takeoff",
+   "speak": "이륙 모드.",
+   "heard": "이륙모드",
+   "cer": 0.0,
+   "logprob": -0.142,
+   "sec": 1.25
+  },
+  {
+   "id": "mode_takeoff@1",
+   "speak": "일번 기체, 이륙 모드.",
+   "heard": "1번 기체 이륙모드",
+   "cer": 0.0,
+   "logprob": -0.219,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_takeoff@2",
+   "speak": "이번 기체, 이륙 모드.",
+   "heard": "이번 기체 이륙모드",
+   "cer": 0.0,
+   "logprob": -0.145,
+   "sec": 1.88
+  },
+  {
+   "id": "mode_takeoff@3",
+   "speak": "삼번 기체, 이륙 모드.",
+   "heard": "3번 기체 이륙모드",
+   "cer": 0.0,
+   "logprob": -0.127,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_takeoff@4",
+   "speak": "사번 기체, 이륙 모드.",
+   "heard": "4번 기체 이륙모드",
+   "cer": 0.0,
+   "logprob": -0.146,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_follow",
+   "speak": "추종 모드.",
+   "heard": "추적모드",
+   "cer": 0.25,
+   "logprob": -0.278,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_follow@1",
+   "speak": "일번 기체, 추종 모드.",
+   "heard": "일반 기체 추적모드",
+   "cer": 0.25,
+   "logprob": -0.216,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_follow@2",
+   "speak": "이번 기체, 추종 모드.",
+   "heard": "이번 기체 추종모드",
+   "cer": 0.0,
+   "logprob": -0.204,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_follow@3",
+   "speak": "삼번 기체, 추종 모드.",
+   "heard": "3번 기체 추적무드",
+   "cer": 0.25,
+   "logprob": -0.203,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_follow@4",
+   "speak": "사번 기체, 추종 모드.",
+   "heard": "4번 기체 추적 모드",
+   "cer": 0.125,
+   "logprob": -0.269,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_orbit",
+   "speak": "선회 모드.",
+   "heard": "선의 모드",
+   "cer": 0.25,
+   "logprob": -0.214,
+   "sec": 1.25
+  },
+  {
+   "id": "mode_orbit@1",
+   "speak": "일번 기체, 선회 모드.",
+   "heard": "일반 기체선에 모...",
+   "cer": 0.375,
+   "logprob": -0.539,
+   "sec": 1.88
+  },
+  {
+   "id": "mode_orbit@2",
+   "speak": "이번 기체, 선회 모드.",
+   "heard": "이번 기체 선의 모드",
+   "cer": 0.125,
+   "logprob": -0.358,
+   "sec": 1.88
+  },
+  {
+   "id": "mode_orbit@3",
+   "speak": "삼번 기체, 선회 모드.",
+   "heard": "3번 기체선의 모드",
+   "cer": 0.125,
+   "logprob": -0.101,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_orbit@4",
+   "speak": "사번 기체, 선회 모드.",
+   "heard": "4번 기체 선해 모드",
+   "cer": 0.125,
+   "logprob": -0.352,
+   "sec": 1.88
+  },
+  {
+   "id": "mode_sport",
+   "speak": "스포츠 모드.",
+   "heard": "sports mode",
+   "cer": 2.0,
+   "logprob": -0.906,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_sport@1",
+   "speak": "일번 기체, 스포츠 모드.",
+   "heard": "일반 기체 스포츠 모드",
+   "cer": 0.111,
+   "logprob": -0.105,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_sport@2",
+   "speak": "이번 기체, 스포츠 모드.",
+   "heard": "이번 기체 스포츠 모드",
+   "cer": 0.0,
+   "logprob": -0.161,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_sport@3",
+   "speak": "삼번 기체, 스포츠 모드.",
+   "heard": "3번 기체 스포츠 모드",
+   "cer": 0.0,
+   "logprob": -0.114,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_sport@4",
+   "speak": "사번 기체, 스포츠 모드.",
+   "heard": "4번 기체 스포츠 모드",
+   "cer": 0.0,
+   "logprob": -0.052,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_drift",
+   "speak": "드리프트 모드.",
+   "heard": "DRIFT MODE",
+   "cer": 1.5,
+   "logprob": -0.739,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_drift@1",
+   "speak": "일번 기체, 드리프트 모드.",
+   "heard": "1번 기체 드리프트 모드",
+   "cer": 0.0,
+   "logprob": -0.088,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_drift@2",
+   "speak": "이번 기체, 드리프트 모드.",
+   "heard": "이번 기체 드리프트 모드",
+   "cer": 0.0,
+   "logprob": -0.076,
+   "sec": 1.95
+  },
+  {
+   "id": "mode_drift@3",
+   "speak": "삼번 기체, 드리프트 모드.",
+   "heard": "3번 기체 드리프트 모드",
+   "cer": 0.0,
+   "logprob": -0.105,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_drift@4",
+   "speak": "사번 기체, 드리프트 모드.",
+   "heard": "4번 기체 드리프트 모드",
+   "cer": 0.0,
+   "logprob": -0.116,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_autotune",
+   "speak": "오토튠 모드.",
+   "heard": "오토팀 모자",
+   "cer": 0.4,
+   "logprob": -0.694,
+   "sec": 1.32
+  },
+  {
+   "id": "mode_autotune@1",
+   "speak": "일번 기체, 오토튠 모드.",
+   "heard": "일반 기체 오토튬모드",
+   "cer": 0.222,
+   "logprob": -0.344,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_autotune@2",
+   "speak": "이번 기체, 오토튠 모드.",
+   "heard": "이번 기체 오토툰 모드",
+   "cer": 0.111,
+   "logprob": -0.268,
+   "sec": 2.02
+  },
+  {
+   "id": "mode_autotune@3",
+   "speak": "삼번 기체, 오토튠 모드.",
+   "heard": "3번 기체 오토튼모드",
+   "cer": 0.111,
+   "logprob": -0.26,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_autotune@4",
+   "speak": "사번 기체, 오토튠 모드.",
+   "heard": "4번 기체 오토튬 모드",
+   "cer": 0.111,
+   "logprob": -0.172,
+   "sec": 2.09
+  },
+  {
+   "id": "mode_termination",
+   "speak": "위험. 비행 종료 모드.",
+   "heard": "위험 비행 종료 모드",
+   "cer": 0.0,
+   "logprob": -0.078,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_termination@1",
+   "speak": "위험. 일번 기체, 비행 종료 모드.",
+   "heard": "위험 1번 기체 비행 종료 모드",
+   "cer": 0.0,
+   "logprob": -0.148,
+   "sec": 3.0
+  },
+  {
+   "id": "mode_termination@2",
+   "speak": "위험. 이번 기체, 비행 종료 모드.",
+   "heard": "위험 이번 기체 비행 종료 모드",
+   "cer": 0.0,
+   "logprob": -0.122,
+   "sec": 3.0
+  },
+  {
+   "id": "mode_termination@3",
+   "speak": "위험. 삼번 기체, 비행 종료 모드.",
+   "heard": "위험 3번 기체 비행 종료 모드",
+   "cer": 0.0,
+   "logprob": -0.081,
+   "sec": 3.0
+  },
+  {
+   "id": "mode_termination@4",
+   "speak": "위험. 사번 기체, 비행 종료 모드.",
+   "heard": "위험 4번 기체 비행 종료 모드",
+   "cer": 0.0,
+   "logprob": -0.094,
+   "sec": 2.93
+  },
+  {
+   "id": "mode_other",
+   "speak": "비행 모드 변경.",
+   "heard": "비행모드 변경",
+   "cer": 0.0,
+   "logprob": -0.152,
+   "sec": 1.53
+  },
+  {
+   "id": "mode_other@1",
+   "speak": "일번 기체, 비행 모드 변경.",
+   "heard": "1번 기체 비행 모드 변경",
+   "cer": 0.0,
+   "logprob": -0.123,
+   "sec": 2.23
+  },
+  {
+   "id": "mode_other@2",
+   "speak": "이번 기체, 비행 모드 변경.",
+   "heard": "이번 기체의 비행 모드 변경.",
+   "cer": 0.1,
+   "logprob": -0.191,
+   "sec": 2.16
+  },
+  {
+   "id": "mode_other@3",
+   "speak": "삼번 기체, 비행 모드 변경.",
+   "heard": "3번 기체 비행 모드 변경",
+   "cer": 0.0,
+   "logprob": -0.096,
+   "sec": 2.3
+  },
+  {
+   "id": "mode_other@4",
+   "speak": "사번 기체, 비행 모드 변경.",
+   "heard": "4번 기체 비행 모드 변경",
+   "cer": 0.0,
+   "logprob": -0.174,
+   "sec": 2.23
+  }
+ ]
+}

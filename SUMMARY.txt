@@ -1,0 +1,64 @@
+st3_F4_105 0.0887 -0.2036 2.108 over 0.15: 26
+   armed 5.5 시동. | MBC 뉴스 이덕영입니다.
+   armed@1 0.167 일번 기체, 시동. | 일반 기체 시동.
+   disarmed 0.25 시동 해제. | 추동해제
+   wp_reached 1.143 웨이포인트 도달. | Waypoint 도달.
+   acact_off 0.875 에이캑트 비활성화. | A. CAC2PR성화
+   mission_loaded 0.5 미션 불러오기 완료. | 미션 블록이 완료.
+   mission_restored 0.5 미션 복구 완료. | 비션 복구하려.
+   upload_ok 0.167 미션 전송 완료. | 미션 존송 완료.
+   pre_demo 0.5 데모. | 태모
+   mode_stab 1.625 스테빌라이즈 모드. | Stabilize Mode
+   mode_althold 0.167 고도 유지 모드. | 코도 유지 모드
+   mode_althold@1 0.2 일번 기체, 고도 유지 모드. | 1번 기체 코드 유지 모드
+   mode_position@1 0.222 일번 기체, 포지션 모드. | 일반 기체의 포지션 모드
+   mode_land 0.25 착륙 모드. | 창륙모드
+   mode_precland@1 0.2 일번 기체, 정밀 착륙 모드. | 일반 기체 정밀 착용 모드
+   mode_offboard 0.333 오프보드 모드. | 오프보드.
+   mode_brake 0.833 브레이크 모드. | 모두.
+   mode_follow 0.25 추종 모드. | 추적모드
+   mode_follow@1 0.25 일번 기체, 추종 모드. | 일반 기체 추적모드
+   mode_follow@3 0.25 삼번 기체, 추종 모드. | 3번 기체 추적무드
+   mode_orbit 0.25 선회 모드. | 선의 모드
+   mode_orbit@1 0.375 일번 기체, 선회 모드. | 일반 기체선에 모...
+   mode_sport 2.0 스포츠 모드. | sports mode
+   mode_drift 1.5 드리프트 모드. | DRIFT MODE
+   mode_autotune 0.4 오토튠 모드. | 오토팀 모자
+   mode_autotune@1 0.222 일번 기체, 오토튠 모드. | 일반 기체 오토튬모드
+st3_F4_112 0.0781 -0.2849 1.977 over 0.15: 36
+   disconnected 0.5 연결 해제. | 연결
+   gps_ok 1.0 지피에스 확보. | gps화
+   armed@3 0.167 삼번 기체, 시동. | 3번 기체 시도
+   armed@4 0.167 사번 기체, 시동. | 4번 기체 시도
+   disarmed@4 0.25 사번 기체, 시동 해제. | 4번 시동해제
+   wp_reached@2 0.182 이번 기체, 웨이포인트 도달. | 이번 기체 웨이포인트
+   mission_done@1 0.375 일번 기체, 임무 완료. | 일본 기체 임무와
+   acact_on 0.429 에이캑트 활성화. | 에이킥투활성
+   acact_off 1.125 에이캑트 비활성화. | A. kick to P.R.
+   acact_resume@1 0.167 일번 기체, 회피 종료, 임무 복귀. | 일반 기체 회피 종류 임무복귀
+   acact_resume@4 0.167 사번 기체, 회피 종료, 임무 복귀. | 사방 기체 회피 종료 임무복기
+   link_back 0.25 통신 복구. | 통신복
+   acact_off_flying 0.214 주의. 다기체 비행 중 에이캑트 꺼짐. | 주의, 다계체 비행 중 A 캑트 꺼짐.
+   upload_fail@3 0.2 삼번 기체, 미션 전송 실패. | 3번 기체 미션 전송 시에
+   pre_demo 0.5 데모. | 태모
+   mode_manual 1.0 수동 모드. | 
+   mode_manual@3 0.25 삼번 기체, 수동 모드. | 3번 기체 수동무대
+   mode_althold 0.333 고도 유지 모드. | 코드 유지 모드
+   mode_poshold 1.714 포지션 홀드 모드. | Position Hold 모드
+   mode_poshold@1 0.182 일번 기체, 포지션 홀드 모드. | 일반 기체 포지션 홀드 무드
+   mode_mission 0.5 미션 모드. | 미션부
+   mode_smartrtl 0.286 스마트 복귀 모드. | 스마트 복귀.
+   mode_smartrtl@2 0.182 이번 기체, 스마트 복귀 모드. | 이번 기체 스마트 복귀
+   mode_land 0.75 착륙 모드. | 창룡 모...
+   mode_precland 0.167 정밀 착륙 모드. | 정밀창륙모드
+   mode_offboard 0.333 오프보드 모드. | 오프보드
+   mode_guided 1.0 가이드 모드. | 
+   mode_takeoff 0.25 이륙 모드. | 이류 모드
+   mode_follow 0.25 추종 모드. | 추적모드
+   mode_follow@1 0.25 일번 기체, 추종 모드. | 일반 기체 추적 모드
+   mode_orbit 0.5 선회 모드. | 선의 모...
+   mode_orbit@1 0.25 일번 기체, 선회 모드. | 일반 기체선의 모드
+   mode_sport 0.4 스포츠 모드. | 스포츠
+   mode_drift@3 0.2 삼번 기체, 드리프트 모드. | 3번 기체 드리프트
+   mode_autotune 0.4 오토튠 모드. | 오토팀 모...
+   mode_autotune@1 0.222 일번 기체, 오토튠 모드. | 일반 기체 오토팀 모드
