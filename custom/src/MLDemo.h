@@ -59,7 +59,7 @@ struct MLDemoVehicle
     double takeoffAlt = 8.0;
     double rtlAlt = 20.0;
     // mission
-    struct Item { int cmd = 16; int frame = 3; float p[4] = {0, 0, 0, 0}; double x = 0, y = 0; float z = 0; bool autoContinue = true; };
+    struct Item { int cmd = 16; int frame = 3; float p[4] = {0, 0, 0, 0}; double x = 0, y = 0; float z = 0; bool autoContinue = true; int jumps = 0; };   // jumps: DO_JUMP repeats done
     std::vector<Item> mission;
     int cur = 0;
     double holdUntil = -1;                     // waypoint hold time
@@ -123,6 +123,8 @@ class MLDemo : public QObject
     Q_PROPERTY(QString      planDir     READ planDir    NOTIFY activeChanged)
     Q_PROPERTY(QVariantList vehicles    READ vehiclesV  NOTIFY tick)
     Q_PROPERTY(double       timeScale   READ timeScale  WRITE setTimeScale NOTIFY timeScaleChanged)
+    /// v1.3.4: simulated batteries do not drain (long / endless demonstrations)
+    Q_PROPERTY(bool         holdBattery READ holdBattery WRITE setHoldBattery NOTIFY holdBatteryChanged)
     // altitude reference of the demo homes: the terrain elevation QGC itself uses for AGL
     // (TerrainAtCoordinateQuery), so the demo's AMSL, QGC's AGL and the map agree
     Q_PROPERTY(QString      altRef      READ altRef     NOTIFY altRefChanged)
@@ -134,6 +136,8 @@ public:
 
     bool active() const { return _active; }
     QString scenario() const { return _scenario; }
+    bool holdBattery() const { return _holdBattery; }
+    void setHoldBattery(bool v);
     QVariantList scenarios() const;
     QString planDir() const { return _planDir; }
     QVariantList vehiclesV() const;
@@ -169,6 +173,7 @@ signals:
     void activeChanged();
     void tick();
     void timeScaleChanged();
+    void holdBatteryChanged();
     void notice(const QString &text);
 
 private:
@@ -205,6 +210,7 @@ private:
     void _queryHomeTerrain();
     int _terrainTries = 0;
     QString _scenario;
+    bool _holdBattery = false;
     QString _planDir;
     std::vector<MLDemoVehicle> _v;
     QTimer _timer;

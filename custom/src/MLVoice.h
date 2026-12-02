@@ -37,13 +37,24 @@ class MLVoice : public QObject
     Q_PROPERTY(QVariantList phrases     READ phrases                        CONSTANT)
     /// while a voice pack is in use: silence QGC's own English announcements (flight mode, armed, …)
     Q_PROPERTY(bool         muteQgc     READ muteQgc    WRITE setMuteQgc    NOTIFY settingsChanged)
+    /// v1.3.4: announcement topics the operator can switch one by one [{key, title, en, safety}]
+    Q_PROPERTY(QVariantList topics      READ topics                         CONSTANT)
+    /// keys of the topics switched off
+    Q_PROPERTY(QStringList  mutedTopics READ mutedTopics                    NOTIFY settingsChanged)
 public:
     explicit MLVoice(QObject *parent = nullptr);
     ~MLVoice() override;
 
     bool enabled() const { return _enabled; }
-    bool general() const { return _general; }
-    bool acact() const { return _acact; }
+    bool general() const;
+    bool acact() const { return !_muted.contains(QStringLiteral("acact")); }
+    QVariantList topics() const;
+    QStringList mutedTopics() const { return _muted; }
+    /// topic key of a phrase id ("mode", "battery" …); alerts without a phrase belong to "danger"
+    static QString topicOf(const QString &id);
+    Q_INVOKABLE bool topicOn(const QString &key) const { return !_muted.contains(key); }
+    Q_INVOKABLE void setTopic(const QString &key, bool on);
+    Q_INVOKABLE void setAllTopics(bool on);
     double volume() const { return _volume; }
     QString pack() const { return _pack; }
     QVariantList packs() const { return _packs; }
@@ -123,8 +134,7 @@ private:
     bool _qgcMutedByUs = false;
 
     bool _enabled = true;
-    bool _general = true;
-    bool _acact = true;
+    QStringList _muted;                         // topics switched off (v1.3.4; replaces general / acact)
     double _volume = 0.9;
     QString _pack = QStringLiteral("system");
     bool _demo = false;

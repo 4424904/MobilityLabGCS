@@ -136,11 +136,32 @@ Rectangle {
                 }
             }
             RowItem {
-                title: qsTr("안내 종류"); hint: qsTr("안전 경고(통신 두절·배터리·GPS·근접)는 아래 경고 단계 설정을 따릅니다")
-                Row {
-                    spacing: 8 * MLTheme.u
-                    MLIconButton { size: 32 * MLTheme.u; label: qsTr("일반 안내 (연결·시동·이륙·임무·착륙)"); checked: typeof mlVoice !== "undefined" && mlVoice.general; onClicked: mlVoice.general = !mlVoice.general }
-                    MLIconButton { size: 32 * MLTheme.u; label: qsTr("ACACT 안내"); checked: typeof mlVoice !== "undefined" && mlVoice.acact; onClicked: mlVoice.acact = !mlVoice.acact }
+                title: qsTr("안내 종류"); hint: qsTr("켠 항목만 읽어 줍니다 — 경고(배터리·통신·GPS·충돌)는 아래 경고 단계도 함께 따릅니다. 실제 비행에서는 경고를 끄지 마세요")
+                Column {
+                    width: parent.width; spacing: 6 * MLTheme.u
+                    Flow {
+                        width: parent.width; spacing: 6 * MLTheme.u
+                        Repeater {
+                            model: typeof mlVoice !== "undefined" ? mlVoice.topics : []
+                            MLIconButton {
+                                size: 30 * MLTheme.u
+                                objectName: "voiceTopic_" + modelData.key
+                                label: (typeof mlUi !== "undefined" && mlUi.language === "en") ? modelData.en : modelData.title
+                                checked: typeof mlVoice !== "undefined" && mlVoice.mutedTopics.indexOf(modelData.key) < 0
+                                onClicked: mlVoice.setTopic(modelData.key, !checked)
+                            }
+                        }
+                    }
+                    Row {
+                        spacing: 6 * MLTheme.u
+                        MLIconButton { size: 28 * MLTheme.u; label: qsTr("모두 켜기"); onClicked: mlVoice.setAllTopics(true) }
+                        MLIconButton { size: 28 * MLTheme.u; label: qsTr("모두 끄기"); onClicked: mlVoice.setAllTopics(false) }
+                        MLText {
+                            anchors.verticalCenter: parent.verticalCenter; font.pixelSize: MLTheme.fsSmall
+                            color: MLTheme.dim
+                            text: typeof mlVoice === "undefined" ? "" : qsTr("%1 / %2개 켜짐").arg(mlVoice.topics.length - mlVoice.mutedTopics.length).arg(mlVoice.topics.length)
+                        }
+                    }
                 }
             }
             RowItem {

@@ -50,10 +50,28 @@ bool isNavCmd(int c) { return c == MAV_CMD_NAV_WAYPOINT || c == MAV_CMD_NAV_TAKE
                               || c == MAV_CMD_NAV_LOITER_TIME || c == MAV_CMD_NAV_RETURN_TO_LAUNCH; }
 
 // demo scenarios: homes and missions in local metres (east, north) from the site origin
-struct DemoWp { int cmd; double e, n, alt; double hold; };
+struct DemoWp { int cmd; double e, n, alt; double hold; double p2 = 0; };   // DO_JUMP: e = target item index, hold unused, p2 = repeat (-1 endless)
 struct DemoVeh { double homeE, homeN; double cruise; std::vector<DemoWp> wps; };
 std::vector<DemoVeh> scenarioDef(const QString &s)
 {
+    if (s == QLatin1String("loop")) {
+        // v1.3.4: three vehicles on one 45 m circle, 120° apart and 8 m apart in height, circling until
+        // stopped (DO_JUMP back to the first circle point, repeat -1 = endless; batteries held)
+        std::vector<DemoVeh> v;
+        constexpr int kPts = 16;
+        constexpr double kRad = 45.0, kCn = 70.0, kTwoPi = 6.283185307179586;   // circle centre 70 m north of the homes
+        for (int k = 0; k < 3; k++) {
+            const double alt = 15.0 + 8.0 * k;
+            DemoVeh d{15.0 * k, 0, 4.0, {{MAV_CMD_NAV_TAKEOFF, 15.0 * k, 0, alt, 0}}};
+            for (int i = 0; i < kPts; i++) {
+                const double a = kTwoPi * (static_cast<double>(i) / kPts + k / 3.0);
+                d.wps.push_back({MAV_CMD_NAV_WAYPOINT, kRad * std::sin(a), kCn + kRad * std::cos(a), alt, 0});
+            }
+            d.wps.push_back({MAV_CMD_DO_JUMP, 1, 0, 0, 0, -1});
+            v.push_back(d);
+        }
+        return v;
+    }
     if (s == QLatin1String("single")) {
         return {{0, 0, 4.0, {{MAV_CMD_NAV_TAKEOFF, 0, 0, 15, 0}, {MAV_CMD_NAV_WAYPOINT, 0, 60, 15, 0}, {MAV_CMD_NAV_WAYPOINT, 50, 60, 15, 3},
                              {MAV_CMD_NAV_WAYPOINT, 50, 0, 20, 0}, {MAV_CMD_NAV_WAYPOINT, 25, -20, 20, 0}, {MAV_CMD_NAV_LAND, 0, 0, 0, 0}}}};
@@ -202,7 +220,17 @@ QVariantList MLDemo::scenarios() const
                     {QStringLiteral("title"), tr("교차 비행 · ACACT 회피")}, {QStringLiteral("text"), tr("2기 · 같은 고도에서 90° 교차 · 충돌 예측 → 회피 기동 → 미션 복귀")}},
         QVariantMap{{QStringLiteral("key"), QStringLiteral("trio")}, {QStringLiteral("n"), 3},
                     {QStringLiteral("title"), tr("3기 편대 · 고도 분리")}, {QStringLiteral("text"), tr("3기 · 2기 교차 회피 + 1기는 8 m 위에서 통과 (수직 분리)")}},
+        QVariantMap{{QStringLiteral("key"), QStringLiteral("loop")}, {QStringLiteral("n"), 3},
+                    {QStringLiteral("title"), tr("원형 연속 비행 · 무한 반복")}, {QStringLiteral("text"), tr("3기 · 반지름 45 m 원을 고도 8 m 간격으로 계속 선회 · 배터리 고정 · 데모 종료 때까지")}},
     };
+}
+
+void MLDemo::setHoldBattery(bool v)
+{
+    if (v != _holdBattery) {
+        _holdBattery = v;
+        emit holdBatteryChanged();
+    }
 }
 
 void MLDemo::setTimeScale(double s)
@@ -400,6 +428,13 @@ bool MLDemo::start(const QString &scenario)
         for (const DemoWp &w : d.wps) {
             MLDemoVehicle::Item it;
             it.cmd = w.cmd;
+            if (w.cmd == MAV_CMD_DO_JUMP) {
+                it.frame = MAV_FRAME_MISSION;
+                it.p[0] = static_cast<float>(w.e);    // target item (sequence number)
+                it.p[1] = static_cast<float>(w.p2);   // repeat count, -1 = endless
+                v.mission.push_back(it);
+                continue;
+            }
             it.frame = MAV_FRAME_GLOBAL_RELATIVE_ALT_INT;
             it.p[0] = static_cast<float>(w.hold);
             fromNe(kLat0, kLon0, w.n, w.e, it.x, it.y);
@@ -410,6 +445,7 @@ bool MLDemo::start(const QString &scenario)
         id++;
     }
     _scenario = scenario;
+    setHoldBattery(scenario == QLatin1String("loop"));
     _writePlans(scenario);
     _queryTerrain();
 
@@ -521,6 +557,12 @@ void MLDemo::_writePlans(const QString &scenario)
         QJsonArray items;
         int k = 1;
         for (const MLDemoVehicle::Item &it : v.mission) {
+            if (it.cmd == MAV_CMD_DO_JUMP) {   // plan files refer to the target by its doJumpId (sequence + 1)
+                items.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("SimpleItem")}, {QStringLiteral("command"), it.cmd},
+                                         {QStringLiteral("frame"), it.frame}, {QStringLiteral("autoContinue"), true}, {QStringLiteral("doJumpId"), k++},
+                                         {QStringLiteral("params"), QJsonArray{it.p[0] + 1, it.p[1], 0, 0, 0, 0, 0}}});
+                continue;
+            }
             QJsonArray params{it.p[0], 0, 0, QJsonValue(), it.x, it.y, it.z};
             items.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("SimpleItem")}, {QStringLiteral("command"), it.cmd},
                                      {QStringLiteral("frame"), it.frame}, {QStringLiteral("autoContinue"), true}, {QStringLiteral("doJumpId"), k++},
@@ -766,6 +808,7 @@ void MLDemo::_setMode(MLDemoVehicle &v, int main, int sub)
     }
     if (main == MAIN_AUTO && sub == AUTO_MISSION && v.cur >= static_cast<int>(v.mission.size())) {
         v.cur = 0;
+        for (MLDemoVehicle::Item &i : v.mission) i.jumps = 0;
     }
     v.main = main;
     v.sub = (main == MAIN_AUTO) ? sub : 0;
@@ -1192,6 +1235,22 @@ void MLDemo::_stepVehicle(MLDemoVehicle &v, double dt)
                     }
                     _goToItem(v, v.cur + 1);
                 };
+                if (it.cmd == MAV_CMD_DO_JUMP) {
+                    // repeat count < 0: endless (the demo runs until stopped); otherwise the jump is taken
+                    // that many times, then the mission continues after it
+                    MLDemoVehicle::Item &j = v.mission[v.cur];
+                    const int target = static_cast<int>(std::lround(j.p[0]));
+                    const int repeat = static_cast<int>(std::lround(j.p[1]));
+                    if (target >= 0 && target != v.cur && target < static_cast<int>(v.mission.size()) && (repeat < 0 || j.jumps < repeat)) {
+                        j.jumps++;
+                        for (int i = target; i < v.cur; i++) v.mission[i].jumps = 0;   // inner (earlier) jumps start over
+                        _goToItem(v, target);
+                    } else {
+                        j.jumps = 0;
+                        advance();
+                    }
+                    break;
+                }
                 if (it.cmd == MAV_CMD_DO_CHANGE_SPEED) {
                     if (it.p[1] > 0) {
                         v.cruise = it.p[1];
@@ -1343,7 +1402,7 @@ void MLDemo::_stepVehicle(MLDemoVehicle &v, double dt)
     }
 
     // battery: ~2 %/min hovering, more when moving fast
-    if (v.armed) {
+    if (v.armed && !_holdBattery) {
         v.batt -= dt / 60.0 * (v.inAir ? 1.8 + 0.08 * std::hypot(v.vn, v.ve) : 0.2);
         v.batt = std::max(0.0, v.batt);
         if (!v.warned30 && v.batt < 30) {

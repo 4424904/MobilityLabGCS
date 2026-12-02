@@ -277,6 +277,18 @@ Rectangle {
             }
             Row {
                 spacing: 6 * root.u
+                MLText { text: qsTr("배터리 고정"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall; anchors.verticalCenter: parent.verticalCenter; width: 70 * root.u }
+                MLIconButton {
+                    objectName: "demoHoldBattery"
+                    size: 30 * root.u; tone: MLTheme.demo
+                    label: root._on && mlDemo.holdBattery ? qsTr("켜짐 — 배터리가 줄지 않음") : qsTr("꺼짐 — 비행하면 배터리 감소")
+                    checked: root._on && mlDemo.holdBattery
+                    tip: qsTr("오래 도는 시연용: 시뮬레이션 배터리를 지금 잔량에 고정합니다 (실기체와 무관)")
+                    onClicked: mlDemo.holdBattery = !mlDemo.holdBattery
+                }
+            }
+            Row {
+                spacing: 6 * root.u
                 MLText { text: qsTr("반복"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall; anchors.verticalCenter: parent.verticalCenter; width: 70 * root.u }
                 MLIconButton { size: 30 * root.u; label: root.repeatRuns ? qsTr("반복 재생 켜짐") : qsTr("반복 재생 꺼짐"); checked: root.repeatRuns; tone: MLTheme.demo; onClicked: root.repeatRuns = !root.repeatRuns }
                 MLText { visible: root.runCount > 1; text: qsTr("%1회째").arg(root.runCount); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; anchors.verticalCenter: parent.verticalCenter }
@@ -285,6 +297,7 @@ Rectangle {
                 width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone
                 color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel
                 text: qsTr("통신 두절은 해당 기체의 송수신을 모두 끊습니다. ACACT가 회피 중이던 기체는 PX4 Offboard 상실 페일세이프(1초)로 정지·HOLD 합니다.")
+                    + "\n" + qsTr("직접 만든 미션을 계속 돌리려면: 계획 화면에서 미션 끝에 '항목으로 이동(Jump)'을 넣고 이동할 항목 번호와 반복 횟수(예: 999)를 정해 데모 기체에 전송하세요.")
             }
         }
     }

@@ -166,8 +166,18 @@ MLVoice::MLVoice(QObject *parent)
     QSettings s;
     s.beginGroup(QLatin1String(kGroup));
     _enabled = s.value(QStringLiteral("enabled"), true).toBool();
-    _general = s.value(QStringLiteral("general"), true).toBool();
-    _acact = s.value(QStringLiteral("acact"), true).toBool();
+    if (s.contains(QStringLiteral("muted"))) {
+        _muted = s.value(QStringLiteral("muted")).toStringList();
+    } else {
+        // settings from v1.3.3 and earlier: "general" switched off every ordinary announcement
+        if (!s.value(QStringLiteral("general"), true).toBool()) {
+            _muted << QStringLiteral("conn") << QStringLiteral("arm") << QStringLiteral("flight") << QStringLiteral("mission")
+                   << QStringLiteral("mode") << QStringLiteral("plan") << QStringLiteral("demo");
+        }
+        if (!s.value(QStringLiteral("acact"), true).toBool()) {
+            _muted << QStringLiteral("acact");
+        }
+    }
     _volume = s.value(QStringLiteral("volume"), 0.9).toDouble();
     _pack = s.value(QStringLiteral("pack"), QStringLiteral("system")).toString();
     _muteQgc = s.value(QStringLiteral("muteQgc"), true).toBool();
@@ -319,8 +329,7 @@ void MLVoice::_save()
     QSettings s;
     s.beginGroup(QLatin1String(kGroup));
     s.setValue(QStringLiteral("enabled"), _enabled);
-    s.setValue(QStringLiteral("general"), _general);
-    s.setValue(QStringLiteral("acact"), _acact);
+    s.setValue(QStringLiteral("muted"), _muted);
     s.setValue(QStringLiteral("volume"), _volume);
     s.setValue(QStringLiteral("pack"), _pack);
     s.setValue(QStringLiteral("muteQgc"), _muteQgc);
@@ -480,8 +489,92 @@ void MLVoice::_pollVehicles()
 }
 
 void MLVoice::setEnabled(bool v) { if (v != _enabled) { _enabled = v; if (!v) stop(); _applyQgcMute(); _save(); emit settingsChanged(); } }
-void MLVoice::setGeneral(bool v) { if (v != _general) { _general = v; _save(); emit settingsChanged(); } }
-void MLVoice::setAcact(bool v) { if (v != _acact) { _acact = v; _save(); emit settingsChanged(); } }
+bool MLVoice::general() const
+{
+    for (const char *k : {"conn", "arm", "flight", "mission", "mode", "plan", "demo"}) {
+        if (_muted.contains(QLatin1String(k))) return false;
+    }
+    return true;
+}
+void MLVoice::setGeneral(bool v)
+{
+    for (const char *k : {"conn", "arm", "flight", "mission", "mode", "plan", "demo"}) {
+        setTopic(QLatin1String(k), v);
+    }
+}
+void MLVoice::setAcact(bool v) { setTopic(QStringLiteral("acact"), v); }
+
+QVariantList MLVoice::topics() const
+{
+    struct T { const char *key, *ko, *en; bool safety; };
+    static const T t[] = {
+        {"conn", QT_TR_NOOP("기체 연결"), "Connection", false},
+        {"arm", QT_TR_NOOP("점검·시동"), "Checks and arming", false},
+        {"flight", QT_TR_NOOP("이륙·착륙"), "Takeoff and landing", false},
+        {"mission", QT_TR_NOOP("임무 진행"), "Mission progress", false},
+        {"mode", QT_TR_NOOP("비행 모드"), "Flight modes", false},
+        {"plan", QT_TR_NOOP("미션 저장·전송"), "Mission files and upload", false},
+        {"acact", QT_TR_NOOP("ACACT 안내"), "ACACT", false},
+        {"demo", QT_TR_NOOP("데모·기록"), "Demo and records", false},
+        {"battery", QT_TR_NOOP("배터리 경고"), "Battery warnings", true},
+        {"link", QT_TR_NOOP("통신 경고"), "Link warnings", true},
+        {"gps", QT_TR_NOOP("GPS 경고"), "GPS warnings", true},
+        {"danger", QT_TR_NOOP("충돌·이상 경고"), "Collision and fault warnings", true},
+    };
+    QVariantList out;
+    for (const T &x : t) {
+        out << QVariantMap{{QStringLiteral("key"), QString::fromLatin1(x.key)}, {QStringLiteral("title"), tr(x.ko)},
+                           {QStringLiteral("en"), QString::fromLatin1(x.en)}, {QStringLiteral("safety"), x.safety}};
+    }
+    return out;
+}
+
+QString MLVoice::topicOf(const QString &id)
+{
+    static const QHash<QString, QString> m = {
+        {QStringLiteral("sys_start"), QStringLiteral("conn")}, {QStringLiteral("connected"), QStringLiteral("conn")},
+        {QStringLiteral("disconnected"), QStringLiteral("conn")},
+        {QStringLiteral("gps_ok"), QStringLiteral("arm")}, {QStringLiteral("preflight_ok"), QStringLiteral("arm")},
+        {QStringLiteral("ready"), QStringLiteral("arm")}, {QStringLiteral("armed"), QStringLiteral("arm")},
+        {QStringLiteral("disarmed"), QStringLiteral("arm")},
+        {QStringLiteral("takeoff"), QStringLiteral("flight")}, {QStringLiteral("takeoff_done"), QStringLiteral("flight")},
+        {QStringLiteral("landed"), QStringLiteral("flight")},
+        {QStringLiteral("wp_reached"), QStringLiteral("mission")}, {QStringLiteral("mission_done"), QStringLiteral("mission")},
+        {QStringLiteral("mission_saved"), QStringLiteral("plan")}, {QStringLiteral("mission_loaded"), QStringLiteral("plan")},
+        {QStringLiteral("mission_restored"), QStringLiteral("plan")}, {QStringLiteral("upload_ok"), QStringLiteral("plan")},
+        {QStringLiteral("upload_fail"), QStringLiteral("plan")}, {QStringLiteral("mission_checked"), QStringLiteral("plan")},
+        {QStringLiteral("demo_start"), QStringLiteral("demo")}, {QStringLiteral("demo_end"), QStringLiteral("demo")},
+        {QStringLiteral("record_saved"), QStringLiteral("demo")}, {QStringLiteral("report_created"), QStringLiteral("demo")},
+        {QStringLiteral("test"), QStringLiteral("demo")},
+        {QStringLiteral("batt_low"), QStringLiteral("battery")}, {QStringLiteral("batt_crit"), QStringLiteral("battery")},
+        {QStringLiteral("link_lost"), QStringLiteral("link")}, {QStringLiteral("link_back"), QStringLiteral("link")},
+        {QStringLiteral("gps_bad"), QStringLiteral("gps")}, {QStringLiteral("gps_degraded"), QStringLiteral("gps")},
+        {QStringLiteral("acact_off_flying"), QStringLiteral("acact")},
+    };
+    const QString base = id.section(QLatin1Char('@'), 0, 0);
+    if (base.startsWith(QLatin1String("mode_"))) return QStringLiteral("mode");
+    if (base.startsWith(QLatin1String("acact_")) || base == QLatin1String("operator_ctrl")) return QStringLiteral("acact");
+    return m.value(base, QStringLiteral("danger"));
+}
+
+void MLVoice::setTopic(const QString &key, bool on)
+{
+    if (on == !_muted.contains(key)) return;
+    if (on) _muted.removeAll(key); else _muted.append(key);
+    _save();
+    emit settingsChanged();
+}
+
+void MLVoice::setAllTopics(bool on)
+{
+    if (on == _muted.isEmpty()) return;
+    _muted.clear();
+    if (!on) {
+        for (const QVariant &t : topics()) _muted << t.toMap().value(QStringLiteral("key")).toString();
+    }
+    _save();
+    emit settingsChanged();
+}
 void MLVoice::setVolume(double v)
 {
     v = std::clamp(v, 0.0, 1.0);
@@ -514,8 +607,7 @@ void MLVoice::event(const QString &id, int sysid)
 {
     const Phrase p = _phrases.value(id);
     if (!_enabled || p.text.isEmpty()) return;
-    if ((p.group == QLatin1String("general") || p.group == QLatin1String("mode")) && !_general) return;
-    if (p.group == QLatin1String("acact") && !_acact) return;
+    if (_muted.contains(topicOf(id))) return;
     _enqueue(id, sysid, p.level, QString(), false);
 }
 
@@ -528,7 +620,10 @@ void MLVoice::alert(const QString &key, int level, const QString &text, int sysi
         return;
     }
     const QString id = phraseForAlert(key, level);
-    if (!id.isEmpty() && _phrases.value(id).group == QLatin1String("acact") && !_acact) return;
+    if (_muted.contains(topicOf(id.isEmpty() ? key : id))) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE muted topic" << key;
+        return;
+    }
     // system voice: the alert's own words, as before; pack: the matching recorded phrase if there is one
     _enqueue(id.isEmpty() ? QStringLiteral("alert:") + key : id, sysid, level, text, false);
 }
