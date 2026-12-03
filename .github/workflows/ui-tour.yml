@@ -21,7 +21,7 @@ permissions:
 jobs:
   tour:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v4
 
@@ -52,8 +52,8 @@ jobs:
             libxcb-xinerama0 libxcb-xkb1 libfontconfig1 libpulse0 libspeechd2 libasound2t64
 
       - name: Tour
-        timeout-minutes: 60
-        run: bash tools/ui_tour.sh "${RUNNER_TEMP}/rel/app.AppImage" "${RUNNER_TEMP}/tour"
+        timeout-minutes: 80
+        run: bash tools/film_capture.sh "${RUNNER_TEMP}/rel/app.AppImage" "${RUNNER_TEMP}/tour"
 
       - name: Publish → ui-tour-results
         if: always()
