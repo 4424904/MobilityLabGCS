@@ -873,6 +873,7 @@
  "시동 ON": "Armed",
  "시동 걸기": "Arm",
  "시동 걸림": "Armed",
+ "시동 걸림 · 곧 이륙하거나 미션을 시작하세요 — 지상에서 오래 두면 FC가 자동으로 시동을 끕니다(약 10초)": "Armed · take off or start the mission soon — left armed on the ground, the FC switches the motors off by itself (about 10 s)",
  "시동 꺼짐": "Disarmed",
  "시동 끄기": "Disarm",
  "시동 불가 · 위쪽 상태 표시줄의 점검 항목을 확인하세요": "Cannot arm · check the items in the top status bar",

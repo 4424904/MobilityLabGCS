@@ -61,7 +61,9 @@ Rectangle {
         if (_commLost)      return qsTr("통신 두절 · 기체 Failsafe 동작을 확인하세요")
         if (!_armed)        return show("showArm") ? qsTr("비행 전 점검을 마치면 시동을 거세요")
                                                    : qsTr("시동 불가 · 위쪽 상태 표시줄의 점검 항목을 확인하세요")
-        if (!_flying)       return qsTr("이륙하거나 미션을 시작하세요")
+        // v1.3.9+: the FC switches the motors off by itself when the vehicle sits armed on the ground
+        // (PX4 COM_DISARM_PRFLT, about 10 s; the demo 15 s) — say so, it looked like arming failed
+        if (!_flying)       return qsTr("시동 걸림 · 곧 이륙하거나 미션을 시작하세요 — 지상에서 오래 두면 FC가 자동으로 시동을 끕니다(약 10초)")
         if (_landing)       return qsTr("%1 · 착지 후 시동 끄기를 확인하세요").arg(_mode)
         return qsTr("비행 중 · %1").arg(_mode)
     }
