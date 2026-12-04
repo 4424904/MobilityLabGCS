@@ -1189,8 +1189,10 @@ void MLDemo::_stepVehicle(MLDemoVehicle &v, double dt)
         v.alt = _groundRel(v);
         v.roll = v.pitch = 0;
     } else {
-        // auto-disarm on the ground (PX4 COM_DISARM_PRFLT)
-        if (!v.inAir && v.landedAt >= 0 && t - v.landedAt > 15.0
+        // auto-disarm on the ground (PX4 COM_DISARM_PRFLT) — 15 s of the operator's time: at 2×–10× demo
+        // speed the simulated 15 s went by in a few seconds and an armed vehicle switched off before
+        // anyone could press 이륙 (v1.3.10)
+        if (!v.inAir && v.landedAt >= 0 && t - v.landedAt > 15.0 * std::max(1.0, static_cast<double>(_timeScale))
             && !(v.main == MAIN_AUTO && (v.sub == AUTO_TAKEOFF || v.sub == AUTO_MISSION)) && v.main != MAIN_OFFBOARD) {
             v.armed = false;
             _sendText(v, MAV_SEVERITY_INFO, QStringLiteral("Disarmed by auto preflight disarming"));
