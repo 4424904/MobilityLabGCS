@@ -187,6 +187,32 @@ Item {
         mlPlanEdit.checkpoint()
         mc.removeVisualItem(i)
         console.log("MLPLAN remove " + i + " count " + items.count)
+        // v1.3.9: the takeoff point QGC put next to the first click goes with the last waypoint
+        // (not when it comes from a connected vehicle's Home)
+        if (coordWpCount() === 0 && !root.editVehicle && root.plannedHome.isValid) {
+            mc.setHomePosition(QtPositioning.coordinate())
+            console.log("MLPLAN takeoff point cleared with the last waypoint")
+        }
+    }
+    // v1.3.9 waypoints / items with a position (the takeoff point itself not counted)
+    function coordWpCount() {
+        var n = 0
+        if (!items) return 0
+        for (var i = 1; i < items.count; i++) { var it = items.get(i); if (it.specifiesCoordinate) n++ }
+        return n
+    }
+    function homeAt(px, py) {
+        if (!plannedHome.isValid || !map) return false
+        var p = map.fromCoordinate(plannedHome, false)
+        return Math.hypot(p.x - px, p.y - py) < 24 * u
+    }
+    function clearHome() {
+        if (!mc || busy || !plannedHome.isValid) return
+        if (coordWpCount() > 0) { toast(qsTr("경유점이 있으면 이륙지점을 지울 수 없습니다 — 끌어서 옮기거나 우클릭 › 여기를 이륙지점으로")); return }
+        mlPlanEdit.checkpoint()
+        mc.setHomePosition(QtPositioning.coordinate())
+        toast(qsTr("이륙지점을 지웠습니다 — 경유점을 추가하면 다시 생깁니다"))
+        console.log("MLPLAN takeoff point cleared by operator")
     }
     function setAltitude(i, v) {
         var it = items.get(i)
@@ -321,12 +347,13 @@ Item {
         onTapped: (ev) => {
             var x = ev.position.x, y = ev.position.y
             var i = root.itemAt(x, y)
+            if (i < 0 && root.homeAt(x, y)) i = -2          // v1.3.9: the takeoff point (planned home)
             menu.target = i
             menu.coord = root.map.toCoordinate(Qt.point(x, y), false)
             menu.px = x; menu.py = y
             if (i >= 0) root.mc.setCurrentPlanViewSeqNum(root.items.get(i).sequenceNumber, false)
             menu.openAt(x, y)
-            console.log("MLPLAN menu " + (i >= 0 ? "wp " + i : "map"))
+            console.log("MLPLAN menu " + (i >= 0 ? "wp " + i : (i === -2 ? "home" : "map")))
         }
     }
 
@@ -602,7 +629,12 @@ Item {
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         background: Rectangle { radius: MLTheme.panelRadius; color: MLTheme.glassStrong; border.color: MLTheme.glassEdgeHi }
         readonly property var wp: target >= 0 && root.items && target < root.items.count ? root.items.get(target) : null
-        readonly property var entries: wp ? [
+        readonly property var entries: target === -2 ? [
+                { k: "head", t: qsTr("미션 이륙지점") },
+                { k: "homedel", g: "✕", t: root.coordWpCount() > 0 ? qsTr("이륙지점 지우기 (경유점을 먼저 지우세요)") : qsTr("이륙지점 지우기"),
+                  en: root.coordWpCount() === 0 && !root.editVehicle, danger: true },
+                { k: "copy", g: "#", t: qsTr("이 위치 좌표 복사") }
+            ] : wp ? [
                 { k: "head", t: qsTr("경유점 #%1").arg(wp.sequenceNumber) + (wp.altitude ? qsTr(" · 고도 %1 m").arg(Number(wp.altitude.rawValue).toFixed(1)) : "") },
                 { k: "edit", g: "✎", t: qsTr("경유점 편집 (오른쪽 패널)") },
                 { k: "alt",  g: "↕", t: qsTr("고도 변경…"), en: !!wp.altitude },
@@ -666,6 +698,7 @@ Item {
         case "spd":  valueBox.ask("spd", i, qsTr("경유점 #%1 이후 비행 속도 (m/s)").arg(items.get(i).sequenceNumber),
                                   items.get(i).speedSection.specifyFlightSpeed ? items.get(i).speedSection.flightSpeed.rawValue : ""); break
         case "del":  var n = items.get(i).sequenceNumber; removeIndex(i); toast(qsTr("경유점 #%1 삭제 · 경로를 다시 이었습니다").arg(n)); break
+        case "homedel": clearHome(); break
         }
     }
 

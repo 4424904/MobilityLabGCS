@@ -192,11 +192,19 @@ Rectangle {
             width:          root._cfg.btnCompact ? compactWidth : fullWidth
             visible:        !root._flying
             text:           qsTr("이륙")
-            subText:        "TAKEOFF"
+            // v1.3.9: the two presses of this button are the confirmation, like 시동·미션 시작 — it no
+            // longer opens a second hold-to-confirm bar at the top that had to be found and held. Height
+            // is the FC's own takeoff height (PX4 MIS_TAKEOFF_ALT, ArduPilot's minimum); 목표 조정 changes it.
+            readonly property real _tkAlt: root._vehicle ? root._vehicle.minimumTakeoffAltitudeMeters() : 0
+            subText:        _tkAlt > 0 ? "TAKEOFF · " + _tkAlt.toFixed(1) + " m" : "TAKEOFF"
             tone:           "go"
             available:      root.show("showTakeoff")
             disabledReason: root.reason(qsTr("이륙 조건 미충족"))
-            onClicked:      root._guided.confirmAction(root._guided.actionTakeoff)
+            onClicked: {
+                if (!root._guided || !root._vehicle) return
+                root._guided.executeAction(root._guided.actionTakeoff, null,
+                                           QGroundControl.unitsConversion.metersToAppSettingsVerticalDistanceUnits(_tkAlt), false)
+            }
         }
         MLCommandButton {
             id:             bStart
