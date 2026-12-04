@@ -66,7 +66,7 @@ Item {
                 else if (p.level === 1) add("pair" + p.a + p.b, 2, 0, qsTr("%1·%2 충돌 예측").arg(p.a).arg(p.b), qsTr("%1초 후 최소 %2 m 예측").arg(p.tcpa.toFixed(1)).arg(p.cpa.toFixed(1)), qsTr("ACACT 회피 개입 확인"))
             }
             if (!mlGuard.active && flying >= 2) add("guardoff", 2, 0, qsTr("다기체 비행 중 ACACT 꺼짐"), qsTr("%1기 비행 중, 충돌 회피 감시 없음").arg(flying), qsTr("ACACT 콘솔에서 가드 시작 또는 고도 분리 확인"))
-            if (mlGuard.opModeProblem !== "") add("opmode", 2, 0, qsTr("운용 모드 불일치"), mlGuard.opModeProblem, qsTr("설정 › 운용 모드 확인 (SITL / 실기체)"))
+            if (mlGuard.opModeProblem !== "") add("opmode", 2, 0, qsTr("기체 종류 확인 필요"), mlGuard.opModeProblem, qsTr("실기체와 시뮬레이션 기체를 함께 연결하지 마세요 · 종류 확인 전이면 잠시 기다리세요"))
         }
         if (typeof mlMap !== "undefined" && mlMap.status === "error") add("map", 1, 0, qsTr("지도 표시 불가"), mlMap.statusText, qsTr("지도 도구 › 지도 공급자에서 대체 지도 선택"))
         a.sort(function(x, y) { return y.level - x.level })

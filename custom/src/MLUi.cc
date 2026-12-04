@@ -8,6 +8,10 @@
 #include "SettingsManager.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtGui/QColor>
+#include <QtQuick/QQuickItem>
+#include <QtQuick/QQuickWindow>
+#include <algorithm>
 #include <QtCore/QFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -173,4 +177,76 @@ void MLUi::say(const QString &text)
     if (!text.trimmed().isEmpty()) {
         AudioOutput::instance()->say(text);
     }
+}
+
+
+// ---------------------------------------------------------------------------
+// v1.3.9 map input under overlays
+// ---------------------------------------------------------------------------
+namespace {
+
+// C++ class an item is built on (QML types appear as "Name_QMLTYPE_n" subclasses)
+QByteArray baseClass(const QQuickItem *it)
+{
+    const QMetaObject *mo = it->metaObject();
+    while (mo && QByteArray(mo->className()).contains("_QML")) {
+        mo = mo->superClass();
+    }
+    return mo ? QByteArray(mo->className()) : QByteArray();
+}
+
+// something the operator sees (or a mouse area) — plain containers and see-through rectangles are not
+bool isSolid(const QQuickItem *it)
+{
+    const QByteArray cls = baseClass(it);
+    if (cls == "QQuickItem" || cls == "QQuickLoader" || cls == "QQuickRow" || cls == "QQuickColumn" || cls == "QQuickFlow" ||
+        cls == "QQuickGrid" || cls == "QQuickRepeater" || cls == "QQuickItemLayer") {
+        return false;
+    }
+    if (it->inherits("QQuickRectangle")) {
+        if (it->property("color").value<QColor>().alpha() > 8) {
+            return true;
+        }
+        const QObject *border = it->property("border").value<QObject *>();
+        return border && border->property("width").toReal() > 0 && border->property("color").value<QColor>().alpha() > 8;
+    }
+    return true;
+}
+
+const QQuickItem *topSolidAt(const QQuickItem *item, const QPointF &scenePos)
+{
+    if (!item->isVisible() || item->opacity() < 0.02) {
+        return nullptr;
+    }
+    const QPointF local = item->mapFromScene(scenePos);
+    const bool inside = item->contains(local);
+    if (item->clip() && !inside) {
+        return nullptr;
+    }
+    // children in stacking order (z, then declaration order), topmost first
+    QList<QQuickItem *> kids = item->childItems();
+    std::stable_sort(kids.begin(), kids.end(), [](const QQuickItem *a, const QQuickItem *b) { return a->z() < b->z(); });
+    for (qsizetype i = kids.size() - 1; i >= 0; --i) {
+        if (const QQuickItem *hit = topSolidAt(kids.at(i), scenePos)) {
+            return hit;
+        }
+    }
+    return inside && isSolid(item) ? item : nullptr;
+}
+
+} // namespace
+
+bool MLUi::overlayAt(QQuickItem *map, qreal x, qreal y) const
+{
+    if (!map || !map->window() || !map->window()->contentItem()) {
+        return false;
+    }
+    const QPointF scenePos = map->mapToScene(QPointF(x, y));
+    const QQuickItem *hit = topSolidAt(map->window()->contentItem(), scenePos);
+    for (const QQuickItem *p = hit; p; p = p->parentItem()) {
+        if (p == map) {
+            return false;       // the map itself, its tiles, or something placed on it (vehicles, waypoints)
+        }
+    }
+    return hit != nullptr;
 }

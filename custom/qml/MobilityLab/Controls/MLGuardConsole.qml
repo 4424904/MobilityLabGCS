@@ -135,7 +135,13 @@ Rectangle {
                     tone: mlGuard.startInProgress ? "caution" : "go"
                     available: root._run && mlGuard.guardEnabled
                     disabledReason: qsTr("가드를 먼저 시작하세요")
-                    onClicked: { if (mlGuard.startInProgress) mlGuard.abortStart(); else mlGuard.startFlight() }
+                    // v1.3.9: a plan without a SITL record starts only after the operator has read what was
+                    // and was not checked and confirmed it (same rule as before, now asked at the button)
+                    onClicked: {
+                        if (mlGuard.startInProgress) mlGuard.abortStart()
+                        else if (mlGuard.opMode === "field" && !mlGuard.planSimVerified) unverifiedConfirm.open()
+                        else mlGuard.startFlight()
+                    }
                 }
                 Item { Layout.fillWidth: true }
                 Btn { text: qsTr("전체 HOLD"); tone: "caution"; twoStep: false; onClicked: { mlGuard.holdAll(); MLState.command(qsTr("전체 HOLD")) } }
@@ -153,9 +159,9 @@ Rectangle {
                 }
             }
 
-            // ---- operating mode warnings ----
+            // ---- operating mode warnings (v1.3.9: only real conflicts; SITL state is shown below) ----
             Rectangle {
-                visible: mlGuard.opModeProblem !== "" || (mlGuard.opMode === "field" && !mlGuard.planSimVerified)
+                visible: mlGuard.opModeProblem !== ""
                 Layout.fillWidth: true
                 Layout.preferredHeight: omRow.implicitHeight + 16 * u
                 radius: 6 * u
@@ -172,14 +178,37 @@ Rectangle {
                         wrapMode: Text.WordWrap
                         font.pixelSize: MLTheme.fsSmall
                         color: MLTheme.caution
-                        text: mlGuard.opModeProblem !== "" ? mlGuard.opModeProblem
-                              : qsTr("실비행 · '%1' 은(는) SITL 비행 기록이 없습니다. 시뮬레이션으로 먼저 끝까지 비행하세요.").arg(mlGuard.planTitle)
+                        text: mlGuard.opModeProblem
                     }
-                    Btn {
-                        visible: mlGuard.opModeProblem === "" && mlGuard.opMode === "field" && !mlGuard.planSimVerified
-                        text: qsTr("검증 없이 진행")
-                        tone: "danger"
-                        onClicked: mlGuard.allowUnverifiedOnce()
+                }
+            }
+            // ---- v1.3.9 SITL pre-check of the current plan: optional, always visible ----
+            Rectangle {
+                visible: mlGuard.opModeProblem === ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: sitlRow.implicitHeight + 12 * u
+                radius: 6 * u
+                color: String(MLTheme.tile)
+                border.color: mlGuard.planSimVerified ? String(MLTheme.alpha(MLTheme.active, 0.6)) : MLTheme.line
+                RowLayout {
+                    id: sitlRow
+                    anchors.fill: parent
+                    anchors.margins: 6 * u
+                    anchors.leftMargin: 12 * u
+                    spacing: 8 * u
+                    Rectangle { width: 8 * u; height: width; radius: width / 2; color: mlGuard.planSimVerified ? MLTheme.active : MLTheme.faint }
+                    MLText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: MLTheme.fsSmall
+                        color: mlGuard.planSimVerified ? MLTheme.active : MLTheme.label
+                        text: mlGuard.planSimVerified ? qsTr("SITL 사전 검증 완료 · '%1'").arg(mlGuard.planTitle)
+                                                      : qsTr("SITL 사전 검증 없음 · '%1' — 선택 사항입니다. 실비행 일괄 시작 때 운용자 확인을 받습니다.").arg(mlGuard.planTitle)
+                    }
+                    Text {
+                        text: mlGuard.opMode === "field" ? qsTr("실비행") : qsTr("시뮬레이션")
+                        color: mlGuard.opMode === "field" ? MLTheme.warning : String(MLTheme.accent)
+                        font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold
                     }
                 }
             }
@@ -513,19 +542,23 @@ Rectangle {
                     Btn { text: "English"; tone: "active"; twoStep: false; selected: typeof mlUi !== "undefined" && mlUi.language === "en"; onClicked: mlUi.language = "en" }
                 }
                 Caption { text: qsTr("바로 적용됩니다 · QGC 설정 화면의 일부 항목 이름은 프로그램을 다시 시작하면 바뀝니다"); Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.7 }
-                Caption { text: qsTr("운용 모드") }
+                Caption { text: qsTr("운용 모드 — 연결된 기체로 자동 결정") }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8 * u
-                    Btn { text: qsTr("시뮬레이션 (SITL)"); tone: "active"; twoStep: false; selected: mlGuard.opMode === "sim"; available: !root._run; disabledReason: qsTr("가드 정지 상태에서"); onClicked: mlGuard.setOpMode("sim") }
-                    Btn { text: qsTr("실비행"); tone: "danger"; selected: mlGuard.opMode === "field"; available: !root._run; disabledReason: qsTr("가드 정지 상태에서"); onClicked: mlGuard.setOpMode("field") }
+                    MLText {
+                        text: mlGuard.opMode === "field" ? qsTr("실비행 (실기체)") : qsTr("시뮬레이션 (SITL·데모)")
+                        color: mlGuard.opMode === "field" ? MLTheme.warning : MLTheme.accent
+                        font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold
+                    }
                     Item { Layout.fillWidth: true }
                     Repeater {
                         model: mlGuard.fleetKinds
                         Text {
                             required property var modelData
-                            text: modelData.id + (modelData.sim === 1 ? " SIM" : (modelData.sim === 0 ? " REAL" : " ?"))
-                            color: modelData.sim === 0 ? MLTheme.warning : (modelData.sim === 1 ? String(MLTheme.accent) : MLTheme.faint)
+                            visible: modelData.connected
+                            text: modelData.id + (modelData.sim === 2 ? " DEMO" : (modelData.sim === 1 ? " SIM" : (modelData.sim === 0 ? " REAL" : " ?")))
+                            color: modelData.sim === 0 ? MLTheme.warning : (modelData.sim >= 1 ? String(MLTheme.accent) : MLTheme.faint)
                             font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel
                         }
                     }
@@ -536,8 +569,8 @@ Rectangle {
                     font.pixelSize: MLTheme.fsLabel
                     color: mlGuard.opModeProblem !== "" ? MLTheme.caution : MLTheme.faint
                     text: mlGuard.opModeProblem !== "" ? mlGuard.opModeProblem
-                          : (mlGuard.opMode === "field" ? qsTr("실비행: 시뮬레이션으로 같은 계획을 끝까지 비행한 기록이 있어야 일괄 시작됩니다. 시뮬레이션 기체가 섞이면 가드를 시작하지 않습니다.")
-                                                         : qsTr("시뮬레이션: 실기체가 연결되면 가드를 시작하지 않습니다. 비행을 끝까지 마치면(최소 이격 이상, 내부 오류 없음) SITL 검증 기록으로 남습니다."))
+                          : (mlGuard.opMode === "field" ? qsTr("실비행: 실기체만 연결되어 있습니다. 실기체와 시뮬레이션 기체가 섞이거나 종류를 아직 모르는 기체가 있으면 가드·일괄 시작을 하지 않습니다. SITL 사전 검증은 선택이며, 검증 기록이 없는 계획은 일괄 시작 때 운용자 확인을 받습니다.")
+                                                         : qsTr("시뮬레이션: 시뮬레이션 기체만 연결되어 있습니다. 비행을 끝까지 마치면(최소 이격 이상, 내부 오류 없음) 그 계획의 SITL 검증 기록으로 남습니다."))
                 }
                 Caption { text: qsTr("SITL 검증 기록 (최근)"); visible: mlGuard.simRecords.length > 0 }
                 Repeater {
@@ -659,6 +692,52 @@ Rectangle {
                 text: qsTr("판단 로직은 원본 ACACT Guard(core.py)를 C++로 옮긴 것이며, 빌드할 때마다 원본 시뮬레이터 기록과 판단이 같은지 자동 비교합니다.\n\nGCS 를 닫으면 가드가 회피 중이던 기체는 HOLD 로 전환됩니다. GCS 가 비정상 종료되면 속도 명령이 끊겨 PX4 가 Offboard 상실 페일세이프(COM_OF_LOSS_T 후 Hold)로 들어갑니다 — PX4 파라미터를 원본 set_params.py 값으로 맞춰 두세요.\n\n실기 운용 전 반드시 SITL → 고도 분리 리허설 순서로 확인하세요.")
             }
             Item { Layout.fillHeight: true }
+        }
+    }
+
+    // ---- v1.3.9 batch start of a plan that has no SITL record -----------------------------------------
+    Popup {
+        id: unverifiedConfirm
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(560 * u, parent ? parent.width - 40 * u : 560 * u)
+        padding: 18 * u
+        modal: true
+        dim: true
+        closePolicy: Popup.CloseOnEscape
+        background: Rectangle { color: MLTheme.panelSolid; radius: MLTheme.panelRadius; border.color: MLTheme.warning; border.width: 2 }
+        contentItem: ColumnLayout {
+            spacing: 10 * u
+            MLText { text: qsTr("SITL 검증 기록 없이 실비행 일괄 시작"); font.pixelSize: MLTheme.fsValue; font.weight: Font.DemiBold; color: MLTheme.warning }
+            MLText {
+                Layout.fillWidth: true; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsSmall
+                text: qsTr("'%1' 은(는) 시뮬레이션으로 끝까지 비행해 본 기록이 없습니다. ACACT 회피가 이 경로에서 어떻게 움직일지는 미리 확인되지 않았습니다.").arg(mlGuard.planTitle)
+            }
+            MLText { text: qsTr("시작 직전에 GCS가 다시 확인하는 것"); font.pixelSize: MLTheme.fsLabel; color: MLTheme.dim }
+            MLText {
+                Layout.fillWidth: true; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsSmall; color: MLTheme.label
+                text: qsTr("· 실기체만 연결 (시뮬레이션·종류 미확인 기체 없음)\n· 기체별 사전 점검: 통신, GPS(3D·위성 10개 이상), 배터리 80% 이상, 조종기, MAV_SYS_ID, FC 시동 전 점검(Pre-Arm)\n· 다기체 미션 검사 오류 없음, 기체마다 자기 미션이 올라가 있음, 이륙점 일치\n· ACACT 가드 감시 중 — 하나라도 어긋나면 시작하지 않습니다")
+            }
+            MLText {
+                Layout.fillWidth: true; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsSmall; color: MLTheme.caution
+                text: qsTr("기체마다 조종사가 조종기를 잡고, 이상하면 즉시 HOLD 또는 조종기로 개입하세요. 미리 확인하려면 [취소] 후 같은 미션을 SITL로 비행하세요.")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8 * u
+                Item { Layout.fillWidth: true }
+                Btn { text: qsTr("취소"); tone: "normal"; twoStep: false; onClicked: unverifiedConfirm.close() }
+                Btn {
+                    text: qsTr("확인하고 일괄 시작")
+                    tone: "danger"
+                    onClicked: {
+                        unverifiedConfirm.close()
+                        mlGuard.allowUnverifiedOnce()
+                        mlGuard.startFlight()
+                        MLState.command(qsTr("일괄 시작 (SITL 기록 없음 · 운용자 확인)"))
+                    }
+                }
+            }
         }
     }
 }

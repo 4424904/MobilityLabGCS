@@ -22,7 +22,7 @@ Rectangle {
         { t: qsTr("ACACT 네이티브 엔진 (C++)"), ok: _hasGuard, d: _hasGuard ? qsTr("탑재 · 대기") : qsTr("없음") },
         { t: qsTr("지도 공급자"), ok: !!_map, d: _map ? _map.mapProvider.rawValue + " · " + _map.mapType.rawValue : "—" },
         { t: qsTr("통신 링크 자동 연결"), ok: true, d: qsTr("UDP · 시리얼 감시") },
-        { t: qsTr("운용 모드"), ok: true, d: typeof mlDemo !== "undefined" && mlDemo.active ? qsTr("데모 (실기체 명령 차단)") : (_hasGuard && mlGuard.opMode === "field" ? qsTr("실기체 운용") : qsTr("SITL · 시험")) }
+        { t: qsTr("운용 모드"), ok: true, d: typeof mlDemo !== "undefined" && mlDemo.active ? qsTr("데모 (실기체 명령 차단)") : qsTr("연결된 기체로 자동 (실기체 / 시뮬레이션)") }
     ]
 
     NumberAnimation on _progress { from: 0; to: 1; duration: 1500; easing.type: Easing.InOutCubic; running: true; onFinished: root._ready = true }

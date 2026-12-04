@@ -1,0 +1,60 @@
+diff --git a/src/FlightMap/FlightMap.qml b/src/FlightMap/FlightMap.qml
+index 0c44d3e..f0c18a3 100644
+--- a/src/FlightMap/FlightMap.qml
++++ b/src/FlightMap/FlightMap.qml
+@@ -158,6 +158,10 @@ Map {
+         rotationScale:      1 / 120
+ 
+         onWheel: (event) => {
++            // MobilityLab: a wheel over a panel / popup drawn over the map is that panel's, never a map zoom
++            if (typeof mlUi !== "undefined" && mlUi.overlayAt(_map, event.x, event.y)) {
++                return
++            }
+             const zoomDelta = event.angleDelta.y * rotationScale
+             const mouseGeoPos = _map.toCoordinate(Qt.point(event.x, event.y), false)
+             _map.zoomLevel = Math.max(_map.zoomLevel + zoomDelta, 0)
+@@ -179,8 +183,13 @@ Map {
+         property real lastMouseY
+         property bool isPressed: false
+         property bool pressAndHold: false
++        property bool overlayPress: false   // MobilityLab: press began on a panel / popup over the map
+ 
+         onPressed: (touchPoints) => {
++            overlayPress = typeof mlUi !== "undefined" && mlUi.overlayAt(_map, touchPoints[0].x, touchPoints[0].y)
++            if (overlayPress) {
++                return
++            }
+             lastMouseX = touchPoints[0].x
+             lastMouseY = touchPoints[0].y
+             isPressed = true
+@@ -189,6 +198,9 @@ Map {
+         }
+ 
+         onGestureStarted: (gesture) => {
++            if (overlayPress) {
++                return
++            }
+             dragActive = true
+             gesture.grab()
+             mapPanStart()
+@@ -207,6 +219,10 @@ Map {
+         }
+ 
+         onReleased: (touchPoints) => {
++            if (overlayPress) {
++                overlayPress = false
++                return
++            }
+             isPressed = false
+             pressAndHoldTimer.stop()
+             if (dragActive) {
+@@ -239,6 +255,9 @@ Map {
+         propagateComposedEvents: true
+ 
+         onPressed: (mouseEvent) => {
++            if (typeof mlUi !== "undefined" && mlUi.overlayAt(_map, mouseEvent.x, mouseEvent.y)) {
++                return
++            }
+             if (mouseEvent.button === Qt.RightButton) {
+                 mapRightClicked(Qt.point(mouseEvent.x, mouseEvent.y))
+             }

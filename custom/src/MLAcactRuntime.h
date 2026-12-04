@@ -125,7 +125,7 @@ public:
     QString busyText() const { return _busy; }
     QString activeIds() const;
     QVariantMap missionCheck() const { return _missionCheckV; }
-    QString opMode() const { return _opMode; }
+    QString opMode() const;            // v1.3.9: follows the connected vehicles (see _autoOpMode)
     QVariantList fleetKinds() const;
     QString opModeProblem() const;
     QVariantList simRecords() const;
@@ -287,7 +287,8 @@ private:
     QVariantMap _missionCheckV;
     acact::MissionReport _report;
     QSet<QString> _reportedErrors;
-    QString     _opMode = QStringLiteral("sim");
+    QString     _opMode = QStringLiteral("sim");   // stored choice, used only while no automatic mode applies
+    QString     _autoOpMode() const;
     bool        _allowUnverified = false;
     bool        _flightAirborne = false;     // a controlled vehicle flew during this guard run
     QString     _flightSig;                  // plan signature when the flight started

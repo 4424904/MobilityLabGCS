@@ -823,6 +823,7 @@ void MLAcactRuntime::_vehicleRemoved(Vehicle *vehicle)
             }
         }
     }
+    emit opModeChanged();   // v1.3.9: the operating mode follows the vehicles that are connected
 }
 
 void MLAcactRuntime::_attach(Vehicle *vehicle)
@@ -843,6 +844,11 @@ void MLAcactRuntime::_attach(Vehicle *vehicle)
     }
     d->v = vehicle;
     d->connected = true;
+    // v1.3.9: a vehicle that reuses the system id of an earlier one (a SITL vehicle before a real aircraft,
+    // or the other way round) is of unknown kind until its own parameters arrive — never the old kind
+    d->sim = -1;
+    d->paramSysid = -1;
+    emit opModeChanged();
     // v1.3.1: the Config must outlive the slot pointer (a temporary Config was destroyed before the slot was
     // read — heap-use-after-free found by the ASan field test, on every vehicle connection)
     static const Config cfg;
@@ -1544,6 +1550,11 @@ QVariantList MLAcactRuntime::runPreflight()
         if (d->rcOk == 0) {
             msg << tr("조종기 신호 없음 — 조종기 전원·바인딩 확인 (수동 개입 불가)");
         }
+        // v1.3.9: the flight controller's own pre-arm result (PX4 / ArduPilot readiness and its message)
+        if (d->v && d->connected && d->v->readyToFlyAvailable() && !d->v->readyToFly() && !d->armed) {
+            const QString why = d->v->prearmError();
+            msg << (why.isEmpty() ? tr("FC 시동 전 점검(Pre-Arm) 미통과") : tr("FC 시동 전 점검(Pre-Arm) 미통과: %1").arg(why));
+        }
         if (_frame && d->supported && !std::isnan(d->lat) && _siteHomes.contains(d->id)) {
             const auto hp = _siteHomes.value(d->id);
             const auto p0 = _frame->llToFr(hp.first, hp.second);
@@ -1603,7 +1614,7 @@ bool MLAcactRuntime::startFlight()
         _event(QStringLiteral("CMD"), tr("※ 일괄 시작 불가: %1").arg(opModeProblem()));
         return false;
     }
-    if (_opMode == QLatin1String("field") && !planSimVerified()) {
+    if (opMode() == QLatin1String("field") && !planSimVerified()) {
         if (!_allowUnverified) {
             _event(QStringLiteral("CMD"), tr("※ 실비행 모드: '%1' 은(는) SITL 비행 기록이 없음 → 시작 거부 (먼저 시뮬레이션으로 같은 계획을 끝까지 비행)").arg(planTitle()));
             return false;
@@ -2661,24 +2672,57 @@ QVariantList MLAcactRuntime::fleetKinds() const
     return out;
 }
 
+QString MLAcactRuntime::_autoOpMode() const
+{
+    // v1.3.9: the operating mode follows the connected vehicles — all real aircraft → 실비행, all
+    // simulated (SITL/HITL or the built-in demo) → 시뮬레이션. Nothing connected, a mixture, or a vehicle
+    // whose kind is not known yet → no automatic mode (the stored one is shown; opModeProblem() blocks).
+    int real = 0, sim = 0, unknown = 0;
+    for (const VS *d : _vs_) {
+        if (!d->connected) {
+            continue;
+        }
+        if (d->sim == 0) {
+            real++;
+        } else if (d->sim >= 1) {
+            sim++;
+        } else {
+            unknown++;
+        }
+    }
+    if (unknown > 0 || (real > 0 && sim > 0)) {
+        return QString();
+    }
+    return real > 0 ? QStringLiteral("field") : (sim > 0 ? QStringLiteral("sim") : QString());
+}
+
+QString MLAcactRuntime::opMode() const
+{
+    const QString a = _autoOpMode();
+    return a.isEmpty() ? _opMode : a;
+}
+
 QString MLAcactRuntime::opModeProblem() const
 {
-    QStringList real, sim;
+    // every connected vehicle counts — also those ACACT only treats as obstacles (ArduPilot, helicopters …)
+    QStringList real, sim, unknown;
     for (const VS *d : _vs_) {
-        if (!d->connected || !d->supported) {
+        if (!d->connected) {
             continue;
         }
         if (d->sim == 0) {
             real << d->id;
         } else if (d->sim >= 1) {
             sim << d->id;   // SITL/HITL or built-in demo
+        } else {
+            unknown << d->id;
         }
     }
-    if (_opMode == QLatin1String("sim") && !real.isEmpty()) {
-        return tr("시뮬레이션 모드인데 실기체 연결됨 (%1) — 실비행 모드로 바꾸고 실비행 절차를 따르세요").arg(real.join(QStringLiteral(", ")));
+    if (!real.isEmpty() && !sim.isEmpty()) {
+        return tr("실기체(%1)와 시뮬레이션 기체(%2)가 함께 연결됨 — 한쪽 연결을 끊으세요").arg(real.join(QStringLiteral(", ")), sim.join(QStringLiteral(", ")));
     }
-    if (_opMode == QLatin1String("field") && !sim.isEmpty()) {
-        return tr("실비행 모드인데 시뮬레이션 기체 연결됨 (%1) — 시뮬레이션 모드로 바꾸세요").arg(sim.join(QStringLiteral(", ")));
+    if (!unknown.isEmpty()) {
+        return tr("기체 종류(실기체/시뮬레이션) 확인 전 (%1) — 파라미터를 다 받을 때까지 기다리세요").arg(unknown.join(QStringLiteral(", ")));
     }
     return QString();
 }
@@ -2697,7 +2741,7 @@ void MLAcactRuntime::setOpMode(const QString &mode)
     _opMode = m;
     _allowUnverified = false;
     QSettings().setValue(QStringLiteral("MobilityLab/ACACT/opMode"), m);
-    _event(QStringLiteral("CFG"), m == QLatin1String("field") ? tr("운용 모드: 실비행 — SITL 기록이 있는 계획만 일괄 시작")
+    _event(QStringLiteral("CFG"), m == QLatin1String("field") ? tr("운용 모드: 실비행")
                                                                 : tr("운용 모드: 시뮬레이션"));
     emit opModeChanged();
 }
@@ -2705,7 +2749,7 @@ void MLAcactRuntime::setOpMode(const QString &mode)
 void MLAcactRuntime::allowUnverifiedOnce()
 {
     _allowUnverified = true;
-    _event(QStringLiteral("CMD"), tr("운용자: 다음 일괄 시작은 SITL 기록 없이 허용 ('%1')").arg(planTitle()));
+    _event(QStringLiteral("CMD"), tr("운용자 확인: 이 계획은 SITL 검증 기록 없이 일괄 시작 ('%1')").arg(planTitle()));
 }
 
 QString MLAcactRuntime::planTitle() const
@@ -2789,7 +2833,7 @@ void MLAcactRuntime::_flightEndCheck()
         return;
     }
     _flightAirborne = false;
-    if (_opMode != QLatin1String("sim") || !allSim || _flightSig.isEmpty()) {
+    if (opMode() != QLatin1String("sim") || !allSim || _flightSig.isEmpty()) {
         return;
     }
     double minSep = 1e9;
@@ -2840,7 +2884,8 @@ void MLAcactRuntime::_writeMeta(bool final)
         {QStringLiteral("version"), 1},
         {QStringLiteral("app"), QStringLiteral("%1 (QGC %2)").arg(QStringLiteral(ML_GCS_VERSION), QCoreApplication::applicationVersion())},
         {QStringLiteral("start"), _startedAt.toString(Qt::ISODate)},
-        {QStringLiteral("opMode"), (MLDemo::instance() && MLDemo::instance()->active()) ? QStringLiteral("demo") : _opMode},
+        {QStringLiteral("opMode"), (MLDemo::instance() && MLDemo::instance()->active()) ? QStringLiteral("demo") : opMode()},
+        {QStringLiteral("simVerified"), planSimVerified()},
         {QStringLiteral("plan"), planTitle()},
         {QStringLiteral("planSignature"), planSignature()},
         {QStringLiteral("profile"), _profile},

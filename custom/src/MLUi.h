@@ -22,6 +22,8 @@ private:
     QHash<QString, QString> _map;
 };
 
+class QQuickItem;
+
 class MLUi : public QObject
 {
     Q_OBJECT
@@ -34,6 +36,10 @@ public:
     void attach(QQmlApplicationEngine *engine);   // install the translator for the saved language
     /// voice alert through QGC's speech output (QGC volume and mute settings apply)
     Q_INVOKABLE void say(const QString &text);
+    /// v1.3.9: true when the topmost visible, non-transparent item at (x, y) of `map` is not part of the
+    /// map (a panel, popup, dialog, chip … drawn over it). FlightMap then ignores wheel / press / right
+    /// click there, so scrolling a panel to its end or clicking its background never moves the map.
+    Q_INVOKABLE bool overlayAt(QQuickItem *map, qreal x, qreal y) const;
 
 signals:
     void languageChanged();

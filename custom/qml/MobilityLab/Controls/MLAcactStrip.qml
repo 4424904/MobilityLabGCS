@@ -73,9 +73,12 @@ Rectangle {
         MLText { anchors.baseline: dist.baseline; elide: Text.ElideNone; text: "m"; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
     }
     // per-vehicle control: who has each vehicle right now
+    // v1.3.9: one delegate per vehicle index, kept while the vehicle count stays the same — the guard
+    // publishes a new list many times a second, and recreating the chips each time left them stacked
+    // at the start of the line for a frame (layout check: "ACACT" over "D1 미션" on 4K 125 % / resizing)
     component Chip: Rectangle {
-        required property var modelData
-        readonly property var d: modelData
+        required property int index
+        readonly property var d: root._drones[index] || ({ id: "", phase: "", mode: "" })
         readonly property string who: d.phase === "avoid" ? qsTr("ACACT 제어") : (d.phase === "operator" ? qsTr("운용자") : (d.phase === "lost" ? qsTr("두절") : (d.phase === "return" ? qsTr("복귀") : (d.phase === "mission" ? qsTr("미션") : (d.phase === "ground" ? qsTr("지상") : d.mode)))))
         readonly property color c: d.phase === "avoid" || d.phase === "lost" ? MLTheme.warning : (d.phase === "operator" ? MLTheme.info : (d.phase === "return" ? MLTheme.caution : MLTheme.active))
         width: chipRow.implicitWidth + 16 * u; height: 26 * u; radius: 13 * u
@@ -95,7 +98,7 @@ Rectangle {
     // measurement copy: one line, never seen
     Item {
         width: 0; height: 0; clip: true
-        Row { id: headProbe; spacing: 12 * u; Dot { } Tag { } StateName { } Closest { } Repeater { model: root._drones; Chip { } } }
+        Row { id: headProbe; spacing: 12 * u; Dot { } Tag { } StateName { } Closest { } Repeater { model: root._drones.length; Chip { } } }
     }
 
     Column {
@@ -111,7 +114,7 @@ Rectangle {
             Tag { }
             StateName { }
             Closest { }
-            Repeater { model: root._drones; Chip { } }
+            Repeater { model: root._drones.length; Chip { } }
         }
         MLText {
             width: col.width
