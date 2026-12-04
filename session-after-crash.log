@@ -1,0 +1,10 @@
+MobilityLab GCS 1.3.10 session 2026-12-04T10:02:02 (Qt 6.11.1, Windows Server 2022 Version 21H2)
+10:02:02.579 W MobilityLab.Crash: MLCRASH previous run did not end normally: started 2026-12-04T10:01:46 version 1.3.10 crash record C:/Users/runneradmin/AppData/Roaming/MobilityLab/MobilityLabGCS/Logs/crash-20261204-100201.txt
+10:02:02.798 W MobilityLab.Voice: MLVOICE pack system clips 0
+10:02:03.002 W qt.qml.propertyCache.append: Member enabled of the object QQuickPinchArea overrides a member of the base object. Consider renaming it or adding final or override specifier
+10:02:03.999 W PositionManager.QGCPositionManager: void __cdecl QGCPositionManager::_positionError(enum QGeoPositionInfoSource::Error) Positioning error: QGeoPositionInfoSource::AccessError
+10:02:03.999 W default: Location access failed.
+10:02:06.991 W MobilityLab.Voice: MLVOICE queue sys_start@0 level 0 tts demo false
+10:02:06.991 W MobilityLab.Voice: MLVOICE say sys_start@0 관제 시스템을 시작합니다.
+10:02:07.006 W MobilityLab.Voice: MLVOICE done sys_start@0
+10:02:07.013 W default: No audio device detected

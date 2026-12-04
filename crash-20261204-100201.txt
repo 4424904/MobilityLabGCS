@@ -1,0 +1,39 @@
+MobilityLab GCS 1.3.10 crash record
+time: 2026-12-04 10:02:01
+kind: unhandled exception
+thread: 5200
+exception: 0xC0000005 at 00007FF78A4261D6 (MobilityLabGCS.exe+0x4A61D6)
+access violation: write address 0x0
+stack:
+  #00 MobilityLabGCS.exe+0x4A61D6 MLCrash::selfTestCrash
+  #01 MobilityLabGCS.exe+0x110778 QtPrivate::QCallableObject<void (__cdecl ADSBTCPLink::*)(void),QtPrivate::List<>,void>::impl
+  #02 Qt6Core.dll+0xF15D0 QObject::qt_static_metacall
+  #03 Qt6Core.dll+0xF4254 QMetaObject::activate
+  #04 Qt6Core.dll+0x10A80F QSignalMapper::tr
+  #05 Qt6Core.dll+0xFBB98 QObject::event
+  #06 Qt6Core.dll+0xAC55B QCoreApplication::notify
+  #07 Qt6Core.dll+0xAC671 QCoreApplication::notifyInternal2
+  #08 Qt6Core.dll+0x26052E QEventDispatcherWin32Private::sendTimerEvent
+  #09 Qt6Core.dll+0x25F423 QEventDispatcherWin32::processEvents
+  #10 USER32.dll+0x10089 CallWindowProcW
+  #11 USER32.dll+0xFA02 DispatchMessageW
+  #12 Qt6Core.dll+0x25ED73 QEventDispatcherWin32::processEvents
+  #13 Qt6Gui.dll+0x3CCF19 QWindowsGuiEventDispatcher::processEvents
+  #14 Qt6Core.dll+0xB3194 QEventLoop::exec
+  #15 Qt6Core.dll+0xAAAFA QCoreApplication::exec
+  #16 MobilityLabGCS.exe+0x43BEF9 main
+  #17 MobilityLabGCS.exe+0x8291F0 qtEntryPoint
+  #18 MobilityLabGCS.exe+0x8277D2 __scrt_common_main_seh
+  #19 KERNEL32.DLL+0x14F80 BaseThreadInitThunk
+  #20 ntdll.dll+0x7EDCB RtlUserThreadStart
+last log lines:
+10:01:46.287 W MobilityLab.Crash: MLCRASH previous run did not end normally: started 2026-12-04T10:01:16 version 1.3.10 crash record none
+10:01:46.490 W MobilityLab.Voice: MLVOICE pack system clips 0
+10:01:46.803 W qt.qml.propertyCache.append: Member enabled of the object QQuickPinchArea overrides a member of the base object. Consider renaming it or adding final or override specifier
+10:01:47.695 W PositionManager.QGCPositionManager: void __cdecl QGCPositionManager::_positionError(enum QGeoPositionInfoSource::Error) Positioning error: QGeoPositionInfoSource::AccessError
+10:01:47.698 W default: Location access failed.
+10:01:50.673 W MobilityLab.Voice: MLVOICE queue sys_start@0 level 0 tts demo false
+10:01:50.673 W MobilityLab.Voice: MLVOICE say sys_start@0 관제 시스템을 시작합니다.
+10:01:50.686 W MobilityLab.Voice: MLVOICE done sys_start@0
+10:01:50.692 W default: No audio device detected
+10:02:01.282 W MobilityLab.Crash: MLCRASH selftest: crashing on purpose
