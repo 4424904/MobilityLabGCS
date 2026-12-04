@@ -1,0 +1,1 @@
+== 1280x720 win100 (scale 1, window 960x576, window)
