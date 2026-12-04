@@ -1,0 +1,60 @@
+{
+ "fw": "ap",
+ "heartbeat": true,
+ "requested": [
+  "STABILIZE",
+  "ALT_HOLD",
+  "LOITER",
+  "POSHOLD",
+  "GUIDED",
+  "BRAKE",
+  "AUTO",
+  "LAND",
+  "RTL",
+  "STABILIZE",
+  "STABILIZE"
+ ],
+ "reported": [
+  [
+   0.9,
+   "STABILIZE"
+  ],
+  [
+   23.4,
+   "ALT_HOLD"
+  ],
+  [
+   30.5,
+   "LOITER"
+  ],
+  [
+   37.7,
+   "POSHOLD"
+  ],
+  [
+   44.8,
+   "GUIDED"
+  ],
+  [
+   51.8,
+   "BRAKE"
+  ],
+  [
+   58.9,
+   "AUTO"
+  ],
+  [
+   66.0,
+   "LAND"
+  ],
+  [
+   73.2,
+   "RTL"
+  ],
+  [
+   80.2,
+   "STABILIZE"
+  ]
+ ],
+ "gps_events": []
+}

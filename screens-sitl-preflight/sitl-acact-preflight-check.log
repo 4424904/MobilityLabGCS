@@ -1,0 +1,6 @@
+[09:38:42] waiting for D1
+[09:38:43] waiting for D2
+[09:38:44] D1 mode → HOLD
+[09:38:44] the GCS takes it from here, case preflight
+[09:38:45] D2 mode → HOLD
+[09:39:44] RESULT preflight {"load_refused_without_site": true, "heading_issue": true, "start_blocked": true, "never_armed": true} {"spawn_separation_m": 14.9, "min_horizontal_same_layer_m": null, "min_at_s": null, "takeovers": [], "returned": [], "mission_total": {"D1": 47, "D2": 47}, "max_alt": {"D1": 0.4, "D2": 0.0}}

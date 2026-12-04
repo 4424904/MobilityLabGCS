@@ -1,0 +1,21 @@
+/home/runner/Documents/MobilityLab/Records:
+total 12
+drwxr-xr-x 3 runner dialout 4096 Dec  4 09:40 .
+drwxr-xr-x 4 runner dialout 4096 Dec  4 09:40 ..
+drwxr-xr-x 3 runner dialout 4096 Dec  4 09:40 Demo
+
+/home/runner/Documents/MobilityLab/Records/Demo:
+total 12
+drwxr-xr-x 3 runner dialout 4096 Dec  4 09:40 .
+drwxr-xr-x 3 runner dialout 4096 Dec  4 09:40 ..
+drwxr-xr-x 2 runner dialout 4096 Dec  4 09:41 20261204_094003
+
+/home/runner/Documents/MobilityLab/Records/Demo/20261204_094003:
+total 160
+drwxr-xr-x 2 runner dialout  4096 Dec  4 09:41 .
+drwxr-xr-x 3 runner dialout  4096 Dec  4 09:40 ..
+-rw-r--r-- 1 runner dialout   794 Dec  4 09:40 events.csv
+-rw-r--r-- 1 runner dialout 16337 Dec  4 09:41 meta.json
+-rw-r--r-- 1 runner dialout 84250 Dec  4 09:41 report.pdf
+-rw-r--r-- 1 runner dialout  1395 Dec  4 09:41 summary.csv
+-rw-r--r-- 1 runner dialout 41521 Dec  4 09:41 track.csv

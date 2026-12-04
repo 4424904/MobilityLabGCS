@@ -1,0 +1,18 @@
+[09:38:17] waiting for D1
+[09:38:18] waiting for D2
+[09:38:18] the GCS takes it from here, case gcskill
+[09:38:19] D1 mode → HOLD
+[09:38:19] D2 mode → HOLD
+[09:38:30] D2 mode → MISSION
+[09:38:35] D1 mode → MISSION
+[09:38:54] D1 mode → OFFBOARD
+[09:38:54] D2 mode → OFFBOARD
+[09:38:56] D1 mode → HOLD
+[09:38:56] D2 mode → HOLD
+[09:39:45] D1 mode → MISSION
+[09:39:45] D2 mode → MISSION
+[09:39:46] D1 mode → OFFBOARD
+[09:39:46] D2 mode → OFFBOARD
+[09:39:59] D1 mode → MISSION
+[09:40:00] D2 mode → MISSION
+[09:40:23] RESULT gcskill {"killed_during_avoidance": true, "offboard_failsafe": true, "restart_no_takeover": true, "separation": true, "completed": true} {"spawn_separation_m": 14.8, "min_horizontal_same_layer_m": 7.89, "min_at_s": 87.9, "takeovers": ["D1", "D2"], "returned": ["D1", "D2"], "mission_total": {"D1": 3, "D2": 4}, "max_alt": {"D1": 10.2, "D2": 10.1}, "killed_at_s": 36.4, "failsafe_after_kill": {"D1": [1.03, "HOLD"], "D2": [1.03, "HOLD"]}}
