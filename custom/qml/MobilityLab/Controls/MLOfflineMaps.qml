@@ -66,7 +66,9 @@ Popup {
         var c0 = map.toCoordinate(Qt.point(0, 0), false)
         var c1 = map.toCoordinate(Qt.point(map.width - 1, map.height - 1), false)
         if (!c0.isValid || !c1.isValid) return null
-        return { lon0: c0.longitude, lat0: c0.latitude, lon1: c1.longitude, lat1: c1.latitude }
+        // zoomed far out the corners fall off the world: keep them on it (tile counts stay real)
+        function cl(v, a) { return Math.max(-a, Math.min(a, v)) }
+        return { lon0: cl(c0.longitude, 179.999), lat0: cl(c0.latitude, 85.05), lon1: cl(c1.longitude, 179.999), lat1: cl(c1.latitude, 85.05) }
     }
     function _count(lo, hi) {
         if (!box || !mapOk) return 0
@@ -112,7 +114,7 @@ Popup {
         var name = nameField.text.trim()
         if (name === "") { note = qsTr("이름을 입력하세요"); return }
         if (mgr.findName(name)) { note = qsTr("같은 이름의 저장 지도가 있습니다"); return }
-        mgr.fetchElevation = elevBox.checked
+        mgr.fetchElevation = elevBox.on
         if (_count(minZ, maxZ) <= 0) { note = qsTr("받을 타일이 없습니다"); return }
         mgr.startDownload(name, mapName)
         console.log("MLOFFLINE save " + name + " " + mapName + " z" + minZ + "-" + maxZ)
@@ -244,11 +246,15 @@ Popup {
                     font.pixelSize: MLTheme.fsLabel; color: MLTheme.warning
                     text: qsTr("범위가 너무 넓습니다 (최대 타일 %1개). 지도를 더 확대하거나 최대 확대 단계를 낮추세요.").arg(root.tileLimit)
                 }
-                CheckBox {
+                MLIconButton {
                     id: elevBox
-                    checked: true
-                    text: qsTr("고도 데이터도 받기 (지형 고도 표시용)")
-                    contentItem: MLText { leftPadding: elevBox.indicator.width + 6 * root.u; text: elevBox.text; font.pixelSize: MLTheme.fsSmall; verticalAlignment: Text.AlignVCenter }
+                    property bool on: true
+                    readonly property bool checkedState: on
+                    size: 28 * root.u
+                    glyph: on ? "✓" : ""
+                    checked: on
+                    label: qsTr("고도 데이터도 받기 (지형 고도 표시용)")
+                    onClicked: on = !on
                 }
                 Row {
                     spacing: 8 * root.u
@@ -288,22 +294,32 @@ Popup {
                         color: MLTheme.tile
                         border.color: s.mapTypeStr === root.mapName && root.map && MLTheme.covers(s, root.map.center) ? MLTheme.accent : MLTheme.line
                         Timer { id: delTimer; interval: 3000; onTriggered: setRow.confirmDel = false }
-                        CheckBox {
+                        // export pick (QGC's own selection flag of the tile set)
+                        Rectangle {
                             id: pick
-                            x: 4 * root.u; y: 6 * root.u
-                            checked: s.selected
-                            onClicked: s.selected = checked
-                            ToolTip.visible: hovered && MLState.helpTips; ToolTip.text: qsTr("내보낼 지도로 선택")
+                            x: 10 * root.u; y: 10 * root.u
+                            width: 18 * root.u; height: width; radius: 4 * root.u
+                            color: s.selected ? MLTheme.accent : "transparent"
+                            border.color: s.selected ? MLTheme.accent : MLTheme.lineStrong
+                            border.width: 1.5
+                            Text { anchors.centerIn: parent; visible: s.selected; text: "✓"; color: MLTheme.onAccent; font.pixelSize: 13 * root.u; font.bold: true }
+                            MouseArea {
+                                id: pickMa
+                                anchors.fill: parent; anchors.margins: -6 * root.u
+                                hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: s.selected = !s.selected
+                            }
+                            ToolTip.visible: pickMa.containsMouse && MLState.helpTips; ToolTip.text: qsTr("내보낼 지도로 선택")
                         }
                         Column {
                             id: rowCol
-                            x: pick.x + pick.width + 2 * root.u; y: 8 * root.u
+                            x: pick.x + pick.width + 10 * root.u; y: 8 * root.u
                             width: parent.width - x - 8 * root.u
                             spacing: 4 * root.u
                             MLText { text: s.name; font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold; width: parent.width }
                             MLText {
                                 width: parent.width; font.pixelSize: MLTheme.fsLabel; color: MLTheme.dim
-                                text: s.mapTypeStr + " · " + qsTr("확대 %1~%2").arg(s.minZoom).arg(s.maxZoom) + " · " + (s.complete ? s.totalTilesSizeStr : s.savedTileSizeStr + " / " + s.totalTilesSizeStr)
+                                text: (root.providerOf(s.mapTypeStr) !== "" ? s.mapTypeStr : qsTr("고도 데이터 (%1)").arg(s.mapTypeStr)) + " · " + qsTr("확대 %1~%2").arg(s.minZoom).arg(s.maxZoom) + " · " + (s.complete ? s.totalTilesSizeStr : s.savedTileSizeStr + " / " + s.totalTilesSizeStr)
                             }
                             Row {
                                 spacing: 8 * root.u
@@ -324,7 +340,7 @@ Popup {
                             }
                             Row {
                                 spacing: 6 * root.u
-                                MLIconButton { size: 28 * root.u; glyph: "◎"; label: qsTr("이 지도로 이동 · 적용"); onClicked: root.applySet(s) }
+                                MLIconButton { size: 28 * root.u; glyph: "◎"; label: root.providerOf(s.mapTypeStr) !== "" ? qsTr("이 지도로 이동 · 적용") : qsTr("이 위치로 이동"); onClicked: root.applySet(s) }
                                 MLIconButton { visible: s.downloading; size: 28 * root.u; label: qsTr("멈춤"); onClicked: s.cancelDownloadTask() }
                                 MLIconButton { visible: !s.complete && !s.downloading; size: 28 * root.u; glyph: "↻"; label: qsTr("이어 받기"); onClicked: s.resumeDownloadTask() }
                                 MLIconButton {

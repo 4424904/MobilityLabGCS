@@ -40,11 +40,13 @@ Rectangle {
     }
     Timer { interval: 2000; running: root.visible; repeat: true; onTriggered: root.refresh() }
 
+    readonly property bool usable: coverName !== "" && coverComplete
     readonly property color dot: net === "ok" ? MLTheme.active
-                               : net === "error" ? (coverName !== "" ? MLTheme.caution : MLTheme.warning)
+                               : net === "error" ? (usable ? MLTheme.caution : MLTheme.warning)
                                : MLTheme.faint
     readonly property string netText: net === "ok" ? qsTr("온라인")
-                                    : net === "error" ? (coverName !== "" ? qsTr("오프라인 · 저장 지도 사용") : qsTr("오프라인 · 이곳 저장 지도 없음"))
+                                    : net === "error" ? (usable ? qsTr("오프라인 · 저장 지도 사용")
+                                                        : (coverName !== "" ? qsTr("오프라인 · 저장 지도 받기 덜 됨") : qsTr("오프라인 · 이곳 저장 지도 없음")))
                                     : net === "checking" ? qsTr("확인 중") : ""
 
     implicitWidth: row.implicitWidth + 22 * u
