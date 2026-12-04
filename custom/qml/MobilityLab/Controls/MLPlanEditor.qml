@@ -190,16 +190,28 @@ Item {
         // v1.3.9: the takeoff point QGC put next to the first click goes with the last waypoint
         // (not when it comes from a connected vehicle's Home)
         if (coordWpCount() === 0 && !root.editVehicle && root.plannedHome.isValid) {
-            mc.setHomePosition(QtPositioning.coordinate())
+            _clearToEmpty()
             console.log("MLPLAN takeoff point cleared with the last waypoint")
         }
     }
-    // v1.3.9 waypoints / items with a position (the takeoff point itself not counted)
+    // v1.3.10 waypoints the operator placed — not the takeoff item or the return / land item that the
+    // editor adds around them by itself
     function coordWpCount() {
         var n = 0
         if (!items) return 0
-        for (var i = 1; i < items.count; i++) { var it = items.get(i); if (it.specifiesCoordinate) n++ }
+        for (var i = 1; i < items.count; i++) {
+            var it = items.get(i)
+            if (it.specifiesCoordinate && !it.isTakeoffItem && !_isEnding(it)) n++
+        }
         return n
+    }
+    // nothing left but the takeoff / return frame: back to an empty plan, takeoff point included
+    function _clearToEmpty() {
+        if (!planMasterController || !mc) return
+        planMasterController.removeAll()
+        _homeFromVehicle = false
+        planMasterController.userSelectedManualCreation = true
+        if (mc.plannedHomePosition.isValid) mc.setHomePosition(QtPositioning.coordinate())
     }
     function homeAt(px, py) {
         if (!plannedHome.isValid || !map) return false
@@ -210,7 +222,7 @@ Item {
         if (!mc || busy || !plannedHome.isValid) return
         if (coordWpCount() > 0) { toast(qsTr("경유점이 있으면 이륙지점을 지울 수 없습니다 — 끌어서 옮기거나 우클릭 › 여기를 이륙지점으로")); return }
         mlPlanEdit.checkpoint()
-        mc.setHomePosition(QtPositioning.coordinate())
+        _clearToEmpty()
         toast(qsTr("이륙지점을 지웠습니다 — 경유점을 추가하면 다시 생깁니다"))
         console.log("MLPLAN takeoff point cleared by operator")
     }
@@ -347,7 +359,8 @@ Item {
         onTapped: (ev) => {
             var x = ev.position.x, y = ev.position.y
             var i = root.itemAt(x, y)
-            if (i < 0 && root.homeAt(x, y)) i = -2          // v1.3.9: the takeoff point (planned home)
+            // v1.3.10: the takeoff point (planned home) — also when the takeoff item sits on it
+            if (root.homeAt(x, y) && (i < 0 || root.items.get(i).isTakeoffItem)) i = -2
             menu.target = i
             menu.coord = root.map.toCoordinate(Qt.point(x, y), false)
             menu.px = x; menu.py = y
