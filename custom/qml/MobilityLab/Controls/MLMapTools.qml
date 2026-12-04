@@ -12,6 +12,7 @@ import QGroundControl.Viewer3D
 //   right strip  fit all vehicles · centre on selected · follow · test-site favourites ·
 //                distance / area measurement · map provider and type · zoom
 //   bottom right map server state, with the reason and a one-click alternative when tiles fail
+//   v1.3.7       left of the strip: the map in use + offline state (MLMapStatus) → offline maps panel
 // Map provider / type are QGC's own settings (Settings › 지도 keeps working the same way).
 Item {
     id: root
@@ -350,25 +351,52 @@ Item {
             Row {
                 spacing: 6 * root.u
                 MLIconButton { label: qsTr("다시 확인"); glyph: "↻"; size: 30 * root.u; onClicked: root.probe() }
-                MLIconButton { label: qsTr("오프라인 지도 관리"); glyph: "⇩"; size: 30 * root.u; onClicked: { layerPop.close(); mainWindow.showSettingsTool("Maps") } }
+            }
+            // v1.3.7: offline maps without leaving the flight screen
+            MLSectionTitle { text: qsTr("오프라인 지도") }
+            Row {
+                spacing: 6 * root.u
+                MLIconButton { label: qsTr("현재 지도 저장"); glyph: "⇩"; size: 30 * root.u; onClicked: { layerPop.close(); offlinePop.openSave() } }
+                MLIconButton { label: qsTr("저장된 지도"); glyph: "☰"; size: 30 * root.u; onClicked: { layerPop.close(); offlinePop.openList() } }
             }
         }
+    }
+
+    // ---- v1.3.7 offline maps: panel + the map in use / offline state chip ------------------------
+    MLOfflineMaps { id: offlinePop; map: root.map }
+    MLMapStatus {
+        id: mapStatus
+        objectName: "mlmap_status"
+        map: root.map
+        anchors.right: strip.visible ? strip.left : parent.right
+        anchors.rightMargin: strip.visible ? 8 * u : root.rightInset + 10 * u
+        anchors.bottom: strip.visible ? strip.bottom : mapState.top
+        anchors.bottomMargin: strip.visible ? 0 : 8 * u
+        // never wider than the map minus the left tool strip; gone while measuring (its panel) or on tiny maps
+        visible: measure.mode === "" && implicitWidth < root.width - root.leftReserve - 70 * u
+        width: implicitWidth
+        height: implicitHeight
+        onClicked: offlinePop.openList()
     }
 
     // ---- map server state (bottom right; errors stay until fixed) ---------------------------------
     Rectangle {
         id: mapState
         readonly property bool err: root._hasSvc && mlMap.status === "error"
+        // v1.3.7: no network, but a saved offline map covers this place — the map still shows
+        readonly property bool offlineOk: err && mapStatus.coverName !== "" && mapStatus.coverComplete
         readonly property bool busy: root._hasSvc && mlMap.status === "checking"
         anchors.right: strip.right
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Math.max(10 * u, root.rightBottomReserve + 8 * u)
-        width: Math.min(err ? 520 * u : stText.implicitWidth + 40 * u, root.width - 40 * u)
+        width: Math.min(err && !offlineOk ? 520 * u : stText.implicitWidth + 40 * u, root.width - 40 * u)
         height: stCol.implicitHeight + 16 * u
         radius: 8 * u
-        visible: err || busy || okShow.running
-        color: err ? MLTheme.warningFill : MLTheme.glassStrong
-        border.color: err ? MLTheme.warning : MLTheme.glassEdge
+        visible: (err && !offlineOk) || busy || okShow.running || offShow.running
+        color: err && !offlineOk ? MLTheme.warningFill : MLTheme.glassStrong
+        border.color: offlineOk ? MLTheme.caution : (err ? MLTheme.warning : MLTheme.glassEdge)
+        Timer { id: offShow; interval: 6000 }
+        onOfflineOkChanged: if (offlineOk) offShow.restart()
         Timer { id: okShow; interval: 4000 }
         Connections { target: root._hasSvc ? mlMap : null; function onStatusChanged() { if (mlMap.status === "ok") okShow.restart() } }
         Column {
@@ -377,11 +405,17 @@ Item {
             spacing: 6 * u
             Row {
                 spacing: 8 * root.u
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8 * root.u; height: width; radius: width / 2; color: mapState.err ? MLTheme.warning : (mapState.busy ? MLTheme.caution : MLTheme.active) }
-                MLText { id: stText; text: (mapState.err ? qsTr("지도 표시 불가 · ") : "") + (root._hasSvc ? mlMap.statusText : ""); font.pixelSize: MLTheme.fsSmall; width: Math.min(implicitWidth, stCol.width - 20 * root.u); wrapMode: Text.WordWrap; elide: Text.ElideNone; color: mapState.err ? MLTheme.text : MLTheme.label }
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8 * root.u; height: width; radius: width / 2; color: mapState.offlineOk ? MLTheme.caution : (mapState.err ? MLTheme.warning : (mapState.busy ? MLTheme.caution : MLTheme.active)) }
+                MLText {
+                    id: stText
+                    text: mapState.offlineOk ? qsTr("인터넷 연결 없음 · 저장 지도 '%1'로 표시 중").arg(mapStatus.coverName)
+                                             : (mapState.err ? qsTr("지도 표시 불가 · ") : "") + (root._hasSvc ? mlMap.statusText : "")
+                    font.pixelSize: MLTheme.fsSmall; width: Math.min(implicitWidth, stCol.width - 20 * root.u); wrapMode: Text.WordWrap; elide: Text.ElideNone
+                    color: mapState.err ? MLTheme.text : MLTheme.label
+                }
             }
             Row {
-                visible: mapState.err
+                visible: mapState.err && !mapState.offlineOk
                 spacing: 6 * root.u
                 MLText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("대체 지도:"); font.pixelSize: MLTheme.fsLabel; color: MLTheme.dim }
                 Repeater {
@@ -392,6 +426,7 @@ Item {
                         onClicked: root.setMap(modelData.p, modelData.t)
                     }
                 }
+                MLIconButton { size: 28 * root.u; glyph: "☰"; label: qsTr("저장된 지도"); onClicked: offlinePop.openList() }
             }
         }
     }

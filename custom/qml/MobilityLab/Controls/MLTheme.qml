@@ -187,6 +187,13 @@ QtObject {
         var h = Math.floor(seconds / 3600), m = Math.floor((seconds % 3600) / 60), s = Math.floor(seconds % 60)
         return (h > 0 ? h + ":" + pad2(m) : m) + ":" + pad2(s)
     }
+    // v1.3.7: a saved offline map (QGCCachedTileSet) contains this coordinate
+    function covers(s, c) {
+        if (!s || !c || !c.isValid) return false
+        var la0 = Math.min(s.topleftLat, s.bottomRightLat), la1 = Math.max(s.topleftLat, s.bottomRightLat)
+        var lo0 = Math.min(s.topleftLon, s.bottomRightLon), lo1 = Math.max(s.topleftLon, s.bottomRightLon)
+        return c.latitude >= la0 && c.latitude <= la1 && c.longitude >= lo0 && c.longitude <= lo1
+    }
     function distance(m) {
         if (isNaN(m) || m < 0) return { v: "—", u: "" }
         return m >= 1000 ? { v: (m / 1000).toFixed(2), u: "km" } : { v: m.toFixed(0), u: "m" }

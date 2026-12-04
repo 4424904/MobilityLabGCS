@@ -19,8 +19,11 @@ Rectangle {
 
     property var planMasterController
     property bool showRallyPointsHelp: false
+    property var map                                   // v1.3.7: the plan map (offline map chip)
 
     signal toolbarButtonClicked()
+    signal offlineSaveRequested()                      // v1.3.7: PlanView opens its MLOfflineMaps
+    signal offlineListRequested()
 
     readonly property real u: MLTheme.u
     property var _missionController: planMasterController.missionController
@@ -129,7 +132,8 @@ Rectangle {
         anchors.leftMargin: 10 * u
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.right: parent.right
+        anchors.right: statusRow.left
+        anchors.rightMargin: 8 * u
         contentWidth: tools.implicitWidth + 20 * u
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
@@ -192,6 +196,20 @@ Rectangle {
                 tip: qsTr("다른 이름으로 저장 · KML 저장")
                 onClicked: { _root.toolbarButtonClicked(); morePopup.open() }
             }
+            // v1.3.7 offline maps right from the plan bar
+            Rectangle { width: 1; height: _root._btnH * 0.6; anchors.verticalCenter: parent.verticalCenter; color: MLTheme.line }
+            MLIconButton {
+                objectName: "planToolbar_offlineSaveButton"
+                size: _root._btnH; glyph: "⇩"; label: qsTr("현재 지도 저장")
+                tip: qsTr("지금 보이는 지역을 오프라인 지도로 저장합니다 (지도 종류·확대 단계 자동)")
+                onClicked: _root.offlineSaveRequested()
+            }
+            MLIconButton {
+                objectName: "planToolbar_offlineListButton"
+                size: _root._btnH; glyph: "☰"; label: qsTr("오프라인 지도")
+                tip: qsTr("저장한 지도 목록 — 고르면 그 시험장으로 이동합니다 · 가져오기 · 내보내기")
+                onClicked: _root.offlineListRequested()
+            }
             MLText {
                 visible: _root.showRallyPointsHelp
                 anchors.verticalCenter: parent.verticalCenter
@@ -204,6 +222,59 @@ Rectangle {
                 text: qsTr("미션 동기화 중") + "  " + Math.round(_root._controllerProgressPct * 100) + "%"
                 color: MLTheme.accent; font.pixelSize: MLTheme.fsSmall
             }
+        }
+    }
+
+    // ---- v1.3.7 at a glance: is the plan saved, is it on the vehicle, which map ---------------------
+    Row {
+        id: statusRow
+        anchors.right: parent.right
+        anchors.rightMargin: 10 * u
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6 * u
+        // file
+        Rectangle {
+            visible: _root._hasPlanItems
+            height: 26 * u; radius: 13 * u
+            width: fileTxt.implicitWidth + 30 * u
+            color: MLTheme.tile
+            border.color: _root._saveDirty ? MLTheme.caution : MLTheme.line
+            Rectangle { x: 10 * u; anchors.verticalCenter: parent.verticalCenter; width: 7 * u; height: width; radius: width / 2; color: _root._saveDirty ? MLTheme.caution : MLTheme.active }
+            MLText {
+                id: fileTxt
+                x: 22 * u; anchors.verticalCenter: parent.verticalCenter
+                font.pixelSize: MLTheme.fsLabel
+                text: _root._saveDirty ? qsTr("파일 저장 안 됨")
+                                       : (planMasterController.currentPlanFile !== "" ? qsTr("저장됨 · %1").arg(planMasterController.currentPlanFileName) : qsTr("파일 저장 안 됨"))
+            }
+        }
+        // vehicle
+        Rectangle {
+            visible: _root._hasPlanItems || !_root._controllerOffline
+            height: 26 * u; radius: 13 * u
+            width: vehTxt.implicitWidth + 30 * u
+            color: MLTheme.tile
+            readonly property color tone: _root._controllerOffline ? MLTheme.faint
+                                         : (_root._syncInProgress ? MLTheme.accent : (_root._uploadDirty ? MLTheme.caution : MLTheme.active))
+            border.color: _root._uploadDirty && !_root._controllerOffline ? MLTheme.caution : MLTheme.line
+            Rectangle { x: 10 * u; anchors.verticalCenter: parent.verticalCenter; width: 7 * u; height: width; radius: width / 2; color: parent.tone }
+            MLText {
+                id: vehTxt
+                x: 22 * u; anchors.verticalCenter: parent.verticalCenter
+                font.pixelSize: MLTheme.fsLabel
+                text: _root._controllerOffline ? qsTr("기체 없음 · 파일로만 저장")
+                    : _root._syncInProgress ? qsTr("기체와 주고받는 중")
+                    : _root._uploadDirty ? qsTr("기체에 아직 안 보냄")
+                    : (_root._hasPlanItems ? qsTr("기체 미션과 같음") : qsTr("기체 연결됨"))
+            }
+        }
+        MLMapStatus {
+            map: _root.map
+            compact: _root.width < 1500 * u
+            anchors.verticalCenter: parent.verticalCenter
+            width: implicitWidth; height: implicitHeight
+            visible: !!_root.map && _root.width > 1100 * u
+            onClicked: _root.offlineListRequested()
         }
     }
 

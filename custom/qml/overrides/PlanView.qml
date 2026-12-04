@@ -273,6 +273,9 @@ Item {
         id: planToolBar
         planMasterController: _planMasterController
         showRallyPointsHelp: _editingLayer === _layerRally
+        map: editorMap
+        onOfflineSaveRequested: planOfflineMaps.openSave()
+        onOfflineListRequested: planOfflineMaps.openList()
     }
 
     Item {
@@ -610,6 +613,12 @@ Item {
             planMasterController:   _planMasterController
             fitFunctions:           mapFitFunctions
             onSaved:                if (typeof mlVoice !== "undefined") mlVoice.event("mission_saved", 0)
+        }
+
+        // v1.3.7 offline maps (from the plan bar): save the visible area · saved maps · import / export
+        MLOfflineMaps {
+            id: planOfflineMaps
+            map: editorMap
         }
 
         PlanViewRightPanel {

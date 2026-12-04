@@ -346,6 +346,11 @@ Rectangle {
                     hoverEnabled:   true
                     cursorShape:    Qt.PointingHandCursor
                     onClicked:      if (lane.v) QGroundControl.multiVehicleManager.activeVehicle = lane.v
+                    // v1.3.7: double click = also bring the map to it (same as the fleet cards)
+                    onDoubleClicked: if (lane.v && lane.v.coordinate.isValid) MLState.centerRequested(lane.v.coordinate)
+                    ToolTip.visible: containsMouse && MLState.helpTips
+                    ToolTip.delay:  800
+                    ToolTip.text:   qsTr("클릭: 명령 대상으로 선택 · 더블클릭: 지도에서 보기")
                 }
             }
         }

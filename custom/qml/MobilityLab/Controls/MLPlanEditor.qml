@@ -828,6 +828,37 @@ Item {
             Text { id: fcTxt; anchors.centerIn: parent; text: root.endingKind === "rtl" ? qsTr("⌂ RTL 복귀지점 (FC Home)") : qsTr("FC Home"); color: "black"; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold }
         }
     }
+    // ---- v1.3.7 altitude of every waypoint right on the map (and the leg distance from the previous one)
+    Instantiator {
+        model: root.items
+        delegate: MapQuickItem {
+            id: tagItem
+            required property var object
+            readonly property var it: object
+            readonly property bool wp: !!it && it.isSimpleItem && it.specifiesCoordinate && it.sequenceNumber > 0
+                                       && !it.isTakeoffItem && !root._isEnding(it) && !!it.altitude
+            visible: root.visible && wp && it.coordinate.isValid
+            coordinate: wp ? it.coordinate : QtPositioning.coordinate()
+            z: 48
+            anchorPoint.x: altTag.width / 2
+            anchorPoint.y: -16 * root.u
+            sourceItem: Rectangle {
+                id: altTag
+                width: altTxt.implicitWidth + 10 * root.u; height: 18 * root.u; radius: 4 * root.u
+                color: "#CC0B0F13"
+                border.color: tagItem.it && tagItem.it === root.cur ? root.editColor : "transparent"
+                Text {
+                    id: altTxt
+                    anchors.centerIn: parent
+                    text: tagItem.wp ? Number(tagItem.it.altitude.rawValue).toFixed(0) + " m" : ""
+                    color: "white"; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel * 0.92
+                }
+            }
+        }
+        onObjectAdded: (i, o) => { if (root.map) root.map.addMapItem(o) }
+        onObjectRemoved: (i, o) => { if (root.map) root.map.removeMapItem(o) }
+    }
+
     property bool _markersAdded: false
     onMapChanged: _addMarkers()
     function _addMarkers() { if (map && !_markersAdded) { map.addMapItem(_tkMarker); map.addMapItem(_fcHomeMarker); _markersAdded = true } }

@@ -44,6 +44,7 @@ QtObject {
     property bool   alertCenterOpen: false
     property bool   preflightOpen:  false
     property bool   demoOpen:       false
+    property bool   offlineSetsLoaded: false   // v1.3.7: QGC's saved offline maps read once (MLOfflineMaps / MLMapStatus)
     property bool   demoAutoRequested: false   // start the automatic demonstration (demo panel / tour)
     property bool   alertPanelOpen: false
     property bool   layoutMenuOpen: false
