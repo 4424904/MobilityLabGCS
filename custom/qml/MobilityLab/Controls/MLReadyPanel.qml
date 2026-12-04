@@ -86,7 +86,12 @@ Item {
                     border.color: sel ? MLTheme.alpha(MLTheme.vehicleColor(v.id), 0.9) : MLTheme.line
                     border.width: sel ? 2 : 1
                     Rectangle { x: 0; y: 10 * u; width: 4 * u; height: parent.height - 20 * u; radius: 2 * u; color: MLTheme.vehicleColor(card.v.id) }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: QGroundControl.multiVehicleManager.activeVehicle = card.v }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: QGroundControl.multiVehicleManager.activeVehicle = card.v
+                        // v1.3.7: double click also brings the map to the vehicle (as in ADVANCED's fleet cards)
+                        onDoubleClicked: if (card.v && card.v.coordinate.isValid) { QGroundControl.multiVehicleManager.activeVehicle = card.v; MLState.centerRequested(card.v.coordinate) }
+                    }
 
                     Column {
                         id: cardCol
