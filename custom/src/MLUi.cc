@@ -199,8 +199,11 @@ QByteArray baseClass(const QQuickItem *it)
 bool isSolid(const QQuickItem *it)
 {
     const QByteArray cls = baseClass(it);
+    // containers; the popup overlay and the window's root item span the whole window whenever a popup
+    // is open — what blocks is the popup itself (or a modal dim, a coloured rectangle), not the layer
     if (cls == "QQuickItem" || cls == "QQuickLoader" || cls == "QQuickRow" || cls == "QQuickColumn" || cls == "QQuickFlow" ||
-        cls == "QQuickGrid" || cls == "QQuickRepeater" || cls == "QQuickItemLayer") {
+        cls == "QQuickGrid" || cls == "QQuickRepeater" || cls == "QQuickItemLayer" || cls == "QQuickOverlay" ||
+        cls == "QQuickRootItem" || cls == "QQuickContentItem") {
         return false;
     }
     if (it->inherits("QQuickRectangle")) {
