@@ -25,6 +25,7 @@ Item {
     property real sideReserve: 110 * MLTheme.u   // v1.3.3: kept free right of the search (position HUD)
     property real leftReserve: 94 * MLTheme.u    // v1.3.3: kept free left of the search (QGC tool strip)
     property real scaleRight:  0                 // v1.3.3: right end of QGC's map scale (top left); the search goes below it when it would meet it
+    property var  avoidItem:   null              // v1.3.7: item on the same map (STANDARD's ACACT strip) the map status chip must stay below
     readonly property real searchBottom: searchBox.visible ? searchBox.y + searchBox.height : topInset
 
     readonly property real u:       MLTheme.u
@@ -373,9 +374,14 @@ Item {
         compact: root.width < 900 * u
         anchors.right: strip.visible ? strip.left : parent.right
         anchors.rightMargin: strip.visible ? 8 * u : root.rightInset + 10 * u
-        y: Math.max(strip.visible ? strip.y : root.rightTopReserve + 8 * u, root.searchBottom + 6 * u)
-        // never wider than the map minus the left tool strip; gone while measuring (its panel) or on tiny maps
+        readonly property bool _underAvoid: !!root.avoidItem && root.avoidItem.visible && root.avoidItem.width > 0
+                                            && x < root.avoidItem.x + root.avoidItem.width + 6 * u
+        y: Math.max(strip.visible ? strip.y : root.rightTopReserve + 8 * u, root.searchBottom + 6 * u,
+                    _underAvoid ? root.avoidItem.y + root.avoidItem.height + 6 * u : 0)
+        // never wider than the map minus the left tool strip; gone while measuring (its panel), on tiny
+        // maps, or when there is no room left above the bottom widgets
         visible: measure.mode === "" && implicitWidth < root.width - root.leftReserve - 70 * u
+                 && y + height < root.height - Math.max(140 * u, root.rightBottomReserve + 60 * u)
         width: implicitWidth
         height: implicitHeight
         onClicked: offlinePop.openList()

@@ -906,6 +906,7 @@ Item {
             scaleRight:     QGroundControl.corePlugin.options.flyView.showMapScale ? 84 * _u + 176 * _u : 0
             rightTopReserve: Math.max(mapHud.visible ? mapHud.y + mapHud.height : 0, MLState.qgcTopRightHeight)
             rightBottomReserve: profileToggle.visible ? parent.height - profileToggle.y : 0
+            avoidItem:      acactStrip
         }
 
         // Position readout
