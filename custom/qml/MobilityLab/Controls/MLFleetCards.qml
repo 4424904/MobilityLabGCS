@@ -108,6 +108,8 @@ Item {
 
     ListView {
         id:             list
+        // v1.3.6: an empty list lay over the empty-state column and took the clicks of its demo button
+        visible:        root._vehicles.count > 0
         anchors.top:    head.bottom
         anchors.bottom: parent.bottom
         width:          parent.width

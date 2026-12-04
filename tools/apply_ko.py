@@ -11,6 +11,7 @@ the keys of saved settings and the tile cache). Entries that already have Korean
 """
 import html
 import json
+import os
 import re
 import sys
 
@@ -26,6 +27,14 @@ for path in OVR:   # later files win (ko_overrides.json: hand-checked operationa
         overrides.update({k: v for k, v in json.load(open(path, encoding="utf-8")).items() if not k.startswith("_")})
     except FileNotFoundError:
         print(f"apply_ko: {path} not found, skipped")
+
+# (v1.3.6) wrong Korean in QGC's own translation: replaced even though it already has Korean
+FIX_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "custom", "i18n", "ko_fixes.json")
+try:
+    fixes = {k: v for k, v in json.load(open(FIX_PATH, encoding="utf-8")).items() if not k.startswith("_")}
+except FileNotFoundError:
+    fixes = {}
+overrides.update(fixes)
 
 count = 0
 
@@ -46,7 +55,7 @@ def fix_context(match):
             return msg
         source = html.unescape(src.group(1))
         current = html.unescape(tr.group(2) or "")
-        if HANGUL.search(current) or source not in overrides:
+        if source not in overrides or (HANGUL.search(current) and source not in fixes):
             return msg
         count += 1
         new = "<translation>" + html.escape(overrides[source], quote=False) + "</translation>"
