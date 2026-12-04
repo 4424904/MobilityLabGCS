@@ -159,7 +159,7 @@ Item {
         readonly property string st: root.follow ? root.follow.followState : "none"
         visible: st !== "none" && st !== "on"
         anchors.right: strip.left; anchors.rightMargin: 8 * u
-        anchors.top: strip.top
+        y: mapStatus.visible ? mapStatus.y + mapStatus.height + 6 * u : strip.y      // v1.3.7: below the map status chip
         height: 30 * u; width: fcTxt.implicitWidth + 20 * u; radius: 15 * u
         color: MLTheme.glassStrong
         border.color: st === "nogps" || st === "lost" || st === "stale" ? MLTheme.caution : MLTheme.glassEdgeHi
@@ -368,10 +368,12 @@ Item {
         id: mapStatus
         objectName: "mlmap_status"
         map: root.map
+        // top of the right edge, left of the tool strip (the bottom of the map belongs to the vehicle HUD
+        // and the DEMO mark — the layout check found it there on 1280×720 / 1366×768)
+        compact: root.width < 900 * u
         anchors.right: strip.visible ? strip.left : parent.right
         anchors.rightMargin: strip.visible ? 8 * u : root.rightInset + 10 * u
-        anchors.bottom: strip.visible ? strip.bottom : mapState.top
-        anchors.bottomMargin: strip.visible ? 0 : 8 * u
+        y: Math.max(strip.visible ? strip.y : root.rightTopReserve + 8 * u, root.searchBottom + 6 * u)
         // never wider than the map minus the left tool strip; gone while measuring (its panel) or on tiny maps
         visible: measure.mode === "" && implicitWidth < root.width - root.leftReserve - 70 * u
         width: implicitWidth
