@@ -29,21 +29,23 @@ Item {
         if (!have || st === "") return
         var d = mlRecords.ledgerDraft(st)
         if (!d.rows || d.rows.length === 0) {
-            stamp = st; rows = []; common = d.common || {}; kind = d.kind || ""
+            stamp = st; rows = []; common = js(d.common || {}); kind = d.kind || ""
             status = d.error ? d.error : qsTr("이 기록에는 이륙→착륙한 비행이 없습니다 (지상 시동만 있었거나 고도 1 m 이하).")
             statusTone = MLTheme.caution; done = true
             return
         }
-        rows = d.rows; common = d.common; kind = d.kind; stamp = st
+        rows = js(d.rows); common = js(d.common); kind = d.kind; stamp = st
         done = false
         status = d.saved > 0 ? qsTr("이 기록의 비행 %1건이 이미 기록부에 있습니다. 저장하면 같은 줄을 갱신합니다.").arg(d.saved)
                              : (d.exists ? "" : qsTr("기록부 파일이 아직 없습니다. 저장하면 새로 만듭니다."))
         statusTone = MLTheme.dim
         rev++
     }
+    // plain JS copies of what C++ returns, so edits in place persist
+    function js(v) { return JSON.parse(JSON.stringify(v === undefined ? null : v)) }
     function close() { stamp = ""; rows = []; status = ""; done = false }
-    function setCommon(k, v) { var c = common; c[k] = v; common = c }
-    function setRow(i, k, v) { var r = rows; r[i][k] = v; rows = r; rev++ }
+    function setCommon(k, v) { var c = Object.assign({}, common); c[k] = v; common = c }   // new object: QML notifies only on a new value
+    function setRow(i, k, v) { var r = rows.slice(); r[i] = Object.assign({}, r[i]); r[i][k] = v; rows = r; rev++ }
     function includedCount() { var n = 0; for (var i = 0; i < rows.length; i++) if (rows[i].include) n++; return n }
     function save() {
         var r = mlRecords.ledgerSave(stamp, rows, common)
@@ -52,7 +54,7 @@ Item {
             statusTone = MLTheme.ok
             done = true
             var d = mlRecords.ledgerDraft(stamp)
-            if (d.rows) { rows = d.rows; rev++ }
+            if (d.rows) { rows = js(d.rows); rev++ }
         } else {
             status = r.error
             statusTone = MLTheme.warning
@@ -218,13 +220,13 @@ Item {
                                 MLTextField {
                                     width: (parent.width - 60 * root.u - 50 * root.u - 24 * root.u) * 0.62
                                     text: fc.r.result || ""
-                                    onTextEdited: { var x = root.rows; x[fc.index].result = text; root.rows = x }
+                                    onTextEdited: { root.rows[fc.index].result = text }   // no rebinding while typing
                                 }
                                 MLText { text: qsTr("비고"); width: 50 * root.u; horizontalAlignment: Text.AlignRight; font.pixelSize: MLTheme.fsLabel; color: MLTheme.dim; anchors.verticalCenter: parent.verticalCenter }
                                 MLTextField {
                                     width: (parent.width - 60 * root.u - 50 * root.u - 24 * root.u) * 0.38
                                     text: fc.r.note || ""
-                                    onTextEdited: { var x = root.rows; x[fc.index].note = text; root.rows = x }
+                                    onTextEdited: { root.rows[fc.index].note = text }
                                 }
                             }
                         }
@@ -283,7 +285,7 @@ Item {
                     visible: root.rows.length > 0
                     label: root.done ? qsTr("기록부 열기") : qsTr("기록부에 저장 (%1건)").arg((root.rev, root.includedCount()))
                     tone: MLTheme.accent
-                    enabledState: root.done || root.includedCount() > 0
+                    enabledState: root.done || (root.rev, root.includedCount() > 0)
                     onClicked: root.done ? mlRecords.openLedger() : root.save()
                 }
             }
@@ -306,7 +308,7 @@ Item {
             var d = mlRecords.ledgerDraft(root.stamp)
             root.status = d.exists ? qsTr("기존 기록부에 이어서 씁니다.") : qsTr("새 기록부 파일을 만듭니다.")
             root.statusTone = MLTheme.dim
-            if (d.rows) { root.rows = d.rows; root.rev++ }
+            if (d.rows) { root.rows = root.js(d.rows); root.rev++ }
         }
     }
 }

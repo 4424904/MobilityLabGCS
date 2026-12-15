@@ -682,7 +682,7 @@ QVariantList MLLedger::draft(const QString &recordDir)
             QStringList res;
             res << (landed ? QStringLiteral("이륙 후 정상 착륙") : QStringLiteral("이륙 (기록 종료 시점까지 착륙 확인 안 됨)"));
             if (!wpIdx.isEmpty()) {
-                res << QStringLiteral("임무 경유지 %1개 통과").arg(wpIdx.size());
+                res << QStringLiteral("임무 경유지 도달 %1회").arg(wpIdx.size());
             }
             if (lostN > 0) {
                 res << QStringLiteral("GCS 통신두절 %1회").arg(lostN);
