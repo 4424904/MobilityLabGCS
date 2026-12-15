@@ -43,6 +43,8 @@ except Exception:
 w = subprocess.run([exe, "--rvc-worker"], input='{"op":"selftest"}\n{"op":"quit"}\n', capture_output=True, text=True,
                    timeout=600, env=env, encoding="utf-8")
 out["rvc_selftest"] = [l for l in w.stdout.splitlines() if l.startswith("{")]
+pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 print(json.dumps(out, ensure_ascii=False, indent=1))
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 ok = out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])

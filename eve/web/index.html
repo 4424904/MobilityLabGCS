@@ -111,8 +111,8 @@
           <div class="row"><span>모델 추가 (.pth / .index)</span><div><input type="file" id="voiceFile" accept=".pth,.index" multiple><p class="hint" id="voiceDir"></p></div></div>
           <details><summary>음색 세부 조정</summary>
             <label class="row"><span>인덱스 비율</span><input type="range" min="0" max="1" step="0.05" data-k="voice.rvc_index_rate" data-num><output></output></label>
-            <label class="row"><span>자음 보호</span><input type="range" min="0" max="0.5" step="0.01" data-k="voice.rvc_protect" data-num><output></output></label>
-            <p class="hint">발음이 뭉개지면 인덱스 비율을 낮추고 자음 보호를 올리세요. 바꾼 값은 새 문장부터 적용됩니다.</p>
+            <label class="row"><span>자음 보호 (낮을수록 강함)</span><input type="range" min="0" max="0.5" step="0.01" data-k="voice.rvc_protect" data-num><output></output></label>
+            <p class="hint">인덱스 비율: 높을수록 모델 목소리에 가깝지만 발음이 뭉개질 수 있음. 자음 보호: 낮을수록 자음·숨소리를 원래 음성대로 보존(0.5 = 끔). 기본값(0.3 / 0.5)은 시험 문장 10개의 음성 인식 정확도로 골랐습니다. 바꾼 값은 새 문장부터 적용됩니다.</p>
           </details>
           <label class="row"><span>처리 장치</span><select data-k="voice.processing"><option value="auto">자동 (GPU 있으면 GPU)</option><option value="cpu">CPU</option><option value="gpu">GPU</option></select></label>
           <label class="row"><span>기본 음성 순서</span><select data-k="voice.tts_order" data-list>

@@ -1,56 +1,41 @@
-# MOBILITY LAB EVE v0.1
+# MOBILITY LAB EVE v0.2
 
 **Embedded Virtual Engineer — Always Watching. Always Ready.**
 
-MOBILITY LAB GCS에 나중에 통합할 독립형 관제 보조 AI입니다.
-v0.1은 GCS와 분리된 독립 프로젝트로, 실제로 실행하고 대화할 수 있는 기본 틀입니다.
+MOBILITY LAB GCS에 나중에 통합할 독립형 관제 보조 AI입니다. 이번 버전은 GCS와 분리된 독립 프로그램입니다.
 
 > **EVE에는 기체 제어 권한이 없습니다.** 조회·분석·음성 안내·대화만 합니다.
-> MAVLink 수신 모듈은 메시지를 받기만 하고, 하트비트를 포함해 아무것도 보내지 않습니다.
-> 기체 명령용 API도 없습니다 (자동 시험으로 확인).
+> MAVLink 는 받기만 하고 아무것도 보내지 않으며, 기체 명령용 API도 없습니다 (자동 시험으로 확인).
 
-## 빠른 시작
+## 설치·실행
 
 | | Windows 11 | Ubuntu 22.04 / 24.04 |
 |---|---|---|
-| 1. 설치 | `scripts\install_windows.bat` | `./scripts/install_ubuntu.sh` |
-| 2. 실행 | `scripts\run_windows.bat` | `./scripts/run_ubuntu.sh` |
-| 실행 파일 만들기 | `scripts\build_exe_windows.bat` → `dist\EVE\EVE.exe` | `./scripts/build_linux.sh` → `dist/EVE/EVE` |
+| 설치판 | `MOBILITY-LAB-EVE-v0.2.0-Setup.exe` 실행 → 바탕화면·시작 메뉴 아이콘 생성 | `tar xzf …ubuntu22.04-x86_64.tar.gz` → 폴더 안 `./install.sh` → 메뉴·바탕화면 아이콘 |
+| 포터블 | `…-Portable.zip` 압축 풀고 `EVE.exe` (설정·기록은 폴더 안 `userdata`) | 압축 푼 폴더에서 `./EVE` |
+| 실행 | **EVE 아이콘 하나** — 엔진·음성·창이 함께 뜨고, 창을 닫으면 모두 종료 | 같음 |
 
-실행하면 EVE 창(Edge/Chrome 앱 창)이 열립니다. **[시작]**을 누르면 음성 출력과 마이크가 켜집니다.
+Python 설치, BAT 실행, 명령창이 필요 없습니다. (개발자용 소스 실행은 `scripts/dev/`)
 
-- 텍스트: 아래 입력창에 입력 → Enter
-- 음성: 마이크 버튼 클릭, 또는 **Space 길게 누르기** (떼면 인식), **Esc** = 말 끊기
-- 예) "전체 상태 알려줘", "일번 기체 배터리 어때?", "경고 있어?", "강풍 시나리오로 바꿔줘"
+### 처음 한 번: 음성 모델 추가 (Winter 등)
+음성 모델(.pth/.index)은 **배포본에 넣지 않습니다** (공개 저장소에서 빌드되므로 LOCAL-ONLY 유지).
+EVE 실행 → ⚙ 설정 → **음성** → *모델 추가* 에서 `winter.pth` 와 `winter.index` 를 함께 고르면 끝입니다.
+사용자 폴더(`%APPDATA%\MobilityLab\EVE\voices`)에 복사되고, 이후에는 실행할 때마다 자동으로 미리 불러옵니다.
 
-### 실행 옵션
-```
-python -m eve                         # 기본: 시험 모드(가상 데이터)
-python -m eve --scenario low_battery  # 시나리오 지정
-python -m eve --source mavlink --mavlink-url udpin:0.0.0.0:14551   # 실제 MAVLink 수신 전용
-python -m eve --source gcs            # GCS가 JSON으로 데이터를 넣어 주는 방식
-python -m eve --no-window             # 창 없이 엔진만 (GCS 패널 연동용)
-```
+## 화면
+- 위쪽 **AUTO / MANUAL / OFF**: 마이크 모드
+  - AUTO: 마이크가 항상 켜져 말을 감지 → 자동 답변 → 다시 듣기. 기본은 **"이브야"** 로 불러야 응답, 부른 뒤 20초는 호출어 없이 대화
+  - MANUAL: 마이크 버튼(또는 Space)을 **누르고 있는 동안** 듣기
+  - OFF: 마이크 완전 정지 (텍스트 대화·경고 음성은 유지)
+- 가운데 코어: 대기(파랑)·듣기(초록)·분석(보라)·응답(파랑)·경고(빨강). 파형은 **실제 음성 크기**로 움직임
+- 오른쪽: 관제 판단(경고), 시스템 상태(음성 엔진·음색 변환·인식·대화·출력·데이터)
+- Esc: 답변 멈추기 · ⚙: 설정 (일반·음성·마이크·AI 엔진·시스템) · 🌙: 다크/라이트
 
-## 가상 데이터와 실제 데이터 구분
-- 화면 오른쪽 위 배지: **노란색 `가상 데이터 · 시험 모드`** / **초록색 `실제 데이터 · LIVE`** / 섞이면 **빨간색 경고**
-- 기체 카드·경고마다 `SIM` / `LIVE` 표시
-- 가상 데이터로 답할 때는 "가상 데이터 기준으로, …", 가상 경고 음성은 "시험 모드. …"로 시작
-- 시험 시나리오 변경은 `sim` 모드에서만 가능 (실제 연결 중에는 거부)
-
-## 오프라인 동작
-인터넷 없이도: 내장 규칙 대화, 관제 판단, 가상/MAVLink 텔레메트리, 화면이 모두 동작합니다.
-음성은 설치한 엔진에 따라 다릅니다 → [docs/VOICE.md](docs/VOICE.md)
+## 가상 데이터와 실제 데이터
+화면 배지(노랑 SIM / 초록 LIVE), 기체 카드·경고마다 SIM/LIVE 표시, 가상 데이터 답변은 "가상 데이터 기준으로", 가상 경고 음성은 "시험 모드."로 시작.
 
 ## 문서
 - [docs/STATUS.md](docs/STATUS.md) — **검증한 것 / 검증하지 못한 것** (먼저 읽어 주세요)
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 모듈 구조, 확장 방법
-- [docs/GCS_INTEGRATION.md](docs/GCS_INTEGRATION.md) — GCS 연동 인터페이스
-- [docs/VOICE.md](docs/VOICE.md) — 음성 엔진, 한국어 발음, RVC 음색 변환
-- `config/eve.yaml` — 설정, `config/rules.yaml` — 관제 판단 기준값
-
-## 시험
-```
-pip install -r requirements-dev.txt
-python -m pytest -q
-```
+- [docs/VOICE.md](docs/VOICE.md) — 음성 구조, Winter RVC, 발음, 지연
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/GCS_INTEGRATION.md](docs/GCS_INTEGRATION.md)
+- `config/rules.yaml` — 관제 판단 기준값 (시험용 초기값, 기체별 조정 필요)

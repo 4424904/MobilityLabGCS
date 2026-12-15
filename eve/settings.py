@@ -41,8 +41,8 @@ DEFAULTS = {
         "rvc_enabled": True,
         "rvc_model": "",            # user_dir/voices 안의 파일명 또는 절대경로
         "rvc_index": "",
-        "rvc_index_rate": 0.6,
-        "rvc_protect": 0.33,
+        "rvc_index_rate": 0.3,
+        "rvc_protect": 0.5,
         "rvc_rms_mix": 0.25,
         "processing": "auto",       # auto | cpu | gpu
         "announce": True,           # 능동 안내

@@ -42,6 +42,7 @@ jobs:
           mkdir -p dist/EVE/docs && cp docs/*.md dist/EVE/docs/
           du -sh dist/EVE
       - name: smoke test
+        env: { PYTHONUTF8: "1" }
         run: python tools/ci_smoke.py dist\EVE\EVE.exe
       - name: installer
         shell: pwsh
