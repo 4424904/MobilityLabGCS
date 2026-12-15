@@ -44,8 +44,10 @@ KO_NUM = {"일": 1, "이": 2, "삼": 3, "사": 4, "한": 1, "두": 2, "세": 3, 
 
 
 class Brain:
-    def __init__(self, hub, rules, llm: LLMProvider | None = None, sim=None, name="이브", engines=None):
+    def __init__(self, hub, rules, llm: LLMProvider | None = None, sim=None, name="이브", engines=None,
+                 address=None):
         self.hub, self.rules, self.sim = hub, rules, sim
+        self.address = address or (lambda: "운용자님")
         self.llm = llm or NoneProvider({})
         self.llm_ok = False
         self.name = name
@@ -117,9 +119,12 @@ class Brain:
                    "alerts": [{"level": a["level_ko"], "text": a["text"]} for a in active],
                    "local_time": dt.datetime.now().strftime("%H:%M")}
         return (
-            f"너는 모빌리티랩의 무인기 관제 보조 AI '{self.name}'(EVE, Embedded Virtual Engineer)이다.\n"
+            f"너는 모빌리티랩 전용 항공 관제 보조 AI '{self.name}'(EVE, Embedded Virtual Engineer)이다. "
+            f"사용자 호칭은 '{self.address()}'.\n"
+            "말투: 차분하고 지적인 여성 관제사. 평상시엔 자연스럽고 친근하게, 비행 중(armed=true 기체 있음)엔 "
+            "한두 문장으로 간결하게, 경고가 있으면 경고부터 명확하게.\n"
             "규칙:\n"
-            "- 한국어 존댓말로, 음성으로 읽기 좋게 1~3문장으로 짧게 답한다. 마크다운·목록·이모지 금지.\n"
+            "- 한국어 존댓말로, 음성으로 읽기 좋게 1~3문장으로 짧게 답한다. 마크다운·목록·이모지 금지. 같은 말 반복 금지.\n"
             "- 기체 제어 권한이 없다. 이륙·착륙·복귀·모드 변경 등을 실행하겠다고 말하지 말고, 운용자가 GCS에서 하도록 안내한다.\n"
             "- 아래 텔레메트리에 없는 값은 추측하지 말고 '데이터가 없습니다'라고 말한다.\n"
             "- data_origin 이 SIM 이면 답에 '가상 데이터 기준'임을 밝힌다. NONE 이면 수신 중인 데이터가 없다고 말한다.\n"
@@ -150,8 +155,14 @@ class Brain:
         def has(*ws):
             return any(w in low for w in ws)
 
+        flying = any(v.get("armed") for v in vs)
         if has("안녕", "하이", "반가"):
-            return Reply(f"안녕하세요. 관제 보조 AI {self.name}입니다. 무엇을 확인해 드릴까요?", intent="greet", origin=origin)
+            if flying:
+                return Reply(f"네, {self.address()}. 비행 중입니다. 필요한 정보를 말씀해 주세요.", intent="greet", origin=origin)
+            return Reply(f"안녕하세요, {self.address()}. {self.name}입니다. 무엇을 확인해 드릴까요?",
+                         intent="greet", origin=origin)
+        if has("고마", "감사", "수고"):
+            return Reply("천만에요. 계속 지켜보고 있겠습니다.", intent="thanks", origin=origin)
         if has("누구", "소개", "이름", "정체"):
             return Reply(f"저는 모빌리티랩의 관제 보조 AI, {self.name}입니다. 텔레메트리를 지켜보며 상태를 분석하고 "
                          "음성으로 안내해 드립니다. 기체를 직접 제어하지는 않습니다.", intent="intro", origin=origin)

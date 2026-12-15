@@ -121,5 +121,8 @@ class MavlinkSource:
         elif t == "WIND_COV":  # PX4
             sp = math.hypot(msg.wind_x, msg.wind_y)
             self._push(vid, wind_ms=round(sp, 1), wind_dir=(math.degrees(math.atan2(-msg.wind_y, -msg.wind_x)) + 360) % 360)
+        elif t == "EKF_STATUS_REPORT":  # ArduPilot: 자세(1)·수평속도(2)·절대위치(16) 정상, 위치고정모드(128) 아님
+            f = int(msg.flags)
+            self._push(vid, ekf_ok=bool(f & 1 and f & 2 and f & 16) and not f & 128)
         elif t == "RADIO_STATUS":
             self._push(vid, link_pct=round(msg.rssi / 2.54, 0) if msg.rssi != 255 else None)

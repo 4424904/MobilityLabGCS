@@ -45,6 +45,7 @@ class VehicleState:
     home_lat: Optional[float] = None
     home_lon: Optional[float] = None
     status_text: Optional[str] = None      # 기체가 보낸 최근 상태 문구
+    ekf_ok: Optional[bool] = None          # 자세·속도·위치 추정(EKF) 정상 여부
     extra: dict = field(default_factory=dict)
 
     def age(self, now: float | None = None) -> float:

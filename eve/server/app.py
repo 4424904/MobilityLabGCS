@@ -1,48 +1,54 @@
-"""EVE 엔진 서버 (독립 프로세스).
+"""EVE 엔진 (독립 프로세스) v0.2.
 
-- EVE 창(웹 UI)과 WebSocket(/ws)으로 연결됩니다.
-- 향후 GCS 패널은 같은 API 로 연결합니다 (docs/GCS_INTEGRATION.md).
+- 관제 엔진(텔레메트리·규칙·능동 안내)은 0.5초 주기로 독립 실행되며 음성·AI 오류와 분리되어 있습니다.
+- 음성 출력·마이크 입력은 엔진이 직접 처리합니다 (창은 표시만 담당).
 - 기체로 명령을 보내는 API 는 없습니다. 조회·분석·안내·대화만 제공합니다.
 """
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import logging
+import re
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .. import APP_FULL, APP_NAME, SLOGAN, __version__
+from ..audio.io import AudioOut, MicListener, list_devices
 from ..config import Config, resource_dir
-from ..dialog.brain import Brain
+from ..dialog.brain import Brain, Reply
+from ..events import EventMonitor
 from ..llm.providers import make_provider
-from ..rules.engine import RuleEngine
+from ..paths import user_dir, voices_dir
+from ..rules.engine import RuleEngine, fmt
+from ..settings import Settings
 from ..telemetry.hub import TelemetryHub
 from ..telemetry.model import LIVE
 from ..telemetry.simulator import SCENARIOS, SimulatedSource
-from ..voice.manager import VoiceManager
+from ..voice.manager import VoiceManager, split_sentences
 
 log = logging.getLogger("eve")
 
 GCS_FIELDS = {"armed", "mode", "lat", "lon", "alt_m", "groundspeed", "climb", "heading", "roll", "pitch",
               "battery_pct", "battery_v", "gps_fix", "satellites", "hdop", "link_pct", "wind_ms", "wind_dir",
-              "home_lat", "home_lon", "status_text", "name"}
+              "home_lat", "home_lon", "status_text", "name", "ekf_ok"}
+WAKE_RE = re.compile(r"^\s*(이브\s*야|이브야|이브|에브|이부야|이보야|eve)[\s,.!?~]*", re.IGNORECASE)
 
 
 class EVE:
-    """엔진 전체 상태를 묶는 객체."""
-
-    def __init__(self, cfg: Config):
+    def __init__(self, cfg: Config, settings: Settings | None = None):
         self.cfg = cfg
+        self.settings = settings or Settings()
         tcfg = cfg["telemetry"]
         self.hub = TelemetryHub(stale_after_s=float(tcfg.get("stale_after_s", 3.0)))
-        self.sim = None
-        self.source = None
+        self.sim = self.source = None
         kind = tcfg.get("source", "sim")
         if kind == "sim":
             s = tcfg.get("sim", {})
@@ -51,134 +57,430 @@ class EVE:
         elif kind == "mavlink":
             from ..telemetry.mavlink_source import MavlinkSource
             self.source = MavlinkSource(self.hub, tcfg.get("mavlink", {}).get("url", "udpin:0.0.0.0:14551"))
-        else:  # gcs: GCS 가 /api/gcs/telemetry 또는 /ws/gcs 로 넣어 줌
+        else:
             self.hub.source_kind, self.hub.source_detail = "gcs", "GCS 연동 대기 (데이터 수신 시 LIVE)"
         self.rules = RuleEngine.from_file(cfg.resolve(cfg["rules"]["file"]))
-        self.voice = VoiceManager(cfg["voice"])
-        self.llm = make_provider(cfg["llm"])
-        a = cfg["assistant"]
-        self.brain = Brain(self.hub, self.rules, self.llm, sim=self.sim, name=a.get("name", "이브"),
-                           engines=self.engine_names)
+        self.voice = VoiceManager(self.settings)
+        self.llm = make_provider(self._llm_cfg())
+        self.brain = Brain(self.hub, self.rules, self.llm, sim=self.sim,
+                           name=self.settings.get("general", "assistant_name"),
+                           engines=self.engine_names, address=self.settings.address)
+        self.events = EventMonitor(self._event_announce)
         self.clients: set[WebSocket] = set()
-        self.audio: dict[str, tuple[bytes, str, float]] = {}
+        self.audio_blobs: dict[str, tuple[bytes, str, float]] = {}
         self.state = "idle"
         self.alerts: list = []
         self.last_spoken: dict[str, float] = {}
         self.started = time.time()
+        self.loop: asyncio.AbstractEventLoop | None = None
         self._tasks: list[asyncio.Task] = []
+        self._reply_task: asyncio.Task | None = None
+        self.follow_until = 0.0
+        self.partial_busy = False
+        self.partial_len = 0
+        self.errors: list[dict] = []
+        self.out = AudioOut(self.settings, self._out_level, self._out_event)
+        self.mic = MicListener(self.settings, self.out, self._in_level, self._speech_start, self._utterance,
+                               self._barge_in, lambda e: self._error("마이크", e))
+        self._lv = {"in": 0.0, "out": 0.0, "t": 0.0}
+
+    # ---------------- 공통 ----------------
+    def _llm_cfg(self):
+        c = json.loads(json.dumps(dict(self.cfg["llm"])))
+        s = self.settings.get("llm")
+        c["provider"] = s.get("provider", c.get("provider", "none"))
+        c.setdefault("ollama", {}).update({"model": s.get("ollama_model"), "url": s.get("ollama_url")})
+        c.setdefault("openai", {}).update({"model": s.get("openai_model"), "base_url": s.get("openai_base_url")})
+        c.setdefault("anthropic", {}).update({"model": s.get("anthropic_model")})
+        return c
 
     def engine_names(self):
         return {"llm": self.llm.label if self.brain.llm_ok else "내장 규칙 대화",
-                "tts": self.voice.active_tts(), "stt": self.voice.active_stt()}
+                "tts": self.voice.last_engine, "stt": "Whisper (오프라인)" if self.voice.server_stt() else "-"}
+
+    def _threadsafe(self, coro_fn, *a):
+        if self.loop and not self.loop.is_closed():
+            self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(coro_fn(*a)))
+
+    def _error(self, where: str, msg: str):
+        e = {"where": where, "msg": msg, "t": time.time()}
+        self.errors = (self.errors + [e])[-30:]
+        log.warning("%s: %s", where, msg)
+        self._threadsafe(self.broadcast, {"type": "error", **e})
+
+    def history_add(self, role: str, text: str, **meta):
+        rec = {"t": time.time(), "role": role, "text": text, **meta}
+        try:
+            with open(user_dir() / "history.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+        return rec
+
+    def history(self, limit=150):
+        p = user_dir() / "history.jsonl"
+        if not p.exists():
+            return []
+        out = []
+        for line in p.read_text(encoding="utf-8").splitlines()[-limit:]:
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                pass
+        return out
 
     # ---------------- 수명 주기 ----------------
     async def start(self):
+        self.loop = asyncio.get_running_loop()
         if self.source:
             await self.source.start()
         await self.brain.refresh_llm()
-        self._tasks.append(asyncio.create_task(self._loop()))
+        self.voice.rvc.start()                                   # RVC 사전 로딩 (백그라운드)
+        self._tasks += [asyncio.create_task(self._control_loop()),
+                        asyncio.create_task(self.voice.prewarm_loop(busy=lambda: self.out.playing)),
+                        asyncio.create_task(self._mic_loop()),
+                        asyncio.create_task(self._preload_stt())]
+        self.mic.set_mode(self.settings.get("mic", "mode"))
+        await asyncio.sleep(0)
+        self.voice.schedule_prewarm(self.prewarm_phrases())
+        self.settings.listeners.append(self._on_settings)
 
     async def stop(self):
         for t in self._tasks:
             t.cancel()
+        self.mic.set_mode("off")
         if self.source:
             await self.source.stop()
         self.voice.close()
 
-    async def _loop(self):
+    async def _preload_stt(self):
+        e = self.voice.server_stt()
+        if e:
+            try:
+                await asyncio.to_thread(e.preload)
+            except Exception as ex:  # noqa: BLE001
+                self._error("음성 인식", f"Whisper 로딩 실패: {ex}")
+
+    def prewarm_phrases(self) -> list[str]:
+        out = []
+        for r in self.rules.rules:
+            sp = r.get("speech")
+            if not sp:
+                continue
+            for n in range(1, 5):
+                nm = f"{n}번 기체"
+                if r.get("type") == "separation":
+                    for m in range(n + 1, 5):
+                        out.append(fmt(sp, {"a": nm, "b": f"{m}번 기체"}))
+                elif "{" not in sp.replace("{name}", ""):
+                    out.append(fmt(sp, {"name": nm}))
+                    out.append("시험 모드. " + fmt(sp, {"name": nm}))
+        for n in range(1, 5):
+            nm = f"{n}번 기체"
+            out += [f"{nm} 연결되었습니다.", f"{nm} 시동.", f"{nm} 비행 준비 완료.",
+                    f"{nm} 데이터 수신이 복구되었습니다."]
+        out += ["네, 말씀하세요.", "알겠습니다."]
+        return out
+
+    async def _control_loop(self):
+        """관제 엔진: 음성·AI 와 독립. 여기서 예외가 나도 다음 주기에 계속."""
         tick = 0
         while True:
             await asyncio.sleep(0.5)
             tick += 1
-            snap = self.hub.snapshot()
-            active, new, cleared = self.rules.evaluate(snap)
-            self.alerts = active
-            await self.broadcast({"type": "telemetry", "data": snap})
-            if new or cleared or tick % 4 == 0:
-                await self.broadcast({"type": "alerts", "data": [a.to_dict() for a in active],
-                                      "new": [a.to_dict() for a in new], "cleared": [a.key for a in cleared]})
-            if tick % 60 == 0:
-                await self.brain.refresh_llm()
-                self._gc_audio()
-            if self.cfg["assistant"].get("announce_alerts", True):
+            try:
+                snap = self.hub.snapshot()
+                active, new, cleared = self.rules.evaluate(snap)
+                self.alerts = active
+                self.events.process(snap)
+                await self.broadcast({"type": "telemetry", "data": snap})
+                if new or cleared or tick % 4 == 0:
+                    await self.broadcast({"type": "alerts", "data": [a.to_dict() for a in active],
+                                          "new": [a.to_dict() for a in new], "cleared": [a.key for a in cleared]})
+                warn = any(a.level == "warning" for a in active)
+                if warn and self.state == "idle":
+                    await self.set_state("alert")
+                elif not warn and self.state == "alert":
+                    await self.set_state("idle")
                 for a in sorted(new, key=lambda x: x.level != "warning"):
-                    if a.level == "info":
+                    self.history_add("alert", a.text, level=a.level, origin=a.origin)
+                    if a.level == "info" or not self.settings.get("voice", "announce"):
                         continue
                     gap = float(self.cfg["assistant"].get("min_announce_gap_s", 6))
                     if time.time() - self.last_spoken.get(a.key, 0) < gap:
                         continue
                     self.last_spoken[a.key] = time.time()
                     prefix = "시험 모드. " if a.origin == "SIM" else ""
-                    await self.say(prefix + a.speech, kind="alert", level=a.level)
+                    asyncio.create_task(self.speak(prefix + a.speech, kind="alert", level=a.level))
+                if tick % 60 == 0:
+                    await self.brain.refresh_llm()
+                    self._gc()
+                if tick % 6 == 0:
+                    await self.broadcast({"type": "status", "status": self.status()})
+                if tick % 2 == 0:
+                    await self._auto_standby()
+            except Exception as e:  # noqa: BLE001
+                log.exception("control loop")
+                self._error("관제 엔진", str(e))
+
+    async def _auto_standby(self):
+        if self.settings.get("mic", "mode") == "auto" and self.follow_until and time.time() > self.follow_until:
+            self.follow_until = 0.0
+            await self.broadcast({"type": "mic", "awake": False})
+
+    def _event_announce(self, text, level, origin, cacheable):
+        self.history_add("event", text, level=level, origin=origin)
+        asyncio.ensure_future(self.broadcast({"type": "event", "text": text, "level": level, "origin": origin}))
+        if self.settings.get("voice", "announce"):
+            pre = "시험 모드. " if origin == "SIM" and level != "info" else ""
+            asyncio.ensure_future(self.speak(pre + text, kind="alert" if level != "info" else "system",
+                                             level=level))
+
+    def _gc(self):
+        now = time.time()
+        for k in [k for k, v in self.audio_blobs.items() if now - v[2] > 300]:
+            self.audio_blobs.pop(k, None)
+        try:
+            self.voice.trim_cache()
+        except OSError:
+            pass
 
     # ---------------- 출력 ----------------
     async def broadcast(self, msg: dict):
-        dead = []
+        if not self.clients:
+            return
         data = json.dumps(msg, ensure_ascii=False, default=str)
-        for ws in self.clients:
+        for ws in list(self.clients):
             try:
                 await ws.send_text(data)
             except Exception:  # noqa: BLE001
-                dead.append(ws)
-        for ws in dead:
-            self.clients.discard(ws)
+                self.clients.discard(ws)
 
     async def set_state(self, state: str):
+        if state == self.state:
+            return
         self.state = state
         await self.broadcast({"type": "state", "state": state})
 
-    async def say(self, text: str, kind: str = "reply", level: str = "info", reply: dict | None = None):
-        out = await self.voice.synth(text)
-        msg = {"type": "say", "kind": kind, "level": level, "text": text, "speech": out["speech"],
-               "engine": out["engine"], "rvc": out["rvc"], "reply": reply}
-        if out["audio"]:
-            aid = uuid.uuid4().hex
-            self.audio[aid] = (out["audio"], out["mime"], time.time())
-            msg["audio_url"] = f"/api/audio/{aid}"
-        await self.broadcast(msg)
-        return msg
+    def _out_level(self, v):
+        self._level("out", v)
 
-    def _gc_audio(self):
+    def _in_level(self, v):
+        self._level("in", v)
+
+    def _level(self, src, v):
         now = time.time()
-        for k in [k for k, v in self.audio.items() if now - v[2] > 300]:
-            self.audio.pop(k, None)
+        self._lv[src] = v
+        if now - self._lv["t"] > 0.033:
+            self._lv["t"] = now
+            self._threadsafe(self.broadcast, {"type": "level", "in": round(self._lv["in"], 3),
+                                              "out": round(self._lv["out"], 3)})
 
-    async def ask(self, text: str, speak: bool = True) -> dict:
+    def _out_event(self, ev, meta):
+        async def go():
+            if ev == "start":
+                await self.set_state("speaking")
+                await self.broadcast({"type": "speaking", **meta})
+            elif not self.out.playing and not self.out.q:
+                await self.set_state("alert" if any(a.level == "warning" for a in self.alerts) else "idle")
+                await self.broadcast({"type": "speaking_end"})
+        self._threadsafe(go)
+
+    async def speak(self, text: str, kind: str = "reply", level: str = "info"):
+        """문장 단위로 합성해 차례로 재생 큐에 넣음. 경고는 RVC 를 기다리지 않음."""
+        urgent = kind == "alert"
+        akind = "alert_warning" if urgent and level == "warning" else ("alert" if urgent else kind)
+        for sent in split_sentences(text):
+            try:
+                r = await self.voice.synth_sentence(sent, urgent=urgent)
+            except Exception as e:  # noqa: BLE001
+                self._error("음성 합성", str(e))
+                r = {"pcm": None, "speech": sent, "engine": "browser", "rvc": False}
+            meta = {"text": sent, "engine": r.get("engine"), "rvc": r.get("rvc"), "cached": r.get("cached"),
+                    "kind": akind}
+            if r["pcm"] is not None and self.out.available:
+                self.out.play(r["pcm"], r["sr"], akind, meta)
+            elif r["pcm"] is not None:
+                import soundfile as sf
+                buf = io.BytesIO()
+                sf.write(buf, r["pcm"], r["sr"], format="WAV", subtype="PCM_16")
+                aid = uuid.uuid4().hex
+                self.audio_blobs[aid] = (buf.getvalue(), "audio/wav", time.time())
+                await self.broadcast({"type": "say", "level": level, "audio_url": f"/api/audio/{aid}", **meta})
+            else:
+                await self.broadcast({"type": "say", "level": level, "speech": r["speech"], **meta})
+
+    def stop_speaking(self):
+        if self._reply_task and not self._reply_task.done():
+            self._reply_task.cancel()
+        self.out.stop(("reply", "system"))
+        asyncio.ensure_future(self.broadcast({"type": "stop_audio"}))
+
+    # ---------------- 대화 ----------------
+    async def ask(self, text: str, speak: bool = True, source: str = "text") -> dict:
+        self.stop_speaking()
+        self.history_add("user", text, source=source)
+        await self.broadcast({"type": "user", "text": text, "source": source})
         await self.set_state("analyzing")
-        reply = await self.brain.ask(text)
+        try:
+            reply = await asyncio.wait_for(self.brain.ask(text),
+                                           timeout=float(self.cfg["llm"].get("timeout_s", 20)) + 5)
+        except Exception as e:  # noqa: BLE001
+            self._error("대화", str(e))
+            reply = Reply("죄송합니다. 답변을 만드는 중 문제가 생겼습니다. 다시 말씀해 주세요.", intent="error")
         d = reply.to_dict()
+        self.history_add("eve", reply.text, engine=reply.engine, origin=reply.origin, intent=reply.intent)
         await self.broadcast({"type": "reply", "question": text, "data": d})
         if speak:
-            m = await self.say(reply.text, kind="reply", reply=d)
-            d["audio_url"], d["tts_engine"], d["speech"] = m.get("audio_url"), m["engine"], m["speech"]
+            self._reply_task = asyncio.create_task(self.speak(reply.text, kind="reply"))
         else:
             await self.set_state("idle")
         return d
 
+    # ---------------- 마이크 ----------------
+    def _speech_start(self):
+        self._threadsafe(self._on_speech_start)
+
+    async def _on_speech_start(self):
+        self.partial_len = 0
+        await self.set_state("listening")
+        await self.broadcast({"type": "mic", "speech": True})
+
+    def _barge_in(self):
+        self._threadsafe(self._on_barge_in)
+
+    async def _on_barge_in(self):
+        self.stop_speaking()
+        await self.broadcast({"type": "event", "text": "답변을 멈추고 듣습니다.", "level": "info"})
+
+    def _utterance(self, audio):
+        self._threadsafe(self._on_utterance, audio)
+
+    async def _mic_loop(self):
+        """실시간 자막: 말하는 중 1.2초마다 빠른 인식 결과를 보냄"""
+        import numpy as np
+        while True:
+            await asyncio.sleep(0.3)
+            m, stt = self.mic, self.voice.server_stt()
+            if not (m.in_speech or m.manual_active) or self.partial_busy or not stt:
+                continue
+            buf = list(m.buf)
+            n = sum(len(x) for x in buf)
+            if not buf or n - self.partial_len < m.SR * 1.2:
+                continue
+            self.partial_len = n
+            self.partial_busy = True
+            try:
+                txt = await asyncio.to_thread(stt.transcribe_array, np.concatenate(buf), True)
+                if txt and (m.in_speech or m.manual_active):
+                    await self.broadcast({"type": "partial", "text": txt})
+            except Exception:  # noqa: BLE001
+                pass
+            finally:
+                self.partial_busy = False
+
+    async def _on_utterance(self, audio):
+        stt = self.voice.server_stt()
+        if not stt:
+            await self.broadcast({"type": "partial", "text": "(오프라인 음성 인식 엔진 없음)"})
+            await self.set_state("idle")
+            return
+        await self.set_state("analyzing")
+        try:
+            text = (await asyncio.to_thread(stt.transcribe_array, audio, False)).strip()
+        except Exception as e:  # noqa: BLE001
+            self._error("음성 인식", str(e))
+            await self.set_state("idle")
+            return
+        text = re.sub(r"^[\s.,!?]+|\s+$", "", text)
+        mic = self.settings.get("mic")
+        now = time.time()
+        if len(text) < 2:
+            await self.broadcast({"type": "partial", "text": ""})
+            await self.set_state("idle")
+            return
+        m = WAKE_RE.match(text)
+        if mic.get("mode") == "auto" and mic.get("wake_word") and now > self.follow_until:
+            if not m:
+                await self.broadcast({"type": "heard", "text": text, "ignored": True})
+                await self.set_state("idle")
+                return
+            text = text[m.end():].strip()
+            self.follow_until = now + float(mic.get("follow_up_s", 20))
+            await self.broadcast({"type": "mic", "awake": True})
+            if len(text) < 2:
+                self.history_add("user", "이브야", source="voice")
+                await self.broadcast({"type": "heard", "text": "이브야", "ignored": False})
+                await self.speak("네, 말씀하세요.", kind="system")
+                return
+        elif m and len(text[m.end():].strip()) >= 2:
+            text = text[m.end():].strip()
+        if mic.get("mode") == "auto":
+            self.follow_until = now + float(mic.get("follow_up_s", 20))
+        await self.broadcast({"type": "heard", "text": text, "ignored": False})
+        await self.ask(text, source="voice")
+
+    # ---------------- 설정 ----------------
+    def _on_settings(self, patch: dict):
+        if "mic" in patch:
+            if "mode" in patch["mic"]:
+                self.mic.set_mode(patch["mic"]["mode"])
+                self.follow_until = 0.0
+            if "input_device" in patch["mic"]:
+                self.mic.reopen()
+        v = patch.get("voice", {})
+        if any(k in v for k in ("rvc_enabled", "rvc_model", "rvc_index", "processing")):
+            self.voice.rvc.restart()
+        if "llm" in patch:
+            self.llm = make_provider(self._llm_cfg())
+            self.brain.llm = self.llm
+            self._threadsafe(self.brain.refresh_llm)
+        if "general" in patch:
+            self.brain.name = self.settings.get("general", "assistant_name")
+
     def status(self) -> dict:
+        vs = self.voice.status()
         return {
             "app": APP_NAME, "full": APP_FULL, "slogan": SLOGAN, "version": __version__,
-            "uptime_s": round(time.time() - self.started),
-            "control_authority": False,
+            "uptime_s": round(time.time() - self.started), "control_authority": False,
             "telemetry": {"source": self.hub.source_kind, "detail": self.hub.source_detail,
                           "origin": self.hub.origin(), "scenario": self.hub.scenario,
                           "scenarios": SCENARIOS if self.sim else {}},
             "llm": {"provider": self.llm.name, "label": self.llm.label, "ok": self.brain.llm_ok,
                     "detail": getattr(self.brain, "llm_status", "")},
-            "tts": self.voice.tts_status(), "stt": self.voice.stt_status(),
-            "rvc": dict(zip(("ok", "detail"), self.voice.rvc.status())),
+            "tts": vs["tts"], "stt": vs["stt"], "rvc": vs["rvc"], "voice_stats": vs["stats"],
+            "voice_last_error": vs["last_error"], "last_tts": vs["last_engine"],
+            "audio": {"output": "system" if self.out.available else "window", "out_error": self.out.error,
+                      "mic_available": self.mic.available, "mic_error": self.mic.error,
+                      "mic_open": self.mic.stream is not None},
             "server_stt": bool(self.voice.server_stt()),
-            "state": self.state,
+            "mic_mode": self.settings.get("mic", "mode"), "awake": time.time() < self.follow_until,
+            "settings": self.settings.data, "address": self.settings.address(),
+            "state": self.state, "errors": self.errors[-5:],
         }
 
 
-def create_app(cfg: Config) -> FastAPI:
-    eve = EVE(cfg)
+def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True) -> FastAPI:
+    eve = EVE(cfg, settings)
 
     @asynccontextmanager
     async def lifespan(app):
         await eve.start()
+        nm = eve.settings.get("general", "assistant_name")
+        if greet:
+            note = " 현재 시험 모드, 가상 데이터입니다." if eve.hub.source_kind == "sim" else ""
+            asyncio.get_running_loop().call_later(
+                1.0, lambda: asyncio.ensure_future(eve.speak(f"{nm} 온라인. 관제 보조를 시작합니다.{note}",
+                                                             kind="system")))
         yield
+        if greet:
+            try:
+                await asyncio.wait_for(eve.speak(f"{nm}를 종료합니다.", kind="system"), 3)
+                t0 = time.time()
+                while (eve.out.playing or eve.out.q) and time.time() - t0 < 4:
+                    await asyncio.sleep(0.1)
+            except Exception:  # noqa: BLE001
+                pass
         await eve.stop()
 
     app = FastAPI(title=APP_NAME, version=__version__, lifespan=lifespan)
@@ -202,6 +504,10 @@ def create_app(cfg: Config) -> FastAPI:
     async def alerts():
         return [a.to_dict() for a in eve.alerts]
 
+    @app.get("/api/history")
+    async def history(limit: int = 150):
+        return eve.history(limit)
+
     @app.post("/api/ask")
     async def ask(req: Request):
         body = await req.json()
@@ -210,25 +516,91 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, "text 가 비어 있습니다")
         return await eve.ask(text, speak=bool(body.get("speak", True)))
 
+    @app.post("/api/speech/stop")
+    async def speech_stop():
+        eve.stop_speaking()
+        return {"ok": True}
+
+    @app.post("/api/voice/test")
+    async def voice_test(req: Request):
+        body = await req.json()
+        text = body.get("text") or "안녕하세요. 모빌리티랩 관제 보조 AI, 이브입니다. 1번 기체 배터리 96%, GPS 위성 18개입니다."
+        asyncio.create_task(eve.speak(text, kind="system"))
+        return {"ok": True}
+
     @app.get("/api/audio/{aid}")
     async def audio(aid: str):
-        if aid not in eve.audio:
+        if aid not in eve.audio_blobs:
             raise HTTPException(404)
-        data, mime, _ = eve.audio[aid]
+        data, mime, _ = eve.audio_blobs[aid]
         return Response(data, media_type=mime)
+
+    @app.get("/api/settings")
+    async def get_settings():
+        return eve.settings.data
+
+    @app.post("/api/settings")
+    async def set_settings(req: Request):
+        eve.settings.update(await req.json())
+        await eve.broadcast({"type": "status", "status": eve.status()})
+        return eve.settings.data
+
+    @app.get("/api/devices")
+    async def devices():
+        return list_devices()
+
+    @app.post("/api/mic/manual")
+    async def mic_manual(req: Request):
+        act = (await req.json()).get("action")
+        if eve.settings.get("mic", "mode") == "off":
+            raise HTTPException(409, "마이크가 꺼져 있습니다 (OFF)")
+        if act == "start":
+            eve.stop_speaking()
+            eve.mic.manual_start()
+            if eve.mic.stream is None:
+                eve.mic.manual_active = False
+                return JSONResponse({"ok": False, "error": eve.mic.error or "마이크 사용 불가"}, 503)
+            await eve.set_state("listening")
+        elif not eve.mic.manual_stop():
+            await eve.set_state("idle")
+        return {"ok": True}
 
     @app.post("/api/stt")
     async def stt(req: Request):
-        eng = eve.voice.server_stt()
-        if not eng:
-            return JSONResponse({"ok": False, "error": "서버 음성 인식 엔진 없음 — 창 음성 인식을 사용하세요"}, 503)
-        await eve.set_state("analyzing")
-        try:
-            text = await eng.transcribe(await req.body())
-        except Exception as e:  # noqa: BLE001
-            await eve.set_state("idle")
-            return JSONResponse({"ok": False, "error": f"음성 인식 실패: {e}"}, 500)
-        return {"ok": True, "text": text, "engine": eng.name}
+        """창 녹음(대체 경로) wav → 오프라인 인식 → 대화"""
+        if not eve.voice.server_stt():
+            return JSONResponse({"ok": False, "error": "오프라인 음성 인식 엔진 없음"}, 503)
+        import numpy as np
+        import soundfile as sf
+        from ..audio.io import resample
+        a, sr = sf.read(io.BytesIO(await req.body()), dtype="float32")
+        await eve._on_utterance(np.asarray(resample(a, sr, 16000), dtype=np.float32))
+        return {"ok": True}
+
+    @app.get("/api/voices")
+    async def voices():
+        return {"dir": str(voices_dir()), "models": [p.name for p in sorted(voices_dir().glob("*.pth"))],
+                "indexes": [p.name for p in sorted(voices_dir().glob("*.index"))], "rvc": eve.voice.rvc.status()}
+
+    @app.post("/api/voices/upload")
+    async def voice_upload(req: Request, name: str):
+        """음성 모델(.pth/.index)을 사용자 폴더로 복사 — 배포본에는 포함하지 않음"""
+        safe = Path(name).name
+        if not safe.lower().endswith((".pth", ".index")):
+            raise HTTPException(400, ".pth 또는 .index 파일만 가능합니다")
+        dst = voices_dir() / safe
+        with open(dst, "wb") as f:
+            async for chunk in req.stream():
+                f.write(chunk)
+        key = "rvc_model" if safe.lower().endswith(".pth") else "rvc_index"
+        eve.settings.update({"voice": {key: safe, "rvc_enabled": True}})
+        return {"ok": True, "saved": str(dst)}
+
+    @app.post("/api/voice/cache/clear")
+    async def cache_clear():
+        eve.voice.clear_cache()
+        eve.voice.schedule_prewarm(eve.prewarm_phrases())
+        return {"ok": True}
 
     @app.post("/api/sim/scenario")
     async def scenario(req: Request):
@@ -239,16 +611,15 @@ def create_app(cfg: Config) -> FastAPI:
             raise HTTPException(400, f"시나리오: {list(SCENARIOS)}")
         eve.sim.set_scenario(sc)
         eve.rules.active.clear()
+        eve.events.reset()
         return {"ok": True, "scenario": sc}
 
-    # ---- GCS 연동 (읽기 전용 데이터 입력) ----
     def _ingest(payload: dict) -> int:
         if eve.hub.source_kind != "gcs":
             raise HTTPException(409, "telemetry.source 가 gcs 일 때만 받습니다")
         n = 0
         for v in payload.get("vehicles", []):
-            vid = int(v["vid"])
-            eve.hub.update(vid, LIVE, **{k: val for k, val in v.items() if k in GCS_FIELDS})
+            eve.hub.update(int(v["vid"]), LIVE, **{k: val for k, val in v.items() if k in GCS_FIELDS})
             n += 1
         eve.hub.source_detail = "GCS 연동 · 수신 중"
         return n
@@ -274,27 +645,25 @@ def create_app(cfg: Config) -> FastAPI:
         except WebSocketDisconnect:
             pass
 
-    # ---- EVE 창 ----
     @app.websocket("/ws")
     async def ws_ui(ws: WebSocket):
         await ws.accept()
         eve.clients.add(ws)
-        await ws.send_text(json.dumps({"type": "hello", "status": eve.status()}, ensure_ascii=False, default=str))
+        await ws.send_text(json.dumps({"type": "hello", "status": eve.status(), "history": eve.history(80)},
+                                      ensure_ascii=False, default=str))
         try:
             while True:
                 msg = json.loads(await ws.receive_text())
                 t = msg.get("type")
                 if t == "ask":
                     asyncio.create_task(eve.ask(msg.get("text", "")))
-                elif t == "state":
-                    await eve.set_state(msg.get("state", "idle"))
                 elif t == "status":
                     await ws.send_text(json.dumps({"type": "status", "status": eve.status()},
                                                   ensure_ascii=False, default=str))
-                elif t == "greet":
-                    nm = eve.cfg["assistant"].get("name", "이브")
-                    data_note = "현재 시험 모드, 가상 데이터입니다." if eve.hub.source_kind == "sim" else ""
-                    await eve.say(f"{nm} 온라인. 관제 보조를 시작합니다. {data_note}".strip(), kind="system")
+                elif t == "stop":
+                    eve.stop_speaking()
+                elif t == "window_audio_end":
+                    await eve.set_state("idle")
         except WebSocketDisconnect:
             pass
         finally:

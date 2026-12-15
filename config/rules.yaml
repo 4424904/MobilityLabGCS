@@ -3,6 +3,8 @@
 # EVE는 판단 결과를 '안내'만 합니다. 기체에 명령을 보내지 않습니다.
 # 기준값은 시험용 초기값입니다. 기체·운용 절차에 맞게 반드시 조정하세요.
 #
+# 음성(speech)은 숫자 없이 짧게 씁니다 → 미리 음색 변환해 캐시해 두고 지연 없이 재생. 숫자는 화면(text)에 표시.
+#
 # 형식
 #   id      : 규칙 이름 (영문)
 #   level   : info(정보) | caution(주의) | warning(경고)
@@ -27,26 +29,32 @@ rules:
     only_armed: true
     all: [[battery_pct, "<=", 20]]
     text: "{name} 배터리 {battery_pct:.0f}% — 즉시 복귀 또는 착륙 판단 필요"
-    speech: "경고. {name} 배터리 {battery_pct:.0f} 퍼센트. 복귀 또는 착륙을 판단하세요."
+    speech: "경고. {name} 배터리 위험. 복귀 또는 착륙을 판단하세요."
 
   - id: battery_low
     level: caution
     only_armed: true
     all: [[battery_pct, "<=", 30], [battery_pct, ">", 20]]
     text: "{name} 배터리 {battery_pct:.0f}% — 복귀 계획 확인"
-    speech: "주의. {name} 배터리 {battery_pct:.0f} 퍼센트입니다. 복귀 계획을 확인하세요."
+    speech: "주의. {name} 배터리 부족. 복귀 계획을 확인하세요."
 
   - id: gps_poor
     level: caution
     all: [[gps_fix, "<", 3]]
     text: "{name} GPS 고정 상태 불량 ({gps_fix_name}, 위성 {satellites}개)"
-    speech: "주의. {name} GPS 신호가 약합니다. 위성 {satellites}개."
+    speech: "주의. {name} GPS 신호가 약합니다."
 
   - id: gps_hdop
     level: caution
     all: [[gps_fix, ">=", 3], [hdop, ">", 2.0]]
     text: "{name} GPS 정밀도 저하 (HDOP {hdop:.1f})"
     speech: "주의. {name} GPS 정밀도가 떨어졌습니다."
+
+  - id: ekf_bad
+    level: warning
+    all: [[ekf_ok, "==", false]]
+    text: "{name} EKF(위치·자세 추정) 상태 불량"
+    speech: "경고. {name} 이케이에프 상태 불량. 위치 추정을 확인하세요."
 
   - id: link_weak
     level: caution
@@ -58,7 +66,7 @@ rules:
     level: caution
     all: [[wind_ms, ">=", 10]]
     text: "{name} 위치 추정 풍속 {wind_ms:.1f} m/s — 운용 한계 확인"
-    speech: "주의. {name} 주변 바람 초속 {wind_ms:.0f} 미터. 운용 한계를 확인하세요."
+    speech: "주의. {name} 주변 바람이 강합니다. 운용 한계를 확인하세요."
 
   - id: attitude_large
     level: caution
@@ -71,13 +79,13 @@ rules:
     level: caution
     all: [[alt_m, ">", 120]]
     text: "{name} 고도 {alt_m:.0f} m — 허가 고도 확인"
-    speech: "주의. {name} 고도 {alt_m:.0f} 미터. 허가 고도를 확인하세요."
+    speech: "주의. {name} 허가 고도를 확인하세요."
 
   - id: home_far
     level: info
     all: [[home_dist_m, ">", 500]]
     text: "{name} 이륙 지점에서 {home_dist_m:.0f} m"
-    speech: "{name}, 이륙 지점에서 {home_dist_m:.0f} 미터 떨어졌습니다."
+    speech: "{name}, 이륙 지점에서 멀어졌습니다."
 
   - id: separation
     type: separation
@@ -85,4 +93,4 @@ rules:
     min_m: 15          # 수평 거리
     max_alt_diff_m: 10 # 고도차가 이보다 작을 때만
     text: "{a} ↔ {b} 근접 — 수평 {dist:.0f} m, 고도차 {dalt:.0f} m"
-    speech: "경고. {a}와 {b}가 {dist:.0f} 미터까지 가까워졌습니다."
+    speech: "경고. {a}와 {b} 근접."

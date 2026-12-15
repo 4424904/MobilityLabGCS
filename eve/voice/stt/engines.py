@@ -36,18 +36,37 @@ class WhisperSTT(STTEngine):
     _model = None
     _lock = threading.Lock()
 
+    def model_path(self):
+        from ...paths import models_dir
+        p = models_dir() / "whisper-small"
+        return str(p) if (p / "model.bin").exists() else None
+
     def available(self):
         if importlib.util.find_spec("faster_whisper") is None:
-            return False, "faster-whisper 미설치 (pip install faster-whisper)"
-        return True, f"모델 {self.cfg.get('whisper_model', 'small')}"
+            return False, "faster-whisper 미설치"
+        if not self.model_path():
+            return False, "내장 음성 인식 모델(whisper-small) 없음"
+        st = "준비됨" if WhisperSTT._model else "첫 사용 시 로딩"
+        return True, f"Whisper small · 오프라인 · {st}"
 
     def _load(self):
         with self._lock:
             if WhisperSTT._model is None:
                 from faster_whisper import WhisperModel
-                WhisperSTT._model = WhisperModel(self.cfg.get("whisper_model", "small"), device="cpu",
-                                                 compute_type="int8")
+                import os
+                WhisperSTT._model = WhisperModel(self.model_path(), device="cpu", compute_type="int8",
+                                                 cpu_threads=max(1, min(4, (os.cpu_count() or 2) - 1)))
         return WhisperSTT._model
+
+    def preload(self):
+        self._load()
+
+    def transcribe_array(self, audio, fast: bool = False) -> str:
+        m = self._load()
+        segs, _ = m.transcribe(audio, language="ko", vad_filter=not fast, beam_size=1 if fast else 4,
+                               initial_prompt=DOMAIN_PROMPT, condition_on_previous_text=False,
+                               without_timestamps=True)
+        return " ".join(s.text.strip() for s in segs).strip()
 
     async def transcribe(self, audio):
         def run():

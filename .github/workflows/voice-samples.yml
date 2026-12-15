@@ -13,11 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install edge-tts pyyaml && sudo apt-get install -y ffmpeg
+      - run: pip install edge-tts pyyaml miniaudio soundfile numpy
       - name: synth
         run: |
           python - <<'PY'
-          import asyncio, subprocess, sys, pathlib
+          import asyncio, sys, pathlib, miniaudio, numpy as np, soundfile as sf
           sys.path.insert(0, ".")
           from eve.voice.pronounce import normalize
           import edge_tts
@@ -26,12 +26,12 @@ jobs:
           async def one(name, text, voice, rate, tag):
               mp3 = out / f"{name}__{tag}.mp3"
               await edge_tts.Communicate(normalize(text), voice, rate=rate).save(str(mp3))
-              subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp3), "-ac", "1", "-ar", "24000", str(mp3.with_suffix(".wav"))], check=True)
+              d = miniaudio.decode(mp3.read_bytes(), output_format=miniaudio.SampleFormat.FLOAT32, nchannels=1, sample_rate=24000)
+              sf.write(str(mp3.with_suffix(".wav")), np.frombuffer(d.samples, dtype=np.float32), 24000, subtype="PCM_16")
               mp3.unlink()
           async def main():
               for n, t in lines:
                   await one(n, t, "ko-KR-SunHiNeural", "+0%", "sunhi")
-                  await one(n, t, "ko-KR-SunHiNeural", "+0%", "sunhi_raw") if False else None
               (out / "texts.tsv").write_text("\n".join(f"{n}\t{t}\t{normalize(t)}" for n, t in lines), encoding="utf-8")
           asyncio.run(main())
           PY

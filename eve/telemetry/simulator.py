@@ -20,6 +20,7 @@ SCENARIOS = {
     "link_loss": "통신 두절",
     "high_wind": "강풍",
     "multi": "기체 간 근접",
+    "flight_cycle": "비행 전 과정 (이륙~착륙)",
 }
 
 M_PER_DEG_LAT = 111_320.0
@@ -81,8 +82,18 @@ class SimulatedSource:
             mode, alt, e, n, gs, climb, hdg = "대기", 0.0, h_e, h_n, 0.0, 0.0, 0.0
         elif tt < 10:
             mode, alt, e, n, gs, climb, hdg = "이륙", min(30.0, (tt - 4) * 5.0), h_e, h_n, 0.3, 5.0, 0.0
+        elif sc == "flight_cycle" and tt >= 34:
+            # 복귀 → 착륙 → 시동 꺼짐 (비행 종료 브리핑 시험)
+            if tt < 40:
+                mode, alt, climb = "복귀", max(5.0, 30.0 - (tt - 34) * 4.0), -4.0
+            elif tt < 46:
+                mode, alt, climb = "착륙", max(0.0, 5.0 - (tt - 40)), -1.0
+            else:
+                mode, alt, climb = "착륙 완료", 0.0, 0.0
+            armed = tt < 46
+            e, n, gs, hdg = h_e, h_n, 0.5 if tt < 46 else 0.0, 0.0
         else:
-            mode = "임무"
+            mode = "임무" if not (sc == "flight_cycle" and tt < 20) else "위치 유지"
             alt, climb = 30.0 + 1.5 * math.sin(tt / 7.0), 0.2 * math.cos(tt / 7.0)
             if sc == "multi" and vid <= 2:
                 # 두 기체가 같은 직선을 서로 마주보고 왕복 → 주기적으로 가까워짐
@@ -108,9 +119,10 @@ class SimulatedSource:
             batt = max(5.0, 98.0 - max(0.0, tt - 4) * 0.08 * (1 + 0.2 * vid))
         volt = 3.3 * 6 + (4.2 - 3.3) * 6 * batt / 100.0
         # GPS
-        sats, hdop, fix = 17 + vid, 0.7, 3
+        sats, hdop, fix, ekf = 17 + vid, 0.7, 3, True
         if sc == "gps_degraded" and vid == 1 and tt > 15:
             sats, hdop, fix = 5, 3.8, 2
+            ekf = tt < 22
         # 바람
         wind = 3.0 + self.rng.uniform(-0.6, 0.6)
         if sc == "high_wind":
@@ -126,5 +138,5 @@ class SimulatedSource:
             heading=round(hdg % 360, 0), roll=round(roll, 1), pitch=round(pitch, 1),
             battery_pct=round(batt, 1), battery_v=round(volt, 2),
             gps_fix=fix, satellites=sats, hdop=hdop, link_pct=round(link, 0),
-            wind_ms=round(wind, 1), wind_dir=270.0,
+            wind_ms=round(wind, 1), wind_dir=270.0, ekf_ok=ekf,
         )
