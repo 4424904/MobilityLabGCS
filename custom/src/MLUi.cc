@@ -228,8 +228,17 @@ bool isSolid(const QQuickItem *it)
         } else if (it->property("color").value<QColor>().alpha() > 8) {
             return true;
         }
+        // v1.3.11: every Rectangle reports a border of width 1 in opaque black even when none was set (QML draws
+        // it only once set). That default made every see-through rectangle — the Fly view edge shade spans the
+        // whole map — count as a panel. A border counts only when it is not that default.
         const QObject *border = it->property("border").value<QObject *>();
-        return border && border->property("width").toReal() > 0 && border->property("color").value<QColor>().alpha() > 8;
+        if (!border) {
+            return false;
+        }
+        const qreal bw = border->property("width").toReal();
+        const QColor bc = border->property("color").value<QColor>();
+        const bool unsetDefault = qFuzzyCompare(bw, 1.0) && bc == QColor(Qt::black);
+        return !unsetDefault && bw > 0 && bc.alpha() > 8;
     }
     return true;
 }
