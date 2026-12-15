@@ -31,9 +31,18 @@ def _models_dir() -> Path:
     return models_dir()
 
 
+_PROTO = None
+
+
 def out(o):
-    sys.stdout.write(json.dumps(o, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    """통신 전용 출력. 라이브러리가 print 하는 내용은 stderr 로 돌려 통신이 깨지지 않게 함."""
+    global _PROTO
+    if _PROTO is None:
+        _PROTO = os.fdopen(os.dup(1), "w", encoding="utf-8", buffering=1)
+        os.dup2(2, 1)
+        sys.stdout = sys.stderr
+    _PROTO.write(json.dumps(o, ensure_ascii=False) + "\n")
+    _PROTO.flush()
 
 
 class Engine:
@@ -133,6 +142,18 @@ def main() -> int:
                     continue
                 out(eng.convert(job["in"], job["out"], job.get("pitch", 0), job.get("index_rate", 0.6),
                                 job.get("protect", 0.33), job.get("rms_mix", 0.25)))
+            elif op == "selftest":   # 설치판 점검용: 음성 모델 없이 hubert·rmvpe·torch 로딩만 확인
+                t0 = time.time()
+                import torch
+                base = _models_dir() / "rvcbase"
+                sys.path.insert(0, str(_vendor_dir()))
+                import infer.hubert as hub
+                hub.HUBERT_MODEL_PATH = (base / "hubert_base").resolve()
+                m = hub.load_hubert_model("cpu", False)
+                from infer.rmvpe import RMVPE
+                RMVPE(str(base / "rmvpe.pt"), is_half=False, device="cpu")
+                out({"ok": True, "torch": torch.__version__, "cuda": torch.cuda.is_available(),
+                     "hubert": type(m).__name__, "ms": int((time.time() - t0) * 1000)})
             elif op == "ping":
                 out({"ok": True})
             elif op == "quit":

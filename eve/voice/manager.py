@@ -164,7 +164,10 @@ class VoiceManager:
                 return fade(trim_silence(a, sr), sr), sr, n
             except Exception as ex:  # noqa: BLE001
                 log.warning("TTS %s 실패: %s", n, ex)
-                self.last_error = f"{e.label} 실패: {str(ex)[:120]}"
+                msg = str(ex)
+                if "connect" in msg.lower() or "timeout" in msg.lower() or isinstance(ex, asyncio.TimeoutError):
+                    msg = "인터넷 연결 안 됨 → 다음 음성 엔진 사용"
+                self.last_error = f"{e.label}: {msg[:100]}"
                 e.mark_down(str(ex), 30)
         return None
 

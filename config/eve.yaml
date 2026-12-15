@@ -23,30 +23,8 @@ telemetry:
 rules:
   file: rules.yaml       # config 폴더 기준
 
-voice:
-  # 음성 합성(TTS) 엔진 우선순위. 앞에서부터 사용 가능한 것을 고릅니다.
-  #  edge    : Microsoft Edge 신경망 음성 (인터넷 필요, 한국어 매우 자연스러움)
-  #  melo    : MeloTTS 한국어 (오프라인, 별도 설치 필요)
-  #  os      : 운영체제 내장 음성 (오프라인, Windows 'Heami' 등)
-  #  browser : EVE 창(브라우저)의 내장 음성 — 항상 마지막 대비책
-  tts_order: [edge, melo, os, browser]
-  edge_voice: ko-KR-SunHiNeural   # 여성: SunHi / 남성: InJoon
-  rate: "+8%"                     # 말하기 속도 (edge 전용)
-  # RVC 음색 변환 (선택). 위 엔진의 '발음'은 그대로 두고 '음색'만 바꿉니다.
-  rvc:
-    enabled: false
-    model: ""            # 예) D:/EVE-voice/winter.pth  (모델 파일은 배포본에 포함하지 않음)
-    index: ""            # 예) D:/EVE-voice/winter.index
-    pitch: 0             # 반음 단위. 여성 기본 음성 → 여성 모델이면 0
-    index_rate: 0.6
-    protect: 0.33
-    f0_method: rmvpe
-    device: cpu          # cpu | cuda:0
-  # 음성 인식(STT) 엔진 우선순위
-  #  whisper : faster-whisper (오프라인, 첫 실행 시 모델 내려받기 필요)
-  #  browser : EVE 창의 Web Speech API (Chrome/Edge, 인터넷 필요)
-  stt_order: [whisper, browser]
-  whisper_model: small   # tiny | base | small | medium (클수록 정확, 느림)
+# 음성·마이크·호칭·테마·AI 엔진 선택은 프로그램 안 '설정' 화면에서 바꿉니다
+# (저장 위치: Windows %APPDATA%\MobilityLab\EVE\settings.json / Ubuntu ~/.local/share/mobilitylab-eve/settings.json)
 
 llm:
   # none      : LLM 없이 내장 규칙 기반 대화만 사용 (오프라인)

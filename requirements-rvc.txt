@@ -1,3 +1,15 @@
-# RVC 음색 변환 전용 환경 (rvc-env, Python 3.10) — EVE 본체와 분리
-# torch 는 설치 스크립트에서 CPU 판을 먼저 설치합니다.
-rvc-python==0.1.5
+# RVC 음색 변환 (EVE 작업자 프로세스가 사용). torch 는 CPU 판을 먼저 설치:
+#   pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+librosa>=0.10.2,<0.11
+faiss-cpu>=1.8
+praat-parselmouth>=0.4.3
+transformers>=4.49,<4.50
+einops>=0.8
+local-attention>=1.9
+torchfcpe>=0.0.4
+av>=12
+ffmpeg-python>=0.2
+tqdm
+scikit-learn>=1.3
+onnxruntime>=1.17
+hyper-connections<0.4.3

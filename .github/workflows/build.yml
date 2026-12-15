@@ -1,29 +1,116 @@
-name: build
+name: eve-build
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
+  push:
+    branches: [eve-build-run]
+permissions:
+  contents: write
+env:
+  EVE_VERSION: "0.2.0"
 jobs:
-  build:
-    strategy:
-      matrix:
-        os: [windows-latest, ubuntu-22.04]
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -r requirements-dev.txt pyttsx3
-      - run: python -m pytest -q
-      - run: pyinstaller --noconfirm eve.spec
-      - name: package
+        with: { python-version: "3.11" }
+      - name: models (voice-base branch)
         shell: bash
         run: |
-          cp -r config tools docs README.md CHANGELOG.md dist/EVE/
-          cd dist && mv EVE MOBILITY-LAB-EVE
-          if [ "$RUNNER_OS" = "Windows" ]; then 7z a ../EVE-windows-x64.zip MOBILITY-LAB-EVE; else zip -qry ../EVE-ubuntu22-x64.zip MOBILITY-LAB-EVE; fi
+          git clone -q --depth 1 -b voice-base https://github.com/${{ github.repository }} voicebase
+          mkdir -p models/rvcbase/hubert_base models/whisper-small
+          cat voicebase/rmvpe.pt.part.* > models/rvcbase/rmvpe.pt
+          cat voicebase/hubert_base/pytorch_model.bin.part.* > models/rvcbase/hubert_base/pytorch_model.bin
+          cp voicebase/hubert_base/*.json models/rvcbase/hubert_base/
+          cat voicebase/asrmodel/model.bin.part.* > models/whisper-small/model.bin
+          cp voicebase/asrmodel/*.json voicebase/asrmodel/*.txt models/whisper-small/
+          sha256sum models/rvcbase/rmvpe.pt models/rvcbase/hubert_base/pytorch_model.bin
+      - name: deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - name: build
+        run: pyinstaller --noconfirm eve.spec
+      - name: assemble
+        shell: bash
+        run: |
+          cp -r config models dist/EVE/
+          cp README.md CHANGELOG.md dist/EVE/
+          mkdir -p dist/EVE/docs && cp docs/*.md dist/EVE/docs/
+          du -sh dist/EVE
+      - name: smoke test
+        run: python tools/ci_smoke.py dist\EVE\EVE.exe
+      - name: installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\eve.iss
+      - name: portable
+        shell: bash
+        run: |
+          cp -r dist/EVE "MOBILITY-LAB-EVE-v$EVE_VERSION-Portable"
+          echo "이 파일이 있으면 설정·기록·음성 모델을 이 폴더 안 userdata 에 저장합니다." > "MOBILITY-LAB-EVE-v$EVE_VERSION-Portable/portable.flag"
+          7z a -tzip -mx=5 "out/MOBILITY-LAB-EVE-v$EVE_VERSION-Portable.zip" "MOBILITY-LAB-EVE-v$EVE_VERSION-Portable" > /dev/null
+          cp smoke.json out/smoke-windows.json
+          ls -la out
       - uses: actions/upload-artifact@v4
-        with: { name: "EVE-${{ runner.os }}", path: "EVE-*.zip" }
-      - if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with: { files: "EVE-*.zip", prerelease: true }
+        with: { name: eve-windows, path: out/*, retention-days: 7 }
+
+  ubuntu:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libportaudio2 libxcb-cursor0 libegl1
+      - name: models
+        run: |
+          git clone -q --depth 1 -b voice-base https://github.com/${{ github.repository }} voicebase
+          mkdir -p models/rvcbase/hubert_base models/whisper-small
+          cat voicebase/rmvpe.pt.part.* > models/rvcbase/rmvpe.pt
+          cat voicebase/hubert_base/pytorch_model.bin.part.* > models/rvcbase/hubert_base/pytorch_model.bin
+          cp voicebase/hubert_base/*.json models/rvcbase/hubert_base/
+          cat voicebase/asrmodel/model.bin.part.* > models/whisper-small/model.bin
+          cp voicebase/asrmodel/*.json voicebase/asrmodel/*.txt models/whisper-small/
+      - name: deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - run: pyinstaller --noconfirm eve.spec
+      - name: assemble
+        run: |
+          cp -r config models README.md CHANGELOG.md dist/EVE/
+          mkdir -p dist/EVE/docs && cp docs/*.md dist/EVE/docs/
+          cp installer/linux/install.sh eve/web/eve.png dist/EVE/
+          du -sh dist/EVE
+      - name: smoke test
+        run: python tools/ci_smoke.py dist/EVE/EVE
+      - name: package
+        run: |
+          mkdir -p out && mv dist/EVE "MOBILITY-LAB-EVE-v$EVE_VERSION-ubuntu"
+          tar -czf "out/MOBILITY-LAB-EVE-v$EVE_VERSION-ubuntu22.04-x86_64.tar.gz" "MOBILITY-LAB-EVE-v$EVE_VERSION-ubuntu"
+          cp smoke.json out/smoke-ubuntu.json; ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: eve-ubuntu, path: out/*, retention-days: 7 }
+
+  release:
+    needs: [windows, ubuntu]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: rel, merge-multiple: true }
+      - run: ls -la rel
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: eve-v${{ env.EVE_VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: "MOBILITY LAB EVE v${{ env.EVE_VERSION }} (사전 배포)"
+          prerelease: true
+          body: "MOBILITY LAB EVE — 독립형 관제 보조 AI. GCS 와 별개 제품. 음성 모델(.pth/.index)은 포함하지 않음 (설정 > 음성에서 추가)."
+          files: rel/*

@@ -1,0 +1,104 @@
+"""EVE 데스크톱 실행기 — 실행 파일 하나로 엔진 + 전용 창을 함께 띄우고, 창을 닫으면 모두 종료.
+
+- 창: pywebview (Windows: Edge WebView2 / Ubuntu: Qt WebEngine). 웹브라우저가 아닌 독립 프로그램 창.
+- pywebview 를 쓸 수 없으면 Edge/Chrome 앱 모드 창으로 대체 (이때는 콘솔에서 Ctrl+C 로 종료).
+- 이미 실행 중이면 새 엔진을 띄우지 않고 기존 엔진에 창만 연결.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+from . import APP_NAME, __version__
+from .paths import log_dir
+
+log = logging.getLogger("eve.desktop")
+
+
+def _running(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(url + "api/status", timeout=1.5) as r:
+            return json.loads(r.read()).get("app") == APP_NAME
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _icon() -> str | None:
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    for p in (base / "eve" / "web" / "eve.png", Path(__file__).resolve().parent / "web" / "eve.png"):
+        if p.exists():
+            return str(p)
+    return None
+
+
+def run(cfg, no_window: bool = False) -> int:
+    import uvicorn
+
+    from .server.app import create_app
+
+    host, port = cfg["server"]["host"], int(cfg["server"]["port"])
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{port}/"
+    if _running(url):
+        log.info("이미 실행 중인 EVE 엔진에 연결합니다")
+        if not no_window:
+            _window(url, None)
+        return 0
+
+    server = uvicorn.Server(uvicorn.Config(create_app(cfg), host=host, port=port, log_level="warning",
+                                           log_config=None))
+    th = threading.Thread(target=server.run, name="eve-engine", daemon=True)
+    th.start()
+    t0 = time.time()
+    while not server.started and th.is_alive() and time.time() - t0 < 60:
+        time.sleep(0.1)
+    if not server.started:
+        log.error("엔진 시작 실패 (포트 %s 사용 중일 수 있음)", port)
+        _fatal(f"EVE 엔진을 시작하지 못했습니다.\n포트 {port} 를 다른 프로그램이 쓰고 있는지 확인하세요.\n로그: {log_dir()}")
+        return 1
+    if no_window:
+        try:
+            while th.is_alive():
+                time.sleep(0.5)
+        except KeyboardInterrupt:
+            pass
+    else:
+        _window(url, server)
+    server.should_exit = True
+    th.join(timeout=12)
+    return 0
+
+
+def _window(url: str, server) -> None:
+    try:
+        import webview
+        webview.create_window(f"{APP_NAME}  v{__version__}", url, width=1600, height=940, min_size=(1180, 720),
+                              background_color="#04070D", text_select=True)
+        kw = {"icon": _icon()} if sys.platform.startswith("linux") and _icon() else {}
+        webview.start(gui="qt" if sys.platform.startswith("linux") else None, **kw)
+        return
+    except Exception as e:  # noqa: BLE001
+        log.warning("전용 창(pywebview) 사용 불가 → 앱 모드 브라우저 창으로 대체: %s", e)
+    from .__main__ import open_window
+    open_window(url)
+    if server is not None:
+        try:
+            while not server.should_exit:
+                time.sleep(0.5)
+        except KeyboardInterrupt:
+            pass
+
+
+def _fatal(msg: str) -> None:
+    try:
+        if sys.platform.startswith("win"):
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(0, msg, APP_NAME, 0x10)
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    print(msg, file=sys.stderr)

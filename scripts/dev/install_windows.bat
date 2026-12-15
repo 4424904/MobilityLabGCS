@@ -17,7 +17,7 @@ echo  Using: %PY%
 %PY% -m venv .venv || goto :err
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip
-pip install -r requirements.txt || goto :err
+pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements-dev.txt || goto :err
 echo.
 echo  [OK] Setup complete. Run scripts\run_windows.bat
 pause

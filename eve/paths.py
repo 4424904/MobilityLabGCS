@@ -23,6 +23,8 @@ def user_dir() -> Path:
     env = os.environ.get("EVE_USER_DIR")
     if env:
         p = Path(env)
+    elif (app_root() / "portable.flag").exists():      # 포터블판: 실행 폴더 안에 저장
+        p = app_root() / "userdata"
     elif sys.platform.startswith("win"):
         p = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "MobilityLab" / "EVE"
     else:

@@ -1,3 +1,4 @@
 -r requirements.txt
+-r requirements-rvc.txt
 pytest>=8
-pyinstaller>=6.5
+pyinstaller>=6.6

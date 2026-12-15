@@ -125,8 +125,17 @@ class RVCClient:
         res: dict = {}
 
         def rd():
-            line = self.proc.stdout.readline()
-            res.update(json.loads(line) if line.strip().startswith("{") else {"ok": False, "error": "작업자 종료됨"})
+            while True:
+                line = self.proc.stdout.readline()
+                if not line:
+                    res.update({"ok": False, "error": "작업자 종료됨"})
+                    return
+                if line.strip().startswith("{"):
+                    try:
+                        res.update(json.loads(line))
+                        return
+                    except ValueError:
+                        pass
         t = threading.Thread(target=rd, daemon=True)
         t.start()
         t.join(timeout)

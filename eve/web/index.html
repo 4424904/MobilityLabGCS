@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,19 +18,26 @@
       <div class="brand-eve">EVE<span>Embedded Virtual Engineer</span></div>
     </div>
   </div>
-  <div class="slogan">Always Watching. <b>Always Ready.</b></div>
+  <div class="top-center">
+    <div class="seg" id="micSeg" role="tablist" aria-label="마이크 모드">
+      <button data-mode="auto">AUTO</button><button data-mode="manual">MANUAL</button><button data-mode="off">OFF</button>
+      <i class="seg-thumb"></i>
+    </div>
+    <div id="micStatus" class="mic-status"><i></i><span>마이크 꺼짐</span></div>
+  </div>
   <div class="top-right">
     <div id="dataBadge" class="badge none" title="표시 중인 데이터의 출처">데이터 없음</div>
     <div class="badge lock" title="EVE는 기체로 어떤 명령도 보내지 않습니다">
-      <svg viewBox="0 0 16 16"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>제어 권한 없음 · 조회 전용</div>
-    <div id="clock" class="clock">--:--:--</div>
+      <svg viewBox="0 0 16 16"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>조회 전용</div>
+    <div id="clock" class="clock">--:--</div>
+    <button id="themeBtn" class="icon-btn" title="테마 전환"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+    <button id="settingsBtn" class="icon-btn" title="설정"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5l1.6 2.6 3-.6.6 3 2.6 1.6-1.3 2.9 1.3 2.9-2.6 1.6-.6 3-3-.6L12 21.5l-1.6-2.6-3 .6-.6-3-2.6-1.6L5.5 12 4.2 9.1l2.6-1.6.6-3 3 .6z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
   </div>
 </header>
 
 <main class="grid">
-  <!-- 왼쪽: 기체 -->
   <section class="panel vehicles">
-    <div class="panel-h"><span>기체 텔레메트리</span><em id="srcDetail">-</em></div>
+    <div class="panel-h"><span>기체</span><em id="srcDetail">-</em></div>
     <div id="vehList" class="veh-list"></div>
     <div id="simBox" class="sim-box hidden">
       <div class="panel-h small"><span>시험 모드 · 가상 시나리오</span></div>
@@ -38,7 +45,6 @@
     </div>
   </section>
 
-  <!-- 가운데: 이브 코어 -->
   <section class="core-wrap">
     <div class="core-stage">
       <canvas id="core"></canvas>
@@ -48,18 +54,17 @@
       </div>
     </div>
     <div id="caption" class="caption"></div>
+    <div id="subtitle" class="subtitle"></div>
     <canvas id="wave" class="wave"></canvas>
   </section>
 
-  <!-- 오른쪽: 경고·엔진 -->
   <section class="panel right">
     <div class="panel-h"><span>관제 판단</span><em id="alertCount">경고 0</em></div>
     <div id="alertList" class="alert-list"><div class="empty">활성 경고 없음</div></div>
-    <div class="panel-h small"><span>엔진 상태</span><em id="llmNote"></em></div>
+    <div class="panel-h small"><span>시스템</span><em id="sysNote"></em></div>
     <div id="engines" class="engines"></div>
   </section>
 
-  <!-- 아래: 대화 -->
   <section class="panel chat">
     <div id="log" class="log"></div>
     <div class="chips">
@@ -67,30 +72,92 @@
       <button data-q="경고 있어?">경고 확인</button>
       <button data-q="배터리 어때?">배터리</button>
       <button data-q="GPS 상태 알려줘">GPS</button>
-      <button data-q="바람 어때?">바람</button>
       <button data-q="복귀 판단에 필요한 정보 알려줘">복귀 판단</button>
     </div>
     <form id="askForm" class="ask" autocomplete="off">
-      <button type="button" id="micBtn" class="mic" title="말하기 (Space 길게 누르기도 가능)">
+      <button type="button" id="micBtn" class="mic" title="누르고 말하기 (Space 길게 누르기)">
         <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg>
       </button>
-      <input id="askInput" placeholder="이브에게 물어보세요 — 예) 일번 기체 배터리 어때?" maxlength="300">
+      <input id="askInput" placeholder="이브에게 물어보세요" maxlength="300">
+      <button type="button" id="stopBtn" class="stop hidden" title="답변 멈추기 (Esc)">■</button>
       <button type="submit" class="send">전송</button>
     </form>
   </section>
 </main>
+
+<div id="settings" class="modal hidden" role="dialog" aria-label="설정">
+  <div class="sheet">
+    <div class="sheet-h"><b>설정</b><button class="icon-btn" data-close>✕</button></div>
+    <div class="sheet-body">
+      <nav class="tabs">
+        <button data-tab="general" class="on">일반</button><button data-tab="voice">음성</button>
+        <button data-tab="mic">마이크</button><button data-tab="ai">AI 엔진</button><button data-tab="system">시스템</button>
+      </nav>
+      <div class="tab-pages">
+        <section data-page="general" class="on">
+          <label class="row"><span>사용자 이름</span><input data-k="general.user_name" placeholder="예) 신승환"></label>
+          <label class="row"><span>호칭</span><input data-k="general.honorific" placeholder="예) 프로님"></label>
+          <label class="row"><span>테마</span><select data-k="general.theme"><option value="dark">다크</option><option value="light">라이트</option><option value="system">시스템 설정 따름</option></select></label>
+          <label class="row"><span>능동 음성 안내</span><input type="checkbox" data-k="voice.announce"></label>
+          <p class="hint">연결·비행 준비·시동·모드 변경·비행 종료 브리핑을 묻지 않아도 먼저 안내합니다. 긴급 경고는 항상 우선 재생됩니다.</p>
+        </section>
+        <section data-page="voice">
+          <div class="voice-card" id="voiceCard"></div>
+          <label class="row"><span>음량</span><input type="range" min="0" max="1" step="0.05" data-k="voice.volume" data-num><output></output></label>
+          <label class="row"><span>속도</span><input type="range" min="0.7" max="1.4" step="0.05" data-k="voice.speed" data-num><output></output></label>
+          <label class="row"><span>피치 (반음)</span><input type="range" min="-6" max="6" step="1" data-k="voice.pitch" data-num><output></output></label>
+          <label class="row"><span>음색 변환 (RVC)</span><input type="checkbox" data-k="voice.rvc_enabled"></label>
+          <label class="row"><span>음성 모델</span><select data-k="voice.rvc_model" id="rvcModelSel"></select></label>
+          <div class="row"><span>모델 추가 (.pth / .index)</span><div><input type="file" id="voiceFile" accept=".pth,.index" multiple><p class="hint" id="voiceDir"></p></div></div>
+          <details><summary>음색 세부 조정</summary>
+            <label class="row"><span>인덱스 비율</span><input type="range" min="0" max="1" step="0.05" data-k="voice.rvc_index_rate" data-num><output></output></label>
+            <label class="row"><span>자음 보호</span><input type="range" min="0" max="0.5" step="0.01" data-k="voice.rvc_protect" data-num><output></output></label>
+            <p class="hint">발음이 뭉개지면 인덱스 비율을 낮추고 자음 보호를 올리세요. 바꾼 값은 새 문장부터 적용됩니다.</p>
+          </details>
+          <label class="row"><span>처리 장치</span><select data-k="voice.processing"><option value="auto">자동 (GPU 있으면 GPU)</option><option value="cpu">CPU</option><option value="gpu">GPU</option></select></label>
+          <label class="row"><span>기본 음성 순서</span><select data-k="voice.tts_order" data-list>
+            <option value="edge,os,melo,browser">온라인 신경망(SunHi) 우선</option>
+            <option value="os,edge,melo,browser">오프라인 OS 음성 우선</option></select></label>
+          <label class="row"><span>출력 장치</span><select data-k="voice.output_device" id="outDev"></select></label>
+          <div class="row-btns"><button id="voiceTest" class="btn">음성 시험</button><button id="cacheClear" class="btn ghost">음성 캐시 비우기</button></div>
+        </section>
+        <section data-page="mic">
+          <label class="row"><span>입력 장치</span><select data-k="mic.input_device" id="inDev"></select></label>
+          <label class="row"><span>감도</span><input type="range" min="0" max="1" step="0.05" data-k="mic.sensitivity" data-num><output></output></label>
+          <label class="row"><span>소음·바람 필터</span><input type="checkbox" data-k="mic.noise_filter"></label>
+          <label class="row"><span>호출어 '이브야' (AUTO)</span><input type="checkbox" data-k="mic.wake_word"></label>
+          <label class="row"><span>호출 후 대화 유지 (초)</span><input type="range" min="5" max="60" step="5" data-k="mic.follow_up_s" data-num><output></output></label>
+          <label class="row"><span>답변 중 끼어들기</span><input type="checkbox" data-k="mic.barge_in"></label>
+          <label class="row"><span>외부(인터넷) 음성 인식 허용</span><input type="checkbox" data-k="mic.online_stt"></label>
+          <p class="hint">기본은 오프라인 인식(Whisper)이며 음성은 외부로 전송되지 않습니다. EVE가 말하는 동안에는 마이크 입력을 막아 자기 목소리를 다시 인식하지 않습니다.</p>
+        </section>
+        <section data-page="ai">
+          <label class="row"><span>대화 엔진</span><select data-k="llm.provider"><option value="none">내장 규칙 대화 (오프라인)</option><option value="ollama">로컬 LLM (Ollama)</option><option value="openai">OpenAI 호환 API</option><option value="anthropic">Anthropic Claude API</option></select></label>
+          <label class="row"><span>Ollama 모델</span><input data-k="llm.ollama_model"></label>
+          <label class="row"><span>Ollama 주소</span><input data-k="llm.ollama_url"></label>
+          <label class="row"><span>OpenAI 호환 주소</span><input data-k="llm.openai_base_url"></label>
+          <label class="row"><span>OpenAI 모델</span><input data-k="llm.openai_model"></label>
+          <label class="row"><span>Claude 모델</span><input data-k="llm.anthropic_model"></label>
+          <p class="hint">API 키는 파일에 저장하지 않고 환경변수(OPENAI_API_KEY, ANTHROPIC_API_KEY)로 넣습니다. AI가 응답하지 않으면 내장 대화로 자동 전환됩니다. 기체 제어 요청은 AI와 무관하게 항상 거절됩니다.</p>
+          <div id="llmState" class="hint"></div>
+        </section>
+        <section data-page="system"><div id="sysInfo" class="sysinfo"></div></section>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="boot" class="boot">
   <div class="boot-inner">
     <svg class="mark big" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 32 L18 8 H23 L13 32Z"/><path d="M16 32 L26 8 H31 L21 32Z" opacity=".7"/><path d="M24 32 L34 8 H39 L29 32Z" opacity=".4"/></svg>
     <div class="boot-co">MOBILITY LAB</div>
     <div class="boot-eve">EVE</div>
-    <div class="boot-full">Embedded Virtual Engineer · v<span id="ver">0.1</span></div>
-    <button id="startBtn" class="start">시작</button>
-    <div class="boot-note">음성 출력과 마이크 사용을 위해 한 번 눌러 주세요.</div>
+    <div class="boot-full">Always Watching. Always Ready.</div>
+    <div class="boot-bar"><i></i></div>
+    <div id="bootMsg" class="boot-note">엔진 연결 중…</div>
   </div>
 </div>
-
+<div id="toast" class="toast"></div>
 <script src="/static/app.js"></script>
 </body>
 </html>

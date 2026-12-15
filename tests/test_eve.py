@@ -58,7 +58,8 @@ def test_stale_detection():
 
 
 def test_all_scenarios_known():
-    assert set(SCENARIOS) == {"normal", "low_battery", "gps_degraded", "link_loss", "high_wind", "multi"}
+    assert set(SCENARIOS) == {"normal", "low_battery", "gps_degraded", "link_loss", "high_wind", "multi",
+                              "flight_cycle"}
 
 
 @pytest.mark.parametrize("src,dst", [
@@ -148,14 +149,17 @@ def test_mavlink_receive_only():
     assert v.groundspeed == 5.0
 
 
-def test_server_api_and_gcs_ingest():
+def test_server_api_and_gcs_ingest(tmp_path, monkeypatch):
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
     from fastapi.testclient import TestClient
 
     from eve.server.app import create_app
+    from eve.settings import Settings
     cfg = load_config(ROOT / "config" / "eve.yaml")
     cfg["telemetry"]["source"] = "gcs"
-    cfg["voice"]["tts_order"] = ["browser"]
-    with TestClient(create_app(cfg)) as c:
+    st = Settings(tmp_path / "settings.json")
+    st.update({"voice": {"tts_order": ["browser"], "rvc_enabled": False}, "mic": {"mode": "off"}})
+    with TestClient(create_app(cfg, st, greet=False)) as c:
         st = c.get("/api/status").json()
         assert st["control_authority"] is False and st["telemetry"]["source"] == "gcs"
         r = c.post("/api/gcs/telemetry", json={"vehicles": [{"vid": 1, "armed": True, "battery_pct": 15,
@@ -169,3 +173,45 @@ def test_server_api_and_gcs_ingest():
         # 기체 명령용 API 는 존재하지 않아야 함
         paths = {r.path for r in c.app.routes}
         assert not any(k in p for p in paths for k in ("command", "arm", "mission", "param"))
+
+
+def test_events_flight_cycle():
+    from eve.events import EventMonitor
+    said = []
+    hub = TelemetryHub()
+    sim = SimulatedSource(hub, "flight_cycle", 1, seed=1)
+    mon = EventMonitor(lambda text, level, org, c: said.append(text))
+    base = time.time()
+    t = 0.0
+    while t <= 60:
+        sim.step(t)
+        for v in hub.vehicles.values():
+            v.updated = base + t
+        snap = hub.snapshot()
+        for v in snap["vehicles"]:
+            v["stale"] = False
+        mon.process(snap, now=base + t)
+        t += 0.5
+    joined = " / ".join(said)
+    for k in ("연결되었습니다", "비행 준비 완료", "시동", "비행 모드 복귀", "비행 종료. 비행 시간"):
+        assert k in joined, joined
+    assert sum("시동." in x for x in said) == 1
+
+
+def test_wake_word_and_sentences():
+    from eve.server.app import WAKE_RE
+    from eve.voice.manager import split_sentences
+    for s in ("이브야, 배터리 어때", "이브 야 배터리", "이브야. 상태"):
+        assert WAKE_RE.match(s)
+    assert not WAKE_RE.match("배터리 어때")
+    assert split_sentences("주의. 1번 기체 배터리 부족. 복귀 계획을 확인하세요.") == [
+        "주의. 1번 기체 배터리 부족.", "복귀 계획을 확인하세요."]
+
+
+def test_settings_persist(tmp_path):
+    from eve.settings import Settings
+    s = Settings(tmp_path / "s.json")
+    s.update({"mic": {"mode": "auto"}, "general": {"user_name": "신승환", "honorific": "프로님"}})
+    s2 = Settings(tmp_path / "s.json")
+    assert s2.get("mic", "mode") == "auto" and s2.address() == "신승환 프로님"
+    assert s2.get("voice", "volume") == 0.9   # 새 기본값은 병합됨

@@ -75,7 +75,7 @@ class SimulatedSource:
         hlat, hlon = self.home
         m_per_deg_lon = M_PER_DEG_LAT * math.cos(math.radians(hlat))
         # 기체별 이륙 지점 (동쪽으로 15 m 간격)
-        h_e, h_n = (vid - 1) * 15.0, 0.0
+        h_e, h_n = (vid - 1) * 25.0, 0.0
         tt = t - (vid - 1) * 2.0
         armed = tt >= 4
         if tt < 4:
