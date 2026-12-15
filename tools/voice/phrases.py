@@ -42,6 +42,9 @@ P = [
     ("batt_crit",       "위험. 배터리 부족.", "위험. {n}번 기체, 배터리 부족.", 4, "safety"),
     ("link_lost",       "위험. 통신 두절.", "위험. {n}번 기체, 통신 두절.", 4, "safety"),
     ("link_back",       "통신 복구.", "{n}번 기체, 통신 복구.", 1, "safety"),
+    # v1.3.11: the FC reports no RC receiver signal (transmitter off, out of range)
+    ("rc_lost",         "위험. 조종기 신호 끊김.", "위험. {n}번 기체, 조종기 신호 끊김.", 3, "safety"),
+    ("rc_back",         "조종기 신호 복구.", "{n}번 기체, 조종기 신호 복구.", 1, "safety"),
     ("gps_bad",         "위험. GPS 불안정.", "위험. {n}번 기체, GPS 불안정.", 4, "safety"),
     ("preflight_fail",  "주의. 비행 전 점검 미충족.", None, 3, "safety"),
     ("check_vehicle",   "주의. 상태 확인 필요.", "주의. {n}번 기체, 상태 확인.", 3, "safety"),
@@ -107,7 +110,7 @@ EN = {
     "acact_on": "ACACT active.", "acact_off": "ACACT inactive.", "acact_risk": "Warning. Collision risk.",
     "acact_avoid": "Vehicle {n} avoiding.", "acact_clear": "Separation restored.", "acact_resume": "Vehicle {n} avoidance complete, resuming mission.",
     "operator_ctrl": "Vehicle {n} operator control.", "batt_low": "Caution. Vehicle {n} battery low.", "batt_crit": "Warning. Vehicle {n} battery critical.",
-    "link_lost": "Warning. Vehicle {n} link lost.", "link_back": "Vehicle {n} link restored.", "gps_bad": "Warning. Vehicle {n} GPS unstable.",
+    "link_lost": "Warning. Vehicle {n} link lost.", "link_back": "Vehicle {n} link restored.", "rc_lost": "Warning. Vehicle {n} RC signal lost.", "rc_back": "Vehicle {n} RC signal restored.", "gps_bad": "Warning. Vehicle {n} GPS unstable.",
     "preflight_fail": "Warning. Pre-flight check not passed.", "check_vehicle": "Warning. Check vehicle {n}.", "anomaly": "Warning. Vehicle {n} anomaly.",
     "operator_needed": "Operator control required.", "collision_emerg": "Warning. Vehicles too close.", "gps_degraded": "Caution. Vehicle {n} GPS accuracy low.",
     "acact_off_flying": "Caution. ACACT off in multi-vehicle flight.", "mission_saved": "Mission saved.", "mission_loaded": "Mission loaded.",

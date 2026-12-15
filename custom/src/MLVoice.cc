@@ -44,6 +44,9 @@ constexpr int kQueueMax = 6;
 QString phraseForAlert(const QString &key, int level)
 {
     // "glost" (ACACT not receiving a vehicle's position) is not a link loss of the vehicle itself: no clip
+    // v1.3.11: RC receiver signal (rcok = restored; checked first, it also starts with "rc")
+    if (key.startsWith(QLatin1String("rcok"))) return QStringLiteral("rc_back");
+    if (key.startsWith(QLatin1String("rc"))) return QStringLiteral("rc_lost");
     if (key.startsWith(QLatin1String("link"))) return QStringLiteral("link_lost");
     if (key.startsWith(QLatin1String("hdop"))) return QStringLiteral("gps_degraded");
     if (key == QLatin1String("guardoff")) return QStringLiteral("acact_off_flying");
@@ -548,6 +551,7 @@ QString MLVoice::topicOf(const QString &id)
         {QStringLiteral("test"), QStringLiteral("demo")},
         {QStringLiteral("batt_low"), QStringLiteral("battery")}, {QStringLiteral("batt_crit"), QStringLiteral("battery")},
         {QStringLiteral("link_lost"), QStringLiteral("link")}, {QStringLiteral("link_back"), QStringLiteral("link")},
+        {QStringLiteral("rc_lost"), QStringLiteral("link")}, {QStringLiteral("rc_back"), QStringLiteral("link")},
         {QStringLiteral("gps_bad"), QStringLiteral("gps")}, {QStringLiteral("gps_degraded"), QStringLiteral("gps")},
         {QStringLiteral("acact_off_flying"), QStringLiteral("acact")},
     };
@@ -619,7 +623,19 @@ void MLVoice::alert(const QString &key, int level, const QString &text, int sysi
         qCWarning(MLVoiceLog).noquote() << "MLVOICE skip" << key << "(demo ended)";
         return;
     }
-    const QString id = phraseForAlert(key, level);
+    QString id = phraseForAlert(key, level);
+    // a pack made before a phrase existed (e.g. winter-test v4.1 has no rc_lost): a close recorded phrase in the
+    // pack's own voice instead of switching to the system voice mid-session; the banner carries the detail
+    if (!_packPath.isEmpty() && !id.isEmpty() && _clip(id, sysid).isEmpty()) {
+        static const QHash<QString, QString> fallback = {
+            {QStringLiteral("rc_lost"), QStringLiteral("check_vehicle")},
+        };
+        const QString alt = fallback.value(id);
+        if (!alt.isEmpty() && !_clip(alt, sysid).isEmpty()) {
+            qCWarning(MLVoiceLog).noquote() << "MLVOICE pack has no" << id << "- using" << alt;
+            id = alt;
+        }
+    }
     if (_muted.contains(topicOf(id.isEmpty() ? key : id))) {
         qCWarning(MLVoiceLog).noquote() << "MLVOICE muted topic" << key;
         return;

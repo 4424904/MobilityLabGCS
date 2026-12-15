@@ -829,6 +829,96 @@
    "group": "safety"
   },
   {
+   "id": "rc_lost",
+   "file": "rc_lost.wav",
+   "text": "위험. 조종기 신호 끊김.",
+   "speak": "위험. 조종기 신호 끊김.",
+   "en": "Warning. Vehicle RC signal lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "rc_lost@1",
+   "file": "rc_lost@1.wav",
+   "text": "위험. 1번 기체, 조종기 신호 끊김.",
+   "speak": "위험. 일번 기체, 조종기 신호 끊김.",
+   "en": "Warning. Vehicle 1 RC signal lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "rc_lost@2",
+   "file": "rc_lost@2.wav",
+   "text": "위험. 2번 기체, 조종기 신호 끊김.",
+   "speak": "위험. 이번 기체, 조종기 신호 끊김.",
+   "en": "Warning. Vehicle 2 RC signal lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "rc_lost@3",
+   "file": "rc_lost@3.wav",
+   "text": "위험. 3번 기체, 조종기 신호 끊김.",
+   "speak": "위험. 삼번 기체, 조종기 신호 끊김.",
+   "en": "Warning. Vehicle 3 RC signal lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "rc_lost@4",
+   "file": "rc_lost@4.wav",
+   "text": "위험. 4번 기체, 조종기 신호 끊김.",
+   "speak": "위험. 사번 기체, 조종기 신호 끊김.",
+   "en": "Warning. Vehicle 4 RC signal lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "rc_back",
+   "file": "rc_back.wav",
+   "text": "조종기 신호 복구.",
+   "speak": "조종기 신호 복구.",
+   "en": "Vehicle RC signal restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "rc_back@1",
+   "file": "rc_back@1.wav",
+   "text": "1번 기체, 조종기 신호 복구.",
+   "speak": "일번 기체, 조종기 신호 복구.",
+   "en": "Vehicle 1 RC signal restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "rc_back@2",
+   "file": "rc_back@2.wav",
+   "text": "2번 기체, 조종기 신호 복구.",
+   "speak": "이번 기체, 조종기 신호 복구.",
+   "en": "Vehicle 2 RC signal restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "rc_back@3",
+   "file": "rc_back@3.wav",
+   "text": "3번 기체, 조종기 신호 복구.",
+   "speak": "삼번 기체, 조종기 신호 복구.",
+   "en": "Vehicle 3 RC signal restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "rc_back@4",
+   "file": "rc_back@4.wav",
+   "text": "4번 기체, 조종기 신호 복구.",
+   "speak": "사번 기체, 조종기 신호 복구.",
+   "en": "Vehicle 4 RC signal restored.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
    "id": "gps_bad",
    "file": "gps_bad.wav",
    "text": "위험. GPS 불안정.",
