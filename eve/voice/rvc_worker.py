@@ -75,7 +75,11 @@ class Engine:
                 k["weights_only"] = True
                 return _load(*a, **k)
             torch.load = safe_load
-            torch.set_num_threads(max(1, min(4, (os.cpu_count() or 2))))
+            torch.set_num_threads(max(1, os.cpu_count() or 2))    # CPU 코어 전부 사용 (변환 1개씩 처리)
+            try:
+                torch.set_num_interop_threads(1)
+            except RuntimeError:
+                pass
             import infer.hubert as hub
             hub.HUBERT_MODEL_PATH = (base / "hubert_base").resolve()
             from configs.config import Config
@@ -97,6 +101,14 @@ class Engine:
         warm = (0.1 * self.np.sin(2 * self.np.pi * 220 * t)).astype("float32")
         self._convert_array(warm, 0, 0.5, 0.33, 0.25)
         dev = str(self.cfg.device)
+        try:
+            import torch
+            if "cuda" in dev:
+                dev += " " + torch.cuda.get_device_name(0)
+            elif "privateuse" in dev:
+                dev = "DirectML GPU"
+        except Exception:  # noqa: BLE001
+            pass
         return {"ok": True, "version": self.vc.version, "sr": int(self.vc.tgt_sr), "device": dev,
                 "half": bool(self.cfg.is_half), "ms": int((time.time() - t0) * 1000)}
 

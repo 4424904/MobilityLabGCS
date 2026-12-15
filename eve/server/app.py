@@ -83,6 +83,7 @@ class EVE:
         self.mic = MicListener(self.settings, self.out, self._in_level, self._speech_start, self._utterance,
                                self._barge_in, lambda e: self._error("마이크", e))
         self._lv = {"in": 0.0, "out": 0.0, "t": 0.0}
+        self.last_voice: dict = {}
 
     # ---------------- 공통 ----------------
     def _llm_cfg(self):
@@ -137,7 +138,7 @@ class EVE:
         await self.brain.refresh_llm()
         self.voice.rvc.start()                                   # RVC 사전 로딩 (백그라운드)
         self._tasks += [asyncio.create_task(self._control_loop()),
-                        asyncio.create_task(self.voice.prewarm_loop(busy=lambda: self.out.playing)),
+                        asyncio.create_task(self.voice.prewarm_loop()),
                         asyncio.create_task(self._mic_loop()),
                         asyncio.create_task(self._preload_stt())]
         self.mic.set_mode(self.settings.get("mic", "mode"))
@@ -179,7 +180,9 @@ class EVE:
             nm = f"{n}번 기체"
             out += [f"{nm} 연결되었습니다.", f"{nm} 시동.", f"{nm} 비행 준비 완료.",
                     f"{nm} 데이터 수신이 복구되었습니다."]
-        out += ["네, 말씀하세요.", "알겠습니다."]
+        nm = self.settings.get("general", "assistant_name")
+        out += ["네, 말씀하세요.", "알겠습니다.", f"{nm} 온라인. 관제 보조를 시작합니다.", "현재 시험 모드, 가상 데이터입니다.",
+                f"{nm}를 종료합니다.", "답변을 멈추고 듣습니다."]
         return out
 
     async def _control_loop(self):
@@ -234,7 +237,7 @@ class EVE:
         if self.settings.get("voice", "announce"):
             pre = "시험 모드. " if origin == "SIM" and level != "info" else ""
             asyncio.ensure_future(self.speak(pre + text, kind="alert" if level != "info" else "system",
-                                             level=level))
+                                             level=level, droppable=level == "info"))
 
     def _gc(self):
         now = time.time()
@@ -286,29 +289,56 @@ class EVE:
                 await self.broadcast({"type": "speaking_end"})
         self._threadsafe(go)
 
-    async def speak(self, text: str, kind: str = "reply", level: str = "info"):
-        """문장 단위로 합성해 차례로 재생 큐에 넣음. 경고는 RVC 를 기다리지 않음."""
+    async def speak(self, text: str, kind: str = "reply", level: str = "info", droppable: bool = False):
+        """모든 음성(대화·시작/종료·능동 안내·경고)의 단일 경로.
+
+        문장마다 같은 VoiceManager.synth_sentence 를 거치므로 목소리 규칙이 한곳에서 정해집니다.
+        경고(kind='alert')만 '누락 금지' 규칙으로 대체 음성·경보음을 허용합니다."""
         urgent = kind == "alert"
         akind = "alert_warning" if urgent and level == "warning" else ("alert" if urgent else kind)
-        for sent in split_sentences(text):
-            try:
-                r = await self.voice.synth_sentence(sent, urgent=urgent)
-            except Exception as e:  # noqa: BLE001
-                self._error("음성 합성", str(e))
-                r = {"pcm": None, "speech": sent, "engine": "browser", "rvc": False}
-            meta = {"text": sent, "engine": r.get("engine"), "rvc": r.get("rvc"), "cached": r.get("cached"),
-                    "kind": akind}
-            if r["pcm"] is not None and self.out.available:
-                self.out.play(r["pcm"], r["sr"], akind, meta)
-            elif r["pcm"] is not None:
-                import soundfile as sf
-                buf = io.BytesIO()
-                sf.write(buf, r["pcm"], r["sr"], format="WAV", subtype="PCM_16")
-                aid = uuid.uuid4().hex
-                self.audio_blobs[aid] = (buf.getvalue(), "audio/wav", time.time())
-                await self.broadcast({"type": "say", "level": level, "audio_url": f"/api/audio/{aid}", **meta})
-            else:
-                await self.broadcast({"type": "say", "level": level, "speech": r["speech"], **meta})
+        sents = split_sentences(text)
+        prio = 0 if urgent else (1 if kind == "reply" else 2)
+        t_req = time.time()
+        # 기본 음성 생성은 문장별로 미리 시작 → 첫 문장 재생 중 다음 문장 준비
+        tasks = [asyncio.ensure_future(self.voice.synth_sentence(x, urgent=urgent, level=level, prio=prio))
+                 for x in sents]
+        try:
+            for sent, t in zip(sents, tasks):
+                try:
+                    r = await t
+                except Exception as e:  # noqa: BLE001
+                    r = {"pcm": None, "voice": None, "error": f"음성 처리 오류: {e}", "speech": sent}
+                    if urgent:
+                        from ..voice.manager import beep
+                        a, sr = beep(level)
+                        r.update({"pcm": a, "sr": sr, "voice": "beep", "why": "음성 처리 오류 → 경보음", "error": None})
+                meta = {"text": sent, "engine": r.get("engine"), "voice": r.get("voice"), "rvc": r.get("voice") == "winter",
+                        "why": r.get("why", ""), "kind": akind}
+                self.last_voice = {**meta, "t": time.time(), "error": r.get("error")}
+                if droppable and time.time() - t_req > 12:
+                    # 오래 밀린 능동 안내(모드 변경 등)는 이미 지난 상황이므로 소리는 생략, 기록에는 남김
+                    await self.broadcast({"type": "event", "text": f"(지연되어 음성 생략) {sent}", "level": "info"})
+                    continue
+                if r.get("error"):
+                    self._error("음성", r["error"])
+                    await self.broadcast({"type": "voice_error", "text": sent, "error": r["error"], "kind": akind})
+                    self.history_add("voice", f"[음성 출력 안 됨] {sent}", error=r["error"])
+                    continue
+                if r["pcm"] is not None and self.out.available:
+                    self.out.play(r["pcm"], r["sr"], akind, meta)
+                elif r["pcm"] is not None:
+                    import soundfile as sf
+                    buf = io.BytesIO()
+                    sf.write(buf, r["pcm"], r["sr"], format="WAV", subtype="PCM_16")
+                    aid = uuid.uuid4().hex
+                    self.audio_blobs[aid] = (buf.getvalue(), "audio/wav", time.time())
+                    await self.broadcast({"type": "say", "level": level, "audio_url": f"/api/audio/{aid}", **meta})
+                else:
+                    await self.broadcast({"type": "say", "level": level, "speech": r.get("speech"), **meta})
+        except asyncio.CancelledError:
+            for t in tasks:
+                t.cancel()
+            raise
 
     def stop_speaking(self):
         if self._reply_task and not self._reply_task.done():
@@ -431,6 +461,9 @@ class EVE:
         v = patch.get("voice", {})
         if any(k in v for k in ("rvc_enabled", "rvc_model", "rvc_index", "processing")):
             self.voice.rvc.restart()
+        if any(k in v for k in ("rvc_enabled", "rvc_model", "rvc_index", "rvc_index_rate", "rvc_protect",
+                                "rvc_rms_mix", "pitch", "speed", "edge_voice")):
+            self.voice.restart_prewarm(self.prewarm_phrases())     # 모델·음색 바뀌면 경고 음성 다시 생성
         if "llm" in patch:
             self.llm = make_provider(self._llm_cfg())
             self.brain.llm = self.llm
@@ -449,7 +482,8 @@ class EVE:
             "llm": {"provider": self.llm.name, "label": self.llm.label, "ok": self.brain.llm_ok,
                     "detail": getattr(self.brain, "llm_status", "")},
             "tts": vs["tts"], "stt": vs["stt"], "rvc": vs["rvc"], "voice_stats": vs["stats"],
-            "voice_last_error": vs["last_error"], "last_tts": vs["last_engine"],
+            "voice_strict": vs["strict"], "prewarm": vs["prewarm"],
+            "voice_last_error": vs["last_error"], "last_tts": vs["last_engine"], "last_voice": self.last_voice,
             "audio": {"output": "system" if self.out.available else "window", "out_error": self.out.error,
                       "mic_available": self.mic.available, "mic_error": self.mic.error,
                       "mic_open": self.mic.stream is not None},
@@ -469,13 +503,14 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
         nm = eve.settings.get("general", "assistant_name")
         if greet:
             note = " 현재 시험 모드, 가상 데이터입니다." if eve.hub.source_kind == "sim" else ""
+            eve.voice.drop_old_rvc_caches()
             asyncio.get_running_loop().call_later(
                 1.0, lambda: asyncio.ensure_future(eve.speak(f"{nm} 온라인. 관제 보조를 시작합니다.{note}",
                                                              kind="system")))
         yield
         if greet:
             try:
-                await asyncio.wait_for(eve.speak(f"{nm}를 종료합니다.", kind="system"), 3)
+                await asyncio.wait_for(eve.speak(f"{nm}를 종료합니다.", kind="system"), 6)
                 t0 = time.time()
                 while (eve.out.playing or eve.out.q) and time.time() - t0 < 4:
                     await asyncio.sleep(0.1)
@@ -599,7 +634,7 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
     @app.post("/api/voice/cache/clear")
     async def cache_clear():
         eve.voice.clear_cache()
-        eve.voice.schedule_prewarm(eve.prewarm_phrases())
+        eve.voice.restart_prewarm(eve.prewarm_phrases())
         return {"ok": True}
 
     @app.post("/api/sim/scenario")

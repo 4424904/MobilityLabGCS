@@ -46,6 +46,33 @@ def resolve_index(model: Path | None, name: str) -> Path | None:
     return None
 
 
+class PriorityLock:
+    """변환 순서: 경고(0) → 대화 답변(1) → 능동 안내(2) → 사전 생성(3)"""
+    def __init__(self):
+        import heapq
+        import itertools
+        self._h, self._heapq, self._seq = [], heapq, itertools.count()
+        self._cv = threading.Condition()
+        self._busy = False
+
+    def acquire(self, prio: int):
+        with self._cv:
+            ticket = (prio, next(self._seq))
+            self._heapq.heappush(self._h, ticket)
+            while self._busy or self._h[0] != ticket:
+                self._cv.wait()
+            self._heapq.heappop(self._h)
+            self._busy = True
+
+    def release(self):
+        with self._cv:
+            self._busy = False
+            self._cv.notify_all()
+
+    def waiting(self) -> int:
+        return len(self._h)
+
+
 class RVCClient:
     def __init__(self, settings):
         self.settings = settings
@@ -57,10 +84,13 @@ class RVCClient:
         self.last_ms = None
         self.model: Path | None = None
         self.index: Path | None = None
+        self.plock = PriorityLock()
+        self.rtf = None              # 최근 변환 속도 (변환 시간 / 음성 길이)
 
     def status(self) -> dict:
         return {"state": self.state, "detail": self.detail, "model": self.model.name if self.model else None,
-                "index": self.index.name if self.index else None, "last_ms": self.last_ms, **self.info}
+                "index": self.index.name if self.index else None, "last_ms": self.last_ms,
+                "rtf": round(self.rtf, 2) if self.rtf else None, **self.info}
 
     @property
     def ready(self) -> bool:
@@ -92,7 +122,12 @@ class RVCClient:
                 return
             self.state, self.detail = "loading", f"모델 불러오는 중: {self.model.name}"
             try:
-                env = dict(os.environ, PYTHONIOENCODING="utf-8", EVE_MODELS=str(models_dir()))
+                env = dict(os.environ, PYTHONIOENCODING="utf-8", EVE_MODELS=str(models_dir()), MALLOC_ARENA_MAX="2")
+                proc = self.settings.get("voice", "processing") or "auto"
+                if proc == "cpu":
+                    env["CUDA_VISIBLE_DEVICES"] = ""
+                if proc == "gpu":
+                    env["EVE_ALLOW_DML"] = "1"     # NVIDIA 외 GPU(DirectML)는 'GPU'를 직접 골랐을 때만
                 self.proc = subprocess.Popen(worker_cmd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                              stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env,
                                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -105,8 +140,10 @@ class RVCClient:
                 r = self._read(300)
                 if not r.get("ok"):
                     raise RuntimeError(r.get("error", "모델 로드 실패"))
-                gpu = "cuda" in r.get("device", "") or "privateuse" in r.get("device", "")
-                self.info = {"version": r.get("version"), "sr": r.get("sr"), "device": "GPU" if gpu else "CPU",
+                dv = r.get("device", "")
+                gpu = "cuda" in dv or "DirectML" in dv
+                self.info = {"version": r.get("version"), "sr": r.get("sr"),
+                             "device": ("GPU · " + dv.replace("cuda:0", "").strip()) if gpu else "CPU",
                              "load_ms": r.get("ms")}
                 self.state = "ready"
                 self.detail = f"{self.model.name} · RVC {r.get('version')} · {self.info['device']}"
@@ -143,12 +180,21 @@ class RVCClient:
             raise TimeoutError(f"RVC 작업자 응답 없음 ({timeout:.0f}초)")
         return res
 
-    def convert(self, pcm: np.ndarray, sr: int, timeout: float = 60) -> tuple[np.ndarray, int]:
-        import soundfile as sf
+    def convert(self, pcm: np.ndarray, sr: int, timeout: float = 90, prio: int = 1):
         if not self.ready:
             raise RuntimeError(self.detail)
+        self.plock.acquire(prio)
+        try:
+            return self._convert_locked(pcm, sr, timeout)
+        finally:
+            self.plock.release()
+
+    def _convert_locked(self, pcm, sr, timeout):
+        import soundfile as sf
         v = self.settings.get("voice")
         with self.lock, tempfile.TemporaryDirectory() as d:
+            if not self.ready:
+                raise RuntimeError(self.detail)
             src, dst = Path(d) / "in.wav", Path(d) / "out.wav"
             sf.write(src, pcm, sr, subtype="PCM_16")
             t0 = time.time()
@@ -166,6 +212,9 @@ class RVCClient:
                 raise RuntimeError(r.get("error", "변환 실패"))
             self.last_ms = int((time.time() - t0) * 1000)
             out, osr = sf.read(dst, dtype="float32")
+            dur = len(pcm) / sr
+            if dur > 0.3:
+                self.rtf = (self.last_ms / 1000) / dur
             return out, osr
 
     def _kill(self):

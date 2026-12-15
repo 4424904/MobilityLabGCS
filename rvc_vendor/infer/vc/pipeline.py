@@ -15,6 +15,8 @@ import torch.nn.functional as F
 from scipy import signal
 
 from infer.hubert import extract_hubert_features
+
+_INDEX_CACHE = {}
 from tools.cuda_graph import cuda_graph_enabled, run_cuda_graph
 
 bh, ah = signal.butter(N=5, Wn=48, btype="high", fs=16000)
@@ -276,8 +278,13 @@ class Pipeline(object):
             and index_rate != 0
         ):
             try:
-                index = faiss.read_index(file_index)
-                index_vectors = index.reconstruct_n(0, index.ntotal)
+                # EVE: 인덱스를 문장마다 다시 읽지 않도록 한 번만 불러 재사용 (속도·메모리 개선)
+                ck = (file_index, os.path.getmtime(file_index))
+                if _INDEX_CACHE.get("key") != ck:
+                    _INDEX_CACHE.clear()
+                    idx = faiss.read_index(file_index)
+                    _INDEX_CACHE.update(key=ck, index=idx, vectors=idx.reconstruct_n(0, idx.ntotal))
+                index, index_vectors = _INDEX_CACHE["index"], _INDEX_CACHE["vectors"]
             except:
                 traceback.print_exc()
                 index = index_vectors = None

@@ -8,7 +8,7 @@ binaries, hidden = [], ["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protoc
                         "pymavlink.dialects.v20.ardupilotmega", "pymavlink.dialects.v20.common"]
 for pkg in ("faster_whisper", "ctranslate2", "webview", "edge_tts", "miniaudio", "sounddevice", "_sounddevice_data",
             "librosa", "parselmouth", "faiss", "torchfcpe", "local_attention", "hyper_connections", "einops",
-            "transformers", "soundfile", "webrtcvad"):
+            "transformers", "soundfile", "webrtcvad", "torch_directml"):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h

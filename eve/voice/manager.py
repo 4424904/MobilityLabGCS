@@ -1,11 +1,17 @@
-"""음성 관리자 v0.2.
+"""음성 관리자 v0.2.2 — '하나의 목소리' 원칙.
 
-말하기 순서
-  문장 → 발음 정규화 → (캐시 확인) → 기본 TTS(한국어 원어민) → RVC 음색 변환 → 캐시 저장 → 재생
-- 긴 답변은 문장 단위로 나눠, 첫 문장을 먼저 재생하는 동안 다음 문장을 만듭니다 (지연 단축).
-- 긴급 경고(urgent)는 RVC 를 기다리지 않습니다: 캐시에 변환본이 있으면 그것, 없으면 기본 음성으로 즉시 재생하고
-  변환본은 뒤에서 만들어 다음부터 사용합니다. → 경고가 RVC·AI 지연에 묶이지 않음.
-- 자주 쓰는 경고 문구는 시작할 때 미리 변환해 캐시에 넣어 둡니다(사전 캐싱).
+음색 일관성 규칙 (Winter 등 RVC 모델이 설정되어 있을 때 = 엄격 모드)
+  1. 일반 대화·시작/종료 안내·능동 안내는 **반드시 변환 음성**으로만 재생합니다.
+     - 모델을 불러오는 중이면 끝날 때까지 기다립니다 (최대 3분).
+     - 변환이 실패하면 기본 음성으로 바꿔 말하지 않고, 소리 없이 화면에 오류 원인을 표시합니다.
+  2. 긴급 경고는 누락되면 안 되므로:
+     ① 미리 만들어 둔 변환 음성(사전 생성) → ② 즉석 변환(최대 alert_wait_s 초) →
+     ③ 기본 음성(표시: '기본 음성 대체') → ④ 경보음 + 화면 표시   순서로 반드시 소리를 냅니다.
+     ③·④가 쓰이면 뒤에서 변환본을 만들어 다음부터는 변환 음성이 나옵니다.
+  3. 캐시 분리: voice_cache/base/ (기본 음성) 와 voice_cache/rvc/<모델 지문>/ (변환 음성).
+     모델 파일·인덱스·음색 설정이 바뀌면 지문이 바뀌어 새 캐시를 쓰고, 이전 모델 캐시는 지웁니다.
+  4. 캐시 형식이 바뀐 버전으로 업데이트하면 기존 캐시를 모두 지우고 다시 만듭니다.
+RVC 를 끄거나 모델이 없으면 기본 음성으로 말합니다 (사용자 선택이므로 엄격 모드 아님).
 """
 from __future__ import annotations
 
@@ -14,6 +20,7 @@ import hashlib
 import io
 import logging
 import re
+import shutil
 import time
 from pathlib import Path
 
@@ -21,12 +28,13 @@ import numpy as np
 
 from ..paths import cache_dir
 from .pronounce import normalize
-from .rvc_client import RVCClient
+from .rvc_client import RVCClient, resolve_model
 from .stt.engines import STT_ENGINES
 from .tts.engines import TTS_ENGINES
 
 log = logging.getLogger("eve.voice")
-CACHE_MAX_MB = 400
+CACHE_SCHEMA = "3"
+CACHE_MAX_MB = 600
 
 
 def decode_audio(data: bytes, mime: str) -> tuple[np.ndarray, int]:
@@ -59,6 +67,19 @@ def fade(a: np.ndarray, sr: int, ms: int = 12) -> np.ndarray:
     return a
 
 
+def beep(level: str = "warning") -> tuple[np.ndarray, int]:
+    """모든 음성 경로가 실패했을 때의 최후 경보음 (경고 누락 방지)"""
+    sr = 24000
+    tones = ([(880, 0.16), (0, 0.08), (880, 0.16), (0, 0.08), (660, 0.3)] if level == "warning"
+             else [(740, 0.2), (0, 0.1), (740, 0.2)])
+    out = []
+    for f, d in tones:
+        t = np.arange(int(sr * d)) / sr
+        out.append(fade((0.35 * np.sin(2 * np.pi * f * t)).astype(np.float32), sr, 8) if f
+                   else np.zeros(len(t), np.float32))
+    return np.concatenate(out), sr
+
+
 def split_sentences(text: str) -> list[str]:
     parts = re.split(r"(?<=[.!?。])\s+|\n+", text.strip())
     out = []
@@ -66,7 +87,7 @@ def split_sentences(text: str) -> list[str]:
         p = p.strip()
         if not p:
             continue
-        if out and len(out[-1]) < 12:   # 너무 짧은 문장은 앞과 합침 ("주의." 등)
+        if out and len(out[-1]) < 12:   # "주의." 같은 짧은 문장은 다음과 합침
             out[-1] += " " + p
         else:
             out.append(p)
@@ -76,19 +97,123 @@ def split_sentences(text: str) -> list[str]:
 class VoiceManager:
     def __init__(self, settings):
         self.settings = settings
-        self.vcfg = settings.data["voice"]     # 설정 변경이 바로 반영되도록 같은 dict 참조
+        self.vcfg = settings.data["voice"]
         self.tts = {n: c(self.vcfg) for n, c in TTS_ENGINES.items()}
         self.stt = {n: c({"whisper_model": "small"}) for n, c in STT_ENGINES.items()}
         self.rvc = RVCClient(settings)
         self.last_engine = "-"
         self.last_error = ""
-        self.stats = {"cache_hit": 0, "synth": 0, "rvc": 0, "rvc_fail": 0}
-        self._bg: asyncio.Queue | None = None
+        self.stats = {"winter": 0, "winter_cached": 0, "base": 0, "alert_fallback": 0, "beep": 0,
+                      "error": 0, "rvc_fail": 0, "cache_hit": 0, "rvc": 0}
+        self.prewarm = {"total": 0, "done": 0, "failed": 0, "running": False}
+        self._bg: asyncio.PriorityQueue | None = None
+        self._early: list = []
+        self._pending: set = set()
+        self._init_cache()
+
+    # ---------- 캐시 ----------
+    def _init_cache(self):
+        root = cache_dir()
+        mark = root / "SCHEMA"
+        if not mark.exists() or mark.read_text().strip() != CACHE_SCHEMA:
+            for p in root.iterdir():
+                if p.is_dir():
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    p.unlink(missing_ok=True)
+            mark.write_text(CACHE_SCHEMA)
+            log.info("음성 캐시 초기화 (형식 %s)", CACHE_SCHEMA)
+        (root / "base").mkdir(exist_ok=True)
+        (root / "rvc").mkdir(exist_ok=True)
+
+    def fingerprint(self) -> str | None:
+        """모델·인덱스 파일과 음색 설정의 지문 — 바뀌면 새 캐시 폴더"""
+        m = resolve_model(self.vcfg.get("rvc_model") or "")
+        if not m:
+            return None
+        from .rvc_client import resolve_index
+        i = resolve_index(m, self.vcfg.get("rvc_index") or "")
+        v = self.vcfg
+        parts = [m.name, m.stat().st_size, int(m.stat().st_mtime)]
+        if i:
+            parts += [i.name, i.stat().st_size, int(i.stat().st_mtime)]
+        parts += [v.get("rvc_index_rate"), v.get("rvc_protect"), v.get("rvc_rms_mix"), v.get("pitch")]
+        return hashlib.sha1("|".join(map(str, parts)).encode()).hexdigest()[:12]
+
+    def rvc_cache_dir(self) -> Path | None:
+        fp = self.fingerprint()
+        if not fp:
+            return None
+        d = cache_dir() / "rvc" / fp
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def drop_old_rvc_caches(self):
+        cur = self.fingerprint()
+        for d in (cache_dir() / "rvc").iterdir():
+            if d.is_dir() and d.name != cur:
+                shutil.rmtree(d, ignore_errors=True)
+
+    def _key(self, speech: str, engine: str) -> str:
+        v = self.vcfg
+        raw = "|".join(map(str, [speech, engine, v.get("edge_voice"), f"{float(v.get('speed', 1.0)):.2f}"]))
+        return hashlib.sha1(raw.encode()).hexdigest()[:24]
+
+    @staticmethod
+    def _get(path: Path):
+        if not path.exists():
+            return None
+        import soundfile as sf
+        try:
+            a, sr = sf.read(path, dtype="float32")
+            path.touch()
+            return a, sr
+        except Exception:  # noqa: BLE001
+            path.unlink(missing_ok=True)
+            return None
+
+    @staticmethod
+    def _put(path: Path, a, sr):
+        import soundfile as sf
+        tmp = path.with_name(path.stem + ".tmp.wav")
+        sf.write(tmp, a, sr, subtype="PCM_16")
+        tmp.replace(path)
+
+    def rvc_cached(self, speech: str):
+        d = self.rvc_cache_dir()
+        if not d:
+            return None
+        for eng in self.order():   # 엔진 사용 가능 여부와 무관 → 오프라인에서도 저장된 변환 음성 사용
+            hit = self._get(d / f"{self._key(speech, eng)}.wav")
+            if hit:
+                return hit[0], hit[1], eng
+        return None
+
+    def trim_cache(self):
+        files = sorted(cache_dir().rglob("*.wav"), key=lambda p: p.stat().st_mtime)
+        total = sum(p.stat().st_size for p in files)
+        while files and total > CACHE_MAX_MB * 1e6:
+            p = files.pop(0)
+            total -= p.stat().st_size
+            p.unlink(missing_ok=True)
+
+    def clear_cache(self):
+        for sub in ("base", "rvc"):
+            shutil.rmtree(cache_dir() / sub, ignore_errors=True)
+            (cache_dir() / sub).mkdir(exist_ok=True)
+
+    def cache_count(self) -> int:
+        d = self.rvc_cache_dir()
+        return len(list(d.glob("*.wav"))) if d else 0
 
     # ---------- 상태 ----------
     def order(self):
         o = [n for n in self.vcfg.get("tts_order", []) if n in self.tts]
         return o + [n for n in self.tts if n not in o]
+
+    def strict(self) -> bool:
+        """RVC 가 켜져 있고 모델이 있으면 '항상 같은 목소리' 모드"""
+        return bool(self.vcfg.get("rvc_enabled")) and resolve_model(self.vcfg.get("rvc_model") or "") is not None
 
     def tts_status(self):
         return [{"name": n, "label": self.tts[n].label, "offline": self.tts[n].offline,
@@ -108,127 +233,167 @@ class VoiceManager:
         return e if e and e.available()[0] else None
 
     def status(self):
-        return {"tts": self.tts_status(), "stt": self.stt_status(), "rvc": self.rvc.status(),
-                "last_engine": self.last_engine, "last_error": self.last_error, "stats": self.stats}
+        return {"tts": self.tts_status(), "stt": self.stt_status(), "rvc": self.rvc.status(), "strict": self.strict(),
+                "last_engine": self.last_engine, "last_error": self.last_error, "stats": self.stats,
+                "prewarm": {**self.prewarm, "cached": self.cache_count()}}
 
-    # ---------- 캐시 ----------
-    def _key(self, speech: str, engine: str, rvc: bool) -> str:
-        v = self.vcfg
-        parts = [speech, engine, v.get("edge_voice"), f"{v.get('speed', 1.0):.2f}", str(v.get("pitch", 0))]
-        if rvc and self.rvc.model:
-            st = self.rvc.model.stat()
-            parts += [self.rvc.model.name, str(int(st.st_mtime)), str(v.get("rvc_index_rate")),
-                      str(v.get("rvc_protect")), str(v.get("rvc_rms_mix"))]
-        return hashlib.sha1("|".join(map(str, parts)).encode()).hexdigest()[:24]
-
-    def _cache_get(self, key) -> tuple[np.ndarray, int] | None:
-        p = cache_dir() / f"{key}.wav"
-        if not p.exists():
-            return None
-        import soundfile as sf
-        try:
-            a, sr = sf.read(p, dtype="float32")
-            p.touch()
-            return a, sr
-        except Exception:  # noqa: BLE001
-            return None
-
-    def _cache_put(self, key, a, sr):
-        import soundfile as sf
-        sf.write(cache_dir() / f"{key}.wav", a, sr, subtype="PCM_16")
-
-    def trim_cache(self):
-        files = sorted(cache_dir().glob("*.wav"), key=lambda p: p.stat().st_mtime)
-        total = sum(p.stat().st_size for p in files)
-        while files and total > CACHE_MAX_MB * 1e6:
-            p = files.pop(0)
-            total -= p.stat().st_size
-            p.unlink(missing_ok=True)
-
-    def clear_cache(self):
-        for p in cache_dir().glob("*.wav"):
-            p.unlink(missing_ok=True)
-
-    # ---------- 합성 ----------
-    async def _base(self, speech: str, pitch: int, urgent: bool) -> tuple[np.ndarray, int, str] | None:
-        order = self.order()
-        if urgent:  # 경고: 오프라인·빠른 엔진 먼저
-            order = sorted(order, key=lambda n: 0 if n == "os" else 1)
-        for n in order:
+    # ---------- 기본 음성 ----------
+    async def _base(self, speech: str, pitch: int, timeout: float) -> tuple[np.ndarray, int, str] | None:
+        for n in self.order():
             e = self.tts[n]
-            if n == "browser" or not e.available()[0]:
+            if n == "browser":
+                continue
+            path = cache_dir() / "base" / f"{self._key(speech, n)}.wav"
+            hit = self._get(path) if pitch == 0 else None
+            if hit:
+                return hit[0], hit[1], n
+            if not e.available()[0]:
                 continue
             try:
-                data, mime = await e.synth(speech, pitch=pitch, timeout=4 if urgent else 8)
+                data, mime = await e.synth(speech, pitch=pitch, timeout=timeout)
                 a, sr = decode_audio(data, mime)
-                return fade(trim_silence(a, sr), sr), sr, n
+                a = fade(trim_silence(a, sr), sr)
+                if pitch == 0:
+                    self._put(path, a, sr)
+                self.last_engine = n
+                return a, sr, n
             except Exception as ex:  # noqa: BLE001
-                log.warning("TTS %s 실패: %s", n, ex)
                 msg = str(ex)
-                if "connect" in msg.lower() or "timeout" in msg.lower() or isinstance(ex, asyncio.TimeoutError):
-                    msg = "인터넷 연결 안 됨 → 다음 음성 엔진 사용"
+                if "connect" in msg.lower() or isinstance(ex, (asyncio.TimeoutError, TimeoutError)):
+                    msg = "인터넷 연결 안 됨"
                 self.last_error = f"{e.label}: {msg[:100]}"
-                e.mark_down(str(ex), 30)
+                log.warning("TTS %s 실패: %s", n, ex)
+                e.mark_down(msg, 30)
         return None
 
-    async def synth_sentence(self, sentence: str, urgent: bool = False) -> dict:
-        """한 문장 → {pcm, sr, engine, rvc, cached} 또는 {pcm: None, speech} (창 음성으로 대체)"""
-        speech = normalize(sentence)
-        use_rvc = self.rvc.ready
-        pitch = int(self.vcfg.get("pitch") or 0)
-        order = [n for n in self.order() if n != "browser" and self.tts[n].available()[0]]
-        # 캐시 (변환본 우선)
-        for eng in order:
-            if use_rvc and (hit := self._cache_get(self._key(speech, eng, True))):
-                self.stats["cache_hit"] += 1
-                return {"pcm": hit[0], "sr": hit[1], "engine": eng, "rvc": True, "cached": True, "speech": speech}
-            if not use_rvc and (hit := self._cache_get(self._key(speech, eng, False))):
-                self.stats["cache_hit"] += 1
-                return {"pcm": hit[0], "sr": hit[1], "engine": eng, "rvc": False, "cached": True, "speech": speech}
-        base = await self._base(speech, 0 if use_rvc else pitch, urgent)
-        if base is None:
-            return {"pcm": None, "speech": speech, "engine": "browser", "rvc": False, "cached": False}
-        a, sr, eng = base
-        self.stats["synth"] += 1
-        self.last_engine = eng
-        if use_rvc and not urgent:
-            try:
-                ca, csr = await asyncio.to_thread(self.rvc.convert, a, sr)
-                ca = fade(trim_silence(ca, csr), csr)
-                self._cache_put(self._key(speech, eng, True), ca, csr)
-                self.stats["rvc"] += 1
-                return {"pcm": ca, "sr": csr, "engine": eng, "rvc": True, "cached": False, "speech": speech}
-            except Exception as ex:  # noqa: BLE001
-                self.stats["rvc_fail"] += 1
-                self.last_error = f"음색 변환 실패 → 기본 음성으로 재생: {str(ex)[:150]}"
-                log.warning(self.last_error)
-        if urgent and use_rvc:
-            self.schedule_prewarm([sentence])   # 다음번엔 변환본 사용
-        self._cache_put(self._key(speech, eng, False), a, sr)
-        return {"pcm": a, "sr": sr, "engine": eng, "rvc": False, "cached": False, "speech": speech}
+    async def _convert(self, speech: str, a, sr, eng, prio: int = 1):
+        ca, csr = await asyncio.to_thread(self.rvc.convert, a, sr, 90, prio)
+        ca = fade(trim_silence(ca, csr), csr)
+        d = self.rvc_cache_dir()
+        if d:
+            self._put(d / f"{self._key(speech, eng)}.wav", ca, csr)
+        self.stats["rvc"] += 1
+        return ca, csr
 
-    # ---------- 사전 캐싱 ----------
-    def schedule_prewarm(self, sentences: list[str]):
+    # ---------- 한 문장 ----------
+    async def synth_sentence(self, sentence: str, urgent: bool = False, level: str = "info", prio: int = 1) -> dict:
+        """반환: pcm, sr, voice('winter'|'base'|'beep'|'window'|None), why, error"""
+        speech = normalize(sentence)
+        r = {"speech": speech, "text": sentence, "pcm": None, "sr": None, "voice": None, "why": "", "error": None,
+             "engine": None}
+        if not self.strict():
+            base = await self._base(speech, int(self.vcfg.get("pitch") or 0), 8)
+            if base:
+                self.stats["base"] += 1
+                return {**r, "pcm": base[0], "sr": base[1], "voice": "base", "engine": base[2],
+                        "why": "음색 변환 꺼짐" if not self.vcfg.get("rvc_enabled") else "음성 모델 없음"}
+            if urgent:
+                a, s = beep(level)
+                self.stats["beep"] += 1
+                return {**r, "pcm": a, "sr": s, "voice": "beep", "why": "기본 음성 엔진 없음 → 경보음"}
+            return {**r, "voice": "window", "why": "기본 음성 엔진 없음 → 창 음성"}
+
+        # ---- 엄격 모드: 항상 변환 음성 ----
+        hit = self.rvc_cached(speech)
+        if hit:
+            self.stats["winter_cached"] += 1
+            self.stats["cache_hit"] += 1
+            return {**r, "pcm": hit[0], "sr": hit[1], "voice": "winter", "engine": hit[2],
+                    "why": "사전 생성·저장된 변환 음성"}
+
+        if urgent:   # 긴급 경고: 반드시 소리를 냄
+            if self.rvc.ready:
+                base = await self._base(speech, 0, 3)
+                if base:
+                    a, sr, eng = base
+                    task = asyncio.ensure_future(self._convert(speech, a, sr, eng, prio=0))
+                    try:
+                        ca, csr = await asyncio.wait_for(asyncio.shield(task),
+                                                         timeout=float(self.vcfg.get("alert_wait_s", 2.5)))
+                        self.stats["winter"] += 1
+                        return {**r, "pcm": ca, "sr": csr, "voice": "winter", "engine": eng, "why": "즉석 변환"}
+                    except asyncio.TimeoutError:
+                        task.add_done_callback(lambda t: t.exception())   # 뒤에서 완료되면 캐시에 저장
+                        why = "변환 대기 시간 초과"
+                    except Exception as ex:  # noqa: BLE001
+                        why = f"변환 실패: {str(ex)[:60]}"
+                        self.stats["rvc_fail"] += 1
+                    self.stats["alert_fallback"] += 1
+                    return {**r, "pcm": a, "sr": sr, "voice": "base", "engine": eng,
+                            "why": f"긴급 경고 — 기본 음성 대체 ({why}), 다음부터 변환 음성"}
+            else:
+                base = await self._base(speech, 0, 3)
+                self.schedule_prewarm([sentence], front=True)
+                if base:
+                    self.stats["alert_fallback"] += 1
+                    return {**r, "pcm": base[0], "sr": base[1], "voice": "base", "engine": base[2],
+                            "why": f"긴급 경고 — 기본 음성 대체 (음색 변환 {self.rvc.state})"}
+            a, s = beep(level)
+            self.stats["beep"] += 1
+            return {**r, "pcm": a, "sr": s, "voice": "beep", "why": "긴급 경고 — 음성 엔진 모두 실패 → 경보음"}
+
+        # 일반 음성: 변환 음성만. 실패 시 기본 음성으로 바꾸지 않고 오류 표시
+        t0 = time.time()
+        while self.rvc.state == "loading" and time.time() - t0 < 180:
+            await asyncio.sleep(0.25)
+        if not self.rvc.ready:
+            self.stats["error"] += 1
+            return {**r, "error": f"음색 변환 사용 불가 — {self.rvc.detail}"}
+        base = await self._base(speech, 0, 8)
+        if not base:
+            self.stats["error"] += 1
+            return {**r, "error": f"기본 음성 생성 실패 — {self.last_error or '사용 가능한 한국어 음성 엔진 없음'}"}
+        a, sr, eng = base
+        try:
+            ca, csr = await self._convert(speech, a, sr, eng, prio=prio)
+        except Exception as ex:  # noqa: BLE001
+            self.stats["rvc_fail"] += 1
+            self.stats["error"] += 1
+            self.last_error = f"음색 변환 실패: {str(ex)[:150]}"
+            return {**r, "error": self.last_error}
+        self.stats["winter"] += 1
+        return {**r, "pcm": ca, "sr": csr, "voice": "winter", "engine": eng, "why": "변환"}
+
+    # ---------- 사전 생성 ----------
+    def schedule_prewarm(self, sentences: list[str], front: bool = False):
         if self._bg is None:
+            self._early += list(sentences)
             return
         for s in sentences:
-            self._bg.put_nowait(s)
+            if s not in self._pending:
+                self._pending.add(s)
+                self.prewarm["total"] += 1
+                self._bg.put_nowait((0 if front else 1, time.time(), s))
 
-    async def prewarm_loop(self, busy=lambda: False):
-        self._bg = asyncio.Queue()
+    def restart_prewarm(self, sentences: list[str]):
+        """모델·설정 변경 시: 이전 캐시 정리 + 경고 문구 다시 생성"""
+        self.drop_old_rvc_caches()
+        self.prewarm.update({"total": len(self._pending), "done": 0, "failed": 0})
+        self.schedule_prewarm(sentences)
+
+    async def prewarm_loop(self):
+        self._bg = asyncio.PriorityQueue()
+        if self._early:
+            early, self._early = self._early, []
+            self.schedule_prewarm(early)
         while True:
-            s = await self._bg.get()
-            while not self.rvc.ready or busy():
+            _, _, s = await self._bg.get()
+            self.prewarm["running"] = True
+            while self.rvc.state == "loading":
                 await asyncio.sleep(1.0)
             speech = normalize(s)
-            order = [n for n in self.order() if n != "browser" and self.tts[n].available()[0]]
-            if not order or self._cache_get(self._key(speech, order[0], True)):
-                continue
             try:
-                await self.synth_sentence(s, urgent=False)
-            except Exception:  # noqa: BLE001
-                pass
-            await asyncio.sleep(0.2)
+                if self.strict() and self.rvc.ready and not self.rvc_cached(speech):
+                    base = await self._base(speech, 0, 10)
+                    if base is None:
+                        raise RuntimeError("기본 음성 없음 (인터넷 연결 확인)")
+                    await self._convert(speech, *base, prio=3)
+                self.prewarm["done"] += 1
+            except Exception as ex:  # noqa: BLE001
+                self.prewarm["failed"] += 1
+                log.warning("사전 생성 실패 '%s': %s", s, ex)
+            self._pending.discard(s)
+            self.prewarm["running"] = not self._bg.empty()
 
     def close(self):
         self.rvc.close()

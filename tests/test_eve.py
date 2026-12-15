@@ -215,3 +215,38 @@ def test_settings_persist(tmp_path):
     s2 = Settings(tmp_path / "s.json")
     assert s2.get("mic", "mode") == "auto" and s2.address() == "신승환 프로님"
     assert s2.get("voice", "volume") == 0.9   # 새 기본값은 병합됨
+
+
+def test_voice_consistency_rules(tmp_path, monkeypatch):
+    """엄격 모드: 일반 음성은 변환 실패 시 소리 대신 오류, 경고는 반드시 소리(기본 음성→경보음)"""
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    import io as _io
+    import numpy as np
+    import soundfile as sf
+    from eve.settings import Settings
+    from eve.voice.manager import VoiceManager, beep
+    from eve.voice.tts import engines as E
+    (tmp_path / "voices").mkdir(exist_ok=True)
+    (tmp_path / "voices" / "dummy.pth").write_bytes(b"x")
+    buf = _io.BytesIO()
+    sf.write(buf, (0.2 * np.sin(np.arange(16000) / 5)).astype("float32"), 16000, format="WAV")
+    state = {"up": True}
+
+    class Stub(E.EdgeTTS):
+        def available(self):
+            return (True, "stub") if state["up"] else (False, "down")
+
+        async def synth(self, text, pitch=0, timeout=8):
+            return buf.getvalue(), "audio/wav"
+    monkeypatch.setitem(E.TTS_ENGINES, "edge", Stub)
+    vm = VoiceManager(Settings(tmp_path / "s.json"))
+    assert vm.strict()
+    vm.rvc.state, vm.rvc.detail = "error", "강제 오류"
+    r = asyncio.run(vm.synth_sentence("일반 답변입니다."))
+    assert r["pcm"] is None and "강제 오류" in r["error"]          # 기본 음성으로 바꾸지 않음
+    r = asyncio.run(vm.synth_sentence("경고. 1번 기체 배터리 위험.", urgent=True, level="warning"))
+    assert r["voice"] == "base" and r["pcm"] is not None              # 경고는 누락 없음
+    state["up"] = False
+    r = asyncio.run(vm.synth_sentence("경고. 새 문장.", urgent=True, level="warning"))
+    assert r["voice"] == "beep" and len(r["pcm"]) > 1000               # 음성 엔진 전부 실패 → 경보음
+    assert len(beep()[0]) > 0

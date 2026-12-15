@@ -87,6 +87,9 @@ IS_GPU = bool(GPU_INFOS)
 
 
 def _detect_directml():
+    # EVE: 'GPU' 를 명시적으로 고른 경우에만 DirectML 사용 (GPU 없는 PC에서 소프트웨어 장치로 느려지는 것 방지)
+    if os.environ.get("EVE_ALLOW_DML") != "1":
+        return False, None
     try:
         import torch_directml
 

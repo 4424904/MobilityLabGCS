@@ -54,6 +54,7 @@
       </div>
     </div>
     <div id="caption" class="caption"></div>
+    <div id="voiceTag" class="voice-tag"></div>
     <div id="subtitle" class="subtitle"></div>
     <canvas id="wave" class="wave"></canvas>
   </section>
@@ -114,6 +115,8 @@
             <label class="row"><span>자음 보호 (낮을수록 강함)</span><input type="range" min="0" max="0.5" step="0.01" data-k="voice.rvc_protect" data-num><output></output></label>
             <p class="hint">인덱스 비율: 높을수록 모델 목소리에 가깝지만 발음이 뭉개질 수 있음. 자음 보호: 낮을수록 자음·숨소리를 원래 음성대로 보존(0.5 = 끔). 기본값(0.3 / 0.5)은 시험 문장 10개의 음성 인식 정확도로 골랐습니다. 바꾼 값은 새 문장부터 적용됩니다.</p>
           </details>
+          <label class="row"><span>경고 음성 변환 대기 (초)</span><input type="range" min="0" max="8" step="0.5" data-k="voice.alert_wait_s" data-num><output></output></label>
+          <p class="hint">대화·안내는 항상 변환 음성으로만 말합니다(실패하면 소리 대신 원인 표시). 긴급 경고는 미리 만들어 둔 변환 음성으로 즉시 재생하고, 아직 없는 문구만 이 시간까지 변환을 기다립니다. 넘으면 경고가 빠지지 않도록 기본 음성(그것도 안 되면 경보음)으로 말하고, 다음부터는 변환 음성을 씁니다.</p>
           <label class="row"><span>처리 장치</span><select data-k="voice.processing"><option value="auto">자동 (GPU 있으면 GPU)</option><option value="cpu">CPU</option><option value="gpu">GPU</option></select></label>
           <label class="row"><span>기본 음성 순서</span><select data-k="voice.tts_order" data-list>
             <option value="edge,os,melo,browser">온라인 신경망(SunHi) 우선</option>

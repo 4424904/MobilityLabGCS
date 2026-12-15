@@ -45,6 +45,7 @@ DEFAULTS = {
         "rvc_protect": 0.5,
         "rvc_rms_mix": 0.25,
         "processing": "auto",       # auto | cpu | gpu
+        "alert_wait_s": 3.0,        # 경고 음성이 변환을 기다리는 최대 시간 (넘으면 기본 음성 즉시)
         "announce": True,           # 능동 안내
     },
     "llm": {"provider": "none", "ollama_model": "exaone3.5:7.8b", "ollama_url": "http://127.0.0.1:11434",

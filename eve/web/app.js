@@ -50,7 +50,10 @@ function handle(m) {
     case "reply":
       addMsg("eve", m.data.text, `${engineLabel(m.data.engine)} · ${originKo(m.data.origin)}`, m.data.origin);
       $("#caption").textContent = m.data.text; break;
-    case "speaking": if (m.text) $("#caption").textContent = m.text; break;
+    case "speaking":
+      if (m.text) $("#caption").textContent = m.text;
+      voiceTag(m);
+      break;
     case "event": addMsg("event " + (m.level || ""), m.text); break;
     case "partial": $("#subtitle").className = "subtitle"; $("#subtitle").textContent = m.text ? `“${m.text}”` : ""; break;
     case "heard":
@@ -59,9 +62,28 @@ function handle(m) {
       if (m.ignored) setTimeout(() => { if ($("#subtitle").classList.contains("ignored")) $("#subtitle").textContent = ""; }, 2500);
       break;
     case "mic": if ("awake" in m && status) { status.awake = m.awake; renderMic(); } break;
-    case "say": windowSpeak(m); break;
+    case "say":
+      voiceTag(m);
+      windowSpeak(m); break;
     case "stop_audio": stopWindowAudio(); break;
+    case "voice_error":
+      $("#voiceTag").innerHTML = `<span class="err">● 음성 출력 안 됨</span> · ${esc(m.error)}`;
+      addMsg("event warning", `음성 출력 안 됨: ${m.error}`);
+      break;
     case "error": toast(`${m.where}: ${m.msg}`, true); break;
+  }
+}
+const VOICE_KO = { winter: "변환 음성", base: "기본 음성", beep: "경보음", window: "창 음성" };
+function voiceTag(m) {
+  const nm = status && status.rvc.model ? status.rvc.model.replace(/\.pth$/i, "") : "변환";
+  const label = m.voice === "winter" ? `<b>● ${esc(nm)} 음색</b>` : `<span class="base">● ${VOICE_KO[m.voice] || "음성"}</span>`;
+  $("#voiceTag").innerHTML = `${label} · ${esc(m.why || "")}`;
+  // 방금 나온 이브 답변 말풍선에도 표시
+  const last = [...document.querySelectorAll(".msg.eve")].pop();
+  if (last && m.kind === "reply" && !last.querySelector(".vb")) {
+    const b = document.createElement("span"); b.className = "vb " + (m.voice === "winter" ? "ok" : "warn");
+    b.textContent = m.voice === "winter" ? `${nm} 음색` : VOICE_KO[m.voice] || "";
+    last.appendChild(b);
   }
 }
 const originKo = (o) => (o === "SIM" ? "가상 데이터" : o === "LIVE" ? "실제 데이터" : "데이터 없음");
@@ -79,11 +101,15 @@ function applyStatus(s) {
   renderMic();
   const rv = s.rvc, tts = s.tts.find((x) => x.ok && x.name !== "browser");
   const stt = s.stt.find((x) => x.ok);
+  s.voice_stats = s.voice_stats || {}; ["winter","winter_cached","alert_fallback","base","beep","error"].forEach((k) => (s.voice_stats[k] = s.voice_stats[k] || 0));
+  s.prewarm = s.prewarm || { done: 0, total: 0, failed: 0, cached: 0 };
   const dot = (ok, mid) => `<i class="dot ${ok ? "ok" : ""}" style="${mid ? "background:var(--caution)" : ""}"></i>`;
   const rvTxt = { ready: rv.detail, loading: rv.detail, off: "꺼짐 · " + rv.detail, error: rv.detail }[rv.state] || rv.detail;
   $("#engines").innerHTML = [
     ["음성", dot(!!tts), (tts ? tts.label : "창 내장 음성(대체)") + (s.last_tts && s.last_tts !== "-" ? ` <small>· 최근 ${s.last_tts}</small>` : "")],
-    ["음색", dot(rv.state === "ready", rv.state === "loading"), rvTxt + (rv.last_ms ? ` <small>· 최근 변환 ${(rv.last_ms / 1000).toFixed(1)}초</small>` : "")],
+    ["음색", dot(rv.state === "ready", rv.state === "loading"), rvTxt + (rv.rtf ? ` <small>· 변환 속도 ×${rv.rtf}</small>` : "") +
+      (s.voice_strict ? `<br><small>항상 같은 목소리 · 경고 음성 사전 생성 ${s.prewarm.done}/${s.prewarm.total}${s.prewarm.failed ? ` (실패 ${s.prewarm.failed})` : ""} · 저장 ${s.prewarm.cached}개</small>` : "") +
+      `<br><small>출력: 변환 ${s.voice_stats.winter + s.voice_stats.winter_cached} · 기본 대체 ${s.voice_stats.alert_fallback + s.voice_stats.base} · 경보음 ${s.voice_stats.beep} · 실패 ${s.voice_stats.error}</small>`],
     ["인식", dot(!!stt), stt ? stt.detail : "없음"],
     ["대화", dot(true), s.llm.ok ? `${s.llm.label}` : "내장 규칙 대화 (오프라인)"],
     ["출력", dot(s.audio.output === "system"), s.audio.output === "system" ? "엔진 직접 재생" : "창에서 재생 (오디오 장치 모듈 없음)"],
@@ -291,7 +317,7 @@ async function fillSettings(withDevices = true) {
   const cls = { ready: "ok", loading: "mid", error: "bad", off: "mid" }[st];
   $("#voiceCard").innerHTML = `<b>현재 음성</b><br>기본 음성: ${esc((status.tts.find((x) => x.ok && x.name !== "browser") || { label: "창 내장 음성(대체)" }).label)}<br>
     음색 변환: <span class="${cls}">${esc(rv.detail)}</span>${rv.last_ms ? ` · 최근 변환 ${(rv.last_ms / 1000).toFixed(1)}초` : ""}<br>
-    <span class="hint">긴급 경고는 변환을 기다리지 않습니다. 자주 쓰는 경고 문구는 미리 변환해 캐시합니다 (캐시 사용 ${status.voice_stats.cache_hit}회).</span>`;
+    <span class="hint">${status.voice_strict ? "항상 같은 목소리 모드 — 대화·안내·경고 모두 변환 음성. " : "음색 변환을 쓰지 않는 중 — 기본 음성으로 말합니다. "}경고 음성 사전 생성 ${status.prewarm.done}/${status.prewarm.total}, 저장된 변환 음성 ${status.prewarm.cached}개.</span>`;
   $("#llmState").textContent = `현재: ${status.llm.label} — ${status.llm.ok ? "연결됨" : status.llm.detail}`;
   if (withDevices) {
     try {
