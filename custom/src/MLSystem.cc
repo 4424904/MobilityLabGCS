@@ -1,8 +1,15 @@
 #include "MLSystem.h"
 
+#include "AutoConnectSettings.h"
+#include "LinkManager.h"
 #include "MultiVehicleManager.h"
 #include "QmlObjectListModel.h"
+#include "SettingsManager.h"
 #include "Vehicle.h"
+#ifndef QGC_NO_SERIAL_LINK
+#include "QGCSerialPortInfo.h"
+#include "SerialLink.h"
+#endif
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QCryptographicHash>
@@ -268,4 +275,99 @@ QString MLSystem::installUpdate()
     if (!QProcess::startDetached(_file, {})) return tr("설치 프로그램을 실행하지 못했습니다");
     QTimer::singleShot(500, qApp, &QCoreApplication::quit);
     return QString();
+}
+
+
+// ---------------------------------------------------------------------------
+// v1.3.11 connection helper
+// ---------------------------------------------------------------------------
+QVariantList MLSystem::serialPorts() const
+{
+    QVariantList out;
+#ifndef QGC_NO_SERIAL_LINK
+    QStringList linked;
+    for (const SharedLinkInterfacePtr &link : LinkManager::instance()->links()) {
+        const SharedLinkConfigurationPtr cfg = link ? link->linkConfiguration() : nullptr;
+        if (const auto *sc = qobject_cast<const SerialConfiguration *>(cfg.get())) {
+            linked << sc->portName().trimmed();
+        }
+    }
+    for (const QGCSerialPortInfo &p : QGCSerialPortInfo::availablePorts()) {
+        QGCSerialPortInfo::BoardType_t type = QGCSerialPortInfo::BoardTypeUnknown;
+        QString board;
+        const bool known = p.getBoardInfo(type, board);
+        QString kind = QStringLiteral("other");
+        if (known) {
+            switch (type) {
+            case QGCSerialPortInfo::BoardTypePixhawk:   kind = QStringLiteral("fc"); break;
+            case QGCSerialPortInfo::BoardTypeSiKRadio:  kind = QStringLiteral("radio"); break;
+            case QGCSerialPortInfo::BoardTypeOpenPilot: kind = QStringLiteral("fc"); break;
+            case QGCSerialPortInfo::BoardTypeRTKGPS:    kind = QStringLiteral("gps"); break;
+            default: break;
+            }
+        }
+        const QString vidpid = (p.hasVendorIdentifier() && p.hasProductIdentifier())
+            ? QStringLiteral("%1:%2").arg(p.vendorIdentifier(), 4, 16, QLatin1Char('0')).arg(p.productIdentifier(), 4, 16, QLatin1Char('0'))
+            : QString();
+        out.append(QVariantMap{
+            {QStringLiteral("port"), p.portName()},
+            {QStringLiteral("location"), p.systemLocation()},
+            {QStringLiteral("desc"), p.description()},
+            {QStringLiteral("maker"), p.manufacturer()},
+            {QStringLiteral("vidpid"), vidpid},
+            {QStringLiteral("board"), known ? board : QString()},
+            {QStringLiteral("kind"), kind},
+            {QStringLiteral("boot"), known && p.isBootloader()},
+            {QStringLiteral("linked"), linked.contains(p.systemLocation().trimmed()) || linked.contains(p.portName().trimmed())},
+        });
+    }
+#endif
+    return out;
+}
+
+QVariantMap MLSystem::autoConnectState() const
+{
+    AutoConnectSettings *a = SettingsManager::instance()->autoConnectSettings();
+    return QVariantMap{
+        {QStringLiteral("pixhawk"), a->autoConnectPixhawk()->rawValue().toBool()},
+        {QStringLiteral("sik"), a->autoConnectSiKRadio()->rawValue().toBool()},
+        {QStringLiteral("udp"), a->autoConnectUDP()->rawValue().toBool()},
+    };
+}
+
+void MLSystem::enableAutoConnect()
+{
+    AutoConnectSettings *a = SettingsManager::instance()->autoConnectSettings();
+    a->autoConnectPixhawk()->setRawValue(true);
+    a->autoConnectSiKRadio()->setRawValue(true);
+    a->autoConnectUDP()->setRawValue(true);
+}
+
+QString MLSystem::connectSerial(const QString &location, int baud)
+{
+#ifdef QGC_NO_SERIAL_LINK
+    Q_UNUSED(location); Q_UNUSED(baud);
+    return tr("이 빌드에는 시리얼 연결이 없습니다");
+#else
+    const QString loc = location.trimmed();
+    if (loc.isEmpty()) {
+        return tr("포트가 없습니다");
+    }
+    for (const QVariant &v : serialPorts()) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("location")).toString() == loc && m.value(QStringLiteral("linked")).toBool()) {
+            return tr("이미 이 포트로 연결되어 있습니다");
+        }
+    }
+    const QString port = QFileInfo(loc).fileName().isEmpty() ? loc : QFileInfo(loc).fileName();
+    auto *cfg = new SerialConfiguration(tr("%1 (수동 %2)").arg(port).arg(baud));
+    cfg->setPortName(loc);
+    cfg->setBaud(baud);
+    cfg->setDynamic(true);
+    SharedLinkConfigurationPtr shared(cfg);
+    if (!LinkManager::instance()->createConnectedLink(shared)) {
+        return tr("포트를 열지 못했습니다 — 다른 프로그램(Mission Planner·QGC 등)이 쓰고 있지 않은지 확인하세요");
+    }
+    return QString();
+#endif
 }

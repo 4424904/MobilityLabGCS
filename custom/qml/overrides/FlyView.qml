@@ -775,6 +775,20 @@ Item {
 
         // alert centre model (bell in the top bar) and the integrated pre-flight check
         MLAlertCenter { id: alertModel; Component.onCompleted: MLState.alertCenter = alertModel }
+        // v1.3.11: losing the RC transmitter is shown at once over the map and announced, not only as "not ready"
+        Connections {
+            target: alertModel
+            function onRaised(a) {
+                if (String(a.key).indexOf("rc") !== 0) return
+                alertBanner.push(qsTr("기체 %1: 조종기 신호가 끊겼습니다 — %2").arg(a.vid).arg(a.action))
+            }
+            function onCleared(key, o) {
+                if (String(key).indexOf("rc") !== 0) return
+                var t = qsTr("%1 조종기 신호 복구").arg(MLTheme.uavName(o.vid))
+                MLState.log(t, 1, o.vid, "RC")
+                if (MLState.voiceAlerts && typeof mlVoice !== "undefined") mlVoice.alert("rcok" + o.vid, 2, t, o.vid)
+            }
+        }
         MLPreflightView {
             anchors.fill:       parent
             anchors.margins:    _gap * 2

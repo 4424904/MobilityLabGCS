@@ -65,8 +65,9 @@ MLPlugin::MLPlugin(QObject *parent)
     , _tandem(new TandemTelemetry(this))
     , _tools(new MLTools(this))
 {
-    // Field operators get the simple UI; Advanced mode is still reachable from settings.
-    _showAdvancedUI = false;
+    // v1.3.11: QGC's advanced UI stays on (QGC default) — the parameter editor, MAVLink console and
+    // inspector are field tools; with it off they were hidden even with a vehicle connected.
+    _showAdvancedUI = true;
     // v1.3.1: session log + crash record from the very start
     MLCrash::install();
 }

@@ -49,7 +49,11 @@ Item {
             var lock = fv(v.gps.lock), hdop = fv(v.gps.hdop)
             if (!isNaN(lock) && lock > 0 && lock < 3) add("gps" + id, v.flying ? 4 : 2, id, qsTr("%1 GNSS 위치 불량").arg(n), qsTr("3D 고정 아님 (fix %1)").arg(lock), qsTr("위치 기반 비행·ACACT 회피 불가 — 수동 조종 대비"))
             else if (!isNaN(hdop) && hdop > 2.5) add("hdop" + id, 1, id, qsTr("%1 GNSS 정확도 저하").arg(n), qsTr("HDOP %1").arg(hdop.toFixed(1)), qsTr("위성 상태 확인, 주변 차폐물 확인"))
-            if (v.sensorsUnhealthyBits !== 0) add("sens" + id, v.flying ? 3 : 2, id, qsTr("%1 센서 이상").arg(n), qsTr("FC가 비정상 센서를 보고함"), qsTr("기체 설정 › 센서 확인, 비행 중이면 착륙 고려"))
+            // v1.3.11: RC receiver (SYS_STATUS bit 0x10000) — the FC itself reports no signal from the transmitter
+            var rcBit = 65536
+            var rcLost = (v.sensorsPresentBits & rcBit) !== 0 && (v.sensorsUnhealthyBits & rcBit) !== 0
+            if (rcLost) add("rc" + id, v.flying ? 4 : 3, id, qsTr("%1 조종기 신호 끊김").arg(n), qsTr("FC가 조종기(RC) 수신 없음을 보고함 — 조종기 전원 꺼짐·바인딩·수신기 문제"), v.flying ? qsTr("FC 페일세이프(RTL/LAND) 동작 확인, 조종기 전원·거리 확인") : qsTr("조종기 전원·바인딩·수신기 확인 — 조종기 없이 이륙하지 않음"))
+            if ((v.sensorsUnhealthyBits & ~rcBit) !== 0) add("sens" + id, v.flying ? 3 : 2, id, qsTr("%1 센서 이상").arg(n), qsTr("FC가 비정상 센서를 보고함"), qsTr("기체 설정 › 센서 확인, 비행 중이면 착륙 고려"))
         }
         if (_g) {
             var ds = mlGuard.drones
@@ -83,6 +87,8 @@ Item {
     property ListModel history: ListModel {}         // newest first: key level title vid raised cleared action
     readonly property var levelNames: ["", qsTr("정보"), qsTr("주의"), qsTr("위험"), qsTr("긴급")]
     readonly property var levelIcons: ["", "i", "!", "▲", "⛔"]
+    signal raised(var a)                             // v1.3.11: a new alert (or a higher level of one)
+    signal cleared(string key, var o)
     property var _spoken: ({})                        // key → ms of the last announcement
     function _now() { return Qt.formatTime(new Date(), "HH:mm:ss") }
     function _rec(level, text, vid) { if (typeof mlRecords !== "undefined") mlRecords.event(level, "ALERT", text, vid) }
@@ -107,6 +113,7 @@ Item {
                 if (history.count > 300) history.remove(300, history.count - 300)
                 _rec(a.level, qsTr("발생 · %1 — %2").arg(a.title).arg(a.cause), a.vid)
                 _say(a)
+                raised(a)
             } else if (a.level < o.level) {
                 open[a.key].level = a.level
             }
@@ -115,6 +122,7 @@ Item {
             if (seen[k]) continue
             for (var j = 0; j < history.count; j++) if (history.get(j).key === k && history.get(j).cleared === "") { history.setProperty(j, "cleared", _now()); break }
             _rec(0, qsTr("해제 · %1").arg(open[k].title), open[k].vid)
+            cleared(k, open[k])
             delete open[k]
         }
         _open = open

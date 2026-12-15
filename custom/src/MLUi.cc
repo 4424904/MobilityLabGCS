@@ -1,4 +1,7 @@
 #include "MLUi.h"
+
+#include <QtQml/QJSValue>
+#include <QtQml/QQmlListReference>
 #include "FactMetaData.h"
 
 #include "AppSettings.h"
@@ -207,7 +210,22 @@ bool isSolid(const QQuickItem *it)
         return false;
     }
     if (it->inherits("QQuickRectangle")) {
-        if (it->property("color").value<QColor>().alpha() > 8) {
+        // v1.3.11: a gradient replaces the colour (which stays at its default, opaque white). A see-through
+        // gradient — the soft shade at the map edges in the Fly view — must not count as a panel, or the
+        // whole Fly view map ignores the wheel and dragging.
+        const QJSValue grad = it->property("gradient").value<QJSValue>();
+        if (QObject *g = grad.isQObject() ? grad.toQObject() : nullptr) {
+            QQmlListReference stops(g, "stops");
+            int maxAlpha = 0;
+            for (qsizetype i = 0; stops.isValid() && i < stops.count(); i++) {
+                if (QObject *st = stops.at(i)) {
+                    maxAlpha = std::max(maxAlpha, st->property("color").value<QColor>().alpha());
+                }
+            }
+            if (maxAlpha >= 200) {
+                return true;
+            }
+        } else if (it->property("color").value<QColor>().alpha() > 8) {
             return true;
         }
         const QObject *border = it->property("border").value<QObject *>();

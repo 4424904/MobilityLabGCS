@@ -287,6 +287,21 @@ Rectangle {
             }
             Row {
                 spacing: 6 * root.u
+                MLText { text: qsTr("조종기"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall; anchors.verticalCenter: parent.verticalCenter; width: 70 * root.u }
+                Repeater {
+                    model: root._on ? mlDemo.vehicles : []
+                    MLIconButton {
+                        size: 30 * root.u
+                        label: "D" + modelData.sysid + (modelData.rcLost ? qsTr(" 켜기") : qsTr(" 끄기"))
+                        checked: !!modelData.rcLost
+                        tone: MLTheme.warning
+                        tip: qsTr("조종기 전원을 끈 상황: FC가 조종기 수신 없음을 보고합니다")
+                        onClicked: mlDemo.setRcLost(modelData.sysid, !modelData.rcLost)
+                    }
+                }
+            }
+            Row {
+                spacing: 6 * root.u
                 MLText { text: qsTr("배터리"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall; anchors.verticalCenter: parent.verticalCenter; width: 70 * root.u }
                 Repeater {
                     model: root._on ? mlDemo.vehicles : []

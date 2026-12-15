@@ -50,6 +50,17 @@ public:
     /// run the verified installer and close the GCS — refused while any vehicle is armed
     Q_INVOKABLE QString installUpdate();
 
+    // v1.3.11 connection helper (waiting screen): what the PC sees on its serial ports and why it does not connect
+    /// every serial port: port, location, desc, maker, vidpid, board (name QGC knows it by, "" = not recognised),
+    /// kind (fc · radio · gps · other), boot (bootloader), linked (a link is open on it)
+    Q_INVOKABLE QVariantList serialPorts() const;
+    /// auto-connect switches of the Application Settings: pixhawk · sik · udp
+    Q_INVOKABLE QVariantMap autoConnectState() const;
+    /// turns auto-connect for USB flight controllers, SiK radios and UDP back on
+    Q_INVOKABLE void enableAutoConnect();
+    /// opens a MAVLink serial link on one port by hand ("" = started; else the reason)
+    Q_INVOKABLE QString connectSerial(const QString &location, int baud);
+
     static int compareVersions(const QString &a, const QString &b);
 
 signals:

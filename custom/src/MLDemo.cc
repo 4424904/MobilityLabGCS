@@ -538,11 +538,19 @@ void MLDemo::setLinkCut(int sysid, bool cut)
     }
 }
 
+void MLDemo::setRcLost(int sysid, bool lost)
+{
+    if (MLDemoVehicle *v = _veh(sysid)) {
+        v->rcLost = lost;
+        emit tick();
+    }
+}
+
 QVariantList MLDemo::vehiclesV() const
 {
     QVariantList out;
     for (const MLDemoVehicle &v : _v) {
-        out.append(QVariantMap{{QStringLiteral("sysid"), v.sysid}, {QStringLiteral("linkCut"), v.linkCut},
+        out.append(QVariantMap{{QStringLiteral("sysid"), v.sysid}, {QStringLiteral("linkCut"), v.linkCut}, {QStringLiteral("rcLost"), v.rcLost},
                                {QStringLiteral("armed"), v.armed}, {QStringLiteral("inAir"), v.inAir}, {QStringLiteral("alt"), v.alt}});
     }
     return out;
@@ -1507,7 +1515,7 @@ void MLDemo::_sendTelemetry(MLDemoVehicle &v, bool fast, bool slow)
                                  | MAV_SYS_STATUS_SENSOR_BATTERY;
         s.onboard_control_sensors_present = sensors;
         s.onboard_control_sensors_enabled = sensors;
-        s.onboard_control_sensors_health = sensors;
+        s.onboard_control_sensors_health = v.rcLost ? (sensors & ~static_cast<uint32_t>(MAV_SYS_STATUS_SENSOR_RC_RECEIVER)) : sensors;
         s.load = 320;
         s.voltage_battery = static_cast<uint16_t>(std::lround(volt * 1000));
         s.current_battery = static_cast<int16_t>(std::lround(amp * 100));

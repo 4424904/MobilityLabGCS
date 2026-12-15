@@ -71,6 +71,7 @@ struct MLDemoVehicle
     double landedAt = -1;
     // link
     bool linkCut = false;
+    bool rcLost = false;        // v1.3.11: RC receiver reported lost (SYS_STATUS health bit), as when the transmitter is off
     uint8_t txSeq = 0;                         // MAVLink sequence of this vehicle
     int paramIdx = -1;                         // PARAM_REQUEST_LIST streaming position (-1 idle)
     bool warned30 = false, warned15 = false;
@@ -154,6 +155,7 @@ public:
     Q_INVOKABLE void stop();
     /// simulate a telemetry link loss of one demo vehicle (both directions) / restore it
     Q_INVOKABLE void setLinkCut(int sysid, bool cut);
+    Q_INVOKABLE void setRcLost(int sysid, bool lost);
     Q_INVOKABLE void setBattery(int sysid, double pct);
     /// move the demo to another place (e.g. the test site of the day); not while running
     Q_INVOKABLE bool setOrigin(double lat, double lon);

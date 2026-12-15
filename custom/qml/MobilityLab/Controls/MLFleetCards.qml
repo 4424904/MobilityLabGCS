@@ -104,6 +104,83 @@ Item {
             checked: true
             onClicked: MLState.demoOpen = true
         }
+
+        // v1.3.11 connection helper: what this PC sees on its serial ports, and why nothing connects
+        Rectangle {
+            id: helper
+            width: parent.width
+            height: helpCol.implicitHeight + 20 * root.u
+            radius: 6 * root.u
+            color: MLTheme.tile
+            border.color: MLTheme.line
+            readonly property bool _has: typeof mlSystem !== "undefined" && !!mlSystem.serialPorts
+            property var ports: []
+            property var ac: ({ pixhawk: true, sik: true, udp: true })
+            property string note: ""
+            function refresh() {
+                if (!_has) return
+                ports = mlSystem.serialPorts()
+                ac = mlSystem.autoConnectState()
+            }
+            visible: _has
+            Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: helper.visible && root._vehicles.count === 0; onTriggered: helper.refresh() }
+
+            Column {
+                id: helpCol
+                x: 10 * root.u; y: 10 * root.u
+                width: parent.width - 20 * root.u
+                spacing: 6 * root.u
+                MLText { text: qsTr("연결 도우미"); font.weight: Font.DemiBold; font.pixelSize: MLTheme.fsSmall }
+
+                // auto-connect switched off (Application Settings › General) — the usual reason a USB FC is ignored
+                Column {
+                    width: parent.width; spacing: 4 * root.u
+                    visible: !helper.ac.pixhawk || !helper.ac.sik || !helper.ac.udp
+                    MLText {
+                        width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; color: MLTheme.warning; font.pixelSize: MLTheme.fsSmall
+                        text: qsTr("자동 연결이 꺼져 있습니다: %1").arg([helper.ac.pixhawk ? "" : qsTr("USB 비행제어기(Pixhawk)"), helper.ac.sik ? "" : qsTr("SiK 무선 모뎀"), helper.ac.udp ? "" : "UDP"].filter(function(x) { return x !== "" }).join(" · "))
+                    }
+                    MLIconButton { size: 28 * root.u; label: qsTr("자동 연결 다시 켜기"); tone: MLTheme.warning; onClicked: { mlSystem.enableAutoConnect(); helper.refresh() } }
+                }
+
+                MLText {
+                    width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                    visible: helper.ports.length === 0
+                    text: qsTr("이 PC에 시리얼 장치가 보이지 않습니다 — USB 케이블(충전 전용 케이블이 아닌지)·모뎀 연결과 장치 드라이버를 확인하세요. Wi-Fi·UDP는 14550 포트로 자동 수신합니다.")
+                }
+
+                Repeater {
+                    model: helper.ports.slice(0, 5)
+                    Column {
+                        width: helpCol.width
+                        spacing: 3 * root.u
+                        readonly property var p: modelData
+                        readonly property string state: p.linked ? qsTr("연결됨 — 기체 신호(Heartbeat) 기다리는 중")
+                                                     : p.boot ? qsTr("부트로더 — 잠시 뒤 자동 연결")
+                                                     : (p.kind === "fc" && helper.ac.pixhawk) || (p.kind === "radio" && helper.ac.sik) ? qsTr("자동 연결 대상 — 몇 초 안에 연결")
+                                                     : p.kind === "gps" ? qsTr("RTK GPS — 기체 연결 아님")
+                                                     : p.board !== "" ? qsTr("자동 연결 꺼짐 — 아래 버튼으로 직접 연결")
+                                                     : qsTr("자동 인식 안 되는 장치 — 비행제어기·모뎀이면 아래 버튼으로 연결")
+                        MLText {
+                            width: parent.width; elide: Text.ElideRight; font.pixelSize: MLTheme.fsSmall
+                            text: p.port + "  ·  " + (p.board !== "" ? p.board : (p.desc !== "" ? p.desc : qsTr("이름 없는 장치"))) + (p.vidpid !== "" ? "  (" + p.vidpid + ")" : "")
+                        }
+                        MLText { width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; color: p.linked ? MLTheme.ok : MLTheme.dim; font.pixelSize: MLTheme.fsSmall; text: state }
+                        Row {
+                            spacing: 6 * root.u
+                            visible: !p.linked && p.kind !== "gps"
+                            MLIconButton { size: 26 * root.u; label: qsTr("USB 연결 115200"); onClicked: helper.note = mlSystem.connectSerial(p.location, 115200) || qsTr("%1 연결 시작 — 기체 신호를 기다립니다").arg(p.port) }
+                            MLIconButton { size: 26 * root.u; label: qsTr("모뎀 연결 57600"); onClicked: helper.note = mlSystem.connectSerial(p.location, 57600) || qsTr("%1 연결 시작 — 기체 신호를 기다립니다").arg(p.port) }
+                        }
+                    }
+                }
+                MLText { width: parent.width; visible: helper.note !== ""; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsSmall; color: MLTheme.accent; text: helper.note }
+                MLText {
+                    width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; color: MLTheme.faint; font.pixelSize: MLTheme.fsSmall
+                    text: qsTr("한 포트는 한 프로그램만 열 수 있습니다. Mission Planner·QGC를 같은 포트로 켜 두었다면 먼저 닫으세요.")
+                }
+            }
+        }
     }
 
     ListView {
