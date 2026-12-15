@@ -1118,9 +1118,17 @@ QString MLFlightRecords::exportPdf(const QString &pathIn)
         p.setPen(QPen(hair, 0.8)); p.setBrush(Qt::NoBrush); p.drawRect(rc);
         double t0 = pts.first().toList().value(0).toDouble(), t1 = pts.last().toList().value(0).toDouble();
         if (t1 <= t0) t1 = t0 + 1;
-        double lo = yFloor, hi = yFloor + 1e-6;
+        // yFloor NaN = fit the range to the data (voltage, altitude); else the axis starts there
+        double lo = std::isfinite(yFloor) ? yFloor : 0.0, hi = lo + 1e-6;
         bool any = false;
-        for (const QVariant &q : pts) { const double v = q.toList().value(1).toDouble(); if (std::isfinite(v)) { if (!any && !std::isfinite(yFloor)) lo = v; lo = std::min(lo, v); hi = std::max(hi, v); any = true; } }
+        for (const QVariant &q : pts) {
+            const double v = q.toList().value(1).toDouble();
+            if (!std::isfinite(v)) continue;
+            if (!any) { if (!std::isfinite(yFloor)) lo = v; hi = std::max(lo + 1e-6, v); }
+            lo = std::min(lo, v);
+            hi = std::max(hi, v);
+            any = true;
+        }
         for (double r : refs) hi = std::max(hi, r * 1.08);
         if (!std::isfinite(lo)) lo = 0;
         if (hi - lo < 1e-6) hi = lo + 1;
