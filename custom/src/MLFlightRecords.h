@@ -55,6 +55,8 @@ class MLFlightRecords : public QObject
     /// v1.3.13: analysis of a flight-controller log (.ulg / .bin) — attached to the loaded record
     /// (saved as fclog.json next to it) or, with no record loaded, on its own; see MLFcLog
     Q_PROPERTY(QVariantMap  fcLog       READ fcLog       NOTIFY fcLogChanged)
+    // v1.3.14: 비행로그기록부 (.xlsx) — one workbook, a row per vehicle per flight
+    Q_PROPERTY(QString      ledgerPath  READ ledgerPath  WRITE setLedgerPath NOTIFY ledgerPathChanged)
 
 public:
     explicit MLFlightRecords(QObject *parent = nullptr);
@@ -99,6 +101,16 @@ public:
     /// PDF of the FC log analysis alone ("" = default path under the record folder)
     Q_INVOKABLE QString exportFcPdf(const QString &path = QString());
 
+    QString ledgerPath() const;
+    void setLedgerPath(const QString &path);
+    // flights of a record → {rows, common, kind, saved, hasFc, path, exists}
+    Q_INVOKABLE QVariantMap ledgerDraft(const QString &stamp);
+    // writes the rows marked include, with the common fields (사업명 … 특별비행) applied to each
+    Q_INVOKABLE QVariantMap ledgerSave(const QString &stamp, const QVariantList &rows, const QVariantMap &common);
+    Q_INVOKABLE bool openLedger();
+    Q_INVOKABLE bool openFolder(const QString &path);
+    Q_INVOKABLE QString reportPdfFor(const QString &stamp);
+
 signals:
     void recordingChanged();
     void baseDirChanged();
@@ -106,6 +118,8 @@ signals:
     void loadedChanged();
     void aglChanged();
     void fcLogChanged();
+    void ledgerPathChanged();
+    void flightEnded(const QString &stamp, const QString &kind, int flights);   // a record closed with ≥1 takeoff→landing
 
 private:
     struct Row {

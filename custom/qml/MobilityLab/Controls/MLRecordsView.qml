@@ -96,10 +96,22 @@ Rectangle {
                 onClicked: fcDlg.open()
             }
             MLText { id: fcNote; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; anchors.verticalCenter: parent.verticalCenter }
+            // v1.3.14: 비행로그기록부 — the selected record's flights (again: updates the same rows, adds FC results)
+            MLIconButton {
+                size: 28 * u; label: qsTr("기록부에 추가"); tone: MLTheme.accent
+                visible: root._has && mlRecords.loaded
+                tip: qsTr("선택한 기록의 비행을 비행로그기록부(.xlsx)에 저장 — 이미 있으면 같은 줄을 갱신 (FC 로그 결과 포함)")
+                onClicked: recLedger.openFor(mlRecords.stamp)
+            }
         }
         MLIconButton { anchors.right: parent.right; anchors.rightMargin: 14 * u; anchors.verticalCenter: parent.verticalCenter; glyph: "✕"; label: qsTr("닫기"); onClicked: { root.playing = false; root.closeRequested() } }
     }
     FolderDialog { id: folderDlg; onAccepted: mlRecords.baseDir = selectedFolder }
+    MLLedgerDialog { id: recLedger }
+    Connections {
+        target: root._has ? mlRecords : null
+        function onFlightEnded(stamp, kind, flights) { recLedger.openFor(stamp) }   // landed while this view is open
+    }
     FileDialog {
         id: fcDlg
         title: qsTr("FC 로그 파일 선택")

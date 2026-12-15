@@ -25,6 +25,7 @@
         <file alias="tandem.json">res/tandem.json</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="voice/phrases.json">res/voice/phrases.json</file>
+        <file alias="ledger/flight_ledger_template.xlsx">res/ledger/flight_ledger_template.xlsx</file>
         <file alias="fonts/IBMPlexSansKR-Regular.ttf">res/fonts/IBMPlexSansKR-Regular.ttf</file>
         <file alias="fonts/IBMPlexSansKR-SemiBold.ttf">res/fonts/IBMPlexSansKR-SemiBold.ttf</file>
         <file alias="fonts/IBMPlexMono-Regular.ttf">res/fonts/IBMPlexMono-Regular.ttf</file>

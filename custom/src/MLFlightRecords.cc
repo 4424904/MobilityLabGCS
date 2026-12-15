@@ -3,6 +3,8 @@
 #include "MLAcactRuntime.h"
 #include "MLDemo.h"
 #include "MLFcLog.h"
+#include "MLLedger.h"
+#include "MissionManager.h"
 
 #include "Fact.h"
 #include "FactGroup.h"
@@ -23,6 +25,7 @@
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTextStream>
 #include <QtCore/QUrl>
+#include <QtGui/QDesktopServices>
 #include <QtPositioning/QGeoCoordinate>
 #include <QtCore/QtMath>
 #include <QtGui/QFont>
@@ -72,7 +75,7 @@ double haversine(double lat1, double lon1, double lat2, double lon2)
 // PDF: drawing is in points (72 per inch, painter scaled ×2 onto the 144 dpi writer); a font's point
 // size is applied at the writer's 144 dpi before that scale, so it is halved to come out at its size
 constexpr double kPdfPt = 0.5;
-const char *kHeader = "t,sysid,lat,lon,alt_rel,alt_amsl,agl,gs,vs,hdg,roll,pitch,batt_pct,batt_v,gps_fix,sats,hdop,link_lost,armed,acact_own,mode";
+const char *kHeader = "t,sysid,lat,lon,alt_rel,alt_amsl,agl,gs,vs,hdg,roll,pitch,batt_pct,batt_v,gps_fix,sats,hdop,link_lost,armed,acact_own,mode,wp";
 } // namespace
 
 MLFlightRecords::MLFlightRecords(QObject *parent)
@@ -152,6 +155,7 @@ QVariantMap MLFlightRecords::_vehicleInfo() const
         QVariantMap m;
         m[QStringLiteral("sysid")] = v->id();
         m[QStringLiteral("type")] = v->vehicleTypeString();
+        m[QStringLiteral("mavType")] = static_cast<int>(v->vehicleType());
         m[QStringLiteral("firmware")] = v->firmwareTypeString();
         m[QStringLiteral("fwVersion")] = QStringLiteral("%1.%2.%3").arg(v->firmwareMajorVersion()).arg(v->firmwareMinorVersion()).arg(v->firmwarePatchVersion());
         out[QString::number(v->id())] = m;
@@ -303,7 +307,8 @@ void MLFlightRecords::_tick()
            << (std::isnan(fix) ? QString() : QString::number(int(fix))) << ',' << (std::isnan(sats) ? QString() : QString::number(int(sats))) << ','
            << num(factVal(gps, "hdop"), 2) << ','
            << (v->vehicleLinkManager()->communicationLost() ? 1 : 0) << ',' << (v->armed() ? 1 : 0) << ','
-           << (own.value(v->id(), false) ? 1 : 0) << ',' << QString(v->flightMode()).replace(QLatin1Char(','), QLatin1Char(' ')) << '\n';
+           << (own.value(v->id(), false) ? 1 : 0) << ',' << QString(v->flightMode()).replace(QLatin1Char(','), QLatin1Char(' ')) << ','
+           << (v->missionManager() ? v->missionManager()->currentIndex() : -1) << '\n';   // v1.3.14: current mission item (경유지 도달)
     }
     ts.flush();
     // link the guard log of this flight (written by MLAcactRuntime) once it exists
@@ -379,6 +384,14 @@ void MLFlightRecords::_stop()
     qCWarning(MLRecordsLog).noquote() << "MLREC stop" << _curKind << _curStamp;
     emit recordingChanged();
     refresh();
+    {
+        // v1.3.14: flights (takeoff → landing) in the record that just closed → 비행로그기록부 확인 창
+        const QVariantList fl = MLLedger::draft(_curDir);
+        qCWarning(MLRecordsLog).noquote() << "MLREC flights" << _curStamp << fl.size();
+        if (!fl.isEmpty()) {
+            emit flightEnded(_curStamp, _curKind, fl.size());
+        }
+    }
     if (qEnvironmentVariableIsSet("MLGCS_REC_SELFTEST")) {
         // CI only: open the record that just closed and export it, so the check sees real files
         const QString st = _curStamp;
@@ -1462,4 +1475,191 @@ QString MLFlightRecords::exportPdf(const QString &pathIn)
     }
     p.end();
     return out;
+}
+
+// ---- 비행로그기록부 (v1.3.14) -------------------------------------------------------------------------
+
+namespace {
+const char *kLedgerCommon[] = {"project", "consortium", "site", "purpose", "pilot", "approval", "photo", "special"};
+}
+
+QString MLFlightRecords::ledgerPath() const
+{
+    const QString p = QSettings().value(QStringLiteral("MLLedger/path")).toString();
+    return p.isEmpty() ? QDir(baseDir()).filePath(QStringLiteral("비행로그기록부.xlsx")) : p;
+}
+
+void MLFlightRecords::setLedgerPath(const QString &path)
+{
+    QString p = path;
+    if (p.startsWith(QLatin1String("file:"))) {
+        p = QUrl(p).toLocalFile();
+    }
+    if (!p.isEmpty() && !p.endsWith(QLatin1String(".xlsx"), Qt::CaseInsensitive)) {
+        p += QStringLiteral(".xlsx");
+    }
+    QSettings().setValue(QStringLiteral("MLLedger/path"), p);
+    emit ledgerPathChanged();
+}
+
+QVariantMap MLFlightRecords::ledgerDraft(const QString &stamp)
+{
+    QVariantMap out;
+    const QString dir = recordDir(stamp);
+    out[QStringLiteral("stamp")] = stamp;
+    if (dir.isEmpty()) {
+        out[QStringLiteral("error")] = tr("비행 기록을 찾을 수 없습니다");
+        return out;
+    }
+    const QVariantMap meta = _readMeta(dir);
+    QVariantList rows = MLLedger::draft(dir);
+    const QVariantMap existing = MLLedger::existingKeys(ledgerPath());
+    QSettings st;
+    QVariantMap common;
+    common[QStringLiteral("project")] = st.value(QStringLiteral("MLLedger/project"), QStringLiteral("자체 비행테스트(기체·통신 안정화)"));
+    common[QStringLiteral("consortium")] = st.value(QStringLiteral("MLLedger/consortium"), QStringLiteral("모빌리티랩"));
+    common[QStringLiteral("purpose")] = meta.value(QStringLiteral("purpose")).toString().isEmpty()
+                                            ? st.value(QStringLiteral("MLLedger/purpose"), QStringLiteral("비행안정화")).toString()
+                                            : meta.value(QStringLiteral("purpose")).toString();
+    common[QStringLiteral("pilot")] = meta.value(QStringLiteral("operator")).toString().isEmpty() ? st.value(QStringLiteral("MLLedger/pilot")).toString()
+                                                                                                 : meta.value(QStringLiteral("operator")).toString();
+    // site: known test site from the takeoff position, else the record's own, else the last one used
+    QString site;
+    for (const QVariant &x : rows) {
+        const QString s = x.toMap().value(QStringLiteral("site")).toString();
+        if (!s.isEmpty()) {
+            site = s;
+            break;
+        }
+    }
+    if (site.isEmpty()) {
+        site = meta.value(QStringLiteral("site")).toString();
+    }
+    if (site.isEmpty()) {
+        site = st.value(QStringLiteral("MLLedger/site")).toString();
+    }
+    common[QStringLiteral("site")] = site;
+    common[QStringLiteral("approval")] = QStringLiteral("해당없음");
+    common[QStringLiteral("photo")] = QStringLiteral("해당없음");
+    common[QStringLiteral("special")] = QStringLiteral("해당없음");
+    int saved = 0;
+    bool commonFromLedger = false;
+    for (QVariant &x : rows) {
+        QVariantMap r = x.toMap();
+        const QVariantMap ex = existing.value(r.value(QStringLiteral("key")).toString()).toMap();
+        r[QStringLiteral("saved")] = !ex.isEmpty();
+        if (!ex.isEmpty()) {
+            saved++;
+            r[QStringLiteral("include")] = true;
+            // what is already in the ledger (possibly corrected by hand) is shown, not replaced
+            for (const QString k : {QStringLiteral("result"), QStringLiteral("note"), QStringLiteral("vtype"), QStringLiteral("vform")}) {
+                if (ex.contains(k)) {
+                    r[k] = ex.value(k);
+                }
+            }
+            if (!commonFromLedger) {
+                for (const char *k : kLedgerCommon) {
+                    if (ex.contains(QLatin1String(k))) {
+                        common[QLatin1String(k)] = ex.value(QLatin1String(k));
+                    }
+                }
+                commonFromLedger = true;
+            }
+        }
+        x = r;
+    }
+    out[QStringLiteral("rows")] = rows;
+    out[QStringLiteral("common")] = common;
+    out[QStringLiteral("kind")] = meta.value(QStringLiteral("kind")).toString();
+    out[QStringLiteral("saved")] = saved;
+    out[QStringLiteral("hasFc")] = QFileInfo::exists(QDir(dir).filePath(QStringLiteral("fclog.json")));
+    out[QStringLiteral("path")] = ledgerPath();
+    out[QStringLiteral("exists")] = QFileInfo::exists(ledgerPath());
+    return out;
+}
+
+QVariantMap MLFlightRecords::ledgerSave(const QString &stamp, const QVariantList &rows, const QVariantMap &common)
+{
+    QVariantList w;
+    for (const QVariant &x : rows) {
+        QVariantMap r = x.toMap();
+        if (!r.value(QStringLiteral("include")).toBool()) {
+            continue;
+        }
+        for (const char *k : kLedgerCommon) {
+            r[QLatin1String(k)] = common.value(QLatin1String(k)).toString().trimmed();
+        }
+        w << r;
+    }
+    QVariantMap res;
+    if (w.isEmpty()) {
+        res[QStringLiteral("ok")] = false;
+        res[QStringLiteral("error")] = tr("저장할 비행을 하나 이상 선택하세요");
+        return res;
+    }
+    const QString path = ledgerPath();
+    res = MLLedger::write(path, w);
+    if (res.value(QStringLiteral("ok")).toBool()) {
+        QSettings st;
+        for (const char *k : {"project", "consortium", "site", "purpose", "pilot"}) {
+            const QString v = common.value(QLatin1String(k)).toString().trimmed();
+            if (!v.isEmpty()) {
+                st.setValue(QStringLiteral("MLLedger/") + QLatin1String(k), v);
+            }
+        }
+        const QString dir = recordDir(stamp);
+        if (!dir.isEmpty()) {
+            QVariantMap m = _readMeta(dir);
+            QStringList keys;
+            for (const QVariant &x : w) {
+                keys << x.toMap().value(QStringLiteral("key")).toString();
+            }
+            m[QStringLiteral("ledger")] = QVariantMap{{QStringLiteral("path"), path}, {QStringLiteral("keys"), keys},
+                                                      {QStringLiteral("savedAt"), QDateTime::currentDateTime().toString(Qt::ISODate)}};
+            _writeMeta(dir, m);
+            if (stamp == _stamp) {
+                _meta = m;
+                emit loadedChanged();
+            }
+        }
+        qCWarning(MLRecordsLog).noquote() << "MLREC ledger" << stamp << "added" << res.value(QStringLiteral("added")).toInt()
+                                          << "updated" << res.value(QStringLiteral("updated")).toInt() << path;
+    } else {
+        qCWarning(MLRecordsLog).noquote() << "MLREC ledger FAIL" << res.value(QStringLiteral("error")).toString();
+    }
+    return res;
+}
+
+bool MLFlightRecords::openLedger()
+{
+    const QString p = ledgerPath();
+    if (!QFileInfo::exists(p)) {
+        return false;
+    }
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(p));
+}
+
+bool MLFlightRecords::openFolder(const QString &path)
+{
+    QString p = path;
+    if (QFileInfo(p).isFile()) {
+        p = QFileInfo(p).absolutePath();
+    }
+    return !p.isEmpty() && QDesktopServices::openUrl(QUrl::fromLocalFile(p));
+}
+
+QString MLFlightRecords::reportPdfFor(const QString &stamp)
+{
+    // export the full flight report of another record without losing the one shown in 비행 기록
+    const QString prev = _stamp;
+    if (stamp != _stamp && !load(stamp)) {
+        return QString();
+    }
+    const QString pdf = exportPdf();
+    if (!prev.isEmpty() && prev != stamp) {
+        load(prev);
+    } else if (prev.isEmpty()) {
+        unload();
+    }
+    return pdf;
 }

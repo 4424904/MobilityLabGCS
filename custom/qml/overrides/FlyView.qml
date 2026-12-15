@@ -383,6 +383,15 @@ Item {
     MLVoiceEvents { }
     // v1.3.1: the previous run did not end normally → record + mission restore (shown once)
     MLCrashNotice { }
+    // v1.3.14: after landing — confirm and save the flight to 비행로그기록부 (.xlsx)
+    MLLedgerDialog { id: ledgerDlg }
+    Connections {
+        target: typeof mlRecords !== "undefined" ? mlRecords : null
+        function onFlightEnded(stamp, kind, flights) {
+            if (MLState.recordsOpen) return          // 비행 기록 view open: its own [기록부에 추가] is used
+            ledgerDlg.openFor(stamp)
+        }
+    }
 
     // SITL test hook (ML_TEST_UI_MODES=1): switch the screen mode every few seconds during a flight;
     // the flight result must be unaffected (tools/ci_sitl.sh case "modes")
