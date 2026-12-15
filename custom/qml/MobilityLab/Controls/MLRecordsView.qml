@@ -88,10 +88,30 @@ Rectangle {
             MLChip { visible: root._has && mlRecords.recording; text: qsTr("● 기록 중 %1").arg(root._has ? mlRecords.current : ""); tone: MLTheme.warning; anchors.verticalCenter: parent.verticalCenter }
             MLText { text: qsTr("저장 위치: %1").arg(root._has ? mlRecords.baseDir : ""); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; anchors.verticalCenter: parent.verticalCenter }
             MLIconButton { size: 28 * u; label: qsTr("변경"); enabledState: root._has && !mlRecords.recording; tip: qsTr("기록 저장 위치 바꾸기 (기록 중에는 불가)"); onClicked: folderDlg.open() }
+            // v1.3.13: flight-controller log analysis — attached to the selected record, or on its own
+            MLIconButton {
+                size: 28 * u; label: qsTr("FC 로그 분석"); tone: MLTheme.accent
+                tip: root._has && mlRecords.loaded ? qsTr("PX4 .ulg / ArduPilot .bin 분석 — 선택한 비행 기록에 붙여 PDF 보고서에 포함")
+                                                   : qsTr("PX4 .ulg / ArduPilot .bin 분석 — 비행 기록 없이 따로 분석")
+                onClicked: fcDlg.open()
+            }
+            MLText { id: fcNote; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; anchors.verticalCenter: parent.verticalCenter }
         }
         MLIconButton { anchors.right: parent.right; anchors.rightMargin: 14 * u; anchors.verticalCenter: parent.verticalCenter; glyph: "✕"; label: qsTr("닫기"); onClicked: { root.playing = false; root.closeRequested() } }
     }
     FolderDialog { id: folderDlg; onAccepted: mlRecords.baseDir = selectedFolder }
+    FileDialog {
+        id: fcDlg
+        title: qsTr("FC 로그 파일 선택")
+        nameFilters: [qsTr("FC 로그 (*.ulg *.bin *.BIN)"), qsTr("모든 파일 (*)")]
+        onAccepted: {
+            fcNote.text = qsTr("분석 중…")
+            var r = mlRecords.analyzeFcLog(String(selectedFile))
+            if (!r.ok) { fcNote.text = qsTr("분석하지 못했습니다: %1").arg(r.error); return }
+            fcNote.text = ""
+            if (mlRecords.loaded) root.tab = "fc"
+        }
+    }
 
     // a real aircraft is armed: keep that in view
     Rectangle {
@@ -167,7 +187,14 @@ Rectangle {
     Item {
         id: detail
         anchors.top: liveBanner.bottom; anchors.bottom: parent.bottom; anchors.left: list.right; anchors.right: parent.right
-        MLText { anchors.centerIn: parent; visible: !root._has || !mlRecords.loaded; text: qsTr("왼쪽에서 기록을 고르세요"); color: MLTheme.dim; font.pixelSize: MLTheme.fsBody }
+        MLText { anchors.centerIn: parent; visible: (!root._has || !mlRecords.loaded) && !(root._has && mlRecords.fcLog.ok); text: qsTr("왼쪽에서 기록을 고르세요\n(비행 기록 없이 FC 로그만 보려면 위쪽 [FC 로그 분석])"); horizontalAlignment: Text.AlignHCenter; color: MLTheme.dim; font.pixelSize: MLTheme.fsBody }
+        // FC log on its own (no record selected)
+        MLFcLogPanel {
+            anchors.fill: parent
+            visible: root._has && !mlRecords.loaded && mlRecords.fcLog.ok === true
+            standalone: true
+            onMessage: (text) => fcNote.text = text
+        }
 
         Item {
             anchors.fill: parent
@@ -189,7 +216,7 @@ Rectangle {
                     Row {
                         spacing: 4 * u
                         Repeater {
-                            model: [{ k: "summary", t: qsTr("요약") }, { k: "replay", t: qsTr("재생") }, { k: "charts", t: qsTr("그래프") }, { k: "events", t: qsTr("이벤트") }, { k: "fields", t: qsTr("시험 정보 입력") }]
+                            model: [{ k: "summary", t: qsTr("요약") }, { k: "replay", t: qsTr("재생") }, { k: "charts", t: qsTr("그래프") }, { k: "events", t: qsTr("이벤트") }, { k: "fc", t: root._has && mlRecords.fcLog.ok ? qsTr("FC 로그 ✓") : qsTr("FC 로그") }, { k: "fields", t: qsTr("시험 정보 입력") }]
                             MLIconButton { size: 32 * u; label: modelData.t; checked: root.tab === modelData.k; onClicked: root.tab = modelData.k }
                         }
                     }
@@ -394,6 +421,13 @@ Rectangle {
                         }
                         MLText { anchors.right: parent.right; anchors.rightMargin: 16 * u; y: 14 * u; text: qsTr("빨강 = ACACT 제어 · 노랑 = 통신 두절 · 세로선 = 경고"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                     }
+                }
+
+                // ---- FC log analysis attached to this record (v1.3.13) ---------------------------------
+                MLFcLogPanel {
+                    anchors.fill: parent
+                    visible: root.tab === "fc"
+                    onMessage: (text) => exportNote.text = text
                 }
 
                 // ---- charts, linked to the replay time --------------------------------------------------

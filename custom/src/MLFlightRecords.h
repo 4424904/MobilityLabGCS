@@ -52,6 +52,9 @@ class MLFlightRecords : public QObject
     /// live AGL per vehicle: "sysid" → {agl, terrain, age}; present only while a terrain height for the
     /// vehicle's current position is known (QGC terrain database, < 30 s old) — never a made-up 0
     Q_PROPERTY(QVariantMap  agl         READ agl         NOTIFY aglChanged)
+    /// v1.3.13: analysis of a flight-controller log (.ulg / .bin) — attached to the loaded record
+    /// (saved as fclog.json next to it) or, with no record loaded, on its own; see MLFcLog
+    Q_PROPERTY(QVariantMap  fcLog       READ fcLog       NOTIFY fcLogChanged)
 
 public:
     explicit MLFlightRecords(QObject *parent = nullptr);
@@ -72,6 +75,7 @@ public:
     double duration() const { return _duration; }
     QVariantMap extent() const { return _extent; }
     QVariantMap agl() const;
+    QVariantMap fcLog() const { return _fc; }
 
     /// list records: kind "" = real + SITL, "demo", "all"; text matches name, purpose, site, operator, notes, vehicles
     Q_INVOKABLE void refresh(const QString &kind = QString(), const QString &text = QString());
@@ -88,6 +92,12 @@ public:
     Q_INVOKABLE QString exportCsv(const QString &path = QString());
     Q_INVOKABLE QString exportPdf(const QString &path = QString());
     Q_INVOKABLE QString recordDir(const QString &stamp) const;
+    /// analyses a PX4 .ulg / ArduPilot .bin file (path or file:// URL); attached to the loaded record if any
+    Q_INVOKABLE QVariantMap analyzeFcLog(const QString &pathOrUrl);
+    /// removes the analysis attached to the loaded record (or the stand-alone one)
+    Q_INVOKABLE void clearFcLog();
+    /// PDF of the FC log analysis alone ("" = default path under the record folder)
+    Q_INVOKABLE QString exportFcPdf(const QString &path = QString());
 
 signals:
     void recordingChanged();
@@ -95,6 +105,7 @@ signals:
     void recordsChanged();
     void loadedChanged();
     void aglChanged();
+    void fcLogChanged();
 
 private:
     struct Row {
@@ -143,6 +154,8 @@ private:
     QVariantList _records;
     QString _stamp, _dir;
     QVariantMap _meta, _summary, _extent;
+    QVariantMap _fc;            // FC log analysis (MLFcLog::analyze)
+    bool _pdfFcOnly = false;    // exportPdf() draws only the FC log analysis
     QVariantList _vehV, _pairV, _evV;
     QVector<Veh> _veh;
     double _duration = 0;

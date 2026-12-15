@@ -2,6 +2,7 @@
 
 #include "MLAcactRuntime.h"
 #include "MLDemo.h"
+#include "MLFcLog.h"
 
 #include "Fact.h"
 #include "FactGroup.h"
@@ -505,7 +506,9 @@ void MLFlightRecords::unload()
     _evV.clear();
     _summary.clear();
     _meta.clear();
+    _fc.clear();
     emit loadedChanged();
+    emit fcLogChanged();
 }
 
 bool MLFlightRecords::load(const QString &stamp)
@@ -575,8 +578,66 @@ bool MLFlightRecords::load(const QString &stamp)
     _dir = dir;
     _meta = _readMeta(dir);
     _compute();
+    _fc.clear();
+    QFile fc(QDir(dir).filePath(QStringLiteral("fclog.json")));
+    if (fc.open(QIODevice::ReadOnly)) {
+        _fc = QJsonDocument::fromJson(fc.readAll()).object().toVariantMap();
+    }
     emit loadedChanged();
+    emit fcLogChanged();
     return true;
+}
+
+QVariantMap MLFlightRecords::analyzeFcLog(const QString &pathOrUrl)
+{
+    QString path = pathOrUrl.trimmed();
+    if (path.startsWith(QLatin1String("file:"))) {
+        path = QUrl(path).toLocalFile();
+    }
+    QVariantMap r = MLFcLog::analyze(path);
+    if (!r.value(QStringLiteral("ok")).toBool()) {
+        return r;
+    }
+    if (loaded()) {
+        QFile f(QDir(_dir).filePath(QStringLiteral("fclog.json")));
+        if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            f.write(QJsonDocument(QJsonObject::fromVariantMap(r)).toJson(QJsonDocument::Indented));
+            r[QStringLiteral("attachedTo")] = _stamp;
+        }
+        event(0, QStringLiteral("FC"), tr("FC 로그 분석 첨부: %1").arg(r.value(QStringLiteral("file")).toString()));
+    }
+    _fc = r;
+    emit fcLogChanged();
+    return r;
+}
+
+void MLFlightRecords::clearFcLog()
+{
+    if (loaded()) {
+        QFile::remove(QDir(_dir).filePath(QStringLiteral("fclog.json")));
+    }
+    _fc.clear();
+    emit fcLogChanged();
+}
+
+QString MLFlightRecords::exportFcPdf(const QString &path)
+{
+    if (!_fc.value(QStringLiteral("ok")).toBool()) {
+        return QString();
+    }
+    QString out = path;
+    if (out.startsWith(QLatin1String("file:"))) {
+        out = QUrl(out).toLocalFile();
+    }
+    if (out.isEmpty()) {
+        const QString dir = loaded() ? _dir : QDir(baseDir()).filePath(QStringLiteral("FcLogReports"));
+        QDir().mkpath(dir);
+        out = QDir(dir).filePath(QStringLiteral("fclog_%1.pdf").arg(QFileInfo(_fc.value(QStringLiteral("file")).toString()).completeBaseName()));
+    }
+    _pdfFcOnly = true;
+    const QString r = exportPdf(out);
+    _pdfFcOnly = false;
+    return r;
 }
 
 // Metrics from the recorded samples only. A value that was never received stays "미기록".
@@ -920,15 +981,19 @@ void MLFlightRecords::_drawChart(QPainter &p, const QRectF &rc, int what) const
     p.restore();
 }
 
-QString MLFlightRecords::exportPdf(const QString &path)
+QString MLFlightRecords::exportPdf(const QString &pathIn)
 {
-    if (!loaded()) return QString();
+    const bool fcOnly = _pdfFcOnly;
+    const bool hasFc = _fc.value(QStringLiteral("ok")).toBool();
+    if (fcOnly ? !hasFc : !loaded()) return QString();
+    const QString path = pathIn.startsWith(QLatin1String("file:")) ? QUrl(pathIn).toLocalFile() : pathIn;
     const QString out = path.isEmpty() ? QDir(_dir).filePath(QStringLiteral("report_%1.pdf").arg(_stamp)) : path;
     QPdfWriter w(out);
     w.setPageSize(QPageSize(QPageSize::A4));
     w.setPageMargins(QMarginsF(16, 14, 16, 14), QPageLayout::Millimeter);
     w.setResolution(144);
-    w.setTitle(tr("MOBILITY LAB 비행시험 결과 보고서 %1").arg(_stamp));
+    w.setTitle(fcOnly ? tr("MOBILITY LAB FC 로그 분석 보고서 %1").arg(_fc.value(QStringLiteral("file")).toString())
+                      : tr("MOBILITY LAB 비행시험 결과 보고서 %1").arg(_stamp));
     w.setCreator(QStringLiteral("MobilityLab GCS " ML_GCS_VERSION));
     QPainter p(&w);
     if (!p.isActive()) return QString();
@@ -941,8 +1006,9 @@ QString MLFlightRecords::exportPdf(const QString &path)
                  hair(QStringLiteral("#C9CED4")), fill(QStringLiteral("#F1F3F5"));
     const QString sans = QStringLiteral("IBM Plex Sans KR");
     auto font = [&](double pt, bool bold = false) { QFont f(sans); f.setPointSizeF(pt * kPdfPt); f.setBold(bold); p.setFont(f); };
-    const bool demo = _meta.value(QStringLiteral("kind")).toString() == QLatin1String("demo");
-    const QString docNo = QStringLiteral("ML-FT-%1").arg(_stamp);
+    const bool demo = !fcOnly && _meta.value(QStringLiteral("kind")).toString() == QLatin1String("demo");
+    const QString docNo = fcOnly ? QStringLiteral("ML-FC-%1").arg(QFileInfo(_fc.value(QStringLiteral("file")).toString()).completeBaseName())
+                                 : QStringLiteral("ML-FT-%1").arg(_stamp);
     QSvgRenderer logo(QStringLiteral(":/MobilityLab/logo.svg"));
     double y = 0;
     int pageNo = 1;
@@ -1032,6 +1098,180 @@ QString MLFlightRecords::exportPdf(const QString &path)
         y += br.height() + 6;
     };
 
+    // ---- FC log analysis (v1.3.13) ------------------------------------------------------------------
+    // levels: text and marks carry the meaning (grey print), never colour alone
+    const QStringList fcLevel{tr("○ 정상"), tr("▲ 주의"), tr("● 문제")};
+    auto fcCounts = [&]() {
+        int c[3] = {0, 0, 0};
+        for (const QVariant &v : _fc.value(QStringLiteral("findings")).toList()) c[std::clamp(v.toMap().value(QStringLiteral("level")).toInt(), 0, 2)]++;
+        return QList<int>{c[0], c[1], c[2]};
+    };
+    // a time series [[t, v], …] with optional reference lines
+    auto seriesChart = [&](const QString &t, const QVariantList &pts, const QList<double> &refs, double yFloor) {
+        if (pts.size() < 2) return;
+        need(150);
+        font(8, true); p.setPen(ink);
+        p.drawText(QRectF(0, y, page.width(), 14), Qt::AlignLeft, t);
+        y += 16;
+        const QRectF rc(0, y, page.width(), 120);
+        p.save();
+        p.setPen(QPen(hair, 0.8)); p.setBrush(Qt::NoBrush); p.drawRect(rc);
+        double t0 = pts.first().toList().value(0).toDouble(), t1 = pts.last().toList().value(0).toDouble();
+        if (t1 <= t0) t1 = t0 + 1;
+        double lo = yFloor, hi = yFloor + 1e-6;
+        bool any = false;
+        for (const QVariant &q : pts) { const double v = q.toList().value(1).toDouble(); if (std::isfinite(v)) { if (!any && !std::isfinite(yFloor)) lo = v; lo = std::min(lo, v); hi = std::max(hi, v); any = true; } }
+        for (double r : refs) hi = std::max(hi, r * 1.08);
+        if (!std::isfinite(lo)) lo = 0;
+        if (hi - lo < 1e-6) hi = lo + 1;
+        const double pad = (hi - lo) * 0.08;
+        if (!std::isfinite(yFloor)) lo -= pad;
+        hi += pad;
+        const QRectF pl = rc.adjusted(34, 8, -8, -18);
+        QFont f(sans); f.setPointSizeF(6.5 * kPdfPt); p.setFont(f);
+        for (int g = 0; g <= 4; g++) {
+            const double yy = pl.bottom() - pl.height() * g / 4;
+            p.setPen(QPen(QColor(QStringLiteral("#E3E6E9")), 0.6)); p.drawLine(QPointF(pl.left(), yy), QPointF(pl.right(), yy));
+            p.setPen(QColor(QStringLiteral("#4A525A")));
+            p.drawText(QRectF(rc.left(), yy - 7, 30, 14), Qt::AlignRight | Qt::AlignVCenter, QString::number(lo + (hi - lo) * g / 4, 'f', (hi - lo) < 20 ? 1 : 0));
+        }
+        for (int g = 0; g <= 5; g++) {
+            const double x = pl.left() + pl.width() * g / 5;
+            p.drawText(QRectF(x - 22, pl.bottom() + 2, 44, 14), Qt::AlignCenter, QStringLiteral("%1 s").arg(t0 + (t1 - t0) * g / 5, 0, 'f', 0));
+        }
+        auto ty = [&](double v) { return pl.bottom() - pl.height() * std::clamp((v - lo) / (hi - lo), 0.0, 1.0); };
+        for (double r : refs) {
+            QPen dp(QColor(QStringLiteral("#4A525A")), 0.8, Qt::DashLine);
+            p.setPen(dp); p.drawLine(QPointF(pl.left(), ty(r)), QPointF(pl.right(), ty(r)));
+            p.drawText(QRectF(pl.right() - 60, ty(r) - 12, 58, 11), Qt::AlignRight | Qt::AlignVCenter, QString::number(r, 'f', r < 10 ? 1 : 0));
+        }
+        QPainterPath path;
+        bool first = true;
+        for (const QVariant &q : pts) {
+            const QVariantList r = q.toList();
+            const double v = r.value(1).toDouble();
+            if (!std::isfinite(v)) continue;
+            const QPointF s(pl.left() + pl.width() * (r.value(0).toDouble() - t0) / (t1 - t0), ty(v));
+            if (first) { path.moveTo(s); first = false; } else { path.lineTo(s); }
+        }
+        p.setPen(QPen(QColor(QStringLiteral("#1F6FB2")), 1.2));
+        p.drawPath(path);
+        p.restore();
+        y += 128;
+    };
+    auto fcSection = [&]() {
+        section(tr("FC 로그 분석"));
+        const QVariantMap fc = _fc;
+        const QString fw = fc.value(QStringLiteral("firmware")).toString() + (fc.value(QStringLiteral("board")).toString().isEmpty() ? QString() : QStringLiteral(" · ") + fc.value(QStringLiteral("board")).toString());
+        const QString utc = fc.value(QStringLiteral("startUtc")).toString();
+        const QDateTime su = QDateTime::fromString(utc, Qt::ISODate);
+        kv({{tr("로그 파일"), fc.value(QStringLiteral("file")).toString()}, {tr("펌웨어"), fw},
+            {tr("기록 시작"), su.isValid() ? su.toLocalTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")) : tr("미기록")},
+            {tr("기록 길이"), QStringLiteral("%1 s").arg(fc.value(QStringLiteral("duration")).toDouble(), 0, 'f', 0)},
+            {tr("시동 / 비행 시간"), QStringLiteral("%1 s / %2 s").arg(fc.value(QStringLiteral("armedTime")).toDouble(), 0, 'f', 0).arg(fc.value(QStringLiteral("flightTime")).toDouble(), 0, 'f', 0)},
+            {tr("분석"), tr("MobilityLab GCS · %1").arg(QDateTime::fromString(fc.value(QStringLiteral("analyzedAt")).toString(), Qt::ISODate).toString(QStringLiteral("yyyy-MM-dd HH:mm")))}});
+        // findings: one block each — mark + title, the measured values, the reference, what to do
+        for (const QVariant &v : fc.value(QStringLiteral("findings")).toList()) {
+            const QVariantMap f = v.toMap();
+            const int lv = std::clamp(f.value(QStringLiteral("level")).toInt(), 0, 2);
+            const QStringList lines = f.value(QStringLiteral("detail")).toString().split(QLatin1Char('\n'));
+            const QString action = f.value(QStringLiteral("action")).toString();
+            font(7.6);
+            const double w0 = page.width() - 86;
+            double h = 18;
+            QList<QPair<QString, double>> blocks;
+            for (int i = 0; i < lines.size(); i++) {
+                font(i == 0 ? 7.8 : 7.0);
+                const QRectF br = p.boundingRect(QRectF(0, 0, w0, 1000), Qt::TextWordWrap, lines[i]);
+                blocks << qMakePair(lines[i], br.height() + 2);
+                h += br.height() + 3;
+            }
+            if (!action.isEmpty()) {
+                font(7.4, true);
+                const QRectF br = p.boundingRect(QRectF(0, 0, w0, 1000), Qt::TextWordWrap, tr("조치: ") + action);
+                blocks << qMakePair(tr("조치: ") + action, br.height() + 2);
+                h += br.height() + 3;
+            }
+            h += 6;
+            need(h);
+            if (lv > 0) p.fillRect(QRectF(0, y, page.width(), h), lv == 2 ? QColor(QStringLiteral("#E4E6E9")) : fill);
+            p.setPen(QPen(hair, 0.6)); p.drawLine(QPointF(0, y + h), QPointF(page.width(), y + h));
+            font(8, true); p.setPen(ink);
+            p.drawText(QRectF(6, y + 4, 74, 16), Qt::AlignLeft | Qt::AlignVCenter, fcLevel[lv]);
+            p.drawText(QRectF(80, y + 4, w0, 16), Qt::AlignLeft | Qt::AlignVCenter, f.value(QStringLiteral("title")).toString());
+            double yy = y + 21;
+            for (int i = 0; i < blocks.size(); i++) {
+                const bool isAction = !action.isEmpty() && i == blocks.size() - 1;
+                if (isAction) font(7.4, true); else font(i == 0 ? 7.8 : 7.0);
+                p.setPen(i == 0 || isAction ? ink : sub);
+                p.drawText(QRectF(80, yy, w0, blocks[i].second), Qt::TextWordWrap, blocks[i].first);
+                yy += blocks[i].second + 1;
+            }
+            y += h + 2;
+        }
+        y += 6;
+        const QVariantMap sr = fc.value(QStringLiteral("series")).toMap();
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        seriesChart(tr("진동 (m/s², 1초 구간 · 3축 최대) — 점선 30·60 기준"), sr.value(QStringLiteral("vib")).toList(), {30.0, 60.0}, 0.0);
+        seriesChart(tr("모터 최대 출력 (%) — 점선 95%"), sr.value(QStringLiteral("motors")).toList(), {95.0}, 0.0);
+        seriesChart(tr("배터리 전압 (V)"), sr.value(QStringLiteral("battery")).toList(), {}, nan);
+        seriesChart(tr("고도 (m, FC 기준)"), sr.value(QStringLiteral("alt")).toList(), {}, nan);
+        const QVariantList msgs = fc.value(QStringLiteral("messages")).toList();
+        if (!msgs.isEmpty()) {
+            QList<QStringList> rows;
+            const QStringList lvName{tr("긴급"), tr("경보"), tr("치명"), tr("오류"), tr("경고"), tr("알림"), tr("정보"), tr("디버그")};
+            for (const QVariant &v : msgs) {
+                const QVariantMap m = v.toMap();
+                rows << QStringList{QStringLiteral("%1 s").arg(m.value(QStringLiteral("t")).toDouble(), 0, 'f', 1), lvName.value(std::clamp(m.value(QStringLiteral("level")).toInt(), 0, 7)), m.value(QStringLiteral("text")).toString()};
+                if (rows.size() >= 40) break;
+            }
+            need(60);
+            font(8, true); p.setPen(ink);
+            p.drawText(QRectF(0, y, page.width(), 14), Qt::AlignLeft, tr("FC 메시지 (경고 이상, 최대 40건)"));
+            y += 18;
+            table({tr("시각"), tr("수준"), tr("내용")}, rows, {0.12, 0.1, 0.78});
+        }
+        paragraph(tr("값은 모두 FC 로그에서 읽은 것이며, 로그에 없는 항목은 '미기록'으로 둡니다. 기준은 각 항목에 적은 출처 또는 GCS 기본값이며, 최종 판단은 시험 책임자가 합니다."), 7.0);
+    };
+
+    if (fcOnly) {
+        chrome();
+        font(7.5, true); p.setPen(red);
+        p.drawText(QRectF(0, y, page.width(), 16), Qt::AlignLeft | Qt::AlignVCenter, tr("FC 로그 분석 보고서"));
+        y += 18;
+        font(16, true); p.setPen(ink);
+        p.drawText(QRectF(0, y, page.width(), 30), Qt::AlignLeft | Qt::AlignVCenter, _fc.value(QStringLiteral("file")).toString());
+        y += 36;
+        section(tr("종합 결과"));
+        {
+            const QList<int> c = fcCounts();
+            QStringList issues;
+            for (const QVariant &v : _fc.value(QStringLiteral("findings")).toList()) {
+                const QVariantMap f = v.toMap();
+                if (f.value(QStringLiteral("level")).toInt() > 0) issues << fcLevel[std::clamp(f.value(QStringLiteral("level")).toInt(), 0, 2)] + QStringLiteral(" ") + f.value(QStringLiteral("title")).toString();
+            }
+            paragraph(tr("문제 %1 · 주의 %2 · 정상 %3").arg(c[2]).arg(c[1]).arg(c[0]), 11);
+            paragraph(issues.isEmpty() ? tr("주의·문제 항목이 없습니다.") : issues.join(QStringLiteral("\n")), 8.4);
+        }
+        fcSection();
+        section(tr("검토 및 확인"));
+        {
+            need(100);
+            const double cw = page.width() / 3, hh = 20, bh = 64;
+            const QStringList who{tr("분석자"), tr("검토"), tr("승인")};
+            for (int c = 0; c < 3; c++) {
+                p.fillRect(QRectF(cw * c, y, cw - 6, hh), charcoal);
+                font(7.6, true); p.setPen(Qt::white);
+                p.drawText(QRectF(cw * c, y, cw - 6, hh), Qt::AlignCenter, who[c]);
+                p.setPen(QPen(hair, 0.8)); p.setBrush(Qt::NoBrush);
+                p.drawRect(QRectF(cw * c, y + hh, cw - 6, bh));
+            }
+            y += hh + bh + 8;
+        }
+        p.end();
+        return out;
+    }
+
     // ---- cover block ---------------------------------------------------------------------------
     chrome();
     const QString kind = _meta.value(QStringLiteral("kind")).toString();
@@ -1059,7 +1299,7 @@ QString MLFlightRecords::exportPdf(const QString &path)
         for (const QVariant &x : std::as_const(_vehV)) { lost += x.toMap().value(QStringLiteral("linkLost")).toInt(); inter += x.toMap().value(QStringLiteral("acactInterventions")).toInt(); }
         for (const QVariant &x : std::as_const(_pairV)) { const QVariant m = x.toMap().value(QStringLiteral("minHorizontal")); if (m.isValid() && !m.isNull()) minSep = std::isnan(minSep) ? m.toDouble() : std::min(minSep, m.toDouble()); }
         const QList<int> al = [&]() { QList<int> l; for (const QVariant &v : _summary.value(QStringLiteral("alerts")).toList()) l << v.toInt(); return l; }();
-        const double bw = (page.width() - 10) / 2, bh = 92;
+        const double bw = (page.width() - 10) / 2, bh = hasFc ? 104 : 92;
         need(bh + 10);
         p.setPen(QPen(hair, 0.8)); p.setBrush(fill);
         p.drawRect(QRectF(0, y, bw, bh));
@@ -1073,7 +1313,8 @@ QString MLFlightRecords::exportPdf(const QString &path)
                    tr("비행 시간 %1 · 기체 %2대\n통신 두절 %3회 · ACACT 개입 %4회\n기체 간 최소 수평 이격 %5\n경고: 정보 %6 · 주의 %7 · 위험 %8 · 긴급 %9")
                        .arg(QStringLiteral("%1 s").arg(_duration, 0, 'f', 0)).arg(_veh.size()).arg(lost).arg(inter)
                        .arg(std::isnan(minSep) ? tr("해당 없음 (1기)") : QStringLiteral("%1 m").arg(minSep, 0, 'f', 1))
-                       .arg(al.value(0)).arg(al.value(1)).arg(al.value(2)).arg(al.value(3)));
+                       .arg(al.value(0)).arg(al.value(1)).arg(al.value(2)).arg(al.value(3))
+                       + (hasFc ? tr("\nFC 로그: 문제 %1 · 주의 %2 (%3)").arg(fcCounts()[2]).arg(fcCounts()[1]).arg(_fc.value(QStringLiteral("file")).toString()) : QString()));
         font(14, true); p.setPen(ink);
         p.drawText(QRectF(bw + 20, y + 22, bw - 30, 26), Qt::AlignLeft | Qt::AlignVCenter, jText);
         font(8); p.setPen(ink);
@@ -1166,6 +1407,10 @@ QString MLFlightRecords::exportPdf(const QString &path)
         const QStringList gl = _meta.value(QStringLiteral("guardLogs")).toStringList();
         paragraph(gl.isEmpty() ? tr("이 비행에는 ACACT 가드 기록이 없습니다(가드 정지).")
                                : tr("ACACT 가드 기록 %1 — 20 Hz 판단값과 개입 사유는 'ACACT 분석' 보고서에 있습니다. 위 이격은 GCS 기록 위치(2 Hz)로 계산한 값입니다.").arg(gl.join(QStringLiteral(", "))), 7.6);
+    }
+
+    if (hasFc) {
+        fcSection();
     }
 
     // ---- events ---------------------------------------------------------------------------------

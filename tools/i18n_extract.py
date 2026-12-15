@@ -57,7 +57,7 @@ def main():
             data.setdefault(k, "")
         json.dump(dict(sorted(data.items())), open(EN, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"{len(keys)} strings, {len(missing)} without English, {len(unused)} unused")
-    for k in missing[:40]:
+    for k in missing[:int(os.environ.get("I18N_SHOW", "40"))]:
         print("  missing:", k)
     sys.exit(1 if missing and "--update" not in sys.argv else 0)
 
