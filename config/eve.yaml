@@ -1,0 +1,72 @@
+# MOBILITY LAB EVE v0.1 설정 파일
+# 이 파일을 고친 뒤 EVE를 다시 실행하면 적용됩니다.
+# 경로는 이 파일 기준 상대경로 또는 절대경로를 쓸 수 있습니다.
+
+server:
+  host: 127.0.0.1        # GCS 패널에서만 접속하므로 기본은 로컬 전용
+  port: 8765
+  open_window: true      # 실행 시 EVE 창 자동 열기 (--no-window 로 끔)
+
+telemetry:
+  # sim     : 가상 텔레메트리 (시험 모드, 화면에 SIM 표시)
+  # mavlink : MAVLink 수신 전용 (읽기 전용, 명령 송신 없음)
+  # gcs     : GCS가 EVE로 JSON 텔레메트리를 밀어 넣는 방식 (향후 통합용)
+  source: sim
+  stale_after_s: 3.0     # 이 시간 동안 새 데이터가 없으면 '데이터 끊김'으로 판단
+  sim:
+    scenario: normal     # normal | low_battery | gps_degraded | link_loss | high_wind | multi
+    vehicles: 2
+    home: [37.2005, 126.8210]   # 가상 기체 출발 위치 (위도, 경도)
+  mavlink:
+    url: "udpin:0.0.0.0:14551"  # GCS에서 MAVLink 포워딩을 이 포트로 받도록 설정
+
+rules:
+  file: rules.yaml       # config 폴더 기준
+
+voice:
+  # 음성 합성(TTS) 엔진 우선순위. 앞에서부터 사용 가능한 것을 고릅니다.
+  #  edge    : Microsoft Edge 신경망 음성 (인터넷 필요, 한국어 매우 자연스러움)
+  #  melo    : MeloTTS 한국어 (오프라인, 별도 설치 필요)
+  #  os      : 운영체제 내장 음성 (오프라인, Windows 'Heami' 등)
+  #  browser : EVE 창(브라우저)의 내장 음성 — 항상 마지막 대비책
+  tts_order: [edge, melo, os, browser]
+  edge_voice: ko-KR-SunHiNeural   # 여성: SunHi / 남성: InJoon
+  rate: "+8%"                     # 말하기 속도 (edge 전용)
+  # RVC 음색 변환 (선택). 위 엔진의 '발음'은 그대로 두고 '음색'만 바꿉니다.
+  rvc:
+    enabled: false
+    model: ""            # 예) D:/EVE-voice/winter.pth  (모델 파일은 배포본에 포함하지 않음)
+    index: ""            # 예) D:/EVE-voice/winter.index
+    pitch: 0             # 반음 단위. 여성 기본 음성 → 여성 모델이면 0
+    index_rate: 0.6
+    protect: 0.33
+    f0_method: rmvpe
+    device: cpu          # cpu | cuda:0
+  # 음성 인식(STT) 엔진 우선순위
+  #  whisper : faster-whisper (오프라인, 첫 실행 시 모델 내려받기 필요)
+  #  browser : EVE 창의 Web Speech API (Chrome/Edge, 인터넷 필요)
+  stt_order: [whisper, browser]
+  whisper_model: small   # tiny | base | small | medium (클수록 정확, 느림)
+
+llm:
+  # none      : LLM 없이 내장 규칙 기반 대화만 사용 (오프라인)
+  # ollama    : 로컬 LLM (Ollama). 한국어 추천 모델 예: exaone3.5:7.8b
+  # openai    : OpenAI 호환 API (OpenAI, vLLM, llama.cpp server, LM Studio 등)
+  # anthropic : Anthropic Claude API
+  provider: none
+  timeout_s: 20
+  ollama:
+    url: http://127.0.0.1:11434
+    model: exaone3.5:7.8b
+  openai:
+    base_url: https://api.openai.com/v1
+    model: gpt-4o-mini
+    api_key_env: OPENAI_API_KEY      # 키는 파일이 아니라 환경변수에 넣습니다
+  anthropic:
+    model: claude-sonnet-4-5
+    api_key_env: ANTHROPIC_API_KEY
+
+assistant:
+  name: 이브
+  announce_alerts: true   # 새 경고를 음성으로 알림
+  min_announce_gap_s: 6   # 같은 경고 반복 안내 최소 간격

@@ -1,0 +1,44 @@
+name: eve-voice-samples
+# EVE 음성 시험용 기본 TTS(한국어 원어민 SunHi) 음성 생성 — 음색 변환(RVC)은 로컬에서만 수행
+on:
+  workflow_dispatch:
+  push:
+    branches: [eve-voice-run]
+permissions:
+  contents: write
+jobs:
+  base:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install edge-tts pyyaml && sudo apt-get install -y ffmpeg
+      - name: synth
+        run: |
+          python - <<'PY'
+          import asyncio, subprocess, sys, pathlib
+          sys.path.insert(0, ".")
+          from eve.voice.pronounce import normalize
+          import edge_tts
+          out = pathlib.Path("vs"); out.mkdir()
+          lines = [l.split("\t", 1) for l in open("tools/voice_test_phrases.txt", encoding="utf-8").read().splitlines() if l.strip()]
+          async def one(name, text, voice, rate, tag):
+              mp3 = out / f"{name}__{tag}.mp3"
+              await edge_tts.Communicate(normalize(text), voice, rate=rate).save(str(mp3))
+              subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(mp3), "-ac", "1", "-ar", "24000", str(mp3.with_suffix(".wav"))], check=True)
+              mp3.unlink()
+          async def main():
+              for n, t in lines:
+                  await one(n, t, "ko-KR-SunHiNeural", "+0%", "sunhi")
+                  await one(n, t, "ko-KR-SunHiNeural", "+0%", "sunhi_raw") if False else None
+              (out / "texts.tsv").write_text("\n".join(f"{n}\t{t}\t{normalize(t)}" for n, t in lines), encoding="utf-8")
+          asyncio.run(main())
+          PY
+          ls -la vs
+      - name: push
+        run: |
+          git config user.name "eve-ci"; git config user.email "eve-ci@users.noreply.github.com"
+          git checkout --orphan eve-voice-samples
+          git rm -rfq --cached . ; find . -maxdepth 1 ! -name vs ! -name .git ! -name . -exec rm -rf {} +
+          git add vs && git commit -qm "EVE base TTS samples (SunHi)" && git push -f origin eve-voice-samples

@@ -1,0 +1,88 @@
+# EVE 관제 판단 규칙 (규칙 기반 엔진 v0.1)
+#
+# EVE는 판단 결과를 '안내'만 합니다. 기체에 명령을 보내지 않습니다.
+# 기준값은 시험용 초기값입니다. 기체·운용 절차에 맞게 반드시 조정하세요.
+#
+# 형식
+#   id      : 규칙 이름 (영문)
+#   level   : info(정보) | caution(주의) | warning(경고)
+#   all/any : [필드, 비교, 값] 조건 목록 (모두 / 하나라도)
+#             비교: <, <=, >, >=, ==, !=   필드가 비어 있으면 조건은 거짓
+#   only_armed : true 면 시동 상태일 때만 판단
+#   type    : stale (데이터 끊김) | separation (기체 간 근접) — 특수 규칙
+#   text    : 화면 표시 문구,  speech : 음성 문구 (없으면 text 사용)
+#   {name}, {battery_pct:.0f} 처럼 기체 값을 넣을 수 있음
+#   clear_after_s : 조건이 사라진 뒤 이 시간 동안 유지되면 경고 해제 (깜빡임 방지)
+
+rules:
+  - id: data_stale
+    type: stale
+    level: warning
+    after_s: 3.0
+    text: "{name} 텔레메트리 {age_s:.0f}초째 수신 없음. 통신 상태를 확인하세요."
+    speech: "경고. {name}, 데이터 수신이 끊겼습니다. 통신 상태를 확인하세요."
+
+  - id: battery_critical
+    level: warning
+    only_armed: true
+    all: [[battery_pct, "<=", 20]]
+    text: "{name} 배터리 {battery_pct:.0f}% — 즉시 복귀 또는 착륙 판단 필요"
+    speech: "경고. {name} 배터리 {battery_pct:.0f} 퍼센트. 복귀 또는 착륙을 판단하세요."
+
+  - id: battery_low
+    level: caution
+    only_armed: true
+    all: [[battery_pct, "<=", 30], [battery_pct, ">", 20]]
+    text: "{name} 배터리 {battery_pct:.0f}% — 복귀 계획 확인"
+    speech: "주의. {name} 배터리 {battery_pct:.0f} 퍼센트입니다. 복귀 계획을 확인하세요."
+
+  - id: gps_poor
+    level: caution
+    all: [[gps_fix, "<", 3]]
+    text: "{name} GPS 고정 상태 불량 ({gps_fix_name}, 위성 {satellites}개)"
+    speech: "주의. {name} GPS 신호가 약합니다. 위성 {satellites}개."
+
+  - id: gps_hdop
+    level: caution
+    all: [[gps_fix, ">=", 3], [hdop, ">", 2.0]]
+    text: "{name} GPS 정밀도 저하 (HDOP {hdop:.1f})"
+    speech: "주의. {name} GPS 정밀도가 떨어졌습니다."
+
+  - id: link_weak
+    level: caution
+    all: [[link_pct, "<", 40]]
+    text: "{name} 통신 품질 {link_pct:.0f}%"
+    speech: "주의. {name} 통신 품질이 낮습니다."
+
+  - id: wind_high
+    level: caution
+    all: [[wind_ms, ">=", 10]]
+    text: "{name} 위치 추정 풍속 {wind_ms:.1f} m/s — 운용 한계 확인"
+    speech: "주의. {name} 주변 바람 초속 {wind_ms:.0f} 미터. 운용 한계를 확인하세요."
+
+  - id: attitude_large
+    level: caution
+    only_armed: true
+    any: [[roll, ">", 30], [roll, "<", -30], [pitch, ">", 30], [pitch, "<", -30]]
+    text: "{name} 자세각 큼 (롤 {roll:.0f}°, 피치 {pitch:.0f}°)"
+    speech: "주의. {name} 자세각이 큽니다."
+
+  - id: alt_ceiling
+    level: caution
+    all: [[alt_m, ">", 120]]
+    text: "{name} 고도 {alt_m:.0f} m — 허가 고도 확인"
+    speech: "주의. {name} 고도 {alt_m:.0f} 미터. 허가 고도를 확인하세요."
+
+  - id: home_far
+    level: info
+    all: [[home_dist_m, ">", 500]]
+    text: "{name} 이륙 지점에서 {home_dist_m:.0f} m"
+    speech: "{name}, 이륙 지점에서 {home_dist_m:.0f} 미터 떨어졌습니다."
+
+  - id: separation
+    type: separation
+    level: warning
+    min_m: 15          # 수평 거리
+    max_alt_diff_m: 10 # 고도차가 이보다 작을 때만
+    text: "{a} ↔ {b} 근접 — 수평 {dist:.0f} m, 고도차 {dalt:.0f} m"
+    speech: "경고. {a}와 {b}가 {dist:.0f} 미터까지 가까워졌습니다."

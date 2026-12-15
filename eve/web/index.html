@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOBILITY LAB EVE</title>
+<link rel="icon" href="/static/eve-mark.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-state="idle">
+<div id="bg"></div>
+
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 32 L18 8 H23 L13 32Z"/><path d="M16 32 L26 8 H31 L21 32Z" opacity=".7"/><path d="M24 32 L34 8 H39 L29 32Z" opacity=".4"/></svg>
+    <div class="brand-text">
+      <div class="brand-co">MOBILITY LAB</div>
+      <div class="brand-eve">EVE<span>Embedded Virtual Engineer</span></div>
+    </div>
+  </div>
+  <div class="slogan">Always Watching. <b>Always Ready.</b></div>
+  <div class="top-right">
+    <div id="dataBadge" class="badge none" title="표시 중인 데이터의 출처">데이터 없음</div>
+    <div class="badge lock" title="EVE는 기체로 어떤 명령도 보내지 않습니다">
+      <svg viewBox="0 0 16 16"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>제어 권한 없음 · 조회 전용</div>
+    <div id="clock" class="clock">--:--:--</div>
+  </div>
+</header>
+
+<main class="grid">
+  <!-- 왼쪽: 기체 -->
+  <section class="panel vehicles">
+    <div class="panel-h"><span>기체 텔레메트리</span><em id="srcDetail">-</em></div>
+    <div id="vehList" class="veh-list"></div>
+    <div id="simBox" class="sim-box hidden">
+      <div class="panel-h small"><span>시험 모드 · 가상 시나리오</span></div>
+      <div id="scnList" class="scn-list"></div>
+    </div>
+  </section>
+
+  <!-- 가운데: 이브 코어 -->
+  <section class="core-wrap">
+    <div class="core-stage">
+      <canvas id="core"></canvas>
+      <div class="core-label">
+        <div id="stateKo" class="state-ko">대기</div>
+        <div id="stateEn" class="state-en">STANDBY</div>
+      </div>
+    </div>
+    <div id="caption" class="caption"></div>
+    <canvas id="wave" class="wave"></canvas>
+  </section>
+
+  <!-- 오른쪽: 경고·엔진 -->
+  <section class="panel right">
+    <div class="panel-h"><span>관제 판단</span><em id="alertCount">경고 0</em></div>
+    <div id="alertList" class="alert-list"><div class="empty">활성 경고 없음</div></div>
+    <div class="panel-h small"><span>엔진 상태</span><em id="llmNote"></em></div>
+    <div id="engines" class="engines"></div>
+  </section>
+
+  <!-- 아래: 대화 -->
+  <section class="panel chat">
+    <div id="log" class="log"></div>
+    <div class="chips">
+      <button data-q="전체 상태 알려줘">전체 상태</button>
+      <button data-q="경고 있어?">경고 확인</button>
+      <button data-q="배터리 어때?">배터리</button>
+      <button data-q="GPS 상태 알려줘">GPS</button>
+      <button data-q="바람 어때?">바람</button>
+      <button data-q="복귀 판단에 필요한 정보 알려줘">복귀 판단</button>
+    </div>
+    <form id="askForm" class="ask" autocomplete="off">
+      <button type="button" id="micBtn" class="mic" title="말하기 (Space 길게 누르기도 가능)">
+        <svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg>
+      </button>
+      <input id="askInput" placeholder="이브에게 물어보세요 — 예) 일번 기체 배터리 어때?" maxlength="300">
+      <button type="submit" class="send">전송</button>
+    </form>
+  </section>
+</main>
+
+<div id="boot" class="boot">
+  <div class="boot-inner">
+    <svg class="mark big" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 32 L18 8 H23 L13 32Z"/><path d="M16 32 L26 8 H31 L21 32Z" opacity=".7"/><path d="M24 32 L34 8 H39 L29 32Z" opacity=".4"/></svg>
+    <div class="boot-co">MOBILITY LAB</div>
+    <div class="boot-eve">EVE</div>
+    <div class="boot-full">Embedded Virtual Engineer · v<span id="ver">0.1</span></div>
+    <button id="startBtn" class="start">시작</button>
+    <div class="boot-note">음성 출력과 마이크 사용을 위해 한 번 눌러 주세요.</div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# RVC 음색 변환 전용 환경 (rvc-env, Python 3.10) — EVE 본체와 분리
+# torch 는 설치 스크립트에서 CPU 판을 먼저 설치합니다.
+rvc-python==0.1.5

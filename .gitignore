@@ -1,0 +1,14 @@
+.venv/
+rvc-env/
+build/
+dist/
+data/
+__pycache__/
+*.pyc
+# 음성 모델은 저장소·배포본에 넣지 않음 (LOCAL-ONLY)
+*.pth
+*.index
+*.onnx
+models/
+*.wav
+*.mp3
