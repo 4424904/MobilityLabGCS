@@ -1,6 +1,5 @@
 #include "MLLedger.h"
 
-#include <QtCore/QBuffer>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
@@ -13,8 +12,13 @@
 #include <QtCore/QSaveFile>
 #include <QtCore/QTextStream>
 #include <QtCore/QtMath>
+// Reading the .xlsx package uses QGC's archive support (libarchive); writing uses the small ZIP writer
+// below (stored entries). No Qt private API (QZipReader/Writer move between Qt modules).
+#ifdef MLLEDGER_TEST_QZIP
 #include <QtGui/private/qzipreader_p.h>
-#include <QtGui/private/qzipwriter_p.h>
+#else
+#include "QGCCompression.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -318,9 +322,89 @@ QString rowOpen(const QString &open, int r)
     return o.replace(re, QStringLiteral("r=\"%1\"").arg(r));
 }
 
+// ---- zip package in / out -------------------------------------------------------------------------
+
+bool readZip(const QString &path, QStringList &names, QMap<QString, QByteArray> &data)
+{
+#ifdef MLLEDGER_TEST_QZIP
+    QZipReader zr(path);
+    if (!zr.isReadable() || zr.status() != QZipReader::NoError) {
+        return false;
+    }
+    for (const auto &e : zr.fileInfoList()) {
+        if (e.isFile) {
+            names << e.filePath;
+            data[e.filePath] = zr.fileData(e.filePath);
+        }
+    }
+    return !names.isEmpty();
+#else
+    const QStringList all = QGCCompression::listArchive(path, QGCCompression::Format::ZIP);
+    for (const QString &n : all) {
+        if (n.endsWith(QLatin1Char('/'))) {
+            continue;
+        }
+        names << n;
+        data[n] = QGCCompression::extractFileData(path, n, QGCCompression::Format::ZIP);
+    }
+    return !names.isEmpty();
+#endif
+}
+
+quint32 crc32Of(const QByteArray &d)
+{
+    static quint32 table[256];
+    static bool init = false;
+    if (!init) {
+        for (quint32 i = 0; i < 256; i++) {
+            quint32 c = i;
+            for (int k = 0; k < 8; k++) {
+                c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            }
+            table[i] = c;
+        }
+        init = true;
+    }
+    quint32 c = 0xFFFFFFFFu;
+    for (const char ch : d) {
+        c = table[(c ^ quint8(ch)) & 0xFF] ^ (c >> 8);
+    }
+    return c ^ 0xFFFFFFFFu;
+}
+
+// ZIP with stored (uncompressed) entries, UTF-8 names — readable by Excel, LibreOffice and every zip tool
+QByteArray writeZip(const QStringList &names, const QMap<QString, QByteArray> &data)
+{
+    QByteArray out, cd;
+    auto u16 = [](QByteArray &b, quint16 v) { b.append(char(v & 0xFF)); b.append(char(v >> 8)); };
+    auto u32 = [](QByteArray &b, quint32 v) { for (int i = 0; i < 4; i++) b.append(char((v >> (8 * i)) & 0xFF)); };
+    const QDateTime now = QDateTime::currentDateTime();
+    const quint16 dosTime = quint16((now.time().hour() << 11) | (now.time().minute() << 5) | (now.time().second() / 2));
+    const quint16 dosDate = quint16(((now.date().year() - 1980) << 9) | (now.date().month() << 5) | now.date().day());
+    int count = 0;
+    for (const QString &n : names) {
+        const QByteArray name = n.toUtf8(), body = data.value(n);
+        const quint32 crc = crc32Of(body), size = quint32(body.size()), offset = quint32(out.size());
+        u32(out, 0x04034b50); u16(out, 20); u16(out, 0x0800); u16(out, 0); u16(out, dosTime); u16(out, dosDate);
+        u32(out, crc); u32(out, size); u32(out, size); u16(out, quint16(name.size())); u16(out, 0);
+        out += name;
+        out += body;
+        u32(cd, 0x02014b50); u16(cd, 20); u16(cd, 20); u16(cd, 0x0800); u16(cd, 0); u16(cd, dosTime); u16(cd, dosDate);
+        u32(cd, crc); u32(cd, size); u32(cd, size); u16(cd, quint16(name.size())); u16(cd, 0); u16(cd, 0);
+        u16(cd, 0); u16(cd, 0); u32(cd, 0); u32(cd, offset);
+        cd += name;
+        count++;
+    }
+    const quint32 cdOffset = quint32(out.size());
+    out += cd;
+    u32(out, 0x06054b50); u16(out, 0); u16(out, 0); u16(out, quint16(count)); u16(out, quint16(count));
+    u32(out, quint32(cd.size())); u32(out, cdOffset); u16(out, 0);
+    return out;
+}
+
 struct Book {
     QString error;
-    QList<QZipReader::FileInfo> entries;
+    QStringList entries;
     QMap<QString, QByteArray> data;
     QString sheetPath;          // e.g. xl/worksheets/sheet1.xml
     QStringList sst;
@@ -329,18 +413,10 @@ struct Book {
 Book openBook(const QString &path)
 {
     Book b;
-    QZipReader zr(path);
-    if (!zr.isReadable() || zr.status() != QZipReader::NoError) {
+    if (!readZip(path, b.entries, b.data) || !b.data.contains(QStringLiteral("xl/workbook.xml"))) {
         b.error = tr("기록부 파일을 열 수 없습니다 (엑셀 .xlsx 파일이 아니거나 손상됨)");
         return b;
     }
-    b.entries = zr.fileInfoList();
-    for (const auto &e : b.entries) {
-        if (e.isFile) {
-            b.data[e.filePath] = zr.fileData(e.filePath);
-        }
-    }
-    zr.close();
     const QString wb = QString::fromUtf8(b.data.value(QStringLiteral("xl/workbook.xml")));
     const QString rels = QString::fromUtf8(b.data.value(QStringLiteral("xl/_rels/workbook.xml.rels")));
     static const QRegularExpression reSheet(QStringLiteral("<sheet\\b[^>]*/?>"));
@@ -831,24 +907,9 @@ QVariantMap MLLedger::write(const QString &path, const QVariantList &rowsIn)
     const QString bak = path + QStringLiteral(".bak");
     QFile::remove(bak);
     const bool haveBak = QFile::copy(path, bak);
-    // QZipWriter closes its device when done, which QSaveFile does not allow: build the package in memory
-    QBuffer buf;
-    buf.open(QIODevice::WriteOnly);
-    {
-        QZipWriter zw(&buf);
-        zw.setCompressionPolicy(QZipWriter::AlwaysCompress);
-        for (const auto &e : b.entries) {
-            if (e.isFile) {
-                zw.addFile(e.filePath, b.data.value(e.filePath));
-            }
-        }
-        zw.close();
-        if (zw.status() != QZipWriter::NoError) {
-            return fail(tr("기록부 파일을 쓰는 중 오류가 났습니다"));
-        }
-    }
+    const QByteArray pkg = writeZip(b.entries, b.data);
     QSaveFile out(path);
-    if (!out.open(QIODevice::WriteOnly) || out.write(buf.data()) != buf.data().size()) {
+    if (!out.open(QIODevice::WriteOnly) || out.write(pkg) != pkg.size()) {
         out.cancelWriting();
         return fail(tr("기록부 파일에 쓸 수 없습니다: %1").arg(out.errorString()));
     }
