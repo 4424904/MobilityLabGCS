@@ -63,6 +63,8 @@ Item {
                         MLCommandButton { compact: true; twoStep: false; text: qsTr("시작 안내"); onClicked: MLState.onboardingOpen = true }
                         MLCommandButton { compact: true; twoStep: false; text: qsTr("데모로 연습"); tone: "active"; onClicked: MLState.demoOpen = true }
                     }
+                    // v1.3.11: what this PC sees on its serial ports and why nothing connects
+                    MLConnectHelper { width: parent.width; active: root._vs.count === 0 }
                 }
             }
 
