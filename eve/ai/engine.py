@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -174,6 +175,30 @@ class LocalEngine:
         return {"cuda": self.models.pack_ready("cuda"), "vulkan": bundled_runtime("vulkan"),
                 "cpu": bundled_runtime("cpu")}
 
+    _dev_cache: dict = {}
+
+    def gpu_devices(self, kind: str) -> list[str] | None:
+        """해당 실행 파일이 쓸 수 있는 실제 GPU 목록 (소프트웨어 렌더러 제외). 확인 실패 시 None"""
+        if kind in self._dev_cache:
+            return self._dev_cache[kind]
+        exe = self.runtimes().get(kind)
+        res = None
+        if exe:
+            env = dict(os.environ)
+            if not sys.platform.startswith("win"):
+                env["LD_LIBRARY_PATH"] = str(exe.parent) + os.pathsep + env.get("LD_LIBRARY_PATH", "")
+            try:
+                out = subprocess.run([str(exe), "--list-devices"], capture_output=True, text=True, timeout=20,
+                                     cwd=str(exe.parent), env=env, errors="replace",
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+                lines = out.split("Available devices:", 1)[-1].strip().splitlines()
+                res = [x.strip() for x in lines if x.strip() and "(none)" not in x
+                       and not re.search(r"llvmpipe|lavapipe|swiftshader|microsoft basic|software", x, re.I)]
+            except Exception:  # noqa: BLE001
+                res = None
+        self._dev_cache[kind] = res
+        return res
+
     def _order(self) -> list[str]:
         want = self.cfg.get("accel", "auto")            # auto | cuda | vulkan | cpu
         rt = self.runtimes()
@@ -189,7 +214,16 @@ class LocalEngine:
             if hw.get("nvidia") or any((g.get("vram_total_gb") or 0) >= 2 for g in hw.get("gpus", [])):
                 order.append("vulkan")
             order.append("cpu")
-        return [k for k in order if rt.get(k)]
+        out = []
+        for k in order:
+            if not rt.get(k):
+                continue
+            if k != "cpu" and want != k:
+                devs = self.gpu_devices(k)
+                if devs is not None and not devs:      # 실제 GPU 없음(소프트웨어 렌더러뿐) → CPU 가 더 빠름
+                    continue
+            out.append(k)
+        return out
 
     def _model_path(self) -> tuple[str, Path | None]:
         mid = self.cfg.get("local_model") or ""
