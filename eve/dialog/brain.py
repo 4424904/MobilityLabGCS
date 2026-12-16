@@ -30,6 +30,7 @@ from ..mind.mood import read_turn
 from ..persona import CHARACTER, EXAMPLES, STYLE_RULES, Phrases, clean_voice, relationship, style_for, time_greeting_key
 from ..situation import assess, when
 from ..telemetry.simulator import SCENARIOS
+from ..timefmt import kt
 
 log = logging.getLogger("eve.brain")
 
@@ -573,7 +574,7 @@ class Brain:
                 rs = self.memory.reminders()
                 if not rs:
                     return Reply("예정된 알림은 없어요.", intent="reminder_list", origin=origin)
-                s = ", ".join(f"{time.strftime('%H시 %M분', time.localtime(x['due']))} {x['text']}" for x in rs[:4])
+                s = ", ".join(f"{kt('%H시 %M분', x['due'])} {x['text']}" for x in rs[:4])
                 return Reply(f"예정된 알림은 {len(rs)}개예요. {s}.", intent="reminder_list", origin=origin)
             return None
         due, body = r
@@ -582,7 +583,7 @@ class Brain:
         if res["status"] != "done":
             return Reply(self._perm_msg(res), intent="reminder", origin=origin)
         mins = (due - time.time()) / 60
-        when = f"{mins:.0f}분 뒤" if mins < 90 else time.strftime("%H시 %M분", time.localtime(due))
+        when = f"{mins:.0f}분 뒤" if mins < 90 else kt("%H시 %M분", due)
         return Reply(f"{when}에 '{body}' 알려 드릴게요.", intent="reminder", origin=origin)
 
     def _self_cmd(self, q: str, snap: dict) -> Reply | None:
@@ -795,7 +796,7 @@ class Brain:
         if not rows:
             return f"[기간 회상: {label}] 그 기간에 남은 기억·대화 요약이 없다. 없으면 기억나지 않는다고 솔직히 말할 것."
         return f"[기간 회상: {label}]\n" + "\n".join(
-            f"- ({time.strftime('%m/%d %H시', time.localtime(r['created']))}, {KINDS.get(r['kind'], r['kind'])}) {r['text']}" for r in rows)
+            f"- ({kt('%m/%d %H시', r['created'])}, {KINDS.get(r['kind'], r['kind'])}) {r['text']}" for r in rows)
 
     def _post(self, ans: str) -> str:
         ans = clean_voice(re.sub(r"[*#`>]+", "", ans).strip())
@@ -875,7 +876,7 @@ class Brain:
                      "return": "복귀 판단", "scenario": "시험 시나리오", "memory_save": "기억 저장", "reminder": "알림 설정",
                      "system": "시스템 상태", "wind": "바람", "analysis": "상황 분석", "llm": "일반 대화"}
             topics = list(dict.fromkeys(names.get(t, t) for t in self.session_topics if t in names))
-            text = f"{time.strftime('%m월 %d일')} 대화에서 {', '.join(topics[:5]) or '일반 대화'}을(를) 확인함." + \
+            text = f"{kt('%m월 %d일')} 대화에서 {', '.join(topics[:5]) or '일반 대화'}을(를) 확인함." + \
                    (f" 마지막 질문: '{user_turns[-1][:40]}'." if user_turns else "")
         self.memory.add("summary", text.strip()[:300], 0.5, "auto")
         return text

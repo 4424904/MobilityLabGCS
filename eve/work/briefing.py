@@ -5,6 +5,7 @@ import datetime as dt
 import time
 
 from .todo import due_text
+from ..timefmt import kt
 
 
 def briefing(eve, work, morning: bool = False) -> str:
@@ -22,7 +23,7 @@ def briefing(eve, work, morning: bool = False) -> str:
     end = now.replace(hour=23, minute=59).timestamp()
     rem = [r for r in eve.memory.reminders() if r["due"] <= end]
     if rem:
-        parts.append("알림 예정: " + ", ".join(f"{time.strftime('%H시 %M분', time.localtime(r['due']))} {r['text']}" for r in rem[:3]))
+        parts.append("알림 예정: " + ", ".join(f"{kt('%H시 %M분', r['due'])} {r['text']}" for r in rem[:3]))
     if td["undated"] and not (td["overdue"] or td["today"]):
         parts.append(f"마감 없는 할 일이 {len(td['undated'])}개 있어요. 먼저 '{td['undated'][0]['text']}'부터 보시면 어떨까요")
     un = work.store.unfinished()

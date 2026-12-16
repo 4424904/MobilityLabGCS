@@ -16,6 +16,7 @@ from .files import DOC_EXT, TYPE_GROUPS, Files, extractive_summary, output_dir
 from .jobs import Job, JobRunner, JobStore, Step
 from .sysmon import SystemMonitor, active_window
 from .todo import Todos, due_text, parse_due
+from ..timefmt import kt
 
 log = logging.getLogger("eve.work")
 
@@ -134,7 +135,7 @@ class WorkManager:
         if not hits:
             raise FileNotFoundError(f"'{a.get('query') or '조건'}'에 맞는 파일을 찾지 못했어요")
         names = ", ".join(h["name"] for h in hits[:3])
-        when = time.strftime("%m월 %d일", time.localtime(hits[0]["mtime"]))
+        when = kt("%m월 %d일", hits[0]["mtime"])
         ctx["final"] = f"{len(hits)}개 찾았어요. 가장 최근 것은 {hits[0]['name']}({when} 수정)이에요." + \
                        (f" 그 밖에 {', '.join(h['name'] for h in hits[1:3])}도 있어요." if len(hits) > 1 else "")
         return f"{len(hits)}개 찾음: {names}"

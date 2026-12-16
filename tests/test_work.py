@@ -264,3 +264,17 @@ def test_work_claim_note():
     assert WORK_CLAIM.search("할 일 목록에 추가했어요")
     assert WORK_CLAIM.search("보고서 초안을 작성할게요")
     assert not WORK_CLAIM.search("배터리가 30%예요")
+
+
+def test_no_korean_in_strftime():
+    """Windows 의 time.strftime 은 한글 서식에서 오류 → eve.timefmt.kt 사용"""
+    import re
+    root = Path(__file__).resolve().parent.parent / "eve"
+    bad = []
+    for p in root.rglob("*.py"):
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"strftime\(\s*['\"][^'\"]*[가-힣]", line):
+                bad.append(f"{p.name}:{i}")
+    assert not bad, bad
+    from eve.timefmt import kt
+    assert kt("%m월 %d일", 0).endswith("일")
