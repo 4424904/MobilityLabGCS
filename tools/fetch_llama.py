@@ -23,7 +23,8 @@ for kind, name in assets.items():
     for f in src.iterdir():
         # 서버 실행에 필요한 파일만 (다른 예제 실행 파일은 제외해 용량 절약)
         if f.is_file() and (f.name.startswith(KEEP_PREFIX) or f.suffix in (".dll", ".so") or ".so." in f.name):
-            if f.name.startswith("llama-") and f.name != exe:
+            is_prog = f.suffix == ".exe" or (not win and "." not in f.name)
+            if is_prog and f.name != exe:        # 다른 예제 실행 파일만 제외 (DLL·so 는 모두 유지)
                 continue
             shutil.copy2(f, out / f.name, follow_symlinks=True)
     if not win:

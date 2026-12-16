@@ -47,6 +47,23 @@ def free_port() -> int:
     return port
 
 
+def _arg_path(path: Path) -> str:
+    """llama-server 에 넘길 모델 경로. 실행 위치를 모델 폴더로 하므로 파일 이름만 넘기고,
+    파일 이름에 한글 등이 있으면 Windows 짧은 경로(8.3)를 시도"""
+    name = path.name
+    if name.isascii():
+        return name
+    if sys.platform.startswith("win"):
+        try:
+            import ctypes
+            buf = ctypes.create_unicode_buffer(1024)
+            if ctypes.windll.kernel32.GetShortPathNameW(str(path), buf, 1024) and buf.value.isascii():
+                return buf.value
+        except Exception:  # noqa: BLE001
+            pass
+    return str(path)
+
+
 class _WinJob:
     """Windows 작업 개체 — EVE 프로세스가 끝나면 자식(llama-server)도 OS 가 강제 종료"""
 
@@ -225,7 +242,7 @@ class LocalEngine:
         threads = int(c.get("threads") or 0) or max(1, (hw["cpu"]["physical"] or 2) - 1)   # 음성 처리용 코어 1개 남김
         ctx = int(c.get("ctx") or m.get("ctx") or 4096)
         exe = str(self.runtimes()[kind])
-        a = [exe, "-m", str(path), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(ctx),
+        a = [exe, "-m", _arg_path(path), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(ctx),
              "-t", str(threads), "-np", "1", "--no-webui", "-cram", "256", "--reasoning", "off",
              "--log-disable"]
         if kind == "cpu":
@@ -239,6 +256,7 @@ class LocalEngine:
         self.port = free_port()
         args = self._args(kind, path, m)
         exe_dir = str(Path(args[0]).parent)
+        cwd = str(path.parent)          # 모델 폴더에서 실행 → 모델은 파일 이름(ASCII)만 전달 (한글 사용자 폴더 대응)
         env = dict(os.environ)
         if not sys.platform.startswith("win"):
             env["LD_LIBRARY_PATH"] = exe_dir + os.pathsep + env.get("LD_LIBRARY_PATH", "")
@@ -253,7 +271,7 @@ class LocalEngine:
         logf.write(f"\n==== {time.strftime('%F %T')} {kind} {' '.join(args[1:])}\n")
         logf.flush()
         try:
-            self.proc = subprocess.Popen(args, cwd=exe_dir, env=env, stdout=logf, stderr=subprocess.STDOUT,
+            self.proc = subprocess.Popen(args, cwd=cwd, env=env, stdout=logf, stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL, creationflags=flags, **kw)
         except OSError as e:
             return False, str(e)
