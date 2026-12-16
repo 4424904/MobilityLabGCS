@@ -103,6 +103,6 @@ class Settings:
         """호칭: '신승환 프로님' / '운용자님'"""
         g = self.data["general"]
         name, hon = (g.get("user_name") or "").strip(), (g.get("honorific") or "").strip()
-        if name and hon:
+        if name and hon and hon != "운용자님":
             return f"{name} {hon}"
         return name + "님" if name else (hon or "운용자님")

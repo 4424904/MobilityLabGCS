@@ -83,7 +83,7 @@ class Brain:
         if not name:
             p = self.memory.profile()
             name = (p.get("name") or "").replace("사용자 이름:", "").strip()
-        if name and hon:
+        if name and hon and hon != "운용자님":     # 기본 호칭('운용자님')은 이름이 생기면 '○○님'으로
             return f"{name} {hon}"
         return name + "님" if name else (hon or "운용자님")
 
@@ -231,7 +231,7 @@ class Brain:
             nm = self.address()
             if nm in ("운용자님",):
                 return Reply("아직 이름을 듣지 못했어요. 어떻게 불러 드릴까요?", intent="memory_name", origin=origin)
-            return Reply(f"{nm}이시죠." if not nm.endswith("님") else f"{nm}이세요.", intent="memory_name", origin=origin)
+            return Reply(f"{nm}이세요. 기억하고 있어요.", intent="memory_name", origin=origin)
         # 기억 저장 (명시적)
         found = extract(q)
         explicit = [f for f in found if f["kind"] in ("fact",) or f.get("field") in ("name", "address", "verbosity")]
