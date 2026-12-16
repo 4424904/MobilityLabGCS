@@ -35,6 +35,17 @@ if st:
     out["history"] = get("/api/history?limit=10")
     out["ask"] = post("/api/ask", json.dumps({"text": "전체 상태 알려줘", "speak": True}).encode())
     out["refuse"] = post("/api/ask", json.dumps({"text": "1번 기체 착륙시켜", "speak": False}).encode())["engine"]
+    # v0.3: 기억·시스템·API 키 저장소
+    out["mem_say"] = post("/api/ask", json.dumps({"text": "내 이름은 테스트야", "speak": False}).encode())["text"]
+    out["mem_name"] = post("/api/ask", json.dumps({"text": "내 이름 뭐야?", "speak": False}).encode())["text"]
+    out["memory_count"] = get("/api/memory")["count"]
+    out["assess"] = post("/api/ask", json.dumps({"text": "지금 비행해도 돼?", "speak": False}).encode())["text"]
+    out["system"] = post("/api/ask", json.dumps({"text": "시스템 상태 알려줘", "speak": False}).encode())["text"]
+    k = post("/api/llm/key", json.dumps({"provider": "openai", "key": "sk-test-ci-0000-abcd"}).encode())
+    out["key_store"] = k
+    out["key_masked_ok"] = k.get("masked", "").endswith("abcd")
+    post("/api/llm/key", json.dumps({"provider": "openai", "delete": True}).encode())
+    out["perm_audit_n"] = len(get("/api/permissions")["audit"])
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -52,5 +63,5 @@ pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 print(json.dumps(out, ensure_ascii=False, indent=1))
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)
