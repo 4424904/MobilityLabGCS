@@ -6,6 +6,7 @@
 <title>MOBILITY LAB EVE</title>
 <link rel="icon" href="/static/eve-mark.svg">
 <link rel="stylesheet" href="/static/style.css">
+<script type="importmap">{"imports":{"three":"/static/vendor/three/build/three.module.js","three/addons/":"/static/vendor/three/addons/"}}</script>
 </head>
 <body data-state="idle">
 <div id="bg"></div>
@@ -51,6 +52,8 @@
   <section class="core-wrap">
     <div class="core-stage">
       <canvas id="core"></canvas>
+      <div id="avatarStage" class="avatar-stage hidden"></div>
+      <button id="avFull" class="icon-btn av-full hidden" title="전체 화면 아바타 (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
       <div class="core-label">
         <div id="stateKo" class="state-ko">대기</div>
         <div id="stateEn" class="state-en">STANDBY</div>
@@ -99,7 +102,7 @@
         <button data-tab="general" class="on">일반</button><button data-tab="voice">음성</button>
         <button data-tab="persona">성격·대화</button><button data-tab="proactive">능동 대화</button>
         <button data-tab="memory">기억</button><button data-tab="perm">권한</button>
-        <button data-tab="mic">마이크</button><button data-tab="ai">AI 엔진</button><button data-tab="models">모델 관리</button>
+        <button data-tab="avatar">아바타</button><button data-tab="mic">마이크</button><button data-tab="ai">AI 엔진</button><button data-tab="models">모델 관리</button>
         <button data-tab="privacy">개인정보·외부 전송</button><button data-tab="system">시스템</button>
       </nav>
       <div class="tab-pages">
@@ -134,6 +137,22 @@
             <option value="os,edge,melo,browser">오프라인 OS 음성 우선</option></select></label>
           <label class="row"><span>출력 장치</span><select data-k="voice.output_device" id="outDev"></select></label>
           <div class="row-btns"><button id="voiceTest" class="btn">음성 시험</button><button id="cacheClear" class="btn ghost">음성 캐시 비우기</button></div>
+        </section>
+        <section data-page="avatar">
+          <label class="row"><span>화면 중앙 표시</span><select data-k="avatar.mode"><option value="avatar">3D 홀로그램 아바타</option><option value="circle">기존 원형 인터페이스</option></select></label>
+          <label class="row"><span>렌더링 품질</span><select data-k="avatar.quality"><option value="auto">자동 (그래픽 장치에 맞춤)</option><option value="high">고품질</option><option value="balanced">균형</option><option value="low">저사양</option></select></label>
+          <label class="row"><span>홀로그램 색상</span><input type="color" data-k="avatar.color"></label>
+          <label class="row"><span>발광 강도</span><input type="range" min="0.4" max="1.8" step="0.05" data-k="avatar.glow" data-num><output></output></label>
+          <label class="row"><span>표정 강도</span><input type="range" min="0" max="1.6" step="0.05" data-k="avatar.expr" data-num><output></output></label>
+          <label class="row"><span>움직임 강도</span><input type="range" min="0" max="1.6" step="0.05" data-k="avatar.motion" data-num><output></output></label>
+          <label class="row"><span>입 모양 강도</span><input type="range" min="0.3" max="1.6" step="0.05" data-k="avatar.lip" data-num><output></output></label>
+          <label class="row"><span>크기</span><input type="range" min="0.6" max="1.8" step="0.05" data-k="avatar.size" data-num><output></output></label>
+          <label class="row"><span>좌우 위치</span><input type="range" min="-1" max="1" step="0.05" data-k="avatar.x" data-num><output></output></label>
+          <label class="row"><span>상하 위치</span><input type="range" min="-1" max="1" step="0.05" data-k="avatar.y" data-num><output></output></label>
+          <label class="row"><span>소리-입 맞춤 보정 (초)</span><input type="range" min="-0.2" max="0.4" step="0.01" data-k="avatar.latency" data-num><output></output></label>
+          <div class="row-btns"><button class="btn" id="avFull2">전체 화면 아바타로 보기</button><button class="btn ghost" id="avReset">기본값으로</button></div>
+          <div id="avState" class="hint"></div>
+          <p class="hint">EVE 의 얼굴은 실측 얼굴 데이터 기반 3D 모델(ICT-FaceKit, MIT 라이선스)로 만든 고유 외형이며, 실시간으로 그려집니다. 그래픽 오류가 나면 자동으로 원형 인터페이스로 바뀝니다. 창이 최소화되면 그리기를 멈춰 AI·음성 처리에 영향을 주지 않습니다.</p>
         </section>
         <section data-page="mic">
           <label class="row"><span>입력 장치</span><select data-k="mic.input_device" id="inDev"></select></label>
@@ -270,6 +289,11 @@
     <div class="sheet-h"><b>EVE 의 AI 두뇌 설치</b><button class="icon-btn" data-wclose>✕</button></div>
     <div class="sheet-body pad" id="welcomeBody"></div>
   </div>
+</div>
+<div id="avOverlay" class="av-overlay hidden">
+  <div id="avCaption" class="av-caption"></div>
+  <form id="avAsk" class="av-ask" autocomplete="off"><button type="button" id="avMic" class="mic" title="누르고 말하기 (Space)"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12z"/></svg></button><input id="avInput" placeholder="이브에게 말하기" maxlength="300"><button class="send">전송</button></form>
+  <button id="avExit" class="icon-btn av-exit" title="전체 화면 끝내기 (Esc)">✕</button>
 </div>
 <div id="approvals" class="approvals"></div>
 <div id="toast" class="toast"></div>

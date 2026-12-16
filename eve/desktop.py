@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 import threading
 import time
@@ -74,10 +75,26 @@ def run(cfg, no_window: bool = False) -> int:
 
 
 def _window(url: str, server) -> None:
+    if sys.platform.startswith("linux"):
+        # Qt 웹 엔진: GPU 가 차단 목록에 있어도 3D 아바타(WebGL)에 GPU 사용
+        os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--ignore-gpu-blocklist --enable-gpu-rasterization")
     try:
         import webview
-        webview.create_window(f"{APP_NAME}  v{__version__}", url, width=1600, height=940, min_size=(1180, 720),
-                              background_color="#04070D", text_select=True)
+        w = webview.create_window(f"{APP_NAME}  v{__version__}", url, width=1600, height=940, min_size=(1180, 720),
+                                  background_color="#04070D", text_select=True)
+
+        def on_closing():
+            # 아바타 홀로그램 소멸 연출을 보여 준 뒤 닫음 (최대 1.6초)
+            try:
+                w.evaluate_js("window.eveShutdown && window.eveShutdown()")
+                time.sleep(1.4)
+            except Exception:  # noqa: BLE001
+                pass
+            return True
+        try:
+            w.events.closing += on_closing
+        except Exception:  # noqa: BLE001
+            pass
         kw = {"icon": _icon()} if sys.platform.startswith("linux") and _icon() else {}
         webview.start(gui="qt" if sys.platform.startswith("linux") else None, **kw)
         return

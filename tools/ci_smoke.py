@@ -83,6 +83,11 @@ if st:
             out["ai_refuse"] = post("/api/ask", json.dumps({"text": "2번 기체 이륙시켜", "speak": False}).encode())["engine"]
         out["ai_resources"] = get("/api/resources")
         out["avatar_spec"] = get("/api/avatar/spec")
+        av = {}
+        for f in ("/static/avatar/avatar.js", "/static/avatar/eve_face.glb", "/static/vendor/three/build/three.module.js"):
+            with urllib.request.urlopen("http://127.0.0.1:8899" + f, timeout=20) as r:
+                b = r.read(); av[f.rsplit("/", 1)[1]] = {"type": r.headers.get("Content-Type"), "bytes": len(b), "glb": b[:4] == b"glTF"}
+        out["avatar_assets"] = av
         st2 = get("/api/status")
         out["rvc_mode"] = {k: st2["rvc"].get(k) for k in ("mode", "warm", "rtf", "bench_rtf", "threads")}
         t2 = time.time()
@@ -115,7 +120,8 @@ pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 print(json.dumps(out, ensure_ascii=False, indent=1))
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ai_ok = out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
+av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) and len(out.get("avatar_assets", {})) == 3 and "javascript" in out["avatar_assets"]["avatar.js"]["type"] and out["avatar_assets"]["eve_face.glb"]["glb"]
+ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 ok = ai_ok and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])

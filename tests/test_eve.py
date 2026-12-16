@@ -804,3 +804,41 @@ def test_mic_speculative_stt_and_gapless_audio(tmp_path):
         m._cb(a[i:i + 480].reshape(-1, 1), 480, None, None)
     assert utts, "발화가 감지되지 않음"
     assert pauses and utts[0][1] in pauses           # 말 끝 쉼에서 시작한 인식 결과를 그대로 쓸 수 있음
+
+
+# ======================= v0.5.0 =======================
+def test_avatar_assets_and_morph_targets():
+    """아바타 얼굴 모델: glTF 구조, 라이선스 표기, 표정·입모양에 쓰는 형태가 모두 있는지"""
+    import re
+    import struct
+    web = Path(__file__).resolve().parent.parent / "eve" / "web"
+    b = (web / "avatar" / "eve_face.glb").read_bytes()
+    assert b[:4] == b"glTF"
+    jl = struct.unpack("<I", b[12:16])[0]
+    g = json.loads(b[20:20 + jl])
+    names = g["meshes"][0]["extras"]["targetNames"]
+    prim = g["meshes"][0]["primitives"][0]
+    assert len(prim["targets"]) == len(names) >= 40 and "_PART" in prim["attributes"] and "_EYER" in prim["attributes"]
+    assert "ICT-FaceKit" in g["asset"]["copyright"] and "MIT" in g["asset"]["copyright"]
+    js = (web / "avatar" / "avatar.js").read_text(encoding="utf-8")
+    used = set(re.findall(r"\b((?:mouth|jaw|brow|eye|cheek|nose)[A-Za-z]+(?:_[LR])?)\s*:", js))
+    missing = used - set(names)
+    assert not missing, missing
+    assert (web / "avatar" / "LICENSE-ICT-FaceKit.txt").exists() and (web / "vendor" / "three" / "LICENSE").exists()
+    for f in ("build/three.module.js", "build/three.core.js", "addons/loaders/GLTFLoader.js", "addons/utils/SkeletonUtils.js",
+              "addons/postprocessing/UnrealBloomPass.js", "addons/postprocessing/OutputPass.js"):
+        assert (web / "vendor" / "three" / f).exists(), f
+
+
+def test_static_js_served_as_javascript(tmp_path, monkeypatch):
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    from eve.config import load_config
+    from eve.server.app import create_app
+    with TestClient(create_app(load_config(), greet=False)) as c:
+        r = c.get("/static/avatar/avatar.js")
+        assert r.status_code == 200 and "javascript" in r.headers["content-type"]
+        r = c.get("/static/avatar/eve_face.glb")
+        assert r.status_code == 200 and len(r.content) > 1_000_000
+        s = c.get("/api/settings").json()
+        assert s["avatar"]["mode"] == "avatar"

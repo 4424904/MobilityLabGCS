@@ -38,7 +38,7 @@ async function api(path, body) {
   return j;
 }
 
-function handle(m) {
+var handle = function (m) {
   switch (m.type) {
     case "hello":
       applyStatus(m.status); (m.history || []).forEach(histItem); setState(m.status.state || "idle"); break;
@@ -154,6 +154,7 @@ function applyStatus(s) {
     (s.voice_last_error ? `<div class="eng"><span class="k">최근 오류</span><span class="v" style="color:var(--caution)">${esc(s.voice_last_error)}</span></div>` : "");
   $("#sysNote").textContent = `v${s.version}`;
   if (s.ai) { ai = s.ai; renderAIChip(); }
+  avatarApply();
   showBanner(s);
   const scs = s.telemetry.scenarios || {};
   $("#simBox").classList.toggle("hidden", !Object.keys(scs).length);
@@ -298,6 +299,7 @@ function liveLevel() {
   return state === "speaking" ? lvOut : Math.max(lvIn, lvOut * 0.3);
 }
 function frame(now) {
+  if (AV && document.body.classList.contains("avatar-on")) { const raw = liveLevel(); lvl += (raw - lvl) * 0.3; hist.push(lvl); hist.shift(); drawWave(); requestAnimationFrame(frame); return; }
   const tgt = COLORS[state]; for (let i = 0; i < 3; i++) col[i] += (tgt[i] - col[i]) * 0.07;
   const raw = liveLevel(); lvl += (raw - lvl) * (raw > lvl ? 0.45 : 0.12);
   hist.push(lvl); hist.shift();
@@ -331,14 +333,18 @@ function frame(now) {
   const g = cc.createRadialGradient(cx, cy - ir * 0.3, ir * 0.1, cx, cy, ir);
   g.addColorStop(0, rgb(0.3)); g.addColorStop(0.7, rgb(0.07)); g.addColorStop(1, rgb(0));
   cc.fillStyle = g; cc.beginPath(); cc.arc(cx, cy, ir, 0, Math.PI * 2); cc.fill();
+  drawWave(rgb);
+  requestAnimationFrame(frame);
+}
+function drawWave(rgb) {
   // 아래 막대: 시간축 파형 (오른쪽이 최신)
+  rgb = rgb || ((a) => `rgba(255,70,80,${a})`);
   const d2 = fit(wave), w = wave.width, h = wave.height, n = hist.length, bw = w / n;
   wc.clearRect(0, 0, w, h);
   for (let i = 0; i < n; i++) {
     const m = hist[i], bh = Math.max(2 * d2, m * h * 0.95);
     wc.fillStyle = rgb(0.25 + m * 0.7); wc.fillRect(i * bw + bw * 0.25, (h - bh) / 2, bw * 0.5, bh);
   }
-  requestAnimationFrame(frame);
 }
 
 /* ---------------- 설정 화면 ---------------- */
@@ -400,7 +406,7 @@ function saveK(el) {
   if (el.tagName === "SELECT" && el.dataset.num !== undefined) v = Number(el.value);
   if (el.dataset.list !== undefined) v = v.split(",");
   if (v === "" && /device|rvc_model/.test(b)) v = b === "rvc_model" ? "" : null;
-  api("/api/settings", { [a]: { [b]: v } }).then((d) => { settings = d; if (a === "general") applyTheme(d.general.theme); renderMic(); })
+  api("/api/settings", { [a]: { [b]: v } }).then((d) => { settings = d; if (a === "general") applyTheme(d.general.theme); renderMic(); if (a === "avatar") avatarApply(); })
     .catch((e) => toast(e.message, true));
 }
 function applyTheme(t) {
@@ -736,3 +742,118 @@ async function welcome() {
 }
 $("[data-wclose]").addEventListener("click", () => $("#welcome").classList.add("hidden"));
 setTimeout(welcome, 1500);
+
+
+/* ---------------- v0.5 3D 홀로그램 아바타 ---------------- */
+let AV = null, avWs = null, avFailed = "", avKey = "", avStarting = false;
+function avOpts() {
+  const a = (settings && settings.avatar) || {};
+  return { color: a.color, glow: a.glow, expr: a.expr, motion: a.motion, lip: a.lip, size: a.size, x: a.x, y: a.y, latency: a.latency };
+}
+function autoQuality() {
+  try {
+    const c = document.createElement("canvas"), gl = c.getContext("webgl2") || c.getContext("webgl");
+    if (!gl) return "none";
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const r = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    window.__gpu = r;
+    if (/swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(r)) return "low";
+    if (/nvidia|geforce|rtx|quadro|radeon rx|radeon pro|apple m\d|arc a\d/i.test(r)) return "high";
+    return "balanced";
+  } catch (e) { return "balanced"; }
+}
+async function avatarApply() {
+  if (!settings || !settings.avatar) return;
+  const a = settings.avatar, want = a.mode === "avatar" && !avFailed;
+  const key = JSON.stringify(a);
+  if (want && !AV && !avStarting) return avatarStart();
+  if (!want && AV) return avatarStop();
+  if (AV && key !== avKey) {
+    avKey = key;
+    const q = a.quality === "auto" ? AV.q : a.quality;
+    if (AV.setSettings({ ...avOpts(), quality: q }) === "reload") { avatarStop(true); avatarStart(); }
+  }
+  renderAvState();
+}
+async function avatarStart(forceQ) {
+  avStarting = true;
+  const a = settings.avatar;
+  let q = forceQ || (a.quality === "auto" ? autoQuality() : a.quality);
+  if (q === "none") { avatarFail("이 화면에서는 3D 그래픽(WebGL)을 쓸 수 없습니다"); avStarting = false; return; }
+  try {
+    const mod = await import("/static/avatar/avatar.js");
+    $("#avatarStage").classList.remove("hidden");
+    AV = new mod.EveAvatar($("#avatarStage"), { quality: q, ...avOpts(), onFail: avatarFail });
+    AV.onSlow = (nq) => { toast(`화면이 느려 아바타 품질을 낮춥니다 (${nq === "low" ? "저사양" : "균형"})`); avatarStop(true); avatarStart(nq); };
+    await AV.init();
+    avKey = JSON.stringify(a);
+    document.body.classList.add("avatar-on");
+    $("#avFull").classList.remove("hidden");
+    if (state) AV.setState(state);
+    avatarSocket();
+  } catch (e) {
+    avatarFail(e && e.message ? e.message : String(e));
+  }
+  avStarting = false;
+  renderAvState();
+}
+function avatarStop(keepWs) {
+  if (AV) { try { AV.dispose(); } catch (e) {} }
+  AV = null;
+  document.body.classList.remove("avatar-on", "avatar-full");
+  $("#avatarStage").classList.add("hidden"); $("#avFull").classList.add("hidden"); $("#avOverlay").classList.add("hidden");
+  if (!keepWs && avWs) { try { avWs.onclose = null; avWs.close(); } catch (e) {} avWs = null; }
+}
+function avatarFail(msg) {
+  avFailed = msg || "알 수 없는 오류";
+  avatarStop();
+  toast(`아바타를 표시할 수 없어 원형 인터페이스로 전환했습니다 — ${avFailed}`, true);
+  renderAvState();
+}
+function renderAvState() {
+  const el = $("#avState"); if (!el) return;
+  el.innerHTML = AV ? `표시 중 · 품질 ${({ high: "고품질", balanced: "균형", low: "저사양" })[AV.q]} · 약 ${Math.round(AV.fps || 0)} fps${window.__gpu ? " · " + esc(window.__gpu) : ""}`
+    : avFailed ? `<span style="color:var(--caution)">원형 인터페이스로 전환됨 — ${esc(avFailed)}</span> <button class="btn ghost sm" id="avRetry">다시 시도</button>` : "원형 인터페이스 사용 중";
+  const r = $("#avRetry"); if (r) r.onclick = () => { avFailed = ""; avatarApply(); };
+}
+function avatarSocket() {
+  if (avWs && avWs.readyState <= 1) return;
+  avWs = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/avatar`);
+  avWs.onmessage = (e) => {
+    if (!AV) return;
+    const m = JSON.parse(e.data);
+    if (m.type === "hello" || m.type === "state") AV.setState(m.state, m.emotion, m.intensity);
+    else if (m.type === "utterance") AV.utterance(m);
+    else if (m.type === "utterance_end") AV.utteranceEnd(m);
+    else if (m.type === "level") AV.setLevel(m.out);
+  };
+  avWs.onclose = () => { if (AV) setTimeout(avatarSocket, 1500); };
+}
+function avatarFull(on) {
+  if (!AV) return;
+  document.body.classList.toggle("avatar-full", on);
+  $("#avOverlay").classList.toggle("hidden", !on);
+  if (on) { $("#settings").classList.add("hidden"); setTimeout(() => $("#avInput").focus(), 50); }
+}
+$("#avFull").addEventListener("click", () => avatarFull(true));
+$("#avFull2").addEventListener("click", () => { if (!AV) { toast("먼저 '화면 중앙 표시'를 3D 아바타로 바꿔 주세요"); return; } avatarFull(true); });
+$("#avExit").addEventListener("click", () => avatarFull(false));
+$("#avReset").addEventListener("click", () => api("/api/settings", { avatar: { color: "#ff2a3a", glow: 1, expr: 1, motion: 1, lip: 1, size: 1, x: 0, y: 0, latency: 0.06, quality: "auto" } }).then((d) => { settings = d; fillSettings(false); avatarApply(); }));
+$("#avAsk").addEventListener("submit", (e) => { e.preventDefault(); const i = $("#avInput"); ask(i.value); i.value = ""; });
+$("#avMic").addEventListener("mousedown", pttStart); $("#avMic").addEventListener("mouseup", pttStop); $("#avMic").addEventListener("mouseleave", pttStop);
+document.addEventListener("keydown", (e) => {
+  const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
+  if (e.code === "KeyF" && !typing && AV) avatarFull(!document.body.classList.contains("avatar-full"));
+  if (e.code === "Escape" && document.body.classList.contains("avatar-full")) avatarFull(false);
+});
+new MutationObserver(() => { $("#avCaption").textContent = $("#caption").textContent; }).observe($("#caption"), { childList: true, characterData: true, subtree: true });
+// 호출·말 시작에 즉시 반응 (서버 상태보다 먼저 시선·발광)
+const _origHandle = handle;
+handle = function (m) {
+  _origHandle(m);
+  if (!AV) return;
+  if (m.type === "mic" && (m.awake || m.speech)) AV.setState("listening");
+  if (m.type === "stop_audio") AV.stopSpeaking();
+};
+// 프로그램 종료 시 홀로그램 소멸 연출 (창이 닫히기 전에 호출됨)
+window.eveShutdown = async () => { if (AV) await AV.dissolve(); return true; };

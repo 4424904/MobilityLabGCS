@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>EVE Avatar demo</title>
+<style>html,body{margin:0;height:100%;background:#050608;overflow:hidden;font-family:"Noto Sans CJK KR","Noto Sans KR","Malgun Gothic",sans-serif}
+#s{position:fixed;inset:0}
+#cap{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);width:80%;text-align:center;color:#f2e8e9;font-size:26px;line-height:1.5;
+  text-shadow:0 0 18px rgba(255,40,60,.45),0 2px 6px #000}
+#tag{position:fixed;left:28px;top:24px;color:#ff6a72;font-size:15px;letter-spacing:.18em;opacity:.85}
+#tag b{color:#fff;font-weight:600;letter-spacing:.05em}
+#brand{position:fixed;right:28px;top:22px;color:#bbb;font-size:13px;letter-spacing:.3em}
+#brand b{display:block;color:#fff;font-size:22px;letter-spacing:.22em}</style>
+<script type="importmap">{"imports":{"three":"/static/vendor/three/build/three.module.js","three/addons/":"/static/vendor/three/addons/"}}</script>
+</head><body><div id="s"></div><div id="tag"></div><div id="cap"></div><div id="brand">MOBILITY LAB<b>EVE</b></div>
+<script type="module">
+import { EveAvatar } from "/static/avatar/avatar.js";
+const q = new URLSearchParams(location.search);
+const av = new EveAvatar(document.getElementById("s"), { quality: q.get("q") || "high" });
+av.manual = true;
+await av.init();
+av.reveal = 0; av.revealTarget = 0; av.uniforms.uReveal.value = 0;
+window.av = av;
+window.frame = (dt, t, now, st) => {
+  if (st) {
+    if (st.state !== undefined) av.setState(st.state, st.emotion, st.intensity);
+    if (st.reveal !== undefined) av.revealTarget = st.reveal;
+    if (st.utt) av.utterance(st.utt);
+    if (st.end) av.utteranceEnd({ id: st.end });
+    document.getElementById("tag").innerHTML = st.tag || "";
+    document.getElementById("cap").textContent = st.cap ?? document.getElementById("cap").textContent;
+  }
+  av.tick(dt, t, now);
+};
+window.READY = true;
+</script></body></html>

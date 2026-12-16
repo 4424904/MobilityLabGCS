@@ -58,6 +58,11 @@ DEFAULTS = {
                 "candor": True},             # 사용자와 판단이 다르면 의견 제시
     "proactive": {"level": "normal"},        # off | low | normal | high
     "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)
+    # v0.5 3D 홀로그램 아바타
+    "avatar": {"mode": "avatar",          # avatar | circle
+               "quality": "auto",         # auto | high | balanced | low
+               "color": "#ff2a3a", "glow": 1.0, "expr": 1.0, "motion": 1.0, "lip": 1.0,
+               "size": 1.0, "x": 0.0, "y": 0.0, "latency": 0.06},
     # v0.4 내장 AI 엔진·모드
     "ai": {"mode": "local",              # local | cloud | hybrid | auto
            "local_enabled": True,        # 내장 AI 엔진 사용 (EVE 와 함께 자동 시작·종료)

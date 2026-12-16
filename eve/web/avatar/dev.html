@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>EVE Avatar dev</title>
+<style>html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 40%,#16090c 0,#07080b 60%,#040507 100%)}#s{position:fixed;inset:0}</style>
+<script type="importmap">{"imports":{"three":"/static/vendor/three/build/three.module.js","three/addons/":"/static/vendor/three/addons/"}}</script>
+</head><body><div id="s"></div>
+<script type="module">
+import { EveAvatar, attachDebug } from "/static/avatar/avatar.js";
+const q = new URLSearchParams(location.search);
+const av = attachDebug(new EveAvatar(document.getElementById("s"), { quality: q.get("q") || "balanced", color: q.get("c") || "#ff2a3a" }));
+av.onFail = (m) => { document.title = "FAIL " + m; };
+av.init().then(() => {
+  av.setState(q.get("state") || "idle", q.get("emo") || "neutral", +(q.get("i") || 0.5));
+  if (q.get("reveal")) { av.reveal = +q.get("reveal"); av.revealTarget = +q.get("reveal"); }
+  if (q.get("nohair")) av.hair.visible = false;
+  if (q.get("nobody")) { av.chest.visible = false; }
+  if (q.get("cam")) { const [z, y] = q.get("cam").split(",").map(Number); av.cfg.size = z; av.cfg.y = y; av.resize(); }
+  if (q.get("w")) { av.freeze = {}; q.get("w").split(",").forEach((kv) => { const [k, v] = kv.split(":"); av.freeze[k] = +v; }); }
+  window.READY = true;
+}).catch((e) => { document.title = "FAIL " + e.message; window.READY = true; });
+</script></body></html>

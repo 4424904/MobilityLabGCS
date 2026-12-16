@@ -884,6 +884,10 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
     app = FastAPI(title=APP_NAME, version=__version__, lifespan=lifespan)
     app.state.eve = eve
     web = resource_dir() / "web"
+    import mimetypes
+    # Windows 레지스트리에 따라 .js 가 text/plain 으로 나가면 모듈(3D 아바타)이 막히므로 고정
+    mimetypes.add_type("application/javascript", ".js")
+    mimetypes.add_type("model/gltf-binary", ".glb")
     app.mount("/static", StaticFiles(directory=web), name="static")
 
     @app.get("/")
