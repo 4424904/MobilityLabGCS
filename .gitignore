@@ -1,6 +1,6 @@
 .venv/
 rvc-env/
-build/
+/build/
 dist/
 data/
 __pycache__/
