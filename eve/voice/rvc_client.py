@@ -155,7 +155,7 @@ class RVCClient:
                 self._kill()
 
     def _send(self, o):
-        self.proc.stdin.write(json.dumps(o, ensure_ascii=False) + "\n")
+        self.proc.stdin.write(json.dumps(o, ensure_ascii=True) + "\n")   # ASCII 로만 전송 → 한글 경로 안전
         self.proc.stdin.flush()
 
     def _read(self, timeout: float) -> dict:

@@ -54,8 +54,15 @@ class WhisperSTT(STTEngine):
             if WhisperSTT._model is None:
                 from faster_whisper import WhisperModel
                 import os
-                WhisperSTT._model = WhisperModel(self.model_path(), device="cpu", compute_type="int8",
-                                                 cpu_threads=max(1, min(4, (os.cpu_count() or 2) - 1)))
+                kw = dict(device="cpu", compute_type="int8", cpu_threads=max(1, min(4, (os.cpu_count() or 2) - 1)))
+                mp = self.model_path()
+                if not mp.isascii():
+                    # 한글 등이 들어간 폴더(예: 바탕 화면의 포터블판)는 Windows 에서 경로로 못 여는 경우가 있어 메모리로 전달
+                    from pathlib import Path as _P
+                    files = {f.name: f.read_bytes() for f in _P(mp).iterdir() if f.is_file()}
+                    WhisperSTT._model = WhisperModel("whisper-small", files=files, **kw)
+                else:
+                    WhisperSTT._model = WhisperModel(mp, **kw)
         return WhisperSTT._model
 
     def preload(self):

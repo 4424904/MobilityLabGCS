@@ -142,9 +142,10 @@ class Engine:
 def main() -> int:
     eng = Engine()
     out({"ok": True, "hello": "eve-rvc-worker"})
-    for line in sys.stdin:
+    # 표준입력을 바이트로 읽어 UTF-8 로 해석 (Windows 콘솔 없는 실행 파일은 기본이 cp949 라 한글 경로가 깨졌음)
+    for raw in sys.stdin.buffer:
         try:
-            job = json.loads(line)
+            job = json.loads(raw.decode("utf-8"))
             op = job.get("op")
             if op == "load":
                 out(eng.load(job["model"], job.get("index", ""), job.get("device", "auto")))
@@ -166,6 +167,8 @@ def main() -> int:
                 RMVPE(str(base / "rmvpe.pt"), is_half=False, device="cpu")
                 out({"ok": True, "torch": torch.__version__, "cuda": torch.cuda.is_available(),
                      "hubert": type(m).__name__, "ms": int((time.time() - t0) * 1000)})
+            elif op == "echo":       # 경로 전달 점검용 (한글 경로가 깨지지 않는지)
+                out({"ok": True, "v": job.get("v"), "exists": os.path.exists(job.get("v", ""))})
             elif op == "ping":
                 out({"ok": True})
             elif op == "quit":

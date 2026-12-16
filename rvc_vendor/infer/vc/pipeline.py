@@ -282,7 +282,9 @@ class Pipeline(object):
                 ck = (file_index, os.path.getmtime(file_index))
                 if _INDEX_CACHE.get("key") != ck:
                     _INDEX_CACHE.clear()
-                    idx = faiss.read_index(file_index)
+                    # faiss.read_index 는 Windows 에서 한글 경로를 못 엶 → 파이썬으로 읽어 메모리에서 복원
+                    with open(file_index, "rb") as fh:
+                        idx = faiss.deserialize_index(np.frombuffer(fh.read(), dtype=np.uint8))
                     _INDEX_CACHE.update(key=ck, index=idx, vectors=idx.reconstruct_n(0, idx.ntotal))
                 index, index_vectors = _INDEX_CACHE["index"], _INDEX_CACHE["vectors"]
             except:

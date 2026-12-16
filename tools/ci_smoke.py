@@ -4,7 +4,9 @@ import json, os, subprocess, sys, time, urllib.request, glob, zipfile, tempfile,
 
 exe = sys.argv[1]
 out = {"exe": exe}
-env = dict(os.environ, EVE_USER_DIR=tempfile.mkdtemp())
+kdir = os.path.join(tempfile.gettempdir(), "사용자_김성택")      # 한글 사용자 폴더 재현
+os.makedirs(kdir, exist_ok=True)
+env = dict(os.environ, EVE_USER_DIR=kdir)
 p = subprocess.Popen([exe, "--no-window", "--port", "8899"], env=env)
 def get(path):
     with urllib.request.urlopen("http://127.0.0.1:8899" + path, timeout=10) as r:
@@ -40,12 +42,15 @@ try:
     p.wait(20)
 except Exception:
     p.kill()
-w = subprocess.run([exe, "--rvc-worker"], input='{"op":"selftest"}\n{"op":"quit"}\n', capture_output=True, text=True,
-                   timeout=600, env=env, encoding="utf-8")
+echo = json.dumps({"op": "echo", "v": kdir})          # ASCII 이스케이프로 전송 (EVE 와 같은 방식)
+w = subprocess.run([exe, "--rvc-worker"], input='{"op":"selftest"}\n' + echo + '\n{"op":"quit"}\n', capture_output=True,
+                   text=True, timeout=600, env=env, encoding="utf-8")
 out["rvc_selftest"] = [l for l in w.stdout.splitlines() if l.startswith("{")]
+ech = [json.loads(l) for l in out["rvc_selftest"] if '"v"' in l]
+out["korean_path_ok"] = bool(ech and ech[0]["v"] == kdir and ech[0]["exists"])
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 print(json.dumps(out, ensure_ascii=False, indent=1))
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)
