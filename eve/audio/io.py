@@ -215,6 +215,7 @@ class MicListener:
         self.last_level_t = 0.0
         self.error = ""
         self._zi = None
+        self.hold_until = 0.0     # 이 시각까지는 침묵이어도 발화를 끝내지 않음 (말이 이어질 것 같을 때)
         try:
             import webrtcvad
             self.vad = webrtcvad.Vad(2)
@@ -359,7 +360,8 @@ class MicListener:
             self.buf.append(x)
             self.silence_frames = 0 if speech else self.silence_frames + 1
             too_long = len(self.buf) * self.FRAME > self.SR * 15
-            if self.silence_frames >= 27 or too_long:   # 0.8 초 침묵이면 발화 끝
+            need = int(float(self.settings.get("mic", "end_silence_s") or 0.9) / 0.03)
+            if (self.silence_frames >= need and time.time() > self.hold_until) or too_long:   # 말 끝 침묵
                 audio = np.concatenate(self.buf)
                 self._reset()
                 if len(audio) > self.SR * 0.45:

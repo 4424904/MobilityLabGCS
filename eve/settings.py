@@ -30,6 +30,7 @@ DEFAULTS = {
         "barge_in": True,           # 일반 답변 중 사용자가 말하면 끊고 듣기
         "input_device": None,       # None = 시스템 기본
         "online_stt": False,        # 외부(인터넷) 음성 인식 사용 — 기본 꺼짐
+        "end_silence_s": 0.9,       # 이만큼 조용하면 말이 끝난 것으로 판단 (말이 이어질 기미가 있으면 자동 연장)
     },
     "voice": {
         "output_device": None,
@@ -47,7 +48,14 @@ DEFAULTS = {
         "processing": "auto",       # auto | cpu | gpu
         "alert_wait_s": 3.0,        # 경고 음성이 변환을 기다리는 최대 시간 (넘으면 기본 음성 즉시)
         "announce": True,           # 능동 안내
+        "backchannel": True,        # 생각이 길어지면 '잠시만요' 같은 짧은 맞장구
     },
+    "persona": {"formality": "balanced",   # casual | balanced | formal
+                "humor": 1,                  # 0 없음 | 1 가끔 | 2 자주
+                "verbosity": "normal",       # short | normal | detailed
+                "candor": True},             # 사용자와 판단이 다르면 의견 제시
+    "proactive": {"level": "normal"},        # off | low | normal | high
+    "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)
     "llm": {"provider": "none", "ollama_model": "exaone3.5:7.8b", "ollama_url": "http://127.0.0.1:11434",
             "openai_base_url": "https://api.openai.com/v1", "openai_model": "gpt-4o-mini",
             "anthropic_model": "claude-sonnet-4-5"},

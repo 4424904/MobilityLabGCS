@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 env:
-  EVE_VERSION: "0.2.2"
+  EVE_VERSION: "0.3.0"
 jobs:
   windows:
     runs-on: windows-latest

@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const STATES = {
-  idle: ["대기", "STANDBY"], listening: ["듣는 중", "LISTENING"], analyzing: ["분석 중", "ANALYZING"],
+  idle: ["대기", "STANDBY"], listening: ["듣는 중", "LISTENING"], analyzing: ["사고 중", "THINKING"],
   speaking: ["응답 중", "SPEAKING"], alert: ["경고", "ALERT"],
 };
 const COLORS = { idle: [143, 216, 255], listening: [83, 224, 161], analyzing: [182, 156, 255], speaking: [143, 216, 255], alert: [255, 77, 94] };
@@ -47,8 +47,10 @@ function handle(m) {
     case "state": setState(m.state); break;
     case "level": lvIn = m.in; lvOut = m.out; lvAt = performance.now(); break;
     case "user": addMsg("user" + (m.source === "voice" ? " voice" : ""), m.text); $("#subtitle").textContent = ""; break;
+    case "approvals": renderApprovals(m.data); break;
+    case "approval_result": renderApprovals((status && status.approvals || []).filter((x) => x.id !== m.data.id)); break;
     case "reply":
-      addMsg("eve", m.data.text, `${engineLabel(m.data.engine)} · ${originKo(m.data.origin)}`, m.data.origin);
+      addMsg("eve" + (m.data.engine === "proactive" ? " proactive" : ""), m.data.text, `${engineLabel(m.data.engine)} · ${originKo(m.data.origin)}`, m.data.origin);
       $("#caption").textContent = m.data.text; break;
     case "speaking":
       if (m.text) $("#caption").textContent = m.text;
@@ -90,6 +92,7 @@ const originKo = (o) => (o === "SIM" ? "가상 데이터" : o === "LIVE" ? "실�
 function engineLabel(e) {
   if (e === "guard") return "안전 규칙";
   if (e === "rules") return "내장 대화";
+  if (e === "proactive") return "능동 안내";
   if (e && e.startsWith("llm:")) return "AI " + e.slice(4);
   return e || "";
 }
@@ -97,6 +100,10 @@ function engineLabel(e) {
 /* ---------------- 상태 표시 ---------------- */
 function applyStatus(s) {
   status = s; settings = s.settings;
+  const mc = $("#modeChip"); mc.className = "chip " + (s.mode || "idle");
+  mc.textContent = { idle: "평상시", flight: "비행 관제", emergency: "경고 상황" }[s.mode] || "평상시";
+  $("#memChip").textContent = `기억 ${s.memory_count ?? 0}`;
+  if (s.approvals) renderApprovals(s.approvals);
   applyTheme(settings.general.theme);
   renderMic();
   const rv = s.rvc, tts = s.tts.find((x) => x.ok && x.name !== "browser");
@@ -206,7 +213,8 @@ function addMsg(cls, text, meta, origin, when) {
 }
 function histItem(h) {
   if (h.role === "user") addMsg("user" + (h.source === "voice" ? " voice" : ""), h.text, null, null, h.t);
-  else if (h.role === "eve") addMsg("eve", h.text, `${engineLabel(h.engine)} · ${originKo(h.origin)}`, h.origin, h.t);
+  else if (h.role === "eve") addMsg("eve" + (h.engine === "proactive" ? " proactive" : ""), h.text, `${engineLabel(h.engine)} · ${originKo(h.origin)}`, h.origin, h.t);
+  else if (h.role === "voice") addMsg("event warning", h.text, null, null, h.t);
   else addMsg("event " + (h.level || ""), h.role === "alert" ? `[${h.level === "warning" ? "경고" : "주의"}] ${h.text}` : h.text, null, h.origin, h.t);
 }
 function ask(text) { text = text.trim(); if (text) send({ type: "ask", text }); }
@@ -318,7 +326,10 @@ async function fillSettings(withDevices = true) {
   $("#voiceCard").innerHTML = `<b>현재 음성</b><br>기본 음성: ${esc((status.tts.find((x) => x.ok && x.name !== "browser") || { label: "창 내장 음성(대체)" }).label)}<br>
     음색 변환: <span class="${cls}">${esc(rv.detail)}</span>${rv.last_ms ? ` · 최근 변환 ${(rv.last_ms / 1000).toFixed(1)}초` : ""}<br>
     <span class="hint">${status.voice_strict ? "항상 같은 목소리 모드 — 대화·안내·경고 모두 변환 음성. " : "음색 변환을 쓰지 않는 중 — 기본 음성으로 말합니다. "}경고 음성 사전 생성 ${status.prewarm.done}/${status.prewarm.total}, 저장된 변환 음성 ${status.prewarm.cached}개.</span>`;
-  $("#llmState").textContent = `현재: ${status.llm.label} — ${status.llm.ok ? "연결됨" : status.llm.detail}`;
+  $("#llmState").textContent = `현재: ${status.llm.label} — ${status.llm.ok ? "연결됨 · " + status.llm.detail : status.llm.detail}`;
+  if (status.llm.keys) { $("#kmOpenai").textContent = "OpenAI 키: " + status.llm.keys.openai; $("#kmAnthropic").textContent = "Claude 키: " + status.llm.keys.anthropic; }
+  $("#keyStore").textContent = `키 저장 위치: ${status.llm.key_store}. 키는 화면·설정 파일·로그에 남지 않고 끝 4자리만 보입니다. 환경변수(OPENAI_API_KEY, ANTHROPIC_API_KEY)가 있으면 그것을 먼저 씁니다.`;
+  if (withDevices) { loadMemory(); loadPerms(); }
   if (withDevices) {
     try {
       const v = await api("/api/voices");
@@ -348,6 +359,7 @@ function saveK(el) {
   const [a, b] = el.dataset.k.split(".");
   let v = el.type === "checkbox" ? el.checked : el.value;
   if (el.dataset.num !== undefined) v = Number(v);
+  if (el.tagName === "SELECT" && el.dataset.num !== undefined) v = Number(el.value);
   if (el.dataset.list !== undefined) v = v.split(",");
   if (v === "" && /device|rvc_model/.test(b)) v = b === "rvc_model" ? "" : null;
   api("/api/settings", { [a]: { [b]: v } }).then((d) => { settings = d; if (a === "general") applyTheme(d.general.theme); renderMic(); })
@@ -414,3 +426,89 @@ setInterval(() => { const d = new Date(); $("#clock").textContent = d.toTimeStri
 setState("idle");
 connect();
 requestAnimationFrame(frame);
+
+
+/* ---------------- 승인 카드 ---------------- */
+function renderApprovals(list) {
+  if (status) status.approvals = list;
+  $("#approvals").innerHTML = (list || []).map((p) => `<div class="appr"><b>승인 요청 · ${esc(p.name)}</b><p>${esc(p.summary)}</p>
+    <div class="btns"><button class="btn ghost sm" data-appr="${p.id}" data-ok="0">거부</button><button class="btn sm" data-appr="${p.id}" data-ok="1">승인</button></div></div>`).join("");
+}
+$("#approvals").addEventListener("click", async (e) => {
+  const id = e.target.dataset.appr; if (!id) return;
+  await api(`/api/approvals/${id}`, { approve: e.target.dataset.ok === "1" }).catch((x) => toast(x.message, true));
+  renderApprovals((status.approvals || []).filter((x) => String(x.id) !== id));
+});
+
+/* ---------------- 기억 관리 ---------------- */
+let memKinds = {};
+async function loadMemory() {
+  const kind = $("#memKind").value, q = $("#memQ").value.trim();
+  const d = await api(`/api/memory?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}`);
+  memKinds = d.kinds;
+  if ($("#memKind").options.length <= 1) $("#memKind").innerHTML = `<option value="">전체 (${d.count})</option>` + Object.entries(d.kinds).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  $("#memList").innerHTML = d.items.length ? d.items.map((m) => `<div class="mem ${m.pinned ? "pinned" : ""}" data-id="${m.id}">
+      <span class="k">${esc(d.kinds[m.kind] || m.kind)}<br>${new Date(m.updated * 1000).toLocaleDateString("ko-KR")}</span>
+      <span class="t" contenteditable="true" spellcheck="false">${esc(m.text)}</span>
+      <span class="a"><button data-act="pin" title="고정">${m.pinned ? "📌" : "📍"}</button><button data-act="del" title="삭제">✕</button></span></div>`).join("")
+    : `<div class="empty">저장된 기억이 없습니다. 대화 중 "기억해 줘"라고 하거나 위의 '추가'를 누르세요.</div>`;
+  $("#remList").innerHTML = d.reminders.length ? d.reminders.map((r) => `<div class="mem" data-rid="${r.id}"><span class="k">${new Date(r.due * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span class="t">${esc(r.text)}</span><span class="a"><button data-act="rdel">✕</button></span></div>`).join("")
+    : `<div class="empty">예정된 알림 없음</div>`;
+}
+$("#memKind").addEventListener("change", loadMemory);
+$("#memQ").addEventListener("input", () => { clearTimeout(window._mq); window._mq = setTimeout(loadMemory, 250); });
+$("#memAddBtn").addEventListener("click", async () => {
+  const t = prompt("기억할 내용을 입력하세요"); if (!t) return;
+  await api("/api/memory", { kind: $("#memKind").value || "note", text: t }); loadMemory();
+});
+$("#memClean").addEventListener("click", async () => { const r = await api("/api/memory/cleanup", {}); toast(`중복 ${r.merged}개 합침, 오래된 기억 ${r.removed}개 정리`); loadMemory(); });
+$("#memList").addEventListener("click", async (e) => {
+  const row = e.target.closest(".mem"); const act = e.target.dataset.act; if (!row || !act) return;
+  const id = row.dataset.id;
+  if (act === "del") { if (!confirm("이 기억을 삭제할까요?")) return; await fetch(`/api/memory/${id}`, { method: "DELETE" }); }
+  if (act === "pin") await fetch(`/api/memory/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pinned: row.classList.contains("pinned") ? 0 : 1 }) });
+  loadMemory();
+});
+$("#memList").addEventListener("focusout", async (e) => {
+  if (!e.target.classList.contains("t")) return;
+  const id = e.target.closest(".mem").dataset.id;
+  await fetch(`/api/memory/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: e.target.textContent.trim() }) });
+  toast("기억을 수정했습니다");
+});
+$("#remList").addEventListener("click", async (e) => {
+  const row = e.target.closest(".mem"); if (!row || e.target.dataset.act !== "rdel") return;
+  await fetch(`/api/reminders/${row.dataset.rid}`, { method: "DELETE" }); loadMemory();
+});
+$("#memChip").addEventListener("click", () => { $("#settings").classList.remove("hidden"); fillSettings(true); $$(".tabs button").forEach((x) => x.dataset.tab === "memory" && x.click()); });
+
+/* ---------------- 권한 ---------------- */
+const CAT = { read: "조회", manage: "관리", control: "제어" };
+const POL = { allow: "허용", ask: "승인 후 실행", deny: "차단" };
+async function loadPerms() {
+  const d = await api("/api/permissions");
+  $("#permTable").innerHTML = d.capabilities.map((c) => `<div class="perm"><div>${esc(c.name)}<small>${esc(c.id)}${c.note ? " · " + esc(c.note) : ""}</small></div>
+    <span class="cat ${c.category}">${CAT[c.category]}</span>
+    ${c.locked ? `<span class="lock">🔒 ${POL[c.policy]} (잠김)</span>` : `<select data-cap="${c.id}">${Object.entries(POL).map(([k, v]) => `<option value="${k}" ${k === c.policy ? "selected" : ""}>${v}</option>`).join("")}</select>`}</div>`).join("");
+  const ev = { executed: "실행", denied: "차단", requested: "승인 요청", rejected: "거부", failed: "실패", policy: "정책 변경" };
+  $("#auditList").innerHTML = d.audit.map((a) => `<div class="${a.event}">${new Date(a.t * 1000).toLocaleString("ko-KR")}  ${ev[a.event] || a.event}  ${esc(a.capability)}  ${esc(String(a.result || "").slice(0, 80))}</div>`).join("") || `<div class="empty">기록 없음</div>`;
+}
+$("#permTable").addEventListener("change", async (e) => {
+  const cap = e.target.dataset.cap; if (!cap) return;
+  await api("/api/permissions", { capability: cap, policy: e.target.value }).then(() => toast("권한 정책을 바꿨습니다")).catch((x) => toast(x.message, true));
+  loadPerms();
+});
+
+/* ---------------- AI 키·연결 시험 ---------------- */
+$$("[data-key]").forEach((b) => b.addEventListener("click", async () => {
+  const p = b.dataset.key, inp = p === "openai" ? $("#keyOpenai") : $("#keyAnthropic");
+  try { const r = await api("/api/llm/key", { provider: p, key: inp.value }); inp.value = ""; toast(`키 저장됨 (${r.store})`); send({ type: "status" }); }
+  catch (x) { toast(x.message, true); }
+}));
+$$("[data-keydel]").forEach((b) => b.addEventListener("click", async () => {
+  await api("/api/llm/key", { provider: b.dataset.keydel, delete: true }); toast("키를 삭제했습니다"); send({ type: "status" });
+}));
+$("#llmTest").addEventListener("click", async () => {
+  $("#llmState").textContent = "연결 시험 중…";
+  const r = await api("/api/llm/test", {});
+  $("#llmState").textContent = r.ok ? `연결됨 · ${r.detail} · 응답 "${r.answer}" (${(r.ms / 1000).toFixed(1)}초)` : `연결 안 됨 · ${r.detail}`;
+});

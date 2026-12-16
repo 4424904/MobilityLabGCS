@@ -1,4 +1,4 @@
-# MOBILITY LAB EVE v0.2
+# MOBILITY LAB EVE v0.3
 
 **Embedded Virtual Engineer — Always Watching. Always Ready.**
 
@@ -33,6 +33,11 @@ EVE 실행 → ⚙ 설정 → **음성** → *모델 추가* 에서 `winter.pth`
 
 ## 가상 데이터와 실제 데이터
 화면 배지(노랑 SIM / 초록 LIVE), 기체 카드·경고마다 SIM/LIVE 표시, 가상 데이터 답변은 "가상 데이터 기준으로", 가상 경고 음성은 "시험 모드."로 시작.
+
+## v0.3 — 지능·성격·기억
+이브가 이름·호칭·선호·업무를 기억하고(로컬), 상황을 분석해 판단하며(필요하면 반대 의견), 묻지 않아도 필요한 말을 먼저 합니다.
+조회·관리·제어 권한을 나누고 제어는 잠가 두었습니다. 자세한 범위와 써 볼 말은 [docs/INTELLIGENCE.md](docs/INTELLIGENCE.md).
+AI 엔진(Ollama 또는 API 키)을 연결하면 자유로운 대화가 가능하고, 없으면 내장 대화로 동작합니다.
 
 ## 문서
 - [docs/STATUS.md](docs/STATUS.md) — **검증한 것 / 검증하지 못한 것** (먼저 읽어 주세요)

@@ -206,6 +206,13 @@ class VoiceManager:
         d = self.rvc_cache_dir()
         return len(list(d.glob("*.wav"))) if d else 0
 
+    def has_ready(self, sentence: str) -> bool:
+        """지연 없이 같은 목소리로 바로 낼 수 있는 문장인지 (맞장구용)"""
+        speech = normalize(sentence)
+        if self.strict():
+            return self.rvc_cached(speech) is not None
+        return any((cache_dir() / "base" / f"{self._key(speech, n)}.wav").exists() for n in self.order())
+
     # ---------- 상태 ----------
     def order(self):
         o = [n for n in self.vcfg.get("tts_order", []) if n in self.tts]

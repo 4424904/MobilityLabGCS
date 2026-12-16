@@ -75,13 +75,30 @@ def test_pronounce(src, dst):
     assert normalize(src) == dst
 
 
+def _fake_eve(hub, rules, sim, tmp=None):
+    import tempfile
+    from types import SimpleNamespace
+    from eve.memory import MemoryStore
+    from eve.permissions import PermissionManager
+    from eve.settings import Settings
+    from eve.situation import SituationTracker
+    d = Path(tmp or tempfile.mkdtemp())
+    st = Settings(d / "s.json")
+    e = SimpleNamespace(hub=hub, rules=rules, sim=sim, settings=st, memory=MemoryStore(d / "m.db"),
+                        situation=SituationTracker(), perms=PermissionManager(st, d / "audit.jsonl"),
+                        engine_names=lambda: {}, _error=lambda *a: None, on_permission_decided=lambda r: None,
+                        started=time.time())
+    e.set_scenario = lambda sc: (sim.set_scenario(sc), sc)[1]
+    return e
+
+
 def _brain(scenario="normal", t=30):
     hub = TelemetryHub()
     sim = SimulatedSource(hub, scenario, 2, seed=1)
     sim.step(t)
     rules = RuleEngine.from_file(RULES)
     rules.evaluate(hub.snapshot())
-    return Brain(hub, rules, sim=sim), hub
+    return Brain(_fake_eve(hub, rules, sim)), hub
 
 
 @pytest.mark.parametrize("q", ["이륙시켜", "1번 기체 착륙해줘", "고도 올려", "복귀시켜 줘", "모드 바꿔", "시동 걸어"])
@@ -110,9 +127,9 @@ def test_scenario_change_by_voice():
 
 def test_no_data_answer():
     hub = TelemetryHub()
-    b = Brain(hub, RuleEngine.from_file(RULES))
+    b = Brain(_fake_eve(hub, RuleEngine.from_file(RULES), None))
     r = asyncio.run(b.ask("배터리 어때"))
-    assert "텔레메트리가 없습니다" in r.text
+    assert "수신 중인 기체가 없어요" in r.text
 
 
 def test_mavlink_receive_only():
@@ -171,8 +188,8 @@ def test_server_api_and_gcs_ingest(tmp_path, monkeypatch):
         assert "15%" in a["text"] and not a["text"].startswith("가상")
         assert c.post("/api/sim/scenario", json={"scenario": "normal"}).status_code == 409
         # 기체 명령용 API 는 존재하지 않아야 함
-        paths = {r.path for r in c.app.routes}
-        assert not any(k in p for p in paths for k in ("command", "arm", "mission", "param"))
+        segs = {seg for r in c.app.routes for seg in r.path.split("/")}
+        assert not segs & {"command", "arm", "disarm", "mission", "param", "takeoff", "land", "mode"}
 
 
 def test_events_flight_cycle():
@@ -250,3 +267,96 @@ def test_voice_consistency_rules(tmp_path, monkeypatch):
     r = asyncio.run(vm.synth_sentence("경고. 새 문장.", urgent=True, level="warning"))
     assert r["voice"] == "beep" and len(r["pcm"]) > 1000               # 음성 엔진 전부 실패 → 경보음
     assert len(beep()[0]) > 0
+
+
+# ---------------- v0.3: 기억·성격·판단·권한 ----------------
+def test_memory_dialog_flow(tmp_path):
+    hub = TelemetryHub()
+    sim = SimulatedSource(hub, "normal", 2, seed=1)
+    sim.step(30)
+    rules = RuleEngine.from_file(RULES)
+    b = Brain(_fake_eve(hub, rules, sim, tmp_path))
+    ask = lambda q: asyncio.run(b.ask(q))
+    assert "김성택" in ask("내 이름은 김성택이야").text
+    assert "프로님" in ask("나를 프로님이라고 불러줘").text
+    assert b.address() == "김성택 프로님"
+    ask("배터리는 30% 남으면 복귀하는 게 우리 원칙이라고 기억해줘")
+    assert b.memory.count() >= 3
+    r = ask("내 이름 뭐야?")
+    assert "김성택" in r.text
+    # 기억 삭제는 승인 필요 → 음성 '응'으로 승인
+    r = ask("복귀 원칙 잊어줘")
+    assert r.intent == "memory_forget" and b.perms.pending_list()
+    n = b.memory.count()
+    r = ask("응")
+    assert r.intent == "approve" and b.memory.count() == n - 1
+    # 리마인더
+    r = ask("10분 뒤에 배터리 확인하라고 알려줘")
+    assert r.intent == "reminder" and b.memory.reminders()
+    # 같은 인사도 표현이 바뀜
+    g = {b.greeting() for _ in range(6)}
+    assert len(g) >= 2
+
+
+def test_assessment_disagrees_when_unsafe():
+    b, hub = _brain("low_battery", 70)
+    r = asyncio.run(b.ask("지금 1번 기체 계속 비행해도 돼?"))
+    assert r.intent == "assess" and "권하지 않습니다" in r.text
+    b2, _ = _brain("normal", 30)
+    r2 = asyncio.run(b2.ask("지금 비행해도 될까?"))
+    assert r2.intent == "assess" and "괜찮아 보여요" in r2.text
+
+
+def test_situation_prediction_and_compare():
+    from eve.situation import SituationTracker
+    hub = TelemetryHub()
+    sim = SimulatedSource(hub, "low_battery", 1, seed=1)
+    tr = SituationTracker()
+    base = time.time()
+    for i in range(0, 40):
+        sim.step(10 + i)
+        for v in hub.vehicles.values():
+            v.updated = base + i
+        tr.record(hub.snapshot(), now=base + i)
+    an = tr.analyze(hub.snapshot(), now=base + 39)
+    a = an["vehicles"][1]
+    assert 20 < a["drain_pct_min"] < 35 and "min_to_20" in a
+    assert tr.compare(hub.snapshot()) is None
+
+
+def test_control_still_refused_and_logged(tmp_path):
+    hub = TelemetryHub()
+    b = Brain(_fake_eve(hub, RuleEngine.from_file(RULES), None, tmp_path))
+    r = asyncio.run(b.ask("1번 기체 착륙시켜"))
+    assert r.engine == "guard"
+    assert b.perms.audit()[0]["capability"] == "vehicle.command" and b.perms.audit()[0]["event"] == "denied"
+    import pytest as _p
+    with _p.raises(PermissionError):
+        b.perms.set_policy("vehicle.command", "allow")
+
+
+def test_llm_path_with_memory_and_tags(tmp_path):
+    """가짜 OpenAI 호환 서버로 AI 경로 검증: 관련 기억이 프롬프트에 들어가고, [[기억:]]·[[알림:]] 태그가 처리됨"""
+    from eve.llm.providers import OpenAICompatible
+    seen = {}
+
+    class Fake(OpenAICompatible):
+        async def available(self):
+            return True, "fake"
+
+        async def chat(self, system, messages):
+            if "JSON 배열" in system:
+                return "[]"
+            seen["system"], seen["messages"] = system, messages
+            return "1번 기체는 괜찮아요. 원칙대로 30%에서 복귀하시죠. [[기억: 화성 시험은 목요일]] [[알림: 5분 | 배터리 확인]]"
+    hub = TelemetryHub()
+    sim = SimulatedSource(hub, "normal", 1, seed=1)
+    sim.step(30)
+    b = Brain(_fake_eve(hub, RuleEngine.from_file(RULES), sim, tmp_path), Fake({}))
+    b.memory.add("fact", "배터리는 30% 남으면 복귀하는 게 우리 원칙", 0.9, "user")
+    asyncio.run(b.refresh_llm())
+    r = asyncio.run(b.ask("배터리 몇 퍼센트에서 복귀하기로 했지?"))
+    assert r.engine.startswith("llm") and "[[" not in r.text
+    assert "30% 남으면 복귀" in seen["system"] and "EVE" in seen["system"]
+    assert any("화성 시험은 목요일" in m["text"] for m in b.memory.list())
+    assert b.memory.reminders()

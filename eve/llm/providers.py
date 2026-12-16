@@ -62,7 +62,7 @@ class OllamaProvider(LLMProvider):
     async def chat(self, system, messages):
         body = {"model": self.cfg.get("model"), "stream": False,
                 "messages": [{"role": "system", "content": system}] + messages,
-                "options": {"temperature": 0.3}}
+                "options": {"temperature": 0.6}}
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as c:
                 r = await c.post(self.url + "/api/chat", json=body)
@@ -76,19 +76,20 @@ class OpenAICompatible(LLMProvider):
     name, label = "openai", "OpenAI 호환 API"
 
     def _key(self):
-        return os.environ.get(self.cfg.get("api_key_env", "OPENAI_API_KEY"), "")
+        from ..keystore import get_secret
+        return os.environ.get(self.cfg.get("api_key_env", "OPENAI_API_KEY"), "") or get_secret("openai")
 
     async def available(self):
         base = self.cfg.get("base_url", "")
         local = base.startswith("http://127.") or base.startswith("http://localhost")
         if not self._key() and not local:
-            return False, f"환경변수 {self.cfg.get('api_key_env')} 에 API 키가 없음"
+            return False, "API 키 없음 — 설정 > AI 엔진에서 키 저장"
         return True, f"{self.cfg.get('model')} @ {base}"
 
     async def chat(self, system, messages):
         base = self.cfg.get("base_url", "https://api.openai.com/v1").rstrip("/")
         headers = {"Authorization": f"Bearer {self._key()}"} if self._key() else {}
-        body = {"model": self.cfg.get("model"), "temperature": 0.3, "max_tokens": 400,
+        body = {"model": self.cfg.get("model"), "temperature": 0.6, "max_tokens": 500,
                 "messages": [{"role": "system", "content": system}] + messages}
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as c:
@@ -103,16 +104,17 @@ class AnthropicProvider(LLMProvider):
     name, label = "anthropic", "Anthropic Claude API"
 
     def _key(self):
-        return os.environ.get(self.cfg.get("api_key_env", "ANTHROPIC_API_KEY"), "")
+        from ..keystore import get_secret
+        return os.environ.get(self.cfg.get("api_key_env", "ANTHROPIC_API_KEY"), "") or get_secret("anthropic")
 
     async def available(self):
         if not self._key():
-            return False, f"환경변수 {self.cfg.get('api_key_env')} 에 API 키가 없음"
+            return False, "API 키 없음 — 설정 > AI 엔진에서 키 저장"
         return True, self.cfg.get("model", "")
 
     async def chat(self, system, messages):
         headers = {"x-api-key": self._key(), "anthropic-version": "2023-06-01"}
-        body = {"model": self.cfg.get("model"), "max_tokens": 400, "temperature": 0.3,
+        body = {"model": self.cfg.get("model"), "max_tokens": 500, "temperature": 0.6,
                 "system": system, "messages": messages}
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as c:

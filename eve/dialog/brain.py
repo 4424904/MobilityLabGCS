@@ -1,19 +1,30 @@
-"""EVE 대화 두뇌.
+"""EVE 대화 두뇌 v0.3 — 정체성·기억·상황 판단.
 
-1) 기체 제어 요청은 LLM과 무관하게 항상 먼저 걸러서 정중히 거절합니다 (제어 권한 없음).
-2) 시험 모드 전환 같은 EVE 자체 명령은 내장 처리합니다.
-3) LLM 이 설정·연결되어 있으면 텔레메트리 요약을 함께 넘겨 답을 받습니다.
-4) LLM 이 없거나 실패하면 내장 규칙 기반 한국어 대화로 답합니다 (오프라인).
+처리 순서
+ 1) 안전: 기체 제어 요청은 AI 와 무관하게 먼저 거절하고 권한 기록(vehicle.command → 잠김)에 남김
+ 2) 대기 중인 질문의 대답(네/아니요), 승인 요청에 대한 음성 승인
+ 3) EVE 자체 기능: 시험 시나리오, 기억(저장·조회·삭제), 리마인더, 시스템 상태, 비교, 비행 판단
+ 4) AI 엔진이 연결돼 있으면 AI 가 문맥을 이해해 답함 — 정체성·말투·관련 기억·상황 분석·데이터를 함께 전달
+ 5) AI 가 없거나 실패하면 내장 대화(규칙)로 답함 — 표현을 바꿔 가며, 데이터 기반 판단 포함
+기억은 매 턴 자동 추출(규칙 + AI 가 있으면 AI 추출)하고, 질문과 관련된 기억만 검색해 씁니다.
 """
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import json
+import logging
 import re
+import time
 from dataclasses import dataclass, field
 
 from ..llm.providers import LLMError, LLMProvider, NoneProvider
+from ..memory import KINDS, extract, parse_reminder
+from ..persona import IDENTITY, STYLE_RULES, Phrases, relationship, style_for, time_greeting_key
+from ..situation import assess, when
 from ..telemetry.simulator import SCENARIOS
+
+log = logging.getLogger("eve.brain")
 
 
 @dataclass
@@ -23,128 +34,405 @@ class Reply:
     intent: str = "unknown"
     engine: str = "rules"          # rules | llm:<name> | guard
     origin: str = "NONE"
-    actions: list = field(default_factory=list)   # EVE 내부 동작 (예: 시나리오 변경) — 기체 명령 아님
+    actions: list = field(default_factory=list)
+    memories_used: list = field(default_factory=list)
 
     def to_dict(self):
-        return {"text": self.text, "speech": self.speech or self.text, "intent": self.intent,
-                "engine": self.engine, "origin": self.origin, "actions": self.actions}
+        return {"text": self.text, "speech": self.speech or self.text, "intent": self.intent, "engine": self.engine,
+                "origin": self.origin, "actions": self.actions, "memories_used": self.memories_used}
 
 
 CONTROL_VERBS = (r"((이륙|착륙|복귀|귀환|정지|호버링|회피|시동|rtl|arm|disarm|takeoff|land)\s*(을|를)?\s*"
                  r"(해|시켜|하라|하세요|해라|걸어|꺼|켜|진행|실행|명령|시작|하자)"
                  r"|멈춰|띄워|날려|착륙시|이륙시|돌려보내|모드\s*(를|을)?\s*(바꿔|변경|전환)"
                  r"|(고도|속도).{0,4}(올려|내려|높여|낮춰)|미션\s*(을|를)?\s*(시작|업로드|전송|올려))")
-
 SC_WORDS = [("배터리", "low_battery"), ("gps", "gps_degraded"), ("지피에스", "gps_degraded"),
             ("위성", "gps_degraded"), ("통신", "link_loss"), ("두절", "link_loss"), ("링크", "link_loss"),
             ("강풍", "high_wind"), ("바람", "high_wind"), ("근접", "multi"), ("충돌", "multi"),
-            ("다중", "multi"), ("정상", "normal"), ("기본", "normal")]
-
+            ("다중", "multi"), ("전과정", "flight_cycle"), ("전 과정", "flight_cycle"), ("착륙까지", "flight_cycle"),
+            ("정상", "normal"), ("기본", "normal")]
 KO_NUM = {"일": 1, "이": 2, "삼": 3, "사": 4, "한": 1, "두": 2, "세": 3, "네": 4}
+YES = re.compile(r"^(응|네|예|그래|좋아|부탁해|해\s*줘|승인|그렇게\s*해|오케이|ok|웅|어\s*그래|저장해|지워)", re.I)
+NO = re.compile(r"^(아니|아뇨|됐어|괜찮아|하지\s*마|거부|취소|안\s*해|필요\s*없)", re.I)
+TAG = re.compile(r"\[\[(기억|알림)\s*[:：]\s*(.+?)\]\]")
 
 
 class Brain:
-    def __init__(self, hub, rules, llm: LLMProvider | None = None, sim=None, name="이브", engines=None,
-                 address=None):
-        self.hub, self.rules, self.sim = hub, rules, sim
-        self.address = address or (lambda: "운용자님")
+    def __init__(self, eve, llm: LLMProvider | None = None):
+        self.eve = eve
+        self.hub, self.rules, self.sim = eve.hub, eve.rules, eve.sim
+        self.memory, self.situation, self.perms, self.settings = eve.memory, eve.situation, eve.perms, eve.settings
         self.llm = llm or NoneProvider({})
-        self.llm_ok = False
-        self.name = name
-        self.engines = engines or (lambda: {})
-        self.history: list[dict] = []
+        self.llm_ok, self.llm_status = False, ""
+        self.short: list[dict] = []          # 단기 기억 (최근 대화)
+        self.pending_q: dict | None = None   # EVE 가 던진 네/아니요 질문
+        self.phrases = Phrases()
+        self.session_topics: list[str] = []
+        self.session_started = time.time()
+        self.last_user_t = 0.0
+
+    @property
+    def name(self):
+        return self.settings.get("general", "assistant_name") or "이브"
+
+    # ---------- 호칭 ----------
+    def address(self) -> str:
+        g = self.settings.get("general")
+        name = (g.get("user_name") or "").strip()
+        hon = (g.get("honorific") or "").strip()
+        if not name:
+            p = self.memory.profile()
+            name = (p.get("name") or "").replace("사용자 이름:", "").strip()
+        if name and hon:
+            return f"{name} {hon}"
+        return name + "님" if name else (hon or "운용자님")
 
     async def refresh_llm(self):
-        self.llm_ok, self.llm_status = await self.llm.available()
+        try:
+            self.llm_ok, self.llm_status = await self.llm.available()
+        except Exception as e:  # noqa: BLE001
+            self.llm_ok, self.llm_status = False, str(e)
         return self.llm_ok, self.llm_status
 
-    # ------------------------------------------------------------
-    async def ask(self, text: str) -> Reply:
+    # ================================================================
+    async def ask(self, text: str, source: str = "text") -> Reply:
         q = text.strip()
+        self.last_user_t = time.time()
         snap = self.hub.snapshot()
         origin = snap["origin"]
-        r = self._guard(q, origin) or self._builtin_command(q, origin)
-        if r is None and self.llm_ok:
-            try:
-                ans = await self.llm.chat(self._system_prompt(snap), self._messages(q))
-                ans = self._post_check(ans)
-                r = Reply(ans, intent="llm", engine=f"llm:{self.llm.name}", origin=origin)
-            except LLMError as e:
-                r = self._rules_answer(q, snap)
-                r.text += f"\n(외부/로컬 AI 응답 실패로 내장 응답을 사용했습니다: {str(e)[:80]})"
+        self._count_turn()
+        r = (self._guard(q, origin) or self._answer_pending(q, origin) or self._builtin_command(q, origin)
+             or self._memory_cmd(q, origin) or self._reminder_cmd(q, origin) or self._self_cmd(q, snap))
+        mem = []
         if r is None:
-            r = self._rules_answer(q, snap)
-        self.history += [{"role": "user", "content": q}, {"role": "assistant", "content": r.text}]
-        self.history = self.history[-12:]
+            mem = self.memory.search(q, k=6) if self.perms.policy("memory.read") == "allow" else []
+            if self.llm_ok:
+                try:
+                    ans = await self.llm.chat(self._system_prompt(snap, mem), self.short[-8:] + [
+                        {"role": "user", "content": q}])
+                    r = Reply(self._post(ans), intent="llm", engine=f"llm:{self.llm.name}", origin=origin)
+                except LLMError as e:
+                    r = self._rules_answer(q, snap, mem)
+                    r.text += " (AI 엔진 응답이 없어 내장 대화로 답했습니다.)"
+                    self.eve._error("AI 엔진", str(e)[:200])
+            else:
+                r = self._rules_answer(q, snap, mem)
+        r.memories_used = [m["id"] for m in mem]
+        self.short += [{"role": "user", "content": q}, {"role": "assistant", "content": r.text}]
+        self.short = self.short[-16:]
+        if r.intent not in ("unknown",):
+            self.session_topics.append(r.intent)
+        self._learn_rules(q)
+        if self.llm_ok and len(q) >= 6 and r.engine != "guard":
+            asyncio.ensure_future(self._learn_llm(q))
         return r
 
-    # ---- 1. 제어 요청 차단 ----
+    def _count_turn(self):
+        n = int(self.memory.meta_get("turns", 0) or 0) + 1
+        self.memory.meta_set("turns", n)
+        self.memory.meta_set("last_seen", time.time())
+
+    # ---------- 1. 안전 ----------
     def _guard(self, q: str, origin: str) -> Reply | None:
         low = q.lower()
         if "시나리오" in low:
-            return None  # 시험 시나리오 명령은 가상 데이터만 바꾸므로 제어 아님
+            return None
         if re.search(CONTROL_VERBS, low):
             question = ("?", "어떻게", "방법", "절차", "언제", "왜", "가능", "까", "했어", "했나", "했니",
-                        "중이", "중인", "됐", "되었", "상태", "했는지", "하는지", "뭐야", "무엇")
+                        "중이", "중인", "됐", "되었", "상태", "했는지", "하는지", "뭐야", "무엇", "돼", "될")
             if any(w in low for w in question) and not re.search(r"(해|시켜)\s*줘", low):
-                return None  # 상태·절차 질문은 대화로 답함
-            t = ("저는 기체를 직접 제어할 권한이 없습니다. 이륙, 착륙, 복귀, 모드 변경 같은 명령은 "
-                 "GCS에서 운용자께서 직접 수행해 주세요. 필요한 상태 정보는 제가 바로 확인해 드리겠습니다.")
-            return Reply(t, intent="control_refused", engine="guard", origin=origin)
+                return None
+            self.perms.request("vehicle.command", {"text": q}, "기체 제어 요청", lambda: "")
+            return Reply(self.phrases.pick("refuse_control"), intent="control_refused", engine="guard", origin=origin)
         return None
 
-    # ---- 2. EVE 내부 명령 ----
+    # ---------- 2. 대기 중 질문·승인 ----------
+    def ask_user(self, question: str, on_yes, on_no=None, ttl: float = 90):
+        self.pending_q = {"q": question, "yes": on_yes, "no": on_no, "until": time.time() + ttl}
+
+    def _answer_pending(self, q: str, origin: str) -> Reply | None:
+        s = q.strip()
+        ap = self.perms.latest_pending()
+        if ap and (YES.match(s) or NO.match(s)):
+            r = self.perms.decide(ap["id"], bool(YES.match(s)))
+            self.eve.on_permission_decided(r)
+            if r["status"] == "done":
+                return Reply(f"승인 확인. {r.get('result') or '처리했습니다.'}", intent="approve", origin=origin)
+            if r["status"] == "rejected":
+                return Reply("알겠습니다. 하지 않을게요.", intent="approve", origin=origin)
+            return Reply(f"처리하지 못했습니다: {r.get('reason')}", intent="approve", origin=origin)
+        p = self.pending_q
+        if not p or time.time() > p["until"]:
+            self.pending_q = None
+            return None
+        if YES.match(s):
+            self.pending_q = None
+            msg = p["yes"]()
+            return Reply(msg or self.phrases.pick("ack"), intent="pending_yes", origin=origin)
+        if NO.match(s):
+            self.pending_q = None
+            msg = p["no"]() if p.get("no") else None
+            return Reply(msg or "알겠습니다.", intent="pending_no", origin=origin)
+        return None
+
+    # ---------- 3. 자체 기능 ----------
     def _builtin_command(self, q: str, origin: str) -> Reply | None:
         low = q.lower()
         if ("시나리오" in low or "시험" in low or "모의" in low or "가상" in low) and \
                 any(k in low for k in ("바꿔", "변경", "전환", "시작", "틀어", "보여", "해줘")):
             if self.sim is None or self.hub.source_kind != "sim":
-                return Reply("지금은 실제 데이터 연결 모드라서 가상 시나리오를 바꿀 수 없습니다. "
-                             "시험 모드는 설정에서 telemetry.source 를 sim 으로 실행했을 때만 쓸 수 있습니다.",
-                             intent="scenario", origin=origin)
+                return Reply("지금은 실제 데이터 연결 모드라 가상 시나리오를 바꿀 수 없어요.", intent="scenario", origin=origin)
             for w, sc in SC_WORDS:
                 if w in low:
-                    self.sim.set_scenario(sc)
-                    return Reply(f"시험 모드 시나리오를 '{SCENARIOS[sc]}'(으)로 바꿨습니다. 가상 데이터입니다.",
-                                 intent="scenario", origin="SIM", actions=[{"scenario": sc}])
-            names = ", ".join(SCENARIOS.values())
-            return Reply(f"어떤 시나리오로 바꿀까요? 가능한 시나리오: {names}.", intent="scenario", origin=origin)
+                    res = self.perms.request("sim.scenario", {"scenario": sc}, f"시험 시나리오 → {SCENARIOS[sc]}",
+                                             lambda sc=sc: self.eve.set_scenario(sc))
+                    if res["status"] == "done":
+                        return Reply(f"시험 시나리오를 '{SCENARIOS[sc]}'(으)로 바꿨어요. 가상 데이터입니다.",
+                                     intent="scenario", origin="SIM", actions=[{"scenario": sc}])
+                    return Reply(self._perm_msg(res), intent="scenario", origin=origin)
+            return Reply(f"어떤 시나리오로 바꿀까요? {', '.join(SCENARIOS.values())} 중에서 골라 주세요.",
+                         intent="scenario", origin=origin)
         return None
 
-    # ---- 3. LLM ----
-    def _system_prompt(self, snap: dict) -> str:
-        active = [a.to_dict() for a in self.rules.active.values()]
+    def _perm_msg(self, res: dict) -> str:
+        if res["status"] == "pending":
+            return "이 작업은 승인이 필요해요. 화면의 승인 카드를 누르시거나 '승인'이라고 말씀해 주세요."
+        if res["status"] == "denied":
+            return f"그 작업은 권한 설정에서 막혀 있어요. {res.get('reason', '')}".strip()
+        if res["status"] == "failed":
+            return f"처리하다 문제가 생겼어요: {res.get('reason')}"
+        return str(res.get("result") or self.phrases.pick("ack"))
+
+    def _memory_cmd(self, q: str, origin: str) -> Reply | None:
+        low = q.replace(" ", "")
+        # 잊어 달라
+        m = re.match(r"^(?:이브야?\s*)?(.+?)\s*(?:에 대한 기억|기억)?(?:을|를)?\s*(?:잊어|지워|삭제해)\s*(?:줘|버려|주세요)?[.!]*$", q)
+        if m and ("잊어" in q or ("기억" in q and ("지워" in q or "삭제" in q))):
+            target = m.group(1).strip()
+            hits = self.memory.search(target, k=1, min_score=0.3)
+            if not hits:
+                return Reply(f"'{target}'와 관련된 기억은 찾지 못했어요.", intent="memory_forget", origin=origin)
+            h = hits[0]
+            res = self.perms.request("memory.delete", {"id": h["id"], "text": h["text"]}, f"기억 삭제: {h['text']}",
+                                     lambda: (self.memory.delete(h["id"]), "기억에서 지웠어요.")[1])
+            if res["status"] == "pending":
+                return Reply(f"'{h['text']}' 이 기억을 지울까요? 승인해 주시면 지울게요.", intent="memory_forget", origin=origin)
+            return Reply(self._perm_msg(res), intent="memory_forget", origin=origin)
+        # 기억 조회
+        if re.search(r"(나에\s*대해|나에대해|날\s*어떻게|내\s*정보).{0,10}(기억|알아|뭐)", q) or low in ("뭐기억해", "뭘기억해"):
+            prof = self.memory.profile()
+            facts = self.memory.list(limit=8)
+            if not facts:
+                return Reply("아직 따로 기억해 둔 건 없어요. '기억해 줘'라고 말씀하시면 저장해 둘게요.", intent="memory_list", origin=origin)
+            items = [x["text"] for x in facts if x["kind"] in ("profile", "preference", "fact", "task")][:5]
+            return Reply(f"기억하고 있는 것 중 몇 가지예요. {' / '.join(items)}. 전체 {self.memory.count()}개는 설정의 기억 메뉴에서 볼 수 있어요.",
+                         intent="memory_list", origin=origin)
+        if re.search(r"(내|제)\s*이름\s*(이\s*)?(뭐|알아|기억)", q):
+            nm = self.address()
+            if nm in ("운용자님",):
+                return Reply("아직 이름을 듣지 못했어요. 어떻게 불러 드릴까요?", intent="memory_name", origin=origin)
+            return Reply(f"{nm}이시죠." if not nm.endswith("님") else f"{nm}이세요.", intent="memory_name", origin=origin)
+        # 기억 저장 (명시적)
+        found = extract(q)
+        explicit = [f for f in found if f["kind"] in ("fact",) or f.get("field") in ("name", "address", "verbosity")]
+        if explicit and re.search(r"(기억|메모|불러|이름은|짧게|간단히|간결|자세히|길게)", q):
+            said = []
+            for f in found:
+                res = self._save_memory(f, source="user")
+                if res:
+                    said.append(res)
+            if said:
+                return Reply(said[-1], intent="memory_save", origin=origin)
+        return None
+
+    def _save_memory(self, f: dict, source="auto") -> str | None:
+        """기억 저장 + 이름·호칭·답변 길이는 설정에도 반영"""
+        res = self.perms.request("memory.write", {"text": f["text"]}, f"기억 저장: {f['text']}",
+                                 lambda: self.memory.add(f["kind"], f["text"], f.get("importance", 0.6), source,
+                                                         key=f.get("key")) and "saved")
+        if res["status"] != "done":
+            return None
+        fld = f.get("field")
+        if fld == "name":
+            self.perms.request("persona.adjust", {"user_name": f["value"]}, "사용자 이름 반영",
+                               lambda: self.settings.update({"general": {"user_name": f["value"]}}) and "ok")
+            return f"{f['value']}님, 기억해 둘게요."
+        if fld == "address":
+            v = f["value"]
+            self.perms.request("persona.adjust", {"honorific": v}, "호칭 반영",
+                               lambda: self.settings.update({"general": {"honorific": v}}) and "ok")
+            return f"앞으로 {self.address()}(으)로 부를게요."
+        if fld == "verbosity":
+            self.perms.request("persona.adjust", {"verbosity": f["value"]}, "답변 길이 조정",
+                               lambda: self.settings.update({"persona": {"verbosity": f["value"]}}) and "ok")
+            return "알겠어요. 짧게 말할게요." if f["value"] == "short" else "알겠어요. 조금 더 자세히 설명할게요."
+        if f["kind"] == "fact":
+            return self.phrases.pick("ack") + " 기억해 둘게요."
+        return None
+
+    def _reminder_cmd(self, q: str, origin: str) -> Reply | None:
+        r = parse_reminder(q)
+        if not r:
+            if re.search(r"(리마인더|알림)\s*(목록|뭐|있어)", q):
+                rs = self.memory.reminders()
+                if not rs:
+                    return Reply("예정된 알림은 없어요.", intent="reminder_list", origin=origin)
+                s = ", ".join(f"{time.strftime('%H시 %M분', time.localtime(x['due']))} {x['text']}" for x in rs[:4])
+                return Reply(f"예정된 알림은 {len(rs)}개예요. {s}.", intent="reminder_list", origin=origin)
+            return None
+        due, body = r
+        res = self.perms.request("reminder.create", {"due": due, "text": body}, f"리마인더: {body}",
+                                 lambda: self.memory.add_reminder(due, body) and "ok")
+        if res["status"] != "done":
+            return Reply(self._perm_msg(res), intent="reminder", origin=origin)
+        mins = (due - time.time()) / 60
+        when = f"{mins:.0f}분 뒤" if mins < 90 else time.strftime("%H시 %M분", time.localtime(due))
+        return Reply(f"{when}에 '{body}' 알려 드릴게요.", intent="reminder", origin=origin)
+
+    def _self_cmd(self, q: str, snap: dict) -> Reply | None:
+        low = q.replace(" ", "")
+        origin = snap["origin"]
+        if re.search(r"(시스템|컴퓨터|PC|장치|연결된|연결돼).{0,6}(상태|어때|뭐|확인|있어)", q) or low in ("시스템상태",):
+            from ..sysinfo import describe, spoken_summary
+            if self.perms.policy("system.read") == "deny":
+                return Reply("시스템 조회 권한이 꺼져 있어요.", intent="system", origin=origin)
+            return Reply(spoken_summary(describe(self.eve)), intent="system", origin=origin)
+        if re.search(r"(대화|관제)?\s*기록.{0,6}(내보내|저장해|파일|뽑아)", q):
+            def run():
+                from ..paths import user_dir
+                d = user_dir() / "exports"
+                d.mkdir(exist_ok=True)
+                f = d / f"eve-history-{time.strftime('%Y%m%d-%H%M%S')}.txt"
+                lines = [f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(h['t']))}  [{h['role']}]  {h['text']}"
+                         for h in self.eve.history(5000)]
+                f.write_text("\n".join(lines), encoding="utf-8")
+                return f"기록 {len(lines)}건을 {f} 에 저장했어요."
+            res = self.perms.request("history.export", {}, "대화·관제 기록을 파일로 내보내기", run)
+            return Reply(self._perm_msg(res) if res["status"] != "done" else res["result"], intent="export", origin=origin)
+        m = re.search(r"(능동|먼저\s*말).{0,10}(꺼|끄|줄여|낮춰|늘려|높여|자주|덜)", q)
+        if m:
+            lv = "off" if re.search(r"꺼|끄", q) else ("low" if re.search(r"줄여|낮춰|덜", q) else "high")
+            ko = {"off": "끔", "low": "낮음", "high": "높음"}[lv]
+            res = self.perms.request("settings.change", {"proactive.level": lv}, f"능동 대화 빈도 → {ko}",
+                                     lambda: self.settings.update({"proactive": {"level": lv}}) and f"능동 대화를 '{ko}'(으)로 바꿨어요.")
+            return Reply(self._perm_msg(res) if res["status"] != "done" else res["result"], intent="settings", origin=origin)
+        if re.search(r"(뭐가|무엇이|뭐)\s*(달라|바뀌|변했)|변화|아까랑|아까와|지난번이랑|비교해", q):
+            c = self.situation.compare(snap)
+            return Reply(c or "비교할 이전 확인 기록이 아직 없어요. 지금 상태를 기준으로 기억해 둘게요.", intent="compare", origin=origin)
+        if re.search(r"(비행|이륙|날려|띄워|운용).{0,8}(돼|될까|해도|괜찮|가능|할만|할 만)", q) or re.search(r"(괜찮을까|해도\s*될까)", q):
+            an = self.situation.analyze(snap)
+            verdict, why = assess(snap, list(self.rules.active.values()), an)
+            pre = "가상 데이터 기준으로 " if origin == "SIM" else ""
+            txt = {"go": f"{pre}지금 데이터로는 괜찮아 보여요. {why}. 그래도 최종 판단은 현장 확인 후에 해 주세요.",
+                   "caution": f"{pre}가능은 하지만 조심하세요. {why}.",
+                   "no": f"{pre}저는 권하지 않습니다. {why}. 해결된 뒤에 다시 판단하시죠.",
+                   "unknown": f"판단하기 어려워요. {why}."}[verdict]
+            return Reply(txt, intent="assess", origin=origin)
+        if re.search(r"(분석|상황|어떤\s*상황|종합)", q) and re.search(r"(해\s*줘|알려|어때|보고)", q):
+            s = self.situation.summary(snap, list(self.rules.active.values()))
+            pre = "가상 데이터 기준 " if origin == "SIM" else ""
+            return Reply(pre + "상황 분석입니다. " + s, intent="analysis", origin=origin)
+        return None
+
+    # ---------- 4. AI ----------
+    def _system_prompt(self, snap: dict, mem: list) -> str:
+        active = list(self.rules.active.values())
+        sit = self.situation.mode(snap, active)
+        rel = relationship(self.memory)
+        prof = self.memory.profile()
         compact = {"data_origin": snap["origin"], "source": snap["source_detail"],
-                   "vehicles": [{k: v for k, v in x.items() if v is not None and k != "extra"} for x in snap["vehicles"]],
-                   "alerts": [{"level": a["level_ko"], "text": a["text"]} for a in active],
-                   "local_time": dt.datetime.now().strftime("%H:%M")}
+                   "vehicles": [{k: v for k, v in x.items() if v is not None and k not in ("extra", "home_lat", "home_lon")}
+                                for x in snap["vehicles"]],
+                   "alerts": [{"level": a.level, "text": a.text} for a in active]}
+        mem_lines = "\n".join(f"- [{KINDS.get(m['kind'], m['kind'])}] {m['text']}" for m in mem) or "- (관련 기억 없음)"
+        caps = ", ".join(c["name"] for c in self.perms.table() if c["policy"] != "deny")
+        now = dt.datetime.now()
+        reminders = "; ".join(f"{time.strftime('%H:%M', time.localtime(r['due']))} {r['text']}" for r in self.memory.reminders()[:3])
         return (
-            f"너는 모빌리티랩 전용 항공 관제 보조 AI '{self.name}'(EVE, Embedded Virtual Engineer)이다. "
-            f"사용자 호칭은 '{self.address()}'.\n"
-            "말투: 차분하고 지적인 여성 관제사. 평상시엔 자연스럽고 친근하게, 비행 중(armed=true 기체 있음)엔 "
-            "한두 문장으로 간결하게, 경고가 있으면 경고부터 명확하게.\n"
-            "규칙:\n"
-            "- 한국어 존댓말로, 음성으로 읽기 좋게 1~3문장으로 짧게 답한다. 마크다운·목록·이모지 금지. 같은 말 반복 금지.\n"
-            "- 기체 제어 권한이 없다. 이륙·착륙·복귀·모드 변경 등을 실행하겠다고 말하지 말고, 운용자가 GCS에서 하도록 안내한다.\n"
-            "- 아래 텔레메트리에 없는 값은 추측하지 말고 '데이터가 없습니다'라고 말한다.\n"
-            "- data_origin 이 SIM 이면 답에 '가상 데이터 기준'임을 밝힌다. NONE 이면 수신 중인 데이터가 없다고 말한다.\n"
-            "- stale=true 인 기체 값은 오래된 값이라고 밝힌다.\n"
-            "- 안전 관련 판단은 권고로만 말하고, 최종 판단은 운용자에게 있음을 존중한다.\n"
-            f"현재 텔레메트리(JSON): {json.dumps(compact, ensure_ascii=False)}"
+            f"{IDENTITY}\n\n{STYLE_RULES}\n{style_for(self.settings.get('persona'), sit, rel)}\n\n"
+            f"[사용자] 호칭: {self.address()}. 알려진 정보: {json.dumps(prof, ensure_ascii=False) if prof else '없음'}. "
+            f"함께한 대화 {rel['turns']}회.\n"
+            f"[관련 기억 — 필요할 때만 자연스럽게 활용, 기억에 없는 사실은 만들지 말 것]\n{mem_lines}\n"
+            f"[지금] {now:%Y-%m-%d %H:%M}, 상황={'경고 상황' if sit == 'emergency' else '비행 중' if sit == 'flight' else '평상시'}\n"
+            f"[상황 분석] {self.situation.summary(snap, active)}\n"
+            f"[텔레메트리 JSON — 여기 없는 값은 모른다고 말할 것. data_origin 이 SIM 이면 가상 데이터라고 밝힐 것. "
+            f"stale=true 는 끊긴 데이터]\n{json.dumps(compact, ensure_ascii=False)}\n"
+            f"[내가 할 수 있는 일] {caps}. 기체 제어 명령은 불가(잠김).\n"
+            f"[예정 알림] {reminders or '없음'}\n"
+            "[출력 도구] 사용자가 기억해 달라고 했거나 꼭 기억할 새 사실이 있으면 답 끝에 [[기억: 내용]] 을, "
+            "알림을 요청받으면 [[알림: N분 | 내용]] 을 붙여라. 일반 대화에는 붙이지 마라."
         )
 
-    def _messages(self, q):
-        return self.history[-6:] + [{"role": "user", "content": q}]
-
-    @staticmethod
-    def _post_check(ans: str) -> str:
+    def _post(self, ans: str) -> str:
         ans = re.sub(r"[*#`>]+", "", ans).strip()
+        for kind, body in TAG.findall(ans):
+            if kind == "기억":
+                self._save_memory({"kind": "fact", "text": body.strip(), "importance": 0.7}, source="eve")
+            elif kind == "알림":
+                m = re.match(r"\s*(\d+)\s*분\s*\|\s*(.+)", body)
+                if m:
+                    due, txt = time.time() + int(m.group(1)) * 60, m.group(2).strip()
+                    self.perms.request("reminder.create", {"due": due, "text": txt}, f"리마인더: {txt}",
+                                       lambda: self.memory.add_reminder(due, txt) and "ok")
+        ans = TAG.sub("", ans).strip()
         if re.search(r"(이륙|착륙|복귀|시동).{0,6}(하겠습니다|시키겠습니다|했습니다|명령을 보냈)", ans):
-            ans += " (참고: 이브는 기체 제어 권한이 없어 실제 명령은 보내지 않았습니다.)"
+            ans += " 참고로 저는 기체 제어 권한이 없어 실제 명령은 보내지 않았습니다."
         return ans
 
-    # ---- 4. 내장 규칙 기반 대화 ----
-    def _rules_answer(self, q: str, snap: dict) -> Reply:
+    def _learn_rules(self, q: str):
+        for f in extract(q):
+            if f["kind"] in ("preference", "task", "profile") and not f.get("field"):
+                self._save_memory(f)
+
+    async def _learn_llm(self, q: str):
+        """AI 엔진으로 장기 기억할 정보만 추출 (보수적으로)"""
+        try:
+            prompt = ("다음은 사용자가 관제 AI 에게 한 말이다. 몇 주 뒤에도 쓸모 있는 사용자 정보·선호·업무 사실만 골라 "
+                      "JSON 배열로만 답하라. 형식: [{\"kind\":\"profile|preference|fact|task\",\"text\":\"...\",\"importance\":0~1}]. "
+                      "인사·질문·일시적 상태·텔레메트리 수치는 제외. 없으면 []. 건강·금융·민감 정보는 저장하지 않는다.")
+            ans = await self.llm.chat(prompt, [{"role": "user", "content": q}])
+            m = re.search(r"\[.*\]", ans, re.S)
+            for item in json.loads(m.group(0)) if m else []:
+                if isinstance(item, dict) and item.get("text") and item.get("kind") in ("profile", "preference", "fact", "task"):
+                    self._save_memory({"kind": item["kind"], "text": str(item["text"])[:200],
+                                       "importance": float(item.get("importance", 0.5))})
+        except Exception as e:  # noqa: BLE001
+            log.debug("AI 기억 추출 실패: %s", e)
+
+    # ---------- 세션 요약 ----------
+    async def summarize_session(self) -> str | None:
+        user_turns = [m["content"] for m in self.short if m["role"] == "user"]
+        if len(user_turns) < 2:
+            return None
+        text = None
+        if self.llm_ok:
+            try:
+                text = await self.llm.chat("다음 대화를 다음에 이어서 일할 수 있게 한두 문장으로 요약하라. 수치는 빼고 주제·결정·할 일 위주.",
+                                           [{"role": "user", "content": "\n".join(f"{m['role']}: {m['content']}" for m in self.short[-16:])}])
+            except Exception:  # noqa: BLE001
+                text = None
+        if not text:
+            names = {"battery": "배터리", "gps": "GPS", "alerts": "경고", "status": "전체 상태", "assess": "비행 가능 판단",
+                     "return": "복귀 판단", "scenario": "시험 시나리오", "memory_save": "기억 저장", "reminder": "알림 설정",
+                     "system": "시스템 상태", "wind": "바람", "analysis": "상황 분석", "llm": "일반 대화"}
+            topics = list(dict.fromkeys(names.get(t, t) for t in self.session_topics if t in names))
+            text = f"{time.strftime('%m월 %d일')} 대화에서 {', '.join(topics[:5]) or '일반 대화'}을(를) 확인함." + \
+                   (f" 마지막 질문: '{user_turns[-1][:40]}'." if user_turns else "")
+        self.memory.add("summary", text.strip()[:300], 0.5, "auto")
+        return text
+
+    # ---------- 5. 내장 대화 ----------
+    def greeting(self) -> str:
+        rel = relationship(self.memory)
+        addr = self.address()
+        hour = dt.datetime.now().hour
+        if rel["turns"] == 0:
+            return self.phrases.pick("greet_first")
+        if rel["gap_h"] and rel["gap_h"] > 72:
+            return self.phrases.pick("greet_back_long", addr=addr, days=int(rel["gap_h"] // 24))
+        return self.phrases.pick(time_greeting_key(hour), addr=addr)
+
+    def _rules_answer(self, q: str, snap: dict, mem: list) -> Reply:
         low = q.lower().replace(" ", "")
         origin = snap["origin"]
         vs = snap["vehicles"]
@@ -156,53 +444,58 @@ class Brain:
             return any(w in low for w in ws)
 
         flying = any(v.get("armed") for v in vs)
-        if has("안녕", "하이", "반가"):
-            if flying:
-                return Reply(f"네, {self.address()}. 비행 중입니다. 필요한 정보를 말씀해 주세요.", intent="greet", origin=origin)
-            return Reply(f"안녕하세요, {self.address()}. {self.name}입니다. 무엇을 확인해 드릴까요?",
-                         intent="greet", origin=origin)
+        if has("안녕", "하이", "반가", "좋은아침"):
+            g = self.greeting()
+            return Reply(g + (" 비행 중이라 짧게 갈게요." if flying else " 무엇을 볼까요?"), intent="greet", origin=origin)
         if has("고마", "감사", "수고"):
-            return Reply("천만에요. 계속 지켜보고 있겠습니다.", intent="thanks", origin=origin)
-        if has("누구", "소개", "이름", "정체"):
-            return Reply(f"저는 모빌리티랩의 관제 보조 AI, {self.name}입니다. 텔레메트리를 지켜보며 상태를 분석하고 "
-                         "음성으로 안내해 드립니다. 기체를 직접 제어하지는 않습니다.", intent="intro", origin=origin)
+            return Reply(self.phrases.pick("thanks"), intent="thanks", origin=origin)
+        if has("잘했", "최고", "똑똑", "대단"):
+            return Reply(self.phrases.pick("praise"), intent="praise", origin=origin)
+        if has("기분", "어때너", "너는어때", "피곤"):
+            return Reply(self.phrases.pick("feeling"), intent="feeling", origin=origin)
+        if has("누구", "소개", "정체", "너이름"):
+            return Reply(f"저는 {self.name}, 모빌리티랩의 지능형 관제·시스템 관리 AI예요. 기체 상태를 지켜보고 분석해서 "
+                         "필요한 걸 먼저 알려 드립니다. 다만 기체를 직접 움직일 권한은 없어요.", intent="intro", origin=origin)
         if has("도움", "뭘할수", "무엇을할수", "기능", "할수있"):
-            return Reply("기체 상태 요약, 배터리, 고도, 속도, GPS, 통신, 바람, 위치, 경고 내용을 물어보실 수 있습니다. "
-                         "'일번 기체 배터리 어때?'처럼 기체 번호를 붙여도 됩니다. 시험 모드에서는 "
-                         "'배터리 부족 시나리오로 바꿔줘'라고 하시면 가상 상황이 바뀝니다.", intent="help", origin=origin)
+            return Reply("기체 상태와 경고 분석, 비행해도 되는지 판단, 아까와 달라진 점 비교, 시스템 상태 확인, "
+                         "기억해 두기와 알림 설정을 할 수 있어요. 예를 들어 '지금 비행해도 돼?'라고 물어보세요.", intent="help", origin=origin)
         if has("몇시", "시간", "시각") and not has("비행시간"):
             now = dt.datetime.now()
             mm = f"{now.minute}분" if now.minute else "정각"
-            return Reply(f"현재 시각은 {now.hour}시 {mm}입니다.", intent="time", origin=origin)
-        if has("엔진", "llm", "음성인식", "음성합성", "모델"):
-            e = self.engines()
-            return Reply(f"대화 엔진은 {e.get('llm', '-')}, 음성 합성은 {e.get('tts', '-')}, "
-                         f"음성 인식은 {e.get('stt', '-')}을 사용 중입니다.", intent="engines", origin=origin)
-
+            return Reply(f"지금 {now.hour}시 {mm}이에요.", intent="time", origin=origin)
+        if has("엔진", "llm", "음성인식", "음성합성"):
+            e = self.eve.engine_names()
+            return Reply(f"대화는 {e.get('llm', '-')}, 음성 합성은 {e.get('tts', '-')}, 음성 인식은 {e.get('stt', '-')}을 쓰고 있어요.",
+                         intent="engines", origin=origin)
         if not vs:
-            return Reply("현재 수신 중인 텔레메트리가 없습니다. GCS 연결 또는 시험 모드를 확인해 주세요.",
-                         intent="no_data", origin=origin)
-
-        if has("경고", "주의", "문제", "이상", "위험", "알림"):
+            if mem:
+                return Reply("관련해서 기억하는 건 이거예요. " + " / ".join(m["text"] for m in mem[:3]) + ".",
+                             intent="memory_recall", origin=origin)
+            return Reply("지금은 수신 중인 기체가 없어요. GCS 연결이나 시험 모드를 확인해 주세요.", intent="no_data", origin=origin)
+        if has("경고", "주의", "문제", "이상", "위험"):
             act = list(self.rules.active.values())
             if pick:
                 act = [a for a in act if pick["vid"] in a.vids]
             if not act:
-                return Reply(pre + "현재 활성 경고는 없습니다.", intent="alerts", origin=origin)
+                return Reply(pre + "활성 경고는 없어요. 조용하네요.", intent="alerts", origin=origin)
             body = " ".join(a.text + "." for a in act[:4])
-            more = f" 외 {len(act) - 4}건이 더 있습니다." if len(act) > 4 else ""
+            more = f" 외 {len(act) - 4}건이 더 있어요." if len(act) > 4 else ""
             return Reply(pre + f"활성 경고 {len(act)}건입니다. " + body + more, intent="alerts", origin=origin)
 
-        items = []
-        intent = "status"
+        items, intent = [], "status"
+        an = self.situation.analyze(snap)
         for v in target:
             n = v["name"]
+            a = an["vehicles"].get(v["vid"], {})
             if v.get("stale"):
-                items.append(f"{n}는 {v['age_s']:.0f}초째 데이터가 들어오지 않아 마지막 값만 있습니다")
+                items.append(f"{n}는 {v['age_s']:.0f}초째 데이터가 끊겨 마지막 값만 있어요")
                 continue
             if has("배터리", "전압", "잔량"):
                 intent = "battery"
-                items.append(f"{n} 배터리 {_f(v['battery_pct'], '.0f')}%, {_f(v['battery_v'], '.1f')}V")
+                s = f"{n} 배터리 {_f(v['battery_pct'], '.0f')}%, {_f(v['battery_v'], '.1f')}V"
+                if a.get("min_to_20") is not None:
+                    s += f", 지금 속도면 {when(a['min_to_20'])} 20%"
+                items.append(s)
             elif has("고도", "높이"):
                 intent = "altitude"
                 items.append(f"{n} 고도 {_f(v['alt_m'], '.0f')}m, 상승률 {_f(v['climb'], '.1f')}m/s")
@@ -217,34 +510,42 @@ class Brain:
                 items.append(f"{n} 통신 품질 {_f(v['link_pct'], '.0f')}%")
             elif has("바람", "풍속", "풍향"):
                 intent = "wind"
-                items.append(f"{n} 위치 추정 풍속 {_f(v['wind_ms'], '.1f')}m/s")
+                s = f"{n} 위치 추정 풍속 {_f(v['wind_ms'], '.1f')}m/s"
+                if abs(a.get("wind_trend", 0)) >= 1.5:
+                    s += f", 5분 전보다 {a['wind_trend']:+.1f}"
+                items.append(s)
             elif has("위치", "어디", "거리", "홈", "이륙지점"):
                 intent = "position"
                 items.append(f"{n}는 이륙 지점에서 {_f(v['home_dist_m'], '.0f')}m, 고도 {_f(v['alt_m'], '.0f')}m")
             elif has("복귀", "귀환", "돌아올", "rtl"):
                 intent = "return"
-                items.append(f"{n} 이륙 지점까지 {_f(v['home_dist_m'], '.0f')}m, 고도 {_f(v['alt_m'], '.0f')}m, "
-                             f"배터리 {_f(v['battery_pct'], '.0f')}%")
+                s = f"{n} 이륙 지점까지 {_f(v['home_dist_m'], '.0f')}m, 고도 {_f(v['alt_m'], '.0f')}m, 배터리 {_f(v['battery_pct'], '.0f')}%"
+                if a.get("min_to_20") is not None:
+                    s += f"(20%까지 {when(a['min_to_20'])})"
+                items.append(s)
             elif has("모드", "시동", "무장", "이륙했", "착륙했", "비행중", "날고", "떠있"):
                 intent = "mode"
                 arm = "시동 중" if v.get("armed") else "시동 꺼짐" if v.get("armed") is False else "시동 상태 모름"
                 items.append(f"{n} {v.get('mode') or '모드 정보 없음'}, {arm}")
             elif has("상태", "현황", "요약", "브리핑", "어때", "괜찮", "보고", "전체"):
                 arm = "시동" if v.get("armed") else "대기"
-                items.append(f"{n} {v.get('mode') or arm}, 고도 {_f(v['alt_m'], '.0f')}m, "
-                             f"배터리 {_f(v['battery_pct'], '.0f')}%, GPS 위성 {_f(v['satellites'], 'd')}개")
+                items.append(f"{n} {v.get('mode') or arm}, 고도 {_f(v['alt_m'], '.0f')}m, 배터리 {_f(v['battery_pct'], '.0f')}%, "
+                             f"GPS 위성 {_f(v['satellites'], 'd')}개")
             else:
                 intent = "unknown"
                 break
         if intent == "unknown" or not items:
-            return Reply("죄송합니다, 질문을 정확히 이해하지 못했습니다. '전체 상태 알려줘', '배터리 어때?', "
-                         "'경고 있어?'처럼 말씀해 주세요.", intent="unknown", origin=origin)
+            if mem:
+                return Reply("이 질문과 관련해 기억하는 건 이거예요. " + " / ".join(m["text"] for m in mem[:3]) + ".",
+                             intent="memory_recall", origin=origin)
+            return Reply(self.phrases.pick("unknown"), intent="unknown", origin=origin)
         text = pre + ". ".join(items) + "."
         if intent == "return":
-            text += " 복귀 여부는 운용자께서 GCS에서 판단해 주세요."
+            text += " 복귀 결정은 GCS에서 해 주세요."
         if intent == "status":
             n_act = len(self.rules.active)
-            text += f" 활성 경고 {n_act}건입니다." if n_act else " 활성 경고는 없습니다."
+            text += f" 활성 경고 {n_act}건입니다." if n_act else " 활성 경고는 없어요."
+            self.situation.compare(snap)   # 다음 비교 기준점
         return Reply(text, intent=intent, origin=origin)
 
     @staticmethod

@@ -26,6 +26,8 @@
     <div id="micStatus" class="mic-status"><i></i><span>마이크 꺼짐</span></div>
   </div>
   <div class="top-right">
+    <div id="modeChip" class="chip" title="이브가 판단한 현재 상황">평상시</div>
+    <div id="memChip" class="chip ghost" title="장기 기억 수 — 설정 > 기억에서 관리">기억 0</div>
     <div id="dataBadge" class="badge none" title="표시 중인 데이터의 출처">데이터 없음</div>
     <div class="badge lock" title="EVE는 기체로 어떤 명령도 보내지 않습니다">
       <svg viewBox="0 0 16 16"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>조회 전용</div>
@@ -92,6 +94,8 @@
     <div class="sheet-body">
       <nav class="tabs">
         <button data-tab="general" class="on">일반</button><button data-tab="voice">음성</button>
+        <button data-tab="persona">성격·대화</button><button data-tab="proactive">능동 대화</button>
+        <button data-tab="memory">기억</button><button data-tab="perm">권한</button>
         <button data-tab="mic">마이크</button><button data-tab="ai">AI 엔진</button><button data-tab="system">시스템</button>
       </nav>
       <div class="tab-pages">
@@ -117,6 +121,8 @@
           </details>
           <label class="row"><span>경고 음성 변환 대기 (초)</span><input type="range" min="0" max="8" step="0.5" data-k="voice.alert_wait_s" data-num><output></output></label>
           <p class="hint">대화·안내는 항상 변환 음성으로만 말합니다(실패하면 소리 대신 원인 표시). 긴급 경고는 미리 만들어 둔 변환 음성으로 즉시 재생하고, 아직 없는 문구만 이 시간까지 변환을 기다립니다. 넘으면 경고가 빠지지 않도록 기본 음성(그것도 안 되면 경보음)으로 말하고, 다음부터는 변환 음성을 씁니다.</p>
+          <label class="row"><span>짧은 맞장구</span><input type="checkbox" data-k="voice.backchannel"></label>
+          <p class="hint">음성으로 물었을 때 답을 생각하는 데 1초 넘게 걸리면 "잠시만요" 같은 짧은 말을 먼저 합니다 (미리 준비된 같은 목소리 문장만 사용).</p>
           <label class="row"><span>처리 장치</span><select data-k="voice.processing"><option value="auto">자동 (GPU 있으면 GPU)</option><option value="cpu">CPU</option><option value="gpu">GPU</option></select></label>
           <label class="row"><span>기본 음성 순서</span><select data-k="voice.tts_order" data-list>
             <option value="edge,os,melo,browser">온라인 신경망(SunHi) 우선</option>
@@ -128,6 +134,8 @@
           <label class="row"><span>입력 장치</span><select data-k="mic.input_device" id="inDev"></select></label>
           <label class="row"><span>감도</span><input type="range" min="0" max="1" step="0.05" data-k="mic.sensitivity" data-num><output></output></label>
           <label class="row"><span>소음·바람 필터</span><input type="checkbox" data-k="mic.noise_filter"></label>
+          <label class="row"><span>말 끝 대기 (초)</span><input type="range" min="0.5" max="2" step="0.1" data-k="mic.end_silence_s" data-num><output></output></label>
+          <p class="hint">이만큼 조용하면 말이 끝난 것으로 봅니다. '그리고…', '음…'처럼 말이 이어질 기미가 실시간 자막에 보이면 자동으로 더 기다립니다.</p>
           <label class="row"><span>호출어 '이브야' (AUTO)</span><input type="checkbox" data-k="mic.wake_word"></label>
           <label class="row"><span>호출 후 대화 유지 (초)</span><input type="range" min="5" max="60" step="5" data-k="mic.follow_up_s" data-num><output></output></label>
           <label class="row"><span>답변 중 끼어들기</span><input type="checkbox" data-k="mic.barge_in"></label>
@@ -138,11 +146,52 @@
           <label class="row"><span>대화 엔진</span><select data-k="llm.provider"><option value="none">내장 규칙 대화 (오프라인)</option><option value="ollama">로컬 LLM (Ollama)</option><option value="openai">OpenAI 호환 API</option><option value="anthropic">Anthropic Claude API</option></select></label>
           <label class="row"><span>Ollama 모델</span><input data-k="llm.ollama_model"></label>
           <label class="row"><span>Ollama 주소</span><input data-k="llm.ollama_url"></label>
+          <div class="row"><span>OpenAI API 키</span><div class="keyrow"><input type="password" id="keyOpenai" placeholder="sk-…" autocomplete="off"><button class="btn sm" data-key="openai">저장</button><button class="btn ghost sm" data-keydel="openai">삭제</button><small id="kmOpenai"></small></div></div>
+          <div class="row"><span>Claude API 키</span><div class="keyrow"><input type="password" id="keyAnthropic" placeholder="sk-ant-…" autocomplete="off"><button class="btn sm" data-key="anthropic">저장</button><button class="btn ghost sm" data-keydel="anthropic">삭제</button><small id="kmAnthropic"></small></div></div>
+          <p class="hint" id="keyStore"></p>
           <label class="row"><span>OpenAI 호환 주소</span><input data-k="llm.openai_base_url"></label>
           <label class="row"><span>OpenAI 모델</span><input data-k="llm.openai_model"></label>
           <label class="row"><span>Claude 모델</span><input data-k="llm.anthropic_model"></label>
-          <p class="hint">API 키는 파일에 저장하지 않고 환경변수(OPENAI_API_KEY, ANTHROPIC_API_KEY)로 넣습니다. AI가 응답하지 않으면 내장 대화로 자동 전환됩니다. 기체 제어 요청은 AI와 무관하게 항상 거절됩니다.</p>
+          <div class="row-btns"><button id="llmTest" class="btn">연결 시험</button></div>
           <div id="llmState" class="hint"></div>
+          <p class="hint">AI 엔진이 연결되면 이브는 문맥을 이해해 답하고, 대화에서 기억할 정보를 스스로 골라 저장합니다. 연결이 없거나 응답이 없으면 내장 대화로 자동 전환됩니다. 클라우드 AI(OpenAI·Claude)를 쓰면 질문, 관련 기억 몇 개, 현재 텔레메트리 요약이 해당 회사 서버로 전송됩니다. 로컬 LLM(Ollama)은 PC 밖으로 나가지 않습니다. 기체 제어 요청은 AI와 무관하게 항상 거절됩니다.</p>
+        </section>
+        <section data-page="persona">
+          <label class="row"><span>말투</span><select data-k="persona.formality"><option value="casual">편안하게 (해요체)</option><option value="balanced">균형 (평소 해요체, 보고는 합니다체)</option><option value="formal">격식 (합니다체)</option></select></label>
+          <label class="row"><span>위트</span><select data-k="persona.humor" data-num><option value="0">없음</option><option value="1">가끔</option><option value="2">자주 (여유 있을 때)</option></select></label>
+          <label class="row"><span>답변 길이</span><select data-k="persona.verbosity"><option value="short">아주 짧게</option><option value="normal">짧게</option><option value="detailed">필요하면 자세히</option></select></label>
+          <label class="row"><span>의견 제시</span><input type="checkbox" data-k="persona.candor"></label>
+          <p class="hint">켜면 운용자 판단이 데이터·안전 기준과 다를 때 이브가 분명히 반대 의견을 냅니다 (최종 결정은 운용자).</p>
+          <div class="persona-card">
+            <b>이브의 기본 성격</b><br>차분하고 지적이며 자신감 있는 관제 AI. 평소엔 친근하게, 비행 중엔 간결한 관제 보고, 경고 상황에선 단호하게. 모르는 건 모른다고 말하고, 가상 데이터와 실제 데이터를 구분합니다. 같은 뜻도 표현을 바꿔 가며 말하고, 대화가 쌓일수록(관계) 말투가 조금씩 편해집니다.
+            <p class="hint" style="margin:6px 0 0">음성 자체의 감정·억양 표현은 현재 음성 엔진(SunHi + Winter 변환)이 지원하지 않아 조절하지 않습니다. 말의 내용·속도·문장 사이 쉼으로만 자연스러움을 조절합니다.</p>
+          </div>
+        </section>
+        <section data-page="proactive">
+          <label class="row"><span>능동 대화 빈도</span><select data-k="proactive.level"><option value="off">끔 (안전 경고만)</option><option value="low">낮음</option><option value="normal">보통</option><option value="high">높음</option></select></label>
+          <table class="lv-table">
+            <tr><th>내용</th><th>낮음</th><th>보통</th><th>높음</th></tr>
+            <tr><td>시작 인사 (시간대·오랜만·처음)</td><td>●</td><td>●</td><td>●</td></tr>
+            <tr><td>리마인더 ("10분 뒤 알려줘")</td><td>●</td><td>●</td><td>●</td></tr>
+            <tr><td>지난 대화 브리핑</td><td></td><td>●</td><td>●</td></tr>
+            <tr><td>놓친 경고 재알림 (45초 넘게 반응 없음)</td><td></td><td>●</td><td>●</td></tr>
+            <tr><td>배터리 예측 경고 (20%까지 3분 미만)</td><td></td><td>●</td><td>●</td></tr>
+            <tr><td>비행 후 "결과를 기억해 둘까요?"</td><td></td><td>●</td><td>●</td></tr>
+            <tr><td>조용한 비행 중 상황 요약 (5분 간격)</td><td></td><td></td><td>●</td></tr>
+          </table>
+          <p class="hint">안전 경고(배터리·통신·GPS·EKF·근접)는 이 설정과 상관없이 항상 안내합니다. 같은 내용은 반복하지 않고, 능동 발화 사이에 최소 간격(낮음 2분·보통 45초·높음 20초)을 둡니다.</p>
+        </section>
+        <section data-page="memory">
+          <div class="mem-tools"><select id="memKind"><option value="">전체</option></select><input id="memQ" placeholder="검색"><button class="btn sm" id="memAddBtn">추가</button><button class="btn ghost sm" id="memClean">정리</button></div>
+          <div id="memList" class="mem-list"></div>
+          <div class="panel-h small" style="padding-left:0"><span>예정된 알림</span></div>
+          <div id="remList" class="mem-list"></div>
+          <p class="hint">기억은 이 PC의 사용자 폴더(memory.db)에만 저장됩니다. 대화할 때는 질문과 관련된 기억만 골라 씁니다. 📌 고정한 기억은 정리 대상에서 빠지고 항상 우선 고려됩니다.</p>
+        </section>
+        <section data-page="perm">
+          <div id="permTable"></div>
+          <div class="panel-h small" style="padding-left:0"><span>사용 기록</span><em>최근 150건</em></div>
+          <div id="auditList" class="audit"></div>
         </section>
         <section data-page="system"><div id="sysInfo" class="sysinfo"></div></section>
       </div>
@@ -160,6 +209,7 @@
     <div id="bootMsg" class="boot-note">엔진 연결 중…</div>
   </div>
 </div>
+<div id="approvals" class="approvals"></div>
 <div id="toast" class="toast"></div>
 <script src="/static/app.js"></script>
 </body>

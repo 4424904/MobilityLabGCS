@@ -25,6 +25,12 @@ from ..audio.io import AudioOut, MicListener, list_devices
 from ..config import Config, resource_dir
 from ..dialog.brain import Brain, Reply
 from ..events import EventMonitor
+from ..keystore import backend as key_backend, delete_secret, masked, set_secret
+from ..memory import KINDS, MemoryStore
+from ..permissions import PermissionManager
+from ..persona import Phrases
+from ..proactive import Proactive
+from ..situation import SituationTracker
 from ..llm.providers import make_provider
 from ..paths import user_dir, voices_dir
 from ..rules.engine import RuleEngine, fmt
@@ -62,10 +68,14 @@ class EVE:
         self.rules = RuleEngine.from_file(cfg.resolve(cfg["rules"]["file"]))
         self.voice = VoiceManager(self.settings)
         self.llm = make_provider(self._llm_cfg())
-        self.brain = Brain(self.hub, self.rules, self.llm, sim=self.sim,
-                           name=self.settings.get("general", "assistant_name"),
-                           engines=self.engine_names, address=self.settings.address)
+        self.memory = MemoryStore(user_dir() / "memory.db")
+        self.situation = SituationTracker()
+        self.perms = PermissionManager(self.settings, user_dir() / "audit.jsonl")
+        self.perms.listeners.append(lambda ev, data: self._threadsafe(self.broadcast, {"type": "approvals", "data": data}))
+        self.brain = Brain(self, self.llm)
+        self.proactive = Proactive(self)
         self.events = EventMonitor(self._event_announce)
+        self.last_flight_brief = ""
         self.clients: set[WebSocket] = set()
         self.audio_blobs: dict[str, tuple[bytes, str, float]] = {}
         self.state = "idle"
@@ -84,6 +94,7 @@ class EVE:
                                self._barge_in, lambda e: self._error("마이크", e))
         self._lv = {"in": 0.0, "out": 0.0, "t": 0.0}
         self.last_voice: dict = {}
+        self._phr = Phrases()
 
     # ---------------- 공통 ----------------
     def _llm_cfg(self):
@@ -147,6 +158,11 @@ class EVE:
         self.settings.listeners.append(self._on_settings)
 
     async def stop(self):
+        try:
+            await asyncio.wait_for(self.brain.summarize_session(), 10)   # 다음 실행 때 브리핑용 요약
+            self.memory.cleanup()
+        except Exception:  # noqa: BLE001
+            pass
         for t in self._tasks:
             t.cancel()
         self.mic.set_mode("off")
@@ -181,6 +197,7 @@ class EVE:
             out += [f"{nm} 연결되었습니다.", f"{nm} 시동.", f"{nm} 비행 준비 완료.",
                     f"{nm} 데이터 수신이 복구되었습니다."]
         nm = self.settings.get("general", "assistant_name")
+        out += Phrases.BANK["thinking"] + Phrases.BANK["ack"]
         out += ["네, 말씀하세요.", "알겠습니다.", f"{nm} 온라인. 관제 보조를 시작합니다.", "현재 시험 모드, 가상 데이터입니다.",
                 f"{nm}를 종료합니다.", "답변을 멈추고 듣습니다."]
         return out
@@ -196,6 +213,12 @@ class EVE:
                 active, new, cleared = self.rules.evaluate(snap)
                 self.alerts = active
                 self.events.process(snap)
+                self.situation.record(snap)
+                if tick % 2 == 0:
+                    try:
+                        self.proactive.tick(snap, active, self.situation.analyze(snap))
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("능동 대화 오류: %s", e)
                 await self.broadcast({"type": "telemetry", "data": snap})
                 if new or cleared or tick % 4 == 0:
                     await self.broadcast({"type": "alerts", "data": [a.to_dict() for a in active],
@@ -215,7 +238,7 @@ class EVE:
                     self.last_spoken[a.key] = time.time()
                     prefix = "시험 모드. " if a.origin == "SIM" else ""
                     asyncio.create_task(self.speak(prefix + a.speech, kind="alert", level=a.level))
-                if tick % 60 == 0:
+                if tick % 120 == 0:
                     await self.brain.refresh_llm()
                     self._gc()
                 if tick % 6 == 0:
@@ -231,7 +254,29 @@ class EVE:
             self.follow_until = 0.0
             await self.broadcast({"type": "mic", "awake": False})
 
+    def proactive_say(self, text: str, level: str = "info"):
+        """능동 발화 (인사·브리핑·리마인더·재알림·제안) — 대화 기록에 남기고 같은 목소리로 말함"""
+        self.history_add("eve", text, engine="proactive", origin=self.hub.origin(), intent="proactive")
+        asyncio.ensure_future(self.broadcast({"type": "reply", "question": None, "data": {
+            "text": text, "engine": "proactive", "origin": self.hub.origin(), "intent": "proactive"}}))
+        asyncio.ensure_future(self.speak(text, kind="system", level=level))
+
+    def set_scenario(self, sc: str) -> str:
+        self.sim.set_scenario(sc)
+        self.rules.active.clear()
+        self.events.reset()
+        self.situation.reset()
+        return sc
+
+    def flight_summary_text(self) -> str:
+        return self.last_flight_brief
+
+    def on_permission_decided(self, r: dict):
+        asyncio.ensure_future(self.broadcast({"type": "approval_result", "data": {k: v for k, v in r.items() if k != "run"}}))
+
     def _event_announce(self, text, level, origin, cacheable):
+        if "비행 종료" in text:
+            self.last_flight_brief = f"{time.strftime('%Y-%m-%d %H:%M')} {text}"
         self.history_add("event", text, level=level, origin=origin)
         asyncio.ensure_future(self.broadcast({"type": "event", "text": text, "level": level, "origin": origin}))
         if self.settings.get("voice", "announce"):
@@ -324,6 +369,10 @@ class EVE:
                     await self.broadcast({"type": "voice_error", "text": sent, "error": r["error"], "kind": akind})
                     self.history_add("voice", f"[음성 출력 안 됨] {sent}", error=r["error"])
                     continue
+                if r["pcm"] is not None and len(sents) > 1:
+                    import numpy as np
+                    gap = 0.32 if sent.rstrip().endswith("?") else 0.22   # 문장 사이 쉼 (말 속도 자연스럽게)
+                    r["pcm"] = np.concatenate([r["pcm"], np.zeros(int(r["sr"] * gap), dtype=np.float32)])
                 if r["pcm"] is not None and self.out.available:
                     self.out.play(r["pcm"], r["sr"], akind, meta)
                 elif r["pcm"] is not None:
@@ -352,9 +401,16 @@ class EVE:
         self.history_add("user", text, source=source)
         await self.broadcast({"type": "user", "text": text, "source": source})
         await self.set_state("analyzing")
+        task = asyncio.ensure_future(self.brain.ask(text, source))
+        if source == "voice" and speak and self.settings.get("voice", "backchannel"):
+            # 생각이 길어지면 짧은 맞장구 (이미 같은 목소리로 준비된 문장만 사용 → 지연·음색 변화 없음)
+            done, _ = await asyncio.wait({task}, timeout=1.0)
+            if not done:
+                filler = self._phr.pick("thinking")
+                if self.voice.has_ready(filler):
+                    asyncio.ensure_future(self.speak(filler, kind="system"))
         try:
-            reply = await asyncio.wait_for(self.brain.ask(text),
-                                           timeout=float(self.cfg["llm"].get("timeout_s", 20)) + 5)
+            reply = await asyncio.wait_for(task, timeout=float(self.cfg["llm"].get("timeout_s", 20)) + 5)
         except Exception as e:  # noqa: BLE001
             self._error("대화", str(e))
             reply = Reply("죄송합니다. 답변을 만드는 중 문제가 생겼습니다. 다시 말씀해 주세요.", intent="error")
@@ -404,6 +460,10 @@ class EVE:
                 txt = await asyncio.to_thread(stt.transcribe_array, np.concatenate(buf), True)
                 if txt and (m.in_speech or m.manual_active):
                     await self.broadcast({"type": "partial", "text": txt})
+                    # 말이 이어질 것 같은 끝맺음(그리고·근데·음… 등)이면 끝내지 말고 더 기다림
+                    if re.search(r"(그리고|근데|그런데|그래서|그러니까|그러면|음|어|저|그게|만약|혹시|아니면|하고|인데|는데|고|,|…)$",
+                                 txt.strip().rstrip(".?! ")):
+                        m.hold_until = time.time() + 1.3
             except Exception:  # noqa: BLE001
                 pass
             finally:
@@ -469,7 +529,7 @@ class EVE:
             self.brain.llm = self.llm
             self._threadsafe(self.brain.refresh_llm)
         if "general" in patch:
-            self.brain.name = self.settings.get("general", "assistant_name")
+            self.voice.schedule_prewarm(self.prewarm_phrases())
 
     def status(self) -> dict:
         vs = self.voice.status()
@@ -480,7 +540,11 @@ class EVE:
                           "origin": self.hub.origin(), "scenario": self.hub.scenario,
                           "scenarios": SCENARIOS if self.sim else {}},
             "llm": {"provider": self.llm.name, "label": self.llm.label, "ok": self.brain.llm_ok,
-                    "detail": getattr(self.brain, "llm_status", "")},
+                    "detail": getattr(self.brain, "llm_status", ""), "key_store": key_backend(),
+                    "keys": {"openai": masked("openai"), "anthropic": masked("anthropic")}},
+            "mode": self.situation.mode(self.hub.snapshot(), self.alerts),
+            "memory_count": self.memory.count(), "approvals": self.perms.pending_list(),
+            "proactive": (self.settings.get("proactive") or {}).get("level", "normal"),
             "tts": vs["tts"], "stt": vs["stt"], "rvc": vs["rvc"], "voice_stats": vs["stats"],
             "voice_strict": vs["strict"], "prewarm": vs["prewarm"],
             "voice_last_error": vs["last_error"], "last_tts": vs["last_engine"], "last_voice": self.last_voice,
@@ -502,11 +566,15 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
         await eve.start()
         nm = eve.settings.get("general", "assistant_name")
         if greet:
-            note = " 현재 시험 모드, 가상 데이터입니다." if eve.hub.source_kind == "sim" else ""
             eve.voice.drop_old_rvc_caches()
-            asyncio.get_running_loop().call_later(
-                1.0, lambda: asyncio.ensure_future(eve.speak(f"{nm} 온라인. 관제 보조를 시작합니다.{note}",
-                                                             kind="system")))
+
+            def hello():
+                if eve.proactive.level >= 1:
+                    eve.proactive_say(eve.proactive.startup_text())
+                else:
+                    note = " 현재 시험 모드, 가상 데이터입니다." if eve.hub.source_kind == "sim" else ""
+                    asyncio.ensure_future(eve.speak(f"{nm} 온라인. 관제 보조를 시작합니다.{note}", kind="system"))
+            asyncio.get_running_loop().call_later(1.0, hello)
         yield
         if greet:
             try:
@@ -644,10 +712,103 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
         sc = (await req.json()).get("scenario")
         if sc not in SCENARIOS:
             raise HTTPException(400, f"시나리오: {list(SCENARIOS)}")
-        eve.sim.set_scenario(sc)
-        eve.rules.active.clear()
-        eve.events.reset()
+        eve.set_scenario(sc)
         return {"ok": True, "scenario": sc}
+
+    # ---- 기억 관리 ----
+    @app.get("/api/memory")
+    async def memory_list(kind: str | None = None, q: str | None = None):
+        return {"kinds": KINDS, "items": eve.memory.list(kind or None, q or None), "count": eve.memory.count(),
+                "reminders": eve.memory.reminders()}
+
+    @app.post("/api/memory")
+    async def memory_add(req: Request):
+        b = await req.json()
+        r = eve.memory.add(b.get("kind", "note"), b.get("text", ""), float(b.get("importance", 0.7)), "user")
+        eve.perms.log("executed", "memory.write", {"text": r["text"]}, "사용자가 화면에서 추가", "user")
+        return r
+
+    @app.patch("/api/memory/{mid}")
+    async def memory_edit(mid: int, req: Request):
+        b = await req.json()
+        r = eve.memory.update(mid, **{k: b[k] for k in ("text", "importance", "pinned", "kind") if k in b})
+        eve.perms.log("executed", "memory.write", {"id": mid, **b}, "사용자가 화면에서 수정", "user")
+        return r or JSONResponse({"error": "없음"}, 404)
+
+    @app.delete("/api/memory/{mid}")
+    async def memory_delete(mid: int):
+        ok = eve.memory.delete(mid)
+        eve.perms.log("executed", "memory.delete", {"id": mid}, "사용자가 화면에서 삭제", "user")
+        return {"ok": ok}
+
+    @app.post("/api/memory/cleanup")
+    async def memory_cleanup():
+        return eve.memory.cleanup()
+
+    @app.delete("/api/reminders/{rid}")
+    async def reminder_delete(rid: int):
+        eve.memory.delete_reminder(rid)
+        return {"ok": True}
+
+    # ---- 권한 ----
+    @app.get("/api/permissions")
+    async def permissions():
+        return {"capabilities": eve.perms.table(), "pending": eve.perms.pending_list(), "audit": eve.perms.audit(150)}
+
+    @app.post("/api/permissions")
+    async def permissions_set(req: Request):
+        b = await req.json()
+        try:
+            eve.perms.set_policy(b["capability"], b["policy"])
+        except (PermissionError, ValueError, KeyError) as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True}
+
+    @app.post("/api/approvals/{pid}")
+    async def approval(pid: int, req: Request):
+        approve = bool((await req.json()).get("approve"))
+        r = eve.perms.decide(pid, approve)
+        eve.on_permission_decided(r)
+        msg = (f"승인 확인. {r.get('result') or ''}".strip() if r["status"] == "done" else
+               "알겠습니다. 하지 않을게요." if r["status"] == "rejected" else f"처리하지 못했어요: {r.get('reason', '')}")
+        if r["status"] != "missing":
+            eve.proactive_say(msg)
+        return {k: v for k, v in r.items() if k != "run"}
+
+    # ---- AI 엔진 키·연결 시험 ----
+    @app.post("/api/llm/key")
+    async def llm_key(req: Request):
+        b = await req.json()
+        name = b.get("provider")
+        if name not in ("openai", "anthropic"):
+            raise HTTPException(400, "provider: openai | anthropic")
+        if b.get("delete"):
+            delete_secret(name)
+        else:
+            key = (b.get("key") or "").strip()
+            if len(key) < 10:
+                raise HTTPException(400, "키가 너무 짧습니다")
+            set_secret(name, key)
+        eve.perms.log("executed", "settings.change", {"api_key": name}, "API 키 " + ("삭제" if b.get("delete") else "저장"), "user")
+        await eve.brain.refresh_llm()
+        return {"ok": True, "masked": masked(name), "store": key_backend()}
+
+    @app.post("/api/llm/test")
+    async def llm_test():
+        ok, detail = await eve.brain.refresh_llm()
+        if not ok:
+            return {"ok": False, "detail": detail}
+        t0 = time.time()
+        try:
+            ans = await eve.llm.chat("한 단어로만 답하라.", [{"role": "user", "content": "준비됐어?"}])
+            return {"ok": True, "detail": detail, "answer": ans[:60], "ms": int((time.time() - t0) * 1000)}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "detail": f"{detail} — 응답 실패: {str(e)[:200]}"}
+
+    @app.get("/api/system")
+    async def system():
+        from ..sysinfo import describe
+        return describe(eve)
 
     def _ingest(payload: dict) -> int:
         if eve.hub.source_kind != "gcs":

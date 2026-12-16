@@ -8,16 +8,17 @@ binaries, hidden = [], ["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protoc
                         "pymavlink.dialects.v20.ardupilotmega", "pymavlink.dialects.v20.common"]
 for pkg in ("faster_whisper", "ctranslate2", "webview", "edge_tts", "miniaudio", "sounddevice", "_sounddevice_data",
             "librosa", "parselmouth", "faiss", "torchfcpe", "local_attention", "hyper_connections", "einops",
-            "transformers", "soundfile", "webrtcvad", "torch_directml"):
+            "transformers", "soundfile", "webrtcvad", "torch_directml", "keyring"):
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h
     except Exception:
         pass
 if sys.platform == "win32":
-    hidden += ["pyttsx3.drivers", "pyttsx3.drivers.sapi5", "comtypes", "clr"]
+    hidden += ["pyttsx3.drivers", "pyttsx3.drivers.sapi5", "comtypes", "clr", "keyring.backends.Windows", "win32ctypes"]
 # 작업자가 동적으로 불러오는 RVC 모듈(rvc_vendor)이 쓰는 라이브러리
-hidden += ["scipy.signal", "sklearn", "torchaudio", "av", "ffmpeg", "numba"]
+hidden += ["scipy.signal", "sklearn", "torchaudio", "av", "ffmpeg", "numba", "psutil", "sqlite3",
+           "keyring.backends.SecretService", "keyring.backends.fail"]
 
 a = Analysis(["run_eve.py"], pathex=["."], datas=datas, binaries=binaries, hiddenimports=hidden,
              excludes=["tkinter", "matplotlib", "pytest", "IPython", "gradio", "tensorboard"])
