@@ -1,0 +1,63 @@
+name: eve-probe
+on:
+  push:
+    branches: [eve-probe-run]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: probe models
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          out=[]
+          for line in open("cands.txt"):
+              repo, f = line.split()
+              url=f"https://huggingface.co/{repo}/resolve/main/{f}"
+              r={"repo":repo,"file":f,"url":url}
+              try:
+                  req=urllib.request.Request(url, method="HEAD")
+                  class NoRedir(urllib.request.HTTPRedirectHandler):
+                      def redirect_request(self,*a,**k): return None
+                  op=urllib.request.build_opener(NoRedir)
+                  try:
+                      resp=op.open(req,timeout=30); h=resp.headers; r["status"]=resp.status
+                  except urllib.error.HTTPError as e:
+                      h=e.headers; r["status"]=e.code
+                  r["sha256"]=(h.get("x-linked-etag") or "").strip('"'); r["size"]=int(h.get("x-linked-size") or 0)
+              except Exception as e:
+                  r["error"]=str(e)
+              try:
+                  info=json.load(urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}",timeout=30))
+                  r["license"]=(info.get("cardData") or {}).get("license"); r["gated"]=info.get("gated"); r["base"]=(info.get("cardData") or {}).get("base_model")
+              except Exception as e:
+                  r["license_err"]=str(e)[:100]
+              print(json.dumps(r)); out.append(r)
+          json.dump(out,open("probe.json","w"),indent=1)
+          PY
+      - name: llama.cpp asset sizes
+        run: |
+          for a in bin-win-cpu-x64.zip bin-win-vulkan-x64.zip bin-win-cuda-12.4-x64.zip bin-ubuntu-x64.tar.gz bin-ubuntu-vulkan-x64.tar.gz; do
+            echo "$a $(curl -sIL https://github.com/ggml-org/llama.cpp/releases/download/b13350/llama-b13350-$a | grep -i '^content-length' | tail -1)"; done | tee llama_sizes.txt
+          echo "cudart $(curl -sIL https://github.com/ggml-org/llama.cpp/releases/download/b13350/cudart-llama-bin-win-cuda-12.4-x64.zip | grep -i '^content-length' | tail -1)" | tee -a llama_sizes.txt
+      - name: test models to branch
+        run: |
+          mkdir -p m
+          python3 - <<'PY'
+          import json
+          ok=[r for r in json.load(open("probe.json")) if r.get("status") in (302,200) and r.get("size")]
+          pick=[]
+          for want in ("Qwen3-1.7B-Q4_K_M","kanana-1.5-2.1b-instruct-2505.Q4_K_M"):
+              c=[r for r in ok if want in r["file"]]
+              if c: pick.append(c[0])
+          open("pick.txt","w").write("\n".join(f"{r['url']} {r['file']}" for r in pick))
+          PY
+          cat pick.txt
+          while read url f; do curl -sfL -o "m/$f" "$url" && (cd m && sha256sum "$f" && split -b 90m "$f" "$f.part." && rm "$f"); done < pick.txt
+          ls -la m
+          git config user.name eve-ci; git config user.email eve-ci@users.noreply.github.com
+          git checkout --orphan eve-model-test; git rm -rfq --cached .
+          git add m probe.json llama_sizes.txt; git commit -qm "probe + test models"; git push -f origin eve-model-test
