@@ -14,7 +14,7 @@ import re
 
 import numpy as np
 
-AVATAR_API_VERSION = "1.0"
+AVATAR_API_VERSION = "1.1"   # 1.1: utterance 에 8개 주파수 대역(bands) 추가
 FPS = 50
 EMOTIONS = ("neutral", "focused", "thinking", "listening", "positive", "concern", "alert", "curious")
 VISEMES = {"A": "아 — 크게 벌림", "E": "에 — 옆으로 벌림", "I": "이 — 좁게 옆으로", "O": "오 — 둥글게",
@@ -56,6 +56,36 @@ def envelope(pcm: np.ndarray, sr: int, fps: int = FPS) -> list[float]:
     rms = np.sqrt(np.mean(fr ** 2, axis=1))
     peak = float(np.percentile(rms, 95)) or 1.0
     return [round(float(x), 3) for x in np.clip(rms / peak, 0, 1)]
+
+
+BAND_EDGES = np.geomspace(90, 7500, 9)      # 8개 대역 경계 (Hz, 로그 간격: 저음 → 고음)
+
+
+def bands(pcm: np.ndarray, sr: int, fps: int = FPS) -> list[list[float]]:
+    """재생 음성의 8개 주파수 대역 세기(0~1) — 50 fps. 에너지 코어의 파동에 사용.
+    한 번의 행렬 FFT 로 계산 (4초 음성 기준 수 ms) — 음성 합성·재생 속도에 영향 없음"""
+    if pcm is None or len(pcm) == 0:
+        return []
+    x = np.asarray(pcm, dtype=np.float32)
+    if x.ndim > 1:
+        x = x.mean(1)
+    hop = max(1, int(sr / fps)); n = len(x) // hop
+    if n == 0:
+        return []
+    win = 1024 if sr <= 24000 else 2048
+    pad = np.pad(x, (win // 2, win // 2))
+    idx = np.arange(n)[:, None] * hop + hop // 2 + np.arange(win)[None, :]
+    fr = pad[np.clip(idx, 0, len(pad) - 1)] * np.hanning(win).astype(np.float32)
+    sp = np.abs(np.fft.rfft(fr, axis=1)) ** 2
+    f = np.fft.rfftfreq(win, 1 / sr)
+    rms = np.sqrt(np.mean(x[: n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    gate = np.clip((20 * np.log10(rms + 1e-9) + 48) / 36 * 2.5, 0, 1)
+    out = np.zeros((n, 8), np.float32)
+    for k in range(8):
+        m = (f >= BAND_EDGES[k]) & (f < BAND_EDGES[k + 1])
+        e = sp[:, m].mean(1) + 1e-12
+        out[:, k] = np.clip((10 * np.log10(e) + 24 + 3.0 * k) / 40, 0, 1) * gate
+    return np.round(out, 2).tolist()
 
 
 def viseme_track(text: str, env: list[float], fps: int = FPS) -> list[dict]:
@@ -122,4 +152,4 @@ def utterance(text: str, pcm, sr: int, kind: str, level: str, uid: str, rid: str
     emo, inten = emotion_for(text, kind, level)
     return {"type": "utterance", "id": uid, "reply_id": rid, "text": text, "kind": kind,
             "duration": round(len(pcm) / sr, 3) if pcm is not None else 0, "fps": FPS, "envelope": env,
-            "visemes": viseme_track(text, env), "emotion": emo, "intensity": inten}
+            "visemes": viseme_track(text, env), "bands": bands(pcm, sr), "emotion": emo, "intensity": inten}

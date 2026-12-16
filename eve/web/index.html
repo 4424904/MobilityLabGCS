@@ -139,17 +139,17 @@
           <div class="row-btns"><button id="voiceTest" class="btn">음성 시험</button><button id="cacheClear" class="btn ghost">음성 캐시 비우기</button></div>
         </section>
         <section data-page="avatar">
-          <label class="row"><span>화면 중앙 표시</span><select data-k="avatar.mode"><option value="avatar">3D 홀로그램 아바타</option><option value="circle">기존 원형 인터페이스</option></select></label>
+          <label class="row"><span>화면 중앙 표시</span><select data-k="avatar.mode"><option value="core">에너지 코어 (기본)</option><option value="avatar">3D 홀로그램 아바타 (v0.5)</option><option value="circle">기존 원형 인터페이스</option></select></label>
           <label class="row"><span>렌더링 품질</span><select data-k="avatar.quality"><option value="auto">자동 (그래픽 장치에 맞춤)</option><option value="high">고품질</option><option value="balanced">균형</option><option value="low">저사양</option></select></label>
-          <label class="row"><span>홀로그램 색상</span><input type="color" data-k="avatar.color"></label>
-          <label class="row"><span>발광 강도</span><input type="range" min="0.4" max="1.8" step="0.05" data-k="avatar.glow" data-num><output></output></label>
-          <label class="row"><span>표정 강도</span><input type="range" min="0" max="1.6" step="0.05" data-k="avatar.expr" data-num><output></output></label>
+          <label class="row"><span>홀로그램 색상 (아바타 전용)</span><input type="color" data-k="avatar.color"></label>
+          <label class="row"><span>밝기</span><input type="range" min="0.4" max="1.8" step="0.05" data-k="avatar.glow" data-num><output></output></label>
+          <label class="row"><span>표정 강도 (아바타 전용)</span><input type="range" min="0" max="1.6" step="0.05" data-k="avatar.expr" data-num><output></output></label>
           <label class="row"><span>움직임 강도</span><input type="range" min="0" max="1.6" step="0.05" data-k="avatar.motion" data-num><output></output></label>
-          <label class="row"><span>입 모양 강도</span><input type="range" min="0.3" max="1.6" step="0.05" data-k="avatar.lip" data-num><output></output></label>
+          <label class="row"><span>입 모양 강도 (아바타 전용)</span><input type="range" min="0.3" max="1.6" step="0.05" data-k="avatar.lip" data-num><output></output></label>
           <label class="row"><span>크기</span><input type="range" min="0.6" max="1.8" step="0.05" data-k="avatar.size" data-num><output></output></label>
           <label class="row"><span>좌우 위치</span><input type="range" min="-1" max="1" step="0.05" data-k="avatar.x" data-num><output></output></label>
           <label class="row"><span>상하 위치</span><input type="range" min="-1" max="1" step="0.05" data-k="avatar.y" data-num><output></output></label>
-          <label class="row"><span>소리-입 맞춤 보정 (초)</span><input type="range" min="-0.2" max="0.4" step="0.01" data-k="avatar.latency" data-num><output></output></label>
+          <label class="row"><span>소리-화면 맞춤 보정 (초)</span><input type="range" min="-0.2" max="0.4" step="0.01" data-k="avatar.latency" data-num><output></output></label>
           <div class="row-btns"><button class="btn" id="avFull2">전체 화면 아바타로 보기</button><button class="btn ghost" id="avReset">기본값으로</button></div>
           <div id="avState" class="hint"></div>
           <p class="hint">EVE 의 얼굴은 실측 얼굴 데이터 기반 3D 모델(ICT-FaceKit, MIT 라이선스)로 만든 고유 외형이며, 실시간으로 그려집니다. 그래픽 오류가 나면 자동으로 원형 인터페이스로 바뀝니다. 창이 최소화되면 그리기를 멈춰 AI·음성 처리에 영향을 주지 않습니다.</p>

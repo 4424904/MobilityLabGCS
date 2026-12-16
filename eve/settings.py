@@ -58,8 +58,8 @@ DEFAULTS = {
                 "candor": True},             # 사용자와 판단이 다르면 의견 제시
     "proactive": {"level": "normal"},        # off | low | normal | high
     "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)
-    # v0.5 3D 홀로그램 아바타
-    "avatar": {"mode": "avatar",          # avatar | circle
+    # 화면 중앙 표시: v0.6 에너지 코어(기본) · v0.5 3D 홀로그램 아바타 · 기존 원형
+    "avatar": {"mode": "core",            # core | avatar | circle
                "quality": "auto",         # auto | high | balanced | low
                "color": "#ff2a3a", "glow": 1.0, "expr": 1.0, "motion": 1.0, "lip": 1.0,
                "size": 1.0, "x": 0.0, "y": 0.0, "latency": 0.06},
@@ -112,7 +112,18 @@ class Settings:
         self.migrated = self._migrate()
 
     def _migrate(self) -> str:
-        """v0.3 → v0.4: 기존 외부 AI 설정은 유지하되, 외부 전송은 사용자가 다시 동의해야 사용됩니다."""
+        """v0.3 → v0.4: 기존 외부 AI 설정은 유지하되, 외부 전송은 사용자가 다시 동의해야 사용됩니다.
+        v0.5 → v0.6: 화면 중앙 표시 기본값을 에너지 코어로 (기존 원형을 고른 사용자는 그대로)"""
+        av = self.data.setdefault("avatar", {})
+        if av.get("_v") != 6:
+            if av.get("mode") in (None, "avatar"):
+                av["mode"] = "core"
+            av["_v"] = 6
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError:
+                pass
         if self.data.get("ai", {}).get("_v") == 4:
             return ""
         note = ""

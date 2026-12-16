@@ -840,5 +840,42 @@ def test_static_js_served_as_javascript(tmp_path, monkeypatch):
         assert r.status_code == 200 and "javascript" in r.headers["content-type"]
         r = c.get("/static/avatar/eve_face.glb")
         assert r.status_code == 200 and len(r.content) > 1_000_000
+        r = c.get("/static/core/core.js")
+        assert r.status_code == 200 and "javascript" in r.headers["content-type"]
         s = c.get("/api/settings").json()
-        assert s["avatar"]["mode"] == "avatar"
+        assert s["avatar"]["mode"] == "core"
+
+
+def test_v06_core_bands_and_default(tmp_path):
+    """v0.6: 8개 주파수 대역 계산 · 기본 표시 = 에너지 코어 · v0.5 설정 이전"""
+    import json as _j, time as _t
+    import numpy as np
+    from eve.avatar import bands, utterance
+    sr = 32000; t = np.arange(sr * 2) / sr
+    low = (0.3 * np.sin(2 * np.pi * 150 * t)).astype(np.float32)
+    high = (0.3 * np.sin(2 * np.pi * 4000 * t)).astype(np.float32)
+    bl, bh = np.array(bands(low, sr)), np.array(bands(high, sr))
+    assert bl.shape == (100, 8) and bl.min() >= 0 and bl.max() <= 1
+    assert bl[20:80, 0:2].mean() > bl[20:80, 6:8].mean() and bh[20:80, 6:8].mean() > bh[20:80, 0:2].mean()
+    assert bands(np.zeros(0, np.float32), sr) == []
+    t0 = _t.time(); u = utterance("안녕하세요", low, sr, "reply", "info", "x", None)
+    assert len(u["bands"]) == len(u["envelope"]) and _t.time() - t0 < 0.5
+    from eve.settings import Settings
+    p = tmp_path / "settings.json"
+    assert Settings(p).get("avatar", "mode") == "core"
+    p.write_text(_j.dumps({"avatar": {"mode": "avatar"}}), encoding="utf-8")
+    assert Settings(p).get("avatar", "mode") == "core"            # v0.5 기본(아바타) → 코어
+    p.write_text(_j.dumps({"avatar": {"mode": "circle"}}), encoding="utf-8")
+    assert Settings(p).get("avatar", "mode") == "circle"          # 원형을 고른 사용자는 그대로
+    s = Settings(p); s.update({"avatar": {"mode": "avatar"}}); assert Settings(p).get("avatar", "mode") == "avatar"   # 이전 후 다시 고른 값 유지
+
+
+def test_v06_core_assets():
+    from pathlib import Path
+    w = Path(__file__).resolve().parents[1] / "eve" / "web"
+    js = (w / "core" / "core.js").read_text(encoding="utf-8")
+    assert "export class EveCore" in js and "uB[8]" in js and "visibilitychange" in js
+    assert "three" not in js.split("*/", 1)[1][:400]                  # 외부 라이브러리 없이 순수 WebGL
+    html = (w / "index.html").read_text(encoding="utf-8")
+    assert 'value="core"' in html and 'value="avatar"' in html and 'value="circle"' in html
+    assert (w / "avatar" / "avatar.js").exists() and (w / "avatar" / "eve_face.glb").exists()   # v0.5 아바타 보존

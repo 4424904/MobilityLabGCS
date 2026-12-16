@@ -84,7 +84,7 @@ if st:
         out["ai_resources"] = get("/api/resources")
         out["avatar_spec"] = get("/api/avatar/spec")
         av = {}
-        for f in ("/static/avatar/avatar.js", "/static/avatar/eve_face.glb", "/static/vendor/three/build/three.module.js"):
+        for f in ("/static/core/core.js", "/static/avatar/avatar.js", "/static/avatar/eve_face.glb", "/static/vendor/three/build/three.module.js"):
             with urllib.request.urlopen("http://127.0.0.1:8899" + f, timeout=20) as r:
                 b = r.read(); av[f.rsplit("/", 1)[1]] = {"type": r.headers.get("Content-Type"), "bytes": len(b), "glb": b[:4] == b"glTF"}
         out["avatar_assets"] = av
@@ -120,7 +120,7 @@ pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 print(json.dumps(out, ensure_ascii=False, indent=1))
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) and len(out.get("avatar_assets", {})) == 3 and "javascript" in out["avatar_assets"]["avatar.js"]["type"] and out["avatar_assets"]["eve_face.glb"]["glb"]
+av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) and len(out.get("avatar_assets", {})) == 4 and "javascript" in out["avatar_assets"]["core.js"]["type"] and "javascript" in out["avatar_assets"]["avatar.js"]["type"] and out["avatar_assets"]["eve_face.glb"]["glb"]
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

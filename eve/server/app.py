@@ -502,8 +502,9 @@ class EVE:
                 if r["pcm"] is not None:
                     import numpy as np
                     if self.avatar_clients:        # 아바타 립싱크·표정용 (말소리 부분만으로 계산)
-                        meta["avatar"] = avatar_utterance(r.get("speech") or sent, r["pcm"], r["sr"], akind, level,
-                                                          meta["uid"], rid)
+                        # 이벤트 루프를 막지 않도록 별도 스레드에서 계산 (8대역 포함 수 ms)
+                        meta["avatar"] = await asyncio.to_thread(avatar_utterance, r.get("speech") or sent, r["pcm"], r["sr"],
+                                                                 akind, level, meta["uid"], rid)
                     gap = pause_after(sent, last)    # 문장 끝·질문·쉼표에 따라 다른 쉼
                     r["pcm"] = np.concatenate([r["pcm"], np.zeros(int(r["sr"] * gap), dtype=np.float32)])
                 if r["pcm"] is not None and self.out.available:

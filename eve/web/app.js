@@ -745,7 +745,7 @@ setTimeout(welcome, 1500);
 
 
 /* ---------------- v0.5 3D 홀로그램 아바타 ---------------- */
-let AV = null, avWs = null, avFailed = "", avKey = "", avStarting = false;
+let AV = null, avWs = null, avFailed = "", avKey = "", avStarting = false, avMode = "";
 function avOpts() {
   const a = (settings && settings.avatar) || {};
   return { color: a.color, glow: a.glow, expr: a.expr, motion: a.motion, lip: a.lip, size: a.size, x: a.x, y: a.y, latency: a.latency };
@@ -764,8 +764,11 @@ function autoQuality() {
 }
 async function avatarApply() {
   if (!settings || !settings.avatar) return;
-  const a = settings.avatar, want = a.mode === "avatar" && !avFailed;
+  if (avMode && avMode !== settings.avatar.mode) avFailed = "";      // 사용자가 표시 방식을 바꾸면 다시 시도
+  avMode = settings.avatar.mode;
+  const a = settings.avatar, want = (a.mode === "avatar" || a.mode === "core") && !avFailed;
   const key = JSON.stringify(a);
+  if (AV && AV.kind !== a.mode) { avatarStop(true); if (want) return avatarStart(); }
   if (want && !AV && !avStarting) return avatarStart();
   if (!want && AV) return avatarStop();
   if (AV && key !== avKey) {
@@ -780,11 +783,21 @@ async function avatarStart(forceQ) {
   const a = settings.avatar;
   let q = forceQ || (a.quality === "auto" ? autoQuality() : a.quality);
   if (q === "none") { avatarFail("이 화면에서는 3D 그래픽(WebGL)을 쓸 수 없습니다"); avStarting = false; return; }
+  const isCore = a.mode === "core";
   try {
-    const mod = await import("/static/avatar/avatar.js");
-    $("#avatarStage").classList.remove("hidden");
-    AV = new mod.EveAvatar($("#avatarStage"), { quality: q, ...avOpts(), onFail: avatarFail });
-    AV.onSlow = (nq) => { toast(`화면이 느려 아바타 품질을 낮춥니다 (${nq === "low" ? "저사양" : "균형"})`); avatarStop(true); avatarStart(nq); };
+    const stage = $("#avatarStage");
+    stage.classList.toggle("core-mode", isCore); document.body.classList.toggle("core-mode", isCore);
+    stage.classList.remove("hidden");
+    if (isCore) {
+      // v0.6 에너지 코어 (기본) — 가벼운 순수 WebGL
+      const mod = await import("/static/core/core.js");
+      AV = new mod.EveCore(stage, { quality: q === "high" && !forceQ ? "high" : q, ...avOpts(), onFail: avatarFail });
+    } else {
+      const mod = await import("/static/avatar/avatar.js");
+      AV = new mod.EveAvatar(stage, { quality: q, ...avOpts(), onFail: avatarFail });
+    }
+    AV.kind = a.mode;
+    AV.onSlow = (nq) => { toast(`화면이 느려 표시 품질을 낮춥니다 (${nq === "low" ? "저사양" : "균형"})`); avatarStop(true); avatarStart(nq); };
     await AV.init();
     avKey = JSON.stringify(a);
     document.body.classList.add("avatar-on");
@@ -800,19 +813,19 @@ async function avatarStart(forceQ) {
 function avatarStop(keepWs) {
   if (AV) { try { AV.dispose(); } catch (e) {} }
   AV = null;
-  document.body.classList.remove("avatar-on", "avatar-full");
-  $("#avatarStage").classList.add("hidden"); $("#avFull").classList.add("hidden"); $("#avOverlay").classList.add("hidden");
+  document.body.classList.remove("avatar-on", "avatar-full", "core-mode");
+  $("#avatarStage").classList.add("hidden"); $("#avatarStage").classList.remove("core-mode"); $("#avFull").classList.add("hidden"); $("#avOverlay").classList.add("hidden");
   if (!keepWs && avWs) { try { avWs.onclose = null; avWs.close(); } catch (e) {} avWs = null; }
 }
 function avatarFail(msg) {
   avFailed = msg || "알 수 없는 오류";
   avatarStop();
-  toast(`아바타를 표시할 수 없어 원형 인터페이스로 전환했습니다 — ${avFailed}`, true);
+  toast(`그래픽 표시를 할 수 없어 기존 원형 인터페이스로 전환했습니다 — ${avFailed}`, true);
   renderAvState();
 }
 function renderAvState() {
   const el = $("#avState"); if (!el) return;
-  el.innerHTML = AV ? `표시 중 · 품질 ${({ high: "고품질", balanced: "균형", low: "저사양" })[AV.q]} · 약 ${Math.round(AV.fps || 0)} fps${window.__gpu ? " · " + esc(window.__gpu) : ""}`
+  el.innerHTML = AV ? `${AV.kind === "core" ? "에너지 코어" : "홀로그램 아바타"} 표시 중 · 품질 ${({ high: "고품질", balanced: "균형", low: "저사양" })[AV.q]} · 약 ${Math.round(AV.fps || 0)} fps${window.__gpu ? " · " + esc(window.__gpu) : ""}`
     : avFailed ? `<span style="color:var(--caution)">원형 인터페이스로 전환됨 — ${esc(avFailed)}</span> <button class="btn ghost sm" id="avRetry">다시 시도</button>` : "원형 인터페이스 사용 중";
   const r = $("#avRetry"); if (r) r.onclick = () => { avFailed = ""; avatarApply(); };
 }
@@ -825,7 +838,7 @@ function avatarSocket() {
     if (m.type === "hello" || m.type === "state") AV.setState(m.state, m.emotion, m.intensity);
     else if (m.type === "utterance") AV.utterance(m);
     else if (m.type === "utterance_end") AV.utteranceEnd(m);
-    else if (m.type === "level") AV.setLevel(m.out);
+    else if (m.type === "level") { AV.setLevel(m.out); if (AV.setMic) AV.setMic(m.in); }
   };
   avWs.onclose = () => { if (AV) setTimeout(avatarSocket, 1500); };
 }
@@ -836,7 +849,7 @@ function avatarFull(on) {
   if (on) { $("#settings").classList.add("hidden"); setTimeout(() => $("#avInput").focus(), 50); }
 }
 $("#avFull").addEventListener("click", () => avatarFull(true));
-$("#avFull2").addEventListener("click", () => { if (!AV) { toast("먼저 '화면 중앙 표시'를 3D 아바타로 바꿔 주세요"); return; } avatarFull(true); });
+$("#avFull2").addEventListener("click", () => { if (!AV) { toast("먼저 '화면 중앙 표시'를 에너지 코어 또는 3D 아바타로 바꿔 주세요"); return; } avatarFull(true); });
 $("#avExit").addEventListener("click", () => avatarFull(false));
 $("#avReset").addEventListener("click", () => api("/api/settings", { avatar: { color: "#ff2a3a", glow: 1, expr: 1, motion: 1, lip: 1, size: 1, x: 0, y: 0, latency: 0.06, quality: "auto" } }).then((d) => { settings = d; fillSettings(false); avatarApply(); }));
 $("#avAsk").addEventListener("submit", (e) => { e.preventDefault(); const i = $("#avInput"); ask(i.value); i.value = ""; });
