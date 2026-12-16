@@ -346,3 +346,8 @@ details summary{cursor:pointer;font-size:13px;color:var(--tx2);padding:6px 0}
 .banner{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:40;max-width:min(760px,92vw);padding:10px 14px;border-radius:12px;
   border:1px solid rgba(255,191,60,.45);background:color-mix(in srgb,var(--bg) 88%,#ffbf3c);font-size:12.5px;color:var(--tx);display:flex;gap:10px;align-items:center}
 .banner.hidden{display:none}
+.top-right .chip,.top-right .badge{white-space:nowrap}
+.chip.ai{max-width:240px;overflow:hidden}
+.chip.ai span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row input[type=number]{height:34px;border-radius:9px;border:1px solid var(--line2);background:rgba(127,140,160,.08);color:var(--tx);padding:0 10px;width:120px}
+@media (max-width:1400px){.mic-status span{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}}
