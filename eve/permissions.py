@@ -38,6 +38,8 @@ CAPABILITIES = [
     Capability("settings.change", "프로그램 설정 변경 (대화로 요청 시)", "manage", "medium", "ask"),
     Capability("history.export", "대화·관제 기록 파일로 내보내기", "manage", "medium", "ask"),
     Capability("sim.scenario", "시험 모드 가상 시나리오 변경", "manage", "low", "allow"),
+    Capability("cloud.send", "외부 AI 로 대화 보내기 (설정 > 개인정보의 동의·범위 따름)", "manage", "medium", "allow",
+               note="동의가 꺼져 있으면 보내지 않음. 보낼 때마다 기록"),
     Capability("gcs.mission.upload", "GCS 미션 업로드", "control", "high", "deny", True, "v0.3 미구현 — GCS 연동 후 검토"),
     Capability("gcs.mode.change", "비행 모드 변경 요청", "control", "high", "deny", True, "v0.3 미구현"),
     Capability("vehicle.command", "기체 제어 명령 (이륙·착륙·복귀 등)", "control", "high", "deny", True,

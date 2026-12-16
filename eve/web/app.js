@@ -1,4 +1,4 @@
-/* MOBILITY LAB EVE v0.2 — 창(표시 전용). 음성 입출력은 엔진이 직접 처리하고, 창은 상태·파형·대화를 보여 줍니다. */
+/* MOBILITY LAB EVE v0.4 — 창(표시 전용). 음성 입출력은 엔진이 직접 처리하고, 창은 상태·파형·대화를 보여 줍니다. */
 "use strict";
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -7,7 +7,8 @@ const STATES = {
   speaking: ["응답 중", "SPEAKING"], alert: ["경고", "ALERT"],
 };
 const COLORS = { idle: [143, 216, 255], listening: [83, 224, 161], analyzing: [182, 156, 255], speaking: [143, 216, 255], alert: [255, 77, 94] };
-let status = null, ws = null, state = "idle", settings = null;
+let status = null, ws = null, state = "idle", settings = null, ai = null, models = [], packs = [], hwInfo = null;
+let streamEl = null, streamRid = null;
 let lvIn = 0, lvOut = 0, lvAt = 0;           // 엔진이 보낸 실제 음성 크기
 let actx = null, analyser = null, freq = null, timeBuf = null, winAudio = false; // 창 재생 대체 경로
 
@@ -49,9 +50,25 @@ function handle(m) {
     case "user": addMsg("user" + (m.source === "voice" ? " voice" : ""), m.text); $("#subtitle").textContent = ""; break;
     case "approvals": renderApprovals(m.data); break;
     case "approval_result": renderApprovals((status && status.approvals || []).filter((x) => x.id !== m.data.id)); break;
-    case "reply":
-      addMsg("eve" + (m.data.engine === "proactive" ? " proactive" : ""), m.data.text, `${engineLabel(m.data.engine)} · ${originKo(m.data.origin)}`, m.data.origin);
-      $("#caption").textContent = m.data.text; break;
+    case "reply_start":
+      streamRid = m.rid; streamEl = addMsg("eve streaming", "", null, null); break;
+    case "reply_delta":
+      if (streamEl && m.rid === streamRid) { streamEl.firstChild ? streamEl.firstChild.textContent += m.text : streamEl.append(m.text); $("#caption").textContent = streamEl.firstChild.textContent.slice(-160); scrollLog(); }
+      break;
+    case "reply": {
+      const d = m.data, meta = replyMeta(d);
+      if (streamEl && d.rid && d.rid === streamRid) {
+        streamEl.classList.remove("streaming");
+        streamEl.innerHTML = esc(d.text) + meta; streamEl = null; streamRid = null;
+      } else {
+        const el = addMsg("eve" + (d.engine === "proactive" ? " proactive" : ""), d.text, null, d.origin);
+        el.insertAdjacentHTML("beforeend", meta);
+      }
+      $("#caption").textContent = d.text; break;
+    }
+    case "interrupted": addMsg("event", "답변을 멈췄습니다 — '계속'이라고 하시면 이어서 말할게요."); break;
+    case "ai": ai = m.data; models = m.models || models; packs = m.packs || packs; renderAI(); break;
+    case "resources": renderResources(m.data); break;
     case "speaking":
       if (m.text) $("#caption").textContent = m.text;
       voiceTag(m);
@@ -89,11 +106,23 @@ function voiceTag(m) {
   }
 }
 const originKo = (o) => (o === "SIM" ? "가상 데이터" : o === "LIVE" ? "실제 데이터" : "데이터 없음");
+function replyMeta(d) {
+  const tm = new Date().toTimeString().slice(0, 5), r = d.route || {};
+  if (d.engine === "proactive") return `<span class="meta">능동 안내 · ${originKo(d.origin)} · ${tm}</span>`;
+  if (r.where === "rules") return `<span class="meta">내장 규칙 대화 · ${originKo(d.origin)} · ${tm}</span><span class="meta fb">AI 를 쓰지 못한 이유: ${esc(r.reason || "알 수 없음")}</span>`;
+  if (d.engine && d.engine.startsWith("llm:")) {
+    const sp = [r.first_ms ? `첫 응답 ${(r.first_ms / 1000).toFixed(1)}초` : "", r.tok_s ? `${r.tok_s} tok/s` : ""].filter(Boolean).join(" · ");
+    const fe = (r.errors || []).length ? `<span class="meta fb">먼저 시도한 ${esc(r.errors.map((e) => e.provider + ": " + e.message).join(" / "))} → 대신 답함</span>` : "";
+    return `<span class="meta"><span class="rt">${esc(r.provider || "AI")}${r.model ? " · " + esc(r.model) : ""}</span>${r.where === "cloud" ? " · 외부 전송" : " · 이 PC"}${sp ? " · " + sp : ""} · ${originKo(d.origin)} · ${tm}</span>${fe}`;
+  }
+  return `<span class="meta">${esc(engineLabel(d.engine))} · ${originKo(d.origin)} · ${tm}</span>`;
+}
+function scrollLog() { const log = $("#log"); if (log.scrollHeight - log.scrollTop - log.clientHeight < 120) log.scrollTop = log.scrollHeight; }
 function engineLabel(e) {
   if (e === "guard") return "안전 규칙";
   if (e === "rules") return "내장 대화";
   if (e === "proactive") return "능동 안내";
-  if (e && e.startsWith("llm:")) return "AI " + e.slice(4);
+  if (e && e.startsWith("llm:")) return { "llm:local": "내장 AI", "llm:anthropic": "Claude API", "llm:openai": "OpenAI API", "llm:ollama": "Ollama" }[e] || "AI " + e.slice(4);
   return e || "";
 }
 
@@ -118,12 +147,14 @@ function applyStatus(s) {
       (s.voice_strict ? `<br><small>항상 같은 목소리 · 경고 음성 사전 생성 ${s.prewarm.done}/${s.prewarm.total}${s.prewarm.failed ? ` (실패 ${s.prewarm.failed})` : ""} · 저장 ${s.prewarm.cached}개</small>` : "") +
       `<br><small>출력: 변환 ${s.voice_stats.winter + s.voice_stats.winter_cached} · 기본 대체 ${s.voice_stats.alert_fallback + s.voice_stats.base} · 경보음 ${s.voice_stats.beep} · 실패 ${s.voice_stats.error}</small>`],
     ["인식", dot(!!stt), stt ? stt.detail : "없음"],
-    ["대화", dot(true), s.llm.ok ? `${s.llm.label}` : "내장 규칙 대화 (오프라인)"],
+    ["대화", dot(s.ai && s.ai.engine.state === "ready" || s.llm.ok, s.ai && s.ai.engine.state === "starting"), aiLine(s.ai)],
     ["출력", dot(s.audio.output === "system"), s.audio.output === "system" ? "엔진 직접 재생" : "창에서 재생 (오디오 장치 모듈 없음)"],
     ["데이터", dot(true), s.telemetry.detail],
   ].map(([k, d, v]) => `<div class="eng"><span class="k">${k}</span><span class="v">${d}${v}</span></div>`).join("") +
     (s.voice_last_error ? `<div class="eng"><span class="k">최근 오류</span><span class="v" style="color:var(--caution)">${esc(s.voice_last_error)}</span></div>` : "");
   $("#sysNote").textContent = `v${s.version}`;
+  if (s.ai) { ai = s.ai; renderAIChip(); }
+  showBanner(s);
   const scs = s.telemetry.scenarios || {};
   $("#simBox").classList.toggle("hidden", !Object.keys(scs).length);
   $("#scnList").innerHTML = Object.entries(scs).map(([k, v]) => `<button data-sc="${k}" class="${k === s.telemetry.scenario ? "on" : ""}">${v}</button>`).join("");
@@ -210,10 +241,11 @@ function addMsg(cls, text, meta, origin, when) {
   log.appendChild(d);
   while (log.children.length > 200) log.removeChild(log.firstChild);
   if (stick) log.scrollTop = log.scrollHeight;
+  return d;
 }
 function histItem(h) {
   if (h.role === "user") addMsg("user" + (h.source === "voice" ? " voice" : ""), h.text, null, null, h.t);
-  else if (h.role === "eve") addMsg("eve" + (h.engine === "proactive" ? " proactive" : ""), h.text, `${engineLabel(h.engine)} · ${originKo(h.origin)}`, h.origin, h.t);
+  else if (h.role === "eve") addMsg("eve" + (h.engine === "proactive" ? " proactive" : ""), h.text, `${h.route || engineLabel(h.engine)} · ${originKo(h.origin)}`, h.origin, h.t);
   else if (h.role === "voice") addMsg("event warning", h.text, null, null, h.t);
   else addMsg("event " + (h.level || ""), h.role === "alert" ? `[${h.level === "warning" ? "경고" : "주의"}] ${h.text}` : h.text, null, h.origin, h.t);
 }
@@ -326,10 +358,12 @@ async function fillSettings(withDevices = true) {
   $("#voiceCard").innerHTML = `<b>현재 음성</b><br>기본 음성: ${esc((status.tts.find((x) => x.ok && x.name !== "browser") || { label: "창 내장 음성(대체)" }).label)}<br>
     음색 변환: <span class="${cls}">${esc(rv.detail)}</span>${rv.last_ms ? ` · 최근 변환 ${(rv.last_ms / 1000).toFixed(1)}초` : ""}<br>
     <span class="hint">${status.voice_strict ? "항상 같은 목소리 모드 — 대화·안내·경고 모두 변환 음성. " : "음색 변환을 쓰지 않는 중 — 기본 음성으로 말합니다. "}경고 음성 사전 생성 ${status.prewarm.done}/${status.prewarm.total}, 저장된 변환 음성 ${status.prewarm.cached}개.</span>`;
-  $("#llmState").textContent = `현재: ${status.llm.label} — ${status.llm.ok ? "연결됨 · " + status.llm.detail : status.llm.detail}`;
+  renderAI();
+  if (status.dsp) $("#dspState").textContent = `반향 감소 ${status.dsp.aec_erle_db} dB · 스피커→마이크 지연 ${status.dsp.aec_delay_ms} ms · ${status.dsp.aec_converged ? "학습됨" : "학습 전 (EVE 가 몇 문장 말하면 학습)"}`;
   if (status.llm.keys) { $("#kmOpenai").textContent = "OpenAI 키: " + status.llm.keys.openai; $("#kmAnthropic").textContent = "Claude 키: " + status.llm.keys.anthropic; }
-  $("#keyStore").textContent = `키 저장 위치: ${status.llm.key_store}. 키는 화면·설정 파일·로그에 남지 않고 끝 4자리만 보입니다. 환경변수(OPENAI_API_KEY, ANTHROPIC_API_KEY)가 있으면 그것을 먼저 씁니다.`;
-  if (withDevices) { loadMemory(); loadPerms(); }
+  $("#keyStore").textContent = `키 저장 위치: ${status.llm.key_store}. 키는 화면·설정 파일·로그·오류 메시지에 남지 않고 끝 4자리만 보입니다. 환경변수(OPENAI_API_KEY, ANTHROPIC_API_KEY)가 있으면 그것을 먼저 씁니다.`;
+  $$("[data-share]").forEach((el) => (el.checked = !!(settings.privacy.share || {})[el.dataset.share]));
+  if (withDevices) { loadMemory(); loadPerms(); loadAI(); }
   if (withDevices) {
     try {
       const v = await api("/api/voices");
@@ -508,7 +542,193 @@ $$("[data-keydel]").forEach((b) => b.addEventListener("click", async () => {
   await api("/api/llm/key", { provider: b.dataset.keydel, delete: true }); toast("키를 삭제했습니다"); send({ type: "status" });
 }));
 $("#llmTest").addEventListener("click", async () => {
-  $("#llmState").textContent = "연결 시험 중…";
-  const r = await api("/api/llm/test", {});
-  $("#llmState").textContent = r.ok ? `연결됨 · ${r.detail} · 응답 "${r.answer}" (${(r.ms / 1000).toFixed(1)}초)` : `연결 안 됨 · ${r.detail}`;
+  const box = $("#llmState"); box.innerHTML = "실제 요청을 보내 응답을 기다리는 중…";
+  try {
+    const r = await api("/api/llm/test", {});
+    box.innerHTML = r.ok
+      ? `<b class="ok">● 연결됨</b> · ${esc(r.provider)} · ${esc(r.model)}<br>응답 “${esc(r.answer)}” · ${(r.ms / 1000).toFixed(1)}초${r.first_ms ? ` (첫 글자 ${(r.first_ms / 1000).toFixed(1)}초)` : ""}<br><small>키 출처: ${esc(r.key_source || "-")}</small>`
+      : `<b class="bad">● 연결 안 됨 — ${esc(ERR_KO[r.code] || r.code || "오류")}</b><br>${esc(r.message || r.detail || "")}${r.hint ? `<br><span class="mid">조치: ${esc(r.hint)}</span>` : ""}${r.key_source ? `<br><small>키 출처: ${esc(r.key_source)} · 모델: ${esc(r.model || "-")}</small>` : ""}`;
+  } catch (x) { box.innerHTML = `<b class="bad">시험 실패</b> ${esc(x.message)}`; }
 });
+
+/* ---------------- v0.4 AI 엔진·모델·개인정보·자원 ---------------- */
+const ERR_KO = { auth: "인증 오류", permission: "권한 오류", billing: "결제·크레딧 오류", model: "모델 오류", rate_limit: "요청 한도 초과",
+  overloaded: "서버 과부하", timeout: "응답 시간 초과", network: "네트워크 오류", bad_request: "요청 형식 오류", server: "서버 오류",
+  empty: "빈 응답", not_ready: "준비 안 됨", unknown: "알 수 없는 오류" };
+const ENG_KO = { off: "꺼짐", starting: "불러오는 중", ready: "준비됨", error: "오류", no_model: "모델 없음", no_runtime: "실행 파일 없음" };
+const fmtGB = (b) => (b / 2 ** 30).toFixed(2) + " GB";
+function aiLine(a) {
+  if (!a) return "-";
+  const e = a.engine;
+  let t = e.state === "ready" ? `내장 AI · ${esc(e.model_name)} · ${e.backend.toUpperCase()}` : `내장 AI ${ENG_KO[e.state] || e.state}${e.detail ? " — " + esc(e.detail) : ""}`;
+  if (a.cloud && a.cloud.provider !== "none") t += `<br><small>${esc(a.cloud.label)}: ${a.cloud.ok ? "연결됨" : "안 됨"}${a.cloud.allowed ? "" : " · " + esc(a.cloud.why)}</small>`;
+  t += `<br><small>모드 ${a.mode.toUpperCase()}${a.last_route && a.last_route.provider && a.last_route.provider !== "-" ? ` · 최근 답: ${esc(a.last_route.provider)}` : ""}</small>`;
+  return t;
+}
+function renderAIChip() {
+  if (!ai) return;
+  const c = $("#aiChip"), e = ai.engine, lr = ai.last_route || {};
+  let cls = "bad", txt = "AI 없음 · 규칙 대화";
+  if (e.state === "ready") { cls = "ok"; txt = `내장 AI · ${e.model_name.replace(/\s*\(.*\)/, "")}`; }
+  else if (e.state === "starting") { cls = "load"; txt = "내장 AI 불러오는 중"; }
+  else if (ai.cloud.ok && ai.cloud.allowed && ai.mode !== "local") { cls = "cloud"; txt = `${ai.cloud.label}`; }
+  c.className = "chip ai " + cls; c.querySelector("span").textContent = `${ai.mode.toUpperCase()} · ${txt}`;
+  c.title = ai.no_ai_reason ? "AI 를 쓰지 못하는 이유: " + ai.no_ai_reason : "최근 답: " + (lr.provider || "-");
+}
+function renderAI() {
+  renderAIChip();
+  if (!ai || !settings || $("#settings").classList.contains("hidden")) return;
+  $$("#aiModeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.aimode === ai.mode));
+  const cl = ai.cloud;
+  $("#aiModeNote").innerHTML = ai.mode === "local" ? "모든 대화가 이 PC 안에서 처리됩니다." :
+    (cl.provider === "none" ? `<span class="mid">외부 AI 공급자가 선택되지 않아 내장 AI 만 사용합니다.</span>` :
+      !cl.allowed ? `<span class="mid">${esc(cl.label)} 를 쓰려면: ${esc(cl.why)} → '개인정보·외부 전송' 탭에서 동의하세요.</span>` :
+        `${esc(cl.label)} 사용 가능 · 외부로 보내는 항목: ${Object.entries(ai.share).filter(([, v]) => v).map(([k]) => ai.scopes[k]).join(", ") || "질문 문장만"}`);
+  const e = ai.engine, st = e.stats || {};
+  $("#engineCard").innerHTML = `<b>${ENG_KO[e.state] || e.state}</b>${e.state === "ready" ? ` · ${esc(e.model_name)} · ${e.backend.toUpperCase()}` : ""}${e.detail && e.state !== "ready" ? `<br><span class="${e.state === "error" ? "bad" : "mid"}">${esc(e.detail)}</span>` : ""}
+    <div class="kvs"><div><span>불러오기</span> ${e.load_s ? e.load_s + "초" : "-"}</div><div><span>첫 응답(평균)</span> ${st.avg_first_ms ? (st.avg_first_ms / 1000).toFixed(2) + "초" : "-"}</div>
+    <div><span>생성 속도</span> ${st.avg_tok_s ? st.avg_tok_s + " tok/s" : "-"}</div><div><span>메모리</span> ${e.usage && e.usage.rss_gb ? e.usage.rss_gb + " GB" : "-"}</div>
+    <div><span>실행 파일</span> ${Object.entries(e.runtimes || {}).filter(([, v]) => v).map(([k]) => k.toUpperCase()).join(" · ") || "없음"}</div><div><span>llama.cpp</span> ${esc(e.build || "")}</div></div>`;
+  const sel = $("#cloudModel"), prov = settings.llm.provider;
+  const cur = prov === "anthropic" ? settings.llm.anthropic_model : prov === "openai" ? settings.llm.openai_model : prov === "ollama" ? settings.llm.ollama_model : "";
+  if (!sel.dataset.loaded || sel.dataset.prov !== prov) { sel.innerHTML = cur ? `<option>${esc(cur)}</option>` : `<option value="">(모델 목록을 불러오세요)</option>`; sel.dataset.prov = prov; sel.dataset.loaded = ""; }
+  sel.value = cur || "";
+  $("#rowOaiUrl").style.display = prov === "openai" ? "" : "none";
+  $("#rowOllamaUrl").style.display = prov === "ollama" ? "" : "none";
+  if (cl.provider !== "none" && !$("#llmState").dataset.touched) {
+    const le = cl.last_error;
+    $("#llmState").innerHTML = cl.ok ? `<b class="ok">● 서버 확인됨</b> · ${esc(cl.detail)}` :
+      `<b class="bad">● 연결 안 됨${le ? " — " + esc(ERR_KO[le.code] || le.code) : ""}</b><br>${esc(cl.detail || "")}${le && le.hint ? `<br><span class="mid">조치: ${esc(le.hint)}</span>` : ""}`;
+  }
+  $("#privacyNote").innerHTML = settings.privacy.cloud_consent ? `<span class="mid">외부 전송 동의 켜짐.</span> 모드가 LOCAL 이면 그래도 외부로 보내지 않습니다.` : "외부 전송 동의 꺼짐 — 외부 AI 를 쓰지 않습니다.";
+  renderModels();
+}
+function renderModels() {
+  if (!$("#modelList")) return;
+  const rec = hwInfo && hwInfo.recommend ? hwInfo.recommend.model_id : null, using = ai && ai.engine.model_id;
+  $("#modelList").innerHTML = models.map((m) => {
+    const j = m.job, busy = j && !["취소", "오류"].includes(j.phase);
+    const acts = busy ? (j.phase === "일시정지" ? `<button class="btn sm" data-m="resume" data-id="${m.id}">재개</button>` : (j.phase === "내려받는 중" ? `<button class="btn ghost sm" data-m="pause" data-id="${m.id}">일시정지</button>` : "")) + `<button class="btn ghost sm" data-m="cancel" data-id="${m.id}">취소</button>`
+      : m.installed ? `${using === m.id ? "" : `<button class="btn sm" data-m="use" data-id="${m.id}">사용</button>`}<button class="btn ghost sm" data-m="verify" data-id="${m.id}">무결성 검사</button><button class="btn ghost sm" data-m="delete" data-id="${m.id}">삭제</button>${m.update ? `<button class="btn sm" data-m="download" data-id="${m.id}">업데이트</button>` : ""}`
+        : `<button class="btn sm" data-m="download" data-id="${m.id}">${m.partial ? "이어받기" : "설치"} (${m.size_gb} GB)</button>`;
+    return `<div class="mdl ${rec === m.id ? "rec" : ""} ${using === m.id ? "using" : ""}">
+      <div><h4>${esc(m.name)}${rec === m.id ? `<em class="rec">이 PC 추천</em>` : ""}${using === m.id ? `<em class="use">사용 중</em>` : m.installed ? "<em>설치됨</em>" : ""}</h4>
+      <div class="meta">${esc(m.params)} · ${esc(m.quant)} · ${m.size_gb} GB · 한국어 ${esc(m.korean)} · ${esc(m.license)}${m.commercial ? " (상업 이용 가능)" : m.commercial === false ? " (비상업)" : ""}${m.vendor ? " · " + esc(m.vendor) : ""}</div>
+      <div>${esc(m.note || "")}${m.license_url ? ` <a href="${m.license_url}" target="_blank" rel="noopener">라이선스</a>` : ""}</div></div>
+      <div class="acts">${acts}</div>
+      ${j ? `<div class="prog"><i style="width:${j.pct}%"></i></div><div class="pt">${esc(j.phase)} · ${j.pct}% · ${fmtGB(j.done)} / ${fmtGB(j.total)}${j.speed_mb_s ? ` · ${j.speed_mb_s} MB/s` : ""}${j.eta_s ? ` · 약 ${Math.ceil(j.eta_s / 60)}분 남음` : ""}</div>${j.error ? `<div class="err">${esc(j.error)}</div>` : ""}` : ""}</div>`;
+  }).join("") || `<div class="empty">모델 목록 없음</div>`;
+  $("#packList").innerHTML = packs.map((p) => {
+    const j = p.job;
+    return `<div class="mdl"><div><h4>${esc(p.name)}${p.installed ? "<em class='use'>설치됨</em>" : ""}</h4><div class="meta">${p.size_gb} GB · ${esc(p.license)}</div><div>${esc(p.note)}${p.supported ? "" : " (이 운영체제에서는 Vulkan 가속을 사용하세요)"}</div></div>
+      <div class="acts">${!p.supported ? "" : p.installed ? `<button class="btn ghost sm" data-p="delete" data-id="${p.id}">삭제</button>` : j && !["취소", "오류"].includes(j.phase) ? `<button class="btn ghost sm" data-p="cancel" data-id="${p.id}">취소</button>` : `<button class="btn sm" data-p="download" data-id="${p.id}">내려받기</button>`}</div>
+      ${j ? `<div class="prog"><i style="width:${j.pct}%"></i></div><div class="pt">${esc(j.phase)} · ${j.pct}%</div>${j.error ? `<div class="err">${esc(j.error)}</div>` : ""}` : ""}</div>`;
+  }).join("");
+}
+function renderHW() {
+  if (!hwInfo) return;
+  const h = hwInfo.hardware, r = hwInfo.recommend;
+  const gpus = [...(h.nvidia || []).map((g) => `${g.name} · VRAM ${g.vram_total_gb} GB`), ...(h.gpus || []).map((g) => g.name + (g.vram_total_gb ? ` · ${g.vram_total_gb} GB` : ""))];
+  $("#hwCard").innerHTML = `<b>이 PC 사양</b><div class="kvs"><div><span>CPU</span> ${esc(h.cpu.name)}</div><div><span>코어</span> ${h.cpu.physical} / ${h.cpu.logical}${h.cpu.avx2 === false ? " (AVX2 없음)" : ""}</div>
+    <div><span>RAM</span> ${h.ram.total_gb} GB (여유 ${h.ram.available_gb})</div><div><span>GPU</span> ${esc(gpus.join(", ") || "없음 (CPU 실행)")}</div></div>
+    <div style="margin-top:8px"><b>추천</b> · ${esc(r.reason)} 실행 방식: ${r.backend.toUpperCase()}</div>`;
+  $("#diskFree").textContent = ai && ai.disk_free_gb ? `남은 디스크 ${ai.disk_free_gb} GB` : "";
+  renderModels();
+}
+async function loadAI(refresh) {
+  try {
+    const d = await api("/api/ai"); ai = d; models = d.models; packs = d.packs;
+    hwInfo = await api("/api/ai/hardware" + (refresh ? "?refresh=true" : ""));
+    renderAI(); renderHW();
+  } catch (x) { toast(x.message, true); }
+}
+function renderResources(r) {
+  const bar = (p) => `<div class="bar"><i style="width:${Math.min(100, p || 0)}%"></i></div>`;
+  const g = (r.gpu || [])[0], st = r.ai_stats || {};
+  $("#resources").innerHTML = `
+    <div class="m"><span>CPU</span><b>${r.cpu_pct ?? "-"}%</b>${bar(r.cpu_pct)}</div>
+    <div class="m"><span>RAM</span><b>${r.ram_used_gb ?? "-"} / ${r.ram_total_gb ?? "-"} GB</b>${bar(r.ram_pct)}</div>
+    <div class="m"><span>GPU${g ? " · " + esc(g.name.replace("NVIDIA GeForce ", "")) : ""}</span><b>${g ? `${g.util_pct}% · ${(g.vram_total_gb - g.vram_free_gb).toFixed(1)}/${g.vram_total_gb} GB` : "없음"}</b>${g ? bar(g.util_pct) : ""}</div>
+    <div class="m"><span>EVE 전체 · 내장 AI</span><b>${r.eve_gb ?? "-"} GB · ${r.ai && r.ai.rss_gb ? r.ai.rss_gb + " GB" : "-"}</b></div>
+    <div class="m"><span>첫 응답 (최근/평균)</span><b>${st.first_token_ms ? (st.first_token_ms / 1000).toFixed(2) + "초" : "-"} / ${st.avg_first_ms ? (st.avg_first_ms / 1000).toFixed(2) + "초" : "-"}</b></div>
+    <div class="m"><span>생성 속도</span><b>${st.tok_s ? st.tok_s + " tok/s" : "-"}</b></div>`;
+  if (r.dsp && $("#dspState")) $("#dspState").textContent = `반향 감소 ${r.dsp.aec_erle_db} dB · 지연 ${r.dsp.aec_delay_ms} ms · ${r.dsp.aec_converged ? "학습됨" : "학습 전"}${r.dsp.double_talk ? " · 사용자 음성 감지" : ""}`;
+}
+let bannerOff = false;
+function showBanner(s) {
+  if (bannerOff || !s.ai) return;
+  const c = s.ai.cloud, e = s.ai.engine;
+  let t = "";
+  if (c.provider !== "none" && c.kind === "cloud" && !c.allowed && e.state !== "ready")
+    t = `${c.label} 가 설정되어 있지만 사용되지 않습니다: ${c.why}. 내장 AI 를 설치하거나, 외부 전송에 동의하고 모드를 바꾸세요.`;
+  else if (c.provider !== "none" && c.allowed && !c.ok && s.ai.mode !== "local")
+    t = `${c.label} 연결 안 됨 — ${c.detail}`;
+  $("#bannerText").textContent = t; $("#banner").classList.toggle("hidden", !t);
+}
+$("#bannerX").addEventListener("click", () => { bannerOff = true; $("#banner").classList.add("hidden"); });
+$("#bannerGo").addEventListener("click", () => openTab("ai"));
+function openTab(t) { $("#settings").classList.remove("hidden"); fillSettings(true); $$(".tabs button").forEach((x) => x.dataset.tab === t && x.click()); }
+$("#aiChip").addEventListener("click", () => openTab("ai"));
+$$("#aiModeSeg button").forEach((b) => b.addEventListener("click", () => api("/api/settings", { ai: { mode: b.dataset.aimode } }).then((d) => { settings = d; ai.mode = b.dataset.aimode; renderAI(); toast(`AI 모드: ${b.dataset.aimode.toUpperCase()}`); })));
+$$("[data-eng]").forEach((b) => b.addEventListener("click", async () => {
+  const a = b.dataset.eng;
+  if (a === "bench") toast("속도 시험 중…");
+  const r = await api(`/api/ai/engine/${a}`, {}).catch((x) => ({ ok: false, detail: x.message }));
+  if (a === "bench") toast(r.ok ? `첫 응답 ${(r.first_ms / 1000).toFixed(2)}초 · ${r.tok_s || "-"} tok/s · 전체 ${(r.total_ms / 1000).toFixed(1)}초` : r.detail, !r.ok);
+  loadAI();
+}));
+$("#modelList").addEventListener("click", async (e) => {
+  const a = e.target.dataset.m, id = e.target.dataset.id; if (!a) return;
+  if (a === "delete" && !confirm("이 모델 파일을 삭제할까요?")) return;
+  if (a === "verify") toast("무결성 검사 중… (파일 크기에 따라 수십 초)");
+  const r = await api(`/api/ai/models/${id}/${a}`, {}).catch((x) => ({ ok: false, error: x.message }));
+  if (a === "verify") toast(r.message || r.error, !r.ok); else if (r.ok === false) toast(r.error, true);
+  loadAI();
+});
+$("#packList").addEventListener("click", async (e) => {
+  const a = e.target.dataset.p, id = e.target.dataset.id; if (!a) return;
+  const r = await api(`/api/ai/packs/${id}/${a}`, {}).catch((x) => ({ ok: false, error: x.message }));
+  if (r.ok === false) toast(r.error, true); loadAI();
+});
+$("#hwRefresh").addEventListener("click", () => loadAI(true));
+$("#ggufAdd").addEventListener("click", async () => {
+  const r = await api("/api/ai/register", { path: $("#ggufPath").value }).catch((x) => ({ ok: false, error: x.message }));
+  toast(r.ok ? "모델을 등록했습니다" : r.error, !r.ok); loadAI();
+});
+$("#loadModels").addEventListener("click", async () => {
+  const sel = $("#cloudModel"); sel.innerHTML = "<option>불러오는 중…</option>";
+  const r = await api(`/api/llm/models?provider=${settings.llm.provider}`).catch((x) => ({ ok: false, message: x.message }));
+  if (!r.ok) { sel.innerHTML = `<option value="">불러오기 실패</option>`; $("#llmState").dataset.touched = "1"; $("#llmState").innerHTML = `<b class="bad">● 모델 목록 실패 — ${esc(ERR_KO[r.code] || "")}</b><br>${esc(r.message || "")}${r.hint ? `<br><span class="mid">조치: ${esc(r.hint)}</span>` : ""}`; return; }
+  sel.innerHTML = r.models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}${m.name !== m.id ? " (" + esc(m.id) + ")" : ""}</option>`).join("");
+  sel.dataset.loaded = "1"; sel.value = r.current; if (!sel.value && r.models.length) sel.value = r.models[0].id;
+  if (sel.value !== r.current) sel.dispatchEvent(new Event("change"));
+  toast(`모델 ${r.models.length}개`);
+});
+$("#cloudModel").addEventListener("change", (e) => {
+  const prov = settings.llm.provider, key = { anthropic: "anthropic_model", openai: "openai_model", ollama: "ollama_model" }[prov];
+  if (key && e.target.value) api("/api/settings", { llm: { [key]: e.target.value } }).then((d) => { settings = d; toast("모델 변경: " + e.target.value); });
+});
+$$("[data-share]").forEach((el) => el.addEventListener("change", () => api("/api/settings", { privacy: { share: { [el.dataset.share]: el.checked } } }).then((d) => (settings = d))));
+
+/* ---------------- 첫 실행: AI 두뇌 설치 안내 ---------------- */
+async function welcome() {
+  try {
+    const d = await api("/api/ai");
+    if (settings && settings.ai.first_run_done) return;
+    if (d.models.some((m) => m.installed)) { api("/api/settings", { ai: { first_run_done: true } }); return; }
+    const h = await api("/api/ai/hardware"); hwInfo = h; models = d.models;
+    const m = d.models.find((x) => x.id === h.recommend.model_id) || d.models[0];
+    $("#welcomeBody").innerHTML = `<p>EVE 가 인터넷 없이 스스로 대화하려면 AI 모델(두뇌)을 한 번 내려받아야 합니다. 이 PC 사양을 확인했습니다.</p>
+      <div class="card">${esc(h.recommend.reason)}<br><b>${esc(m.name)}</b> · ${m.size_gb} GB · ${esc(m.license)} (상업 이용 가능)<br><small>${esc(m.note)}</small><br><small>남은 디스크 ${d.disk_free_gb} GB</small></div>
+      <p class="hint">내려받는 동안에도 EVE 는 내장 규칙 대화로 계속 동작합니다. 중간에 끊겨도 이어받습니다. 다른 모델은 설정 > 모델 관리에서 고를 수 있습니다.</p>
+      <div class="row-btns"><button class="btn" id="wInstall">지금 설치</button><button class="btn ghost" id="wLater">나중에</button></div>`;
+    $("#welcome").classList.remove("hidden");
+    $("#wInstall").onclick = async () => {
+      const r = await api(`/api/ai/models/${m.id}/download`, {}); toast(r.ok ? "AI 모델 내려받기를 시작했습니다 — 설정 > 모델 관리에서 진행 상황 확인" : r.error, !r.ok);
+      api("/api/settings", { ai: { first_run_done: true, local_model: m.id } }); $("#welcome").classList.add("hidden");
+    };
+    $("#wLater").onclick = () => { api("/api/settings", { ai: { first_run_done: true } }); $("#welcome").classList.add("hidden"); };
+  } catch (x) { console.warn(x); }
+}
+$("[data-wclose]").addEventListener("click", () => $("#welcome").classList.add("hidden"));
+setTimeout(welcome, 1500);

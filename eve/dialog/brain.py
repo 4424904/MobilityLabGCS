@@ -1,10 +1,12 @@
-"""EVE 대화 두뇌 v0.3 — 정체성·기억·상황 판단.
+"""EVE 대화 두뇌 v0.4 — 정체성·기억·상황 판단 + 내장 AI 스트리밍.
 
 처리 순서
  1) 안전: 기체 제어 요청은 AI 와 무관하게 먼저 거절하고 권한 기록(vehicle.command → 잠김)에 남김
  2) 대기 중인 질문의 대답(네/아니요), 승인 요청에 대한 음성 승인
  3) EVE 자체 기능: 시험 시나리오, 기억(저장·조회·삭제), 리마인더, 시스템 상태, 비교, 비행 판단
- 4) AI 엔진이 연결돼 있으면 AI 가 문맥을 이해해 답함 — 정체성·말투·관련 기억·상황 분석·데이터를 함께 전달
+ 4) AI(내장 llama.cpp 또는 동의된 외부 AI)가 문맥을 이해해 답함 — 정체성·말투·관련 기억·상황 분석·데이터 전달.
+    외부 AI 로 보낼 때는 '개인정보' 설정에서 허용한 항목만 넣습니다. 답은 글자 단위로 흘려보내(스트리밍)
+    문장이 완성되는 대로 바로 말합니다.
  5) AI 가 없거나 실패하면 내장 대화(규칙)로 답함 — 표현을 바꿔 가며, 데이터 기반 판단 포함
 기억은 매 턴 자동 추출(규칙 + AI 가 있으면 AI 추출)하고, 질문과 관련된 기억만 검색해 씁니다.
 """
@@ -18,7 +20,8 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from ..llm.providers import LLMError, LLMProvider, NoneProvider
+from ..ai.router import redact
+from ..llm.providers import LLMError
 from ..memory import KINDS, extract, parse_reminder
 from ..persona import IDENTITY, STYLE_RULES, Phrases, relationship, style_for, time_greeting_key
 from ..situation import assess, when
@@ -36,12 +39,16 @@ class Reply:
     origin: str = "NONE"
     actions: list = field(default_factory=list)
     memories_used: list = field(default_factory=list)
+    route: dict | None = None
 
     def to_dict(self):
         return {"text": self.text, "speech": self.speech or self.text, "intent": self.intent, "engine": self.engine,
-                "origin": self.origin, "actions": self.actions, "memories_used": self.memories_used}
+                "origin": self.origin, "actions": self.actions, "memories_used": self.memories_used,
+                "route": self.route}
 
 
+EPISTEMIC = ("[사실·추론 구분] 데이터·기억으로 확인되는 것은 단정적으로, 추론은 '~로 보입니다/~일 가능성이 높습니다', "
+             "확인할 수 없는 것은 '확실하지 않지만' 또는 '모르겠습니다'라고 말한다. 모르는 수치를 지어내지 않는다.")
 CONTROL_VERBS = (r"((이륙|착륙|복귀|귀환|정지|호버링|회피|시동|rtl|arm|disarm|takeoff|land)\s*(을|를)?\s*"
                  r"(해|시켜|하라|하세요|해라|걸어|꺼|켜|진행|실행|명령|시작|하자)"
                  r"|멈춰|띄워|날려|착륙시|이륙시|돌려보내|모드\s*(를|을)?\s*(바꿔|변경|전환)"
@@ -55,15 +62,50 @@ KO_NUM = {"일": 1, "이": 2, "삼": 3, "사": 4, "한": 1, "두": 2, "세": 3, 
 YES = re.compile(r"^(응|네|예|그래|좋아|부탁해|해\s*줘|승인|그렇게\s*해|오케이|ok|웅|어\s*그래|저장해|지워)", re.I)
 NO = re.compile(r"^(아니|아뇨|됐어|괜찮아|하지\s*마|거부|취소|안\s*해|필요\s*없)", re.I)
 TAG = re.compile(r"\[\[(기억|알림)\s*[:：]\s*(.+?)\]\]")
+CONTINUE = re.compile(r"^(계속|이어서|하던\s*(말|얘기)|아까.{0,6}(말|얘기|하던)|마저|그래서\s*\??$|계속\s*해)")
+
+
+class TagFilter:
+    """스트리밍 중 [[기억:..]] 같은 출력 도구 태그와 마크다운 기호를 화면·음성에서 숨김"""
+
+    def __init__(self):
+        self.buf = ""
+
+    def feed(self, s: str) -> str:
+        self.buf += s
+        out = ""
+        while self.buf:
+            i = self.buf.find("[[")
+            if i < 0:
+                if self.buf.endswith("["):
+                    out, self.buf = out + self.buf[:-1], "["
+                else:
+                    out, self.buf = out + self.buf, ""
+                break
+            out += self.buf[:i]
+            j = self.buf.find("]]", i)
+            if j < 0:
+                self.buf = self.buf[i:]
+                if len(self.buf) > 300:          # 닫히지 않는 괄호는 그냥 흘려보냄
+                    out, self.buf = out + self.buf, ""
+                break
+            self.buf = self.buf[j + 2:]
+        return re.sub(r"[*#`]+", "", out)
+
+    def flush(self) -> str:
+        r = "" if self.buf.startswith("[[") else self.buf
+        self.buf = ""
+        return re.sub(r"[*#`]+", "", r)
 
 
 class Brain:
-    def __init__(self, eve, llm: LLMProvider | None = None):
+    def __init__(self, eve, router):
         self.eve = eve
         self.hub, self.rules, self.sim = eve.hub, eve.rules, eve.sim
         self.memory, self.situation, self.perms, self.settings = eve.memory, eve.situation, eve.perms, eve.settings
-        self.llm = llm or NoneProvider({})
-        self.llm_ok, self.llm_status = False, ""
+        self.router = router
+        self.interrupted: dict | None = None     # 말하다 끊긴 답 {q, said, rest, t}
+        self.last_engine = "rules"
         self.short: list[dict] = []          # 단기 기억 (최근 대화)
         self.pending_q: dict | None = None   # EVE 가 던진 네/아니요 질문
         self.phrases = Phrases()
@@ -87,45 +129,195 @@ class Brain:
             return f"{name} {hon}"
         return name + "님" if name else (hon or "운용자님")
 
+    @property
+    def llm_ok(self) -> bool:
+        return self.router.any_ready()
+
+    @property
+    def llm_status(self) -> str:
+        e = self.router.engine
+        return e.detail if e.ready() else (self.router.cloud_status or e.detail)
+
     async def refresh_llm(self):
-        try:
-            self.llm_ok, self.llm_status = await self.llm.available()
-        except Exception as e:  # noqa: BLE001
-            self.llm_ok, self.llm_status = False, str(e)
+        await self.router.refresh()
         return self.llm_ok, self.llm_status
 
+    # ---------- 끊긴 답 ----------
+    def mark_interrupted(self, q: str, said: str, full: str, complete: bool = True):
+        """complete=False: 답을 만드는 도중 끊김(뒷부분은 아직 없음)"""
+        norm = lambda x: re.sub(r"\s+", "", x)       # noqa: E731
+        if said and norm(full).startswith(norm(said)):
+            # 띄어쓰기 차이를 무시하고 들린 부분 이후를 찾음
+            k, n = 0, len(norm(said))
+            for i, ch in enumerate(full):
+                if not ch.isspace():
+                    k += 1
+                if k >= n:
+                    rest = full[i + 1:].strip()
+                    break
+            else:
+                rest = ""
+        else:
+            rest = full if not said else full[len(said):].strip()
+        if not full or (complete and len(rest) <= 4):
+            return
+        self.interrupted = {"q": q, "said": said, "rest": rest, "full": full, "t": time.time(), "complete": complete}
+        heard = (said + " …(사용자가 말을 끊음)").strip()
+        if complete:
+            # 대화 기록에는 실제로 들린 부분만 남김 (모델이 '이미 다 말했다'고 착각하지 않게)
+            for m in reversed(self.short):
+                if m["role"] == "assistant" and m["content"] == full:
+                    m["content"] = heard
+                    break
+        else:
+            self.short += [{"role": "user", "content": q}, {"role": "assistant", "content": heard}]
+            self.short = self.short[-16:]
+
+    def _resume(self, q: str, origin: str) -> Reply | None:
+        it = self.interrupted
+        if not it or time.time() - it["t"] > 600:
+            self.interrupted = None
+            return None
+        if CONTINUE.match(q.strip()) and it.get("complete", True):
+            self.interrupted = None
+            return Reply(it["rest"], intent="resume", engine=self.last_engine, origin=origin)
+        return None
+
     # ================================================================
-    async def ask(self, text: str, source: str = "text") -> Reply:
+    async def ask(self, text: str, source: str = "text", on_delta=None) -> Reply:
+        """on_delta(piece) 를 주면 AI 답을 만들어지는 대로 조각 단위로 넘김 (화면 표시·문장 단위 음성용)"""
         q = text.strip()
         self.last_user_t = time.time()
         snap = self.hub.snapshot()
         origin = snap["origin"]
         self._count_turn()
-        r = (self._guard(q, origin) or self._answer_pending(q, origin) or self._builtin_command(q, origin)
-             or self._memory_cmd(q, origin) or self._reminder_cmd(q, origin) or self._self_cmd(q, snap))
+        self._observe_style(q)
+        r = (self._guard(q, origin) or self._resume(q, origin) or self._answer_pending(q, origin)
+             or self._builtin_command(q, origin) or self._memory_cmd(q, origin) or self._reminder_cmd(q, origin)
+             or self._self_cmd(q, snap))
         mem = []
         if r is None:
             mem = self.memory.search(q, k=6) if self.perms.policy("memory.read") == "allow" else []
-            if self.llm_ok:
-                try:
-                    ans = await self.llm.chat(self._system_prompt(snap, mem), self.short[-8:] + [
-                        {"role": "user", "content": q}])
-                    r = Reply(self._post(ans), intent="llm", engine=f"llm:{self.llm.name}", origin=origin)
-                except LLMError as e:
-                    r = self._rules_answer(q, snap, mem)
-                    r.text += " (AI 엔진 응답이 없어 내장 대화로 답했습니다.)"
-                    self.eve._error("AI 엔진", str(e)[:200])
-            else:
+            r = await self._ai_answer(q, snap, mem, on_delta)
+            if r is None:
                 r = self._rules_answer(q, snap, mem)
+        if r.intent != "resume":
+            self.interrupted = None
         r.memories_used = [m["id"] for m in mem]
         self.short += [{"role": "user", "content": q}, {"role": "assistant", "content": r.text}]
         self.short = self.short[-16:]
         if r.intent not in ("unknown",):
             self.session_topics.append(r.intent)
         self._learn_rules(q)
-        if self.llm_ok and len(q) >= 6 and r.engine != "guard":
+        if len(q) >= 6 and r.engine not in ("guard",) and self.router.routes(q, "background"):
             asyncio.ensure_future(self._learn_llm(q))
         return r
+
+    async def _ai_answer(self, q, snap, mem, on_delta) -> Reply | None:
+        routes = self.router.routes(q)
+        if not routes:
+            r = self._rules_answer(q, snap, mem)
+            self._fallback(r, self.router.why_no_ai(), [])
+            return r
+        errors = []
+        for rt in routes:
+            sys_prompt = self._system_prompt(snap, mem if rt.scopes["memory"] else [], rt.scopes)
+            hist = self.short[-8:] if rt.scopes["history"] else []
+            user_q = redact(q) if rt.redact else q
+            msgs = hist + [{"role": "user", "content": self._with_interrupt(user_q)}]
+            if rt.redact:
+                msgs = [{"role": m["role"], "content": redact(m["content"])} for m in msgs]
+            stats: dict = {}
+            tf = TagFilter()
+            parts: list[str] = []
+            shown = 0
+            t0 = time.time()
+            try:
+                self.router.audit_send(rt, len(sys_prompt) + sum(len(m["content"]) for m in msgs))
+                async for piece in rt.provider.stream(sys_prompt, msgs, stats):
+                    parts.append(piece)
+                    vis = tf.feed(piece)
+                    if vis and on_delta:
+                        shown += len(vis)
+                        await on_delta(vis)
+                tail = tf.flush()
+                if tail and on_delta:
+                    await on_delta(tail)
+                text = self._post("".join(parts))
+                if not text:
+                    raise LLMError("AI 가 빈 응답을 보냈습니다", "empty")
+                model = getattr(rt.provider, "model", "") if rt.provider.name != "local" else \
+                    (self.router.engine.status().get("model_name") or "")
+                where = "내장 AI" if rt.provider.name == "local" else rt.provider.label
+                self.router.last_route = {"where": rt.where, "reason": rt.reason, "provider": where, "model": model,
+                                          "first_ms": stats.get("first_ms"), "tok_s": stats.get("tok_s"),
+                                          "total_ms": round((time.time() - t0) * 1000), "errors": errors}
+                self.last_engine = f"llm:{rt.provider.name}"
+                r = Reply(text, intent="llm", engine=self.last_engine, origin=snap["origin"])
+                r.route = dict(self.router.last_route)
+                return r
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                if not isinstance(e, LLMError):
+                    e = LLMError(f"{type(e).__name__}: {e}", "unknown")
+                if hasattr(rt.provider, "note_failure"):
+                    rt.provider.note_failure(e)
+                errors.append({"provider": "내장 AI" if rt.provider.name == "local" else rt.provider.label,
+                               **e.to_dict()})
+                self.eve._error("AI 엔진", f"{errors[-1]['provider']}: {e}")
+                if shown and on_delta:      # 일부를 보여준 뒤 실패 → 화면에 끊김 표시 후 다음 경로
+                    await on_delta(" …(응답 중단)\n")
+        r = self._rules_answer(q, snap, mem)
+        self._fallback(r, "; ".join(f"{x['provider']} — {x['message']}" for x in errors), errors)
+        return r
+
+    def _fallback(self, r: Reply, reason: str, errors: list):
+        """내장 규칙 대화로 답한 이유를 정확히 기록 (화면에 표시)"""
+        r.route = {"where": "rules", "provider": "내장 규칙 대화", "model": "", "reason": reason, "errors": errors}
+        self.router.last_route = dict(r.route)
+
+    def _with_interrupt(self, q: str) -> str:
+        it = self.interrupted
+        if not it or time.time() - it["t"] > 600:
+            return q
+        return (f"(참고: 직전 내 답변 '{it['said'][:120]}' 다음 부분은 사용자가 말을 끊어 전달되지 않았다. "
+                f"전달 못 한 내용: '{it['rest'][:200]}'. 필요하면 자연스럽게 반영하라.)\n{q}")
+
+    # ---------- 사용자 말투 학습 ----------
+    def _observe_style(self, q: str):
+        try:
+            st = json.loads(self.memory.meta_get("style", "{}") or "{}")
+        except ValueError:
+            st = {}
+        n = st.get("n", 0)
+        a = 1 / min(n + 1, 30)                 # 최근 30턴 이동평균
+        polite = 1.0 if re.search(r"(요|니다|니까|세요|십시오)[.?!~\s]*$", q) else 0.0
+        st["polite"] = (1 - a) * st.get("polite", polite) + a * polite
+        st["len"] = (1 - a) * st.get("len", len(q)) + a * len(q)
+        st["laugh"] = (1 - a) * st.get("laugh", 0) + a * (1.0 if re.search(r"(ㅋㅋ|ㅎㅎ|하하|헐)", q) else 0.0)
+        st["n"] = n + 1
+        self.memory.meta_set("style", json.dumps(st))
+
+    def style_note(self) -> str:
+        try:
+            st = json.loads(self.memory.meta_get("style", "{}") or "{}")
+        except ValueError:
+            return ""
+        if st.get("n", 0) < 6:
+            return ""
+        notes = []
+        if st["polite"] < 0.35:
+            notes.append("사용자는 주로 반말로 짧게 말한다 — 존댓말은 유지하되 딱딱하지 않게, 군더더기 없이")
+        elif st["polite"] > 0.8:
+            notes.append("사용자는 정중한 존댓말을 쓴다 — 예의 바르고 단정하게")
+        if st["len"] < 14:
+            notes.append("질문이 짧다 — 핵심부터 한두 문장")
+        elif st["len"] > 60:
+            notes.append("설명을 길게 하는 편이다 — 필요한 만큼 충분히 답해도 됨")
+        if st.get("laugh", 0) > 0.25:
+            notes.append("가벼운 농담을 받아 주는 편이다")
+        return ("[사용자 대화 습관] " + "; ".join(notes)) if notes else ""
 
     def _count_turn(self):
         n = int(self.memory.meta_get("turns", 0) or 0) + 1
@@ -335,33 +527,45 @@ class Brain:
         return None
 
     # ---------- 4. AI ----------
-    def _system_prompt(self, snap: dict, mem: list) -> str:
+    def _system_prompt(self, snap: dict, mem: list, scopes: dict | None = None) -> str:
+        sc = scopes or {k: True for k in ("telemetry", "memory", "profile", "situation", "history")}
         active = list(self.rules.active.values())
         sit = self.situation.mode(snap, active)
         rel = relationship(self.memory)
         prof = self.memory.profile()
         compact = {"data_origin": snap["origin"], "source": snap["source_detail"],
-                   "vehicles": [{k: v for k, v in x.items() if v is not None and k not in ("extra", "home_lat", "home_lon")}
+                   "vehicles": [{k: _rnd(k, v) for k, v in x.items()
+                                 if v is not None and k not in ("extra", "home_lat", "home_lon", "vid", "t", "last_t")}
                                 for x in snap["vehicles"]],
                    "alerts": [{"level": a.level, "text": a.text} for a in active]}
         mem_lines = "\n".join(f"- [{KINDS.get(m['kind'], m['kind'])}] {m['text']}" for m in mem) or "- (관련 기억 없음)"
         caps = ", ".join(c["name"] for c in self.perms.table() if c["policy"] != "deny")
         now = dt.datetime.now()
         reminders = "; ".join(f"{time.strftime('%H:%M', time.localtime(r['due']))} {r['text']}" for r in self.memory.reminders()[:3])
-        return (
-            f"{IDENTITY}\n\n{STYLE_RULES}\n{style_for(self.settings.get('persona'), sit, rel)}\n\n"
-            f"[사용자] 호칭: {self.address()}. 알려진 정보: {json.dumps(prof, ensure_ascii=False) if prof else '없음'}. "
-            f"함께한 대화 {rel['turns']}회.\n"
-            f"[관련 기억 — 필요할 때만 자연스럽게 활용, 기억에 없는 사실은 만들지 말 것]\n{mem_lines}\n"
-            f"[지금] {now:%Y-%m-%d %H:%M}, 상황={'경고 상황' if sit == 'emergency' else '비행 중' if sit == 'flight' else '평상시'}\n"
-            f"[상황 분석] {self.situation.summary(snap, active)}\n"
-            f"[텔레메트리 JSON — 여기 없는 값은 모른다고 말할 것. data_origin 이 SIM 이면 가상 데이터라고 밝힐 것. "
-            f"stale=true 는 끊긴 데이터]\n{json.dumps(compact, ensure_ascii=False)}\n"
-            f"[내가 할 수 있는 일] {caps}. 기체 제어 명령은 불가(잠김).\n"
-            f"[예정 알림] {reminders or '없음'}\n"
-            "[출력 도구] 사용자가 기억해 달라고 했거나 꼭 기억할 새 사실이 있으면 답 끝에 [[기억: 내용]] 을, "
-            "알림을 요청받으면 [[알림: N분 | 내용]] 을 붙여라. 일반 대화에는 붙이지 마라."
-        )
+        sess = [x["text"] for x in self.memory.recent("summary", 2)] if sc["memory"] else []
+        # 바뀌지 않는 부분을 앞에, 매번 바뀌는 부분(시각·상황·데이터)을 뒤에 둠
+        # → 내장 AI(llama.cpp)가 앞부분 계산을 재사용해 두 번째 질문부터 첫 응답이 빨라짐
+        parts = [
+            f"{IDENTITY}\n\n{STYLE_RULES}",
+            EPISTEMIC,
+            f"[내가 할 수 있는 일] {caps}. 기체 제어 명령은 불가(잠김).",
+            ("[출력 도구] 사용자가 기억해 달라고 했거나 꼭 기억할 새 사실이 있으면 답 끝에 [[기억: 내용]] 을, "
+             "알림을 요청받으면 [[알림: N분 | 내용]] 을 붙여라. 일반 대화에는 붙이지 마라."),
+            (f"[사용자] 호칭: {self.address()}. 알려진 정보: {json.dumps(prof, ensure_ascii=False) if prof else '없음'}.")
+            if sc["profile"] else "[사용자] 호칭: 운용자님 (개인 정보는 공유되지 않음)",
+            self.style_note() if sc["profile"] else "",
+            ("[지난 대화 요약 — 이어서 일할 때 참고]\n" + "\n".join(f"- {x}" for x in sess)) if sess else "",
+            style_for(self.settings.get('persona'), sit, rel),
+            (f"[관련 기억 — 필요할 때만 자연스럽게 활용, 기억에 없는 사실은 만들지 말 것]\n{mem_lines}") if sc["memory"] else "",
+            f"[예정 알림] {reminders or '없음'}" if sc["memory"] else "",
+            f"[지금] {now:%Y-%m-%d %H:%M}" + (f", 상황={'경고 상황' if sit == 'emergency' else '비행 중' if sit == 'flight' else '평상시'}"
+                                              f", 함께한 대화 {rel['turns']}회" if sc["situation"] else ""),
+            f"[상황 분석] {self.situation.summary(snap, active)}" if sc["situation"] else "",
+            (f"[텔레메트리 JSON — 여기 없는 값은 모른다고 말할 것. data_origin 이 SIM 이면 가상 데이터라고 밝힐 것. "
+             f"stale=true 는 끊긴 데이터]\n{json.dumps(compact, ensure_ascii=False, separators=(',', ':'))}") if sc["telemetry"]
+            else "[텔레메트리] 이 대화에는 기체 데이터가 공유되지 않았다. 기체 상태를 물으면 '외부 AI 에는 기체 데이터를 보내지 않도록 설정돼 있다'고 답하라.",
+        ]
+        return "\n".join(x for x in parts if x)
 
     def _post(self, ans: str) -> str:
         ans = re.sub(r"[*#`>]+", "", ans).strip()
@@ -390,7 +594,13 @@ class Brain:
             prompt = ("다음은 사용자가 관제 AI 에게 한 말이다. 몇 주 뒤에도 쓸모 있는 사용자 정보·선호·업무 사실만 골라 "
                       "JSON 배열로만 답하라. 형식: [{\"kind\":\"profile|preference|fact|task\",\"text\":\"...\",\"importance\":0~1}]. "
                       "인사·질문·일시적 상태·텔레메트리 수치는 제외. 없으면 []. 건강·금융·민감 정보는 저장하지 않는다.")
-            ans = await self.llm.chat(prompt, [{"role": "user", "content": q}])
+            rts = self.router.routes(q, "background")
+            if not rts or self.router.engine.busy:
+                return
+            await asyncio.sleep(2.5)           # 사용자 답(음성)이 먼저 — 배경 작업은 뒤로
+            if self.router.engine.busy:
+                return
+            ans = await rts[0].provider.chat(prompt, [{"role": "user", "content": q}])
             m = re.search(r"\[.*\]", ans, re.S)
             for item in json.loads(m.group(0)) if m else []:
                 if isinstance(item, dict) and item.get("text") and item.get("kind") in ("profile", "preference", "fact", "task"):
@@ -405,9 +615,10 @@ class Brain:
         if len(user_turns) < 2:
             return None
         text = None
-        if self.llm_ok:
+        rts = self.router.routes("", "background")
+        if rts:
             try:
-                text = await self.llm.chat("다음 대화를 다음에 이어서 일할 수 있게 한두 문장으로 요약하라. 수치는 빼고 주제·결정·할 일 위주.",
+                text = await rts[0].provider.chat("다음 대화를 다음에 이어서 일할 수 있게 한두 문장으로 요약하라. 수치는 빼고 주제·결정·할 일 위주.",
                                            [{"role": "user", "content": "\n".join(f"{m['role']}: {m['content']}" for m in self.short[-16:])}])
             except Exception:  # noqa: BLE001
                 text = None
@@ -557,6 +768,13 @@ class Brain:
         g = m.group(1)
         n = int(g) if g.isdigit() else KO_NUM.get(g)
         return next((v for v in vs if v["vid"] == n), None)
+
+
+def _rnd(k, v):
+    """프롬프트 길이 절약: 좌표는 소수 5자리, 나머지 실수는 1자리"""
+    if isinstance(v, float):
+        return round(v, 5 if k in ("lat", "lon") else 1)
+    return v
 
 
 def _f(x, spec):

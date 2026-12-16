@@ -251,10 +251,13 @@ def extract(text: str) -> list[dict]:
     if m:
         verb = "좋아함" if "좋아" in m.group(2) or "선호" in m.group(2) else "싫어함"
         out.append({"kind": "preference", "text": f"사용자는 {m.group(1).strip()}을(를) {verb}", "importance": 0.6})
-    if re.search(r"(짧게|간단히|간결하게)\s*(말해|대답해|답해|해\s*줘)", t):
+    # 답변 길이 '선호'는 앞으로의 습관을 말할 때만 (예: "앞으로 짧게 말해 줘").
+    # "점검 절차를 자세히 설명해 줘" 같은 이번 질문의 요청은 선호로 저장하지 않음
+    standing = bool(re.search(r"(앞으로|항상|늘|매번|평소에?|이제부터|다음부터|기본으로)", t)) or len(t.strip()) <= 12
+    if standing and re.search(r"(짧게|간단히|간결하게)\s*(말해|대답해|답해|해\s*줘)", t):
         out.append({"kind": "preference", "key": "pref:verbosity", "text": "답변은 짧고 간결하게 원함", "importance": 0.8,
                     "field": "verbosity", "value": "short"})
-    if re.search(r"(자세히|길게|상세히)\s*(말해|설명해|대답해)", t):
+    if standing and re.search(r"(자세히|길게|상세히)\s*(말해|설명해|대답해)", t):
         out.append({"kind": "preference", "key": "pref:verbosity", "text": "답변을 자세히 원함", "importance": 0.7,
                     "field": "verbosity", "value": "detailed"})
     m = re.match(r"^(?:이브야?\s*)?(?:이거\s*)?(?:기억해\s*(?:줘|둬|놔)?|메모해\s*(?:줘|둬)?|잊지\s*마)[:,\s]+(.+)$", t)

@@ -56,7 +56,26 @@ DEFAULTS = {
                 "candor": True},             # 사용자와 판단이 다르면 의견 제시
     "proactive": {"level": "normal"},        # off | low | normal | high
     "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)
-    "llm": {"provider": "none", "ollama_model": "exaone3.5:7.8b", "ollama_url": "http://127.0.0.1:11434",
+    # v0.4 내장 AI 엔진·모드
+    "ai": {"mode": "local",              # local | cloud | hybrid | auto
+           "local_enabled": True,        # 내장 AI 엔진 사용 (EVE 와 함께 자동 시작·종료)
+           "local_model": "",            # 모델 관리에서 고른 모델 id (비우면 설치된 모델 중 첫 번째)
+           "accel": "auto",              # auto | cuda | vulkan | cpu
+           "gpu_layers": "auto",
+           "threads": 0,                 # 0 = 자동 (물리 코어 - 1)
+           "ctx": 0,                     # 0 = 모델 권장값
+           "timeout_s": 60,
+           "first_run_done": False,      # 첫 실행 모델 추천 안내를 봤는지
+           "stream_speech": True},       # AI 답을 문장 단위로 바로 말하기
+    "privacy": {"cloud_consent": False,  # 외부 AI 로 보내는 것에 대한 사용자 동의 (기본: 꺼짐)
+                "share": {"telemetry": False, "memory": False, "profile": False, "situation": False,
+                          "history": True},
+                "redact": True},         # 외부 전송 시 이메일·전화번호·좌표 가림
+    "audio": {"aec": True,               # 소프트웨어 반향 제거 (EVE 목소리가 마이크로 다시 들어오는 것)
+              "noise_suppress": True,    # 잡음 억제 (스펙트럼 차감)
+              "agc": True,               # 자동 입력 감도
+              "full_duplex": False},     # 반향 제거로 EVE 가 말하는 중에도 듣기 (헤드셋 아니면 실험적)
+    "llm": {"provider": "none", "timeout_s": 45,     # 외부 AI 응답 제한 시간(초) — 연결 10초, 답 대기는 이 값 "ollama_model": "exaone3.5:7.8b", "ollama_url": "http://127.0.0.1:11434",
             "openai_base_url": "https://api.openai.com/v1", "openai_model": "gpt-4o-mini",
             "anthropic_model": "claude-sonnet-4-5"},
 }
@@ -83,6 +102,26 @@ class Settings:
                 self.data = _merge(DEFAULTS, json.loads(self.path.read_text(encoding="utf-8")))
             except Exception:  # noqa: BLE001 - 손상된 파일은 백업 후 기본값
                 self.path.rename(self.path.with_suffix(".broken.json"))
+        self.migrated = self._migrate()
+
+    def _migrate(self) -> str:
+        """v0.3 → v0.4: 기존 외부 AI 설정은 유지하되, 외부 전송은 사용자가 다시 동의해야 사용됩니다."""
+        if self.data.get("ai", {}).get("_v") == 4:
+            return ""
+        note = ""
+        prov = self.data["llm"].get("provider", "none")
+        if prov in ("openai", "anthropic"):
+            note = (f"이전 버전에서 쓰던 외부 AI({prov}) 설정은 남아 있습니다. v0.4 부터는 기본이 내장 AI(LOCAL)이며, "
+                    "외부 AI 를 쓰려면 설정 > 개인정보에서 외부 전송에 동의하고 모드를 바꿔 주세요.")
+        elif prov == "ollama":
+            note = "이전 버전의 Ollama 설정은 그대로 유지됩니다 (같은 PC 의 Ollama 는 LOCAL 모드에서도 사용)."
+        self.data["ai"]["_v"] = 4
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError:
+            pass
+        return note
 
     def get(self, section, key=None):
         return self.data[section] if key is None else self.data[section].get(key)
@@ -91,7 +130,11 @@ class Settings:
         with self.lock:
             for sec, vals in patch.items():
                 if sec in self.data and isinstance(vals, dict):
-                    self.data[sec].update(vals)
+                    for k, v in vals.items():      # 한 단계 아래 딕셔너리(privacy.share 등)는 병합
+                        if isinstance(v, dict) and isinstance(self.data[sec].get(k), dict):
+                            self.data[sec][k] = {**self.data[sec][k], **v}
+                        else:
+                            self.data[sec][k] = v
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.replace(self.path)

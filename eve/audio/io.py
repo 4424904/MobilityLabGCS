@@ -1,9 +1,11 @@
 """오디오 입출력 (EVE 엔진 프로세스 안에서 직접 처리).
 
 - AudioOut  : 스피커 재생. 우선순위 큐 — 긴급 경고는 일반 답변을 끊고 먼저 재생.
-- MicListener: 마이크 감지. 저역 차단(바람·진동) → 음성 구간 검출(VAD) → 발화 단위로 잘라 넘김.
-               EVE가 말하는 동안에는 마이크 입력을 막아(반이중) 자기 목소리를 다시 인식하지 않음.
-               일반 답변 중 사용자가 크게 말하면(끼어들기) 답변을 멈추고 듣기로 전환.
+- MicListener: 마이크 감지. 저역 차단(바람·진동) → 반향 제거(AEC) → 잡음 억제 → 음성 구간 검출(VAD)
+               → 발화 단위로 잘라 넘김 (v0.4: dsp.py).
+               기본은 반이중: EVE가 말하는 동안 일반 인식은 멈추고 '끼어들기'만 감지.
+               반향 제거가 수렴하면 EVE 목소리를 뺀 신호로 끼어들기를 판단하고, 끼어든 말의 앞부분도 버리지 않음.
+               '말하는 중에도 듣기(전이중)'를 켜면 작은 목소리의 끼어들기도 받음 (헤드셋 아니면 실험적).
 - 실제 음성 신호 크기(level)를 화면 파형으로 보냅니다.
 sounddevice(PortAudio) 가 없거나 장치가 없으면 available=False → 창(웹뷰)에서 재생하는 방식으로 대체.
 """
@@ -18,6 +20,8 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 import numpy as np
+
+from .dsp import EchoCanceller, NoiseSuppressor, RefRing, SR as DSP_SR
 
 log = logging.getLogger("eve.audio")
 
@@ -100,6 +104,7 @@ class AudioOut:
         self._stop_current = threading.Event()
         self.error = ""
         self.last_end = 0.0
+        self.ref = RefRing()            # 반향 제거용: 스피커로 나간 신호 (16 kHz)
         self.available = sd is not None and self._has_output()
         if self.available:
             threading.Thread(target=self._run, name="eve-audio-out", daemon=True).start()
@@ -168,6 +173,7 @@ class AudioOut:
         block = int(rate * 0.02)
         done = threading.Event()
         last_lv = [0.0]
+        lat = [0.05]
 
         def cb(outdata, frames, t, status):
             nonlocal pos
@@ -176,6 +182,10 @@ class AudioOut:
                 raise sd.CallbackStop
             chunk = pcm[pos:pos + frames]
             outdata[:len(chunk), 0] = chunk
+            try:   # 반향 제거 참조 신호: 실제로 스피커에서 나올 시각(지금 + 출력 지연)과 함께 저장
+                self.ref.push(resample(chunk, rate, DSP_SR), time.monotonic() + lat[0])
+            except Exception:  # noqa: BLE001
+                pass
             if len(chunk) < frames:
                 outdata[len(chunk):, 0] = 0
                 pos += len(chunk)
@@ -187,7 +197,11 @@ class AudioOut:
                 self.on_level(float(min(1.0, np.sqrt(np.mean(chunk ** 2)) * 4.0)))
 
         with sd.OutputStream(samplerate=rate, channels=1, dtype="float32", device=dev, blocksize=block,
-                             callback=cb, finished_callback=done.set):
+                             callback=cb, finished_callback=done.set) as st:
+            try:
+                lat[0] = float(st.latency)
+            except Exception:  # noqa: BLE001
+                pass
             done.wait(timeout=len(pcm) / rate + 5)
         return self._stop_current.is_set()
 
@@ -216,6 +230,12 @@ class MicListener:
         self.error = ""
         self._zi = None
         self.hold_until = 0.0     # 이 시각까지는 침묵이어도 발화를 끝내지 않음 (말이 이어질 것 같을 때)
+        self.aec = EchoCanceller()
+        self.ns = NoiseSuppressor()
+        self._speech_prev = False
+        self._recent: list[np.ndarray] = []     # EVE 가 말하는 동안의 (반향 제거된) 최근 0.6 초
+        self.barging = False                    # 끼어든 뒤 사용자의 말을 계속 받는 중
+        self.in_lat = 0.02
         try:
             import webrtcvad
             self.vad = webrtcvad.Vad(2)
@@ -268,6 +288,10 @@ class MicListener:
             self.stream = sd.InputStream(samplerate=self.SR, channels=1, dtype="float32", blocksize=self.FRAME,
                                          device=_dev(self.settings.get("mic", "input_device")), callback=self._cb)
             self.stream.start()
+            try:
+                self.in_lat = float(self.stream.latency)
+            except Exception:  # noqa: BLE001
+                pass
             self.error = ""
         except Exception as e:  # noqa: BLE001
             self.stream = None
@@ -291,6 +315,7 @@ class MicListener:
         self.set_mode(mode)
 
     def _reset(self):
+        self.barging = False
         self.buf, self.pre = [], []
         self.in_speech, self.speech_frames, self.silence_frames, self.loud_frames = False, 0, 0, 0
 
@@ -315,28 +340,61 @@ class MicListener:
         except Exception:  # noqa: BLE001
             return loud
 
+    def _dsp(self, x: np.ndarray) -> np.ndarray:
+        a = self.settings.get("audio") or {}
+        if a.get("aec", True) and len(x) == self.FRAME:
+            t_end = time.monotonic() - self.in_lat
+            if self.player.ref.active_at(t_end):
+                try:
+                    x = self.aec.process_frame(x, self.player.ref, t_end)
+                except Exception as e:  # noqa: BLE001
+                    log.debug("AEC 오류: %s", e)
+        if a.get("noise_suppress", True) and len(x) == self.FRAME:
+            try:
+                x = self.ns.process(x, self._speech_prev)
+            except Exception:  # noqa: BLE001
+                pass
+        return x
+
+    def dsp_status(self) -> dict:
+        return {"aec_erle_db": round(self.aec.erle_db, 1), "aec_delay_ms": round(self.aec.delay_s * 1000),
+                "aec_converged": self.aec.converged, "double_talk": self.aec.double_talk}
+
     def _cb(self, indata, frames, t, status):
-        x = self._filter(indata[:, 0].copy())
+        x = self._dsp(self._filter(indata[:, 0].copy()))
         rms = float(np.sqrt(np.mean(x ** 2)))
         now = time.time()
         if now - self.last_level_t > 0.03:
             self.last_level_t = now
             self.on_level(min(1.0, rms * 8.0))
         manual = self.manual_active
-        # EVE가 말하는 중: 반이중. 끼어들기만 허용 (일반 답변 + 충분히 큰 소리 0.3초 이상)
-        if self.player.playing or (now - self.player.last_end < 0.35):
+        a = self.settings.get("audio") or {}
+        clean = bool(a.get("aec", True)) and self.aec.converged     # EVE 목소리를 충분히 빼고 있음
+        # EVE가 말하는 중: 끼어들기만 감지 (일반 답변). 반향 제거가 수렴했으면 문턱을 낮추고 사용자 말 앞부분 보존
+        if (self.player.playing or (now - self.player.last_end < 0.35)) and not self.barging:
             if manual:
                 self.buf.append(x)
                 return
+            self._recent = (self._recent + [x])[-20:]
+            duplex = clean and a.get("full_duplex")
+            thr = max(0.012, self.noise * 5) if duplex else (max(0.025, self.noise * 7) if clean else max(0.05, self.noise * 12))
+            need = 7 if duplex else 10
+            user_voice = (not clean) or self.aec.double_talk or duplex
             if (self.mode == "auto" and self.settings.get("mic", "barge_in")
                     and self.player.playing_kind in ("reply", "system")
-                    and rms > max(0.05, self.noise * 12) and self._is_speech(x, rms)):
+                    and rms > thr and user_voice and self._is_speech(x, rms)):
                 self.loud_frames += 1
-                if self.loud_frames >= 10:
+                if self.loud_frames >= need:
                     self.loud_frames = 0
+                    if clean:      # 반향이 제거된 신호이므로 끼어든 말도 그대로 인식에 사용
+                        self.barging = True
+                        self.in_speech, self.buf, self.silence_frames = True, self._recent[-12:], 0
+                        self._recent = []
+                        self.on_speech_start()
                     self.on_barge_in()
             else:
                 self.loud_frames = 0
+            self._speech_prev = False
             return
         if manual:
             self.buf.append(x)
@@ -346,6 +404,7 @@ class MicListener:
         if self.mode != "auto":
             return
         speech = self._is_speech(x, rms)
+        self._speech_prev = speech
         if not self.in_speech:
             # 잡음 바닥을 천천히 학습
             self.noise = 0.97 * self.noise + 0.03 * min(rms, 0.05) if not speech else self.noise
@@ -364,5 +423,6 @@ class MicListener:
             if (self.silence_frames >= need and time.time() > self.hold_until) or too_long:   # 말 끝 침묵
                 audio = np.concatenate(self.buf)
                 self._reset()
+                self.barging = False
                 if len(audio) > self.SR * 0.45:
                     self.on_utterance(audio)

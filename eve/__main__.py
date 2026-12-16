@@ -55,11 +55,27 @@ def open_window(url: str) -> None:
 def _setup_logging():
     from .paths import log_dir
     handlers = [logging.FileHandler(log_dir() / "eve.log", encoding="utf-8")]
+
+    class _Redact(logging.Filter):
+        """로그에 API 키가 남지 않게 (httpx 요청 로그·예외 메시지 포함)"""
+        def filter(self, rec):
+            try:
+                from .keystore import redact_secrets
+                msg = rec.getMessage()
+                red = redact_secrets(msg)
+                if red != msg:
+                    rec.msg, rec.args = red, ()
+            except Exception:  # noqa: BLE001
+                pass
+            return True
     if sys.stderr is not None:
         handlers.append(logging.StreamHandler())
     else:  # 창 전용 실행 파일(콘솔 없음): 출력이 사라지지 않게 로그 파일로
         f = open(log_dir() / "console.log", "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stderr = f
+    for h in handlers:
+        h.addFilter(_Redact())
+    logging.getLogger("httpx").setLevel(logging.WARNING)     # 요청 URL·헤더 로그 줄이기
     logging.basicConfig(level=logging.INFO, handlers=handlers,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 

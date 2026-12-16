@@ -7,6 +7,8 @@ out = {"exe": exe}
 kdir = os.path.join(tempfile.gettempdir(), "사용자_김성택")      # 한글 사용자 폴더 재현
 os.makedirs(kdir, exist_ok=True)
 env = dict(os.environ, EVE_USER_DIR=kdir)
+# v0.4: 가속(Vulkan)을 강제로 골라 GPU 없는 CI 에서 'GPU 실패 → CPU 자동 전환'까지 확인
+pathlib.Path(kdir, "settings.json").write_text(json.dumps({"ai": {"accel": "vulkan", "first_run_done": True, "_v": 4}}), encoding="utf-8")
 p = subprocess.Popen([exe, "--no-window", "--port", "8899"], env=env)
 def get(path):
     with urllib.request.urlopen("http://127.0.0.1:8899" + path, timeout=10) as r:
@@ -46,6 +48,46 @@ if st:
     out["key_masked_ok"] = k.get("masked", "").endswith("abcd")
     post("/api/llm/key", json.dumps({"provider": "openai", "delete": True}).encode())
     out["perm_audit_n"] = len(get("/api/permissions")["audit"])
+    # ---------------- v0.4 내장 AI: 앱 안에서 모델 내려받기 → 무결성 검사 → 자동 시작 → 스트리밍 대화 ----------------
+    try:
+        ai0 = get("/api/ai")
+        out["ai_runtimes"] = ai0["engine"]["runtimes"]
+        out["ai_hw"] = get("/api/ai/hardware")["recommend"]
+        out["no_ai_reason_before"] = ai0.get("no_ai_reason")
+        out["ai_rules_route"] = post("/api/ask", json.dumps({"text": "오늘 기분 어때?", "speak": False}).encode()).get("route")
+        post("/api/ai/models/qwen3-1.7b-q4km/download", b"{}")
+        t0 = time.time()
+        job = None
+        while time.time() - t0 < 900:
+            time.sleep(5)
+            m = [x for x in get("/api/ai")["models"] if x["id"] == "qwen3-1.7b-q4km"][0]
+            job = m.get("job")
+            if m["installed"] or (job and job["phase"] in ("오류", "취소")):
+                break
+        out["ai_download"] = {"installed": m["installed"], "verified": m["verified"], "job": job, "s": round(time.time() - t0)}
+        post("/api/ai/models/qwen3-1.7b-q4km/use", b"{}")
+        t0 = time.time()
+        while time.time() - t0 < 300:
+            time.sleep(3)
+            e = get("/api/ai")["engine"]
+            if e["state"] in ("ready", "error", "no_runtime", "no_model"):
+                break
+        out["ai_engine"] = {k: e.get(k) for k in ("state", "detail", "backend", "model_name", "load_s")}
+        llog = pathlib.Path(kdir, "logs", "llama-server.log")
+        out["ai_launch_log"] = [l for l in llog.read_text(encoding="utf-8", errors="replace").splitlines() if l.startswith("====")][-4:] if llog.exists() else []
+        if e["state"] == "ready":
+            t1 = time.time()
+            r = post("/api/ask", json.dumps({"text": "드론 비행 전에 꼭 확인할 것 두 가지만 알려줘.", "speak": False}).encode())
+            out["ai_ask"] = {"engine": r["engine"], "text": r["text"][:200], "route": r.get("route"), "s": round(time.time() - t1, 1)}
+            out["ai_bench"] = post("/api/ai/engine/bench", b"{}")
+            out["ai_refuse"] = post("/api/ask", json.dumps({"text": "2번 기체 이륙시켜", "speak": False}).encode())["engine"]
+        out["ai_resources"] = get("/api/resources")
+        t2 = time.time()
+        post("/api/ai/engine/stop", b"{}")
+        out["ai_stop_state"] = get("/api/ai")["engine"]["state"]
+        post("/api/ai/engine/start", b"{}")
+    except Exception as ex:  # noqa: BLE001
+        out["ai_error"] = repr(ex)
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -53,6 +95,13 @@ try:
     p.wait(20)
 except Exception:
     p.kill()
+time.sleep(3)
+# EVE 종료 후 내장 AI 프로세스가 남지 않았는지
+try:
+    import psutil
+    out["ai_orphans"] = [x.info["name"] for x in psutil.process_iter(["name"]) if "llama-server" in (x.info["name"] or "")]
+except Exception as ex:  # noqa: BLE001
+    out["ai_orphans"] = repr(ex)
 echo = json.dumps({"op": "echo", "v": kdir})          # ASCII 이스케이프로 전송 (EVE 와 같은 방식)
 w = subprocess.run([exe, "--rvc-worker"], input='{"op":"selftest"}\n' + echo + '\n{"op":"quit"}\n', capture_output=True,
                    text=True, timeout=600, env=env, encoding="utf-8")
@@ -63,5 +112,8 @@ pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 print(json.dumps(out, ensure_ascii=False, indent=1))
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ai_ok = out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
+out["ai_ok"] = ai_ok
+pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+ok = ai_ok and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)

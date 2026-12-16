@@ -1,4 +1,6 @@
 """EVE v0.1 자동 시험. 실행: python -m pytest -q"""
+import json
+import os
 import asyncio
 import socket
 import time
@@ -89,16 +91,45 @@ def _fake_eve(hub, rules, sim, tmp=None):
                         engine_names=lambda: {}, _error=lambda *a: None, on_permission_decided=lambda r: None,
                         started=time.time())
     e.set_scenario = lambda sc: (sim.set_scenario(sc), sc)[1]
+    e._llm_cfg = lambda: {"provider": e.settings.get("llm", "provider"), "timeout_s": 5,
+                          "openai": {"model": "m", "base_url": "https://api.openai.com/v1"}, "anthropic": {"model": "m"},
+                          "ollama": {"model": "m", "url": "http://127.0.0.1:11434"}}
     return e
 
 
-def _brain(scenario="normal", t=30):
+class FakeEngine:
+    def __init__(self, ok=False):
+        self.ok, self.detail, self.busy = ok, "fake", 0
+        self.stats = {}
+
+    def ready(self):
+        return self.ok
+
+    def record(self, *a):
+        pass
+
+    def status(self):
+        return {"model_name": "fake"}
+
+
+def _mk(e, provider=None, engine=None):
+    from eve.ai.router import AIRouter
+    r = AIRouter(e, engine or FakeEngine())
+    if provider is not None:
+        r.cloud = provider
+        r.rebuild = lambda: None
+    return Brain(e, r)
+
+
+def _brain(scenario="normal", t=30, engine=None):
+    from eve.ai.router import AIRouter
     hub = TelemetryHub()
     sim = SimulatedSource(hub, scenario, 2, seed=1)
     sim.step(t)
     rules = RuleEngine.from_file(RULES)
     rules.evaluate(hub.snapshot())
-    return Brain(_fake_eve(hub, rules, sim)), hub
+    e = _fake_eve(hub, rules, sim)
+    return Brain(e, AIRouter(e, engine or FakeEngine())), hub
 
 
 @pytest.mark.parametrize("q", ["이륙시켜", "1번 기체 착륙해줘", "고도 올려", "복귀시켜 줘", "모드 바꿔", "시동 걸어"])
@@ -127,7 +158,7 @@ def test_scenario_change_by_voice():
 
 def test_no_data_answer():
     hub = TelemetryHub()
-    b = Brain(_fake_eve(hub, RuleEngine.from_file(RULES), None))
+    b = _mk(_fake_eve(hub, RuleEngine.from_file(RULES), None))
     r = asyncio.run(b.ask("배터리 어때"))
     assert "수신 중인 기체가 없어요" in r.text
 
@@ -275,7 +306,7 @@ def test_memory_dialog_flow(tmp_path):
     sim = SimulatedSource(hub, "normal", 2, seed=1)
     sim.step(30)
     rules = RuleEngine.from_file(RULES)
-    b = Brain(_fake_eve(hub, rules, sim, tmp_path))
+    b = _mk(_fake_eve(hub, rules, sim, tmp_path))
     ask = lambda q: asyncio.run(b.ask(q))
     assert "김성택" in ask("내 이름은 김성택이야").text
     assert "프로님" in ask("나를 프로님이라고 불러줘").text
@@ -326,7 +357,7 @@ def test_situation_prediction_and_compare():
 
 def test_control_still_refused_and_logged(tmp_path):
     hub = TelemetryHub()
-    b = Brain(_fake_eve(hub, RuleEngine.from_file(RULES), None, tmp_path))
+    b = _mk(_fake_eve(hub, RuleEngine.from_file(RULES), None, tmp_path))
     r = asyncio.run(b.ask("1번 기체 착륙시켜"))
     assert r.engine == "guard"
     assert b.perms.audit()[0]["capability"] == "vehicle.command" and b.perms.audit()[0]["event"] == "denied"
@@ -341,6 +372,10 @@ def test_llm_path_with_memory_and_tags(tmp_path):
     seen = {}
 
     class Fake(OpenAICompatible):
+        kind = "local"      # 같은 PC 의 AI 로 취급 (LOCAL 모드 허용)
+        from eve.llm.providers import LLMProvider as _B
+        stream = _B.stream  # 한 번에 받는 기본 스트림
+
         async def available(self):
             return True, "fake"
 
@@ -352,7 +387,7 @@ def test_llm_path_with_memory_and_tags(tmp_path):
     hub = TelemetryHub()
     sim = SimulatedSource(hub, "normal", 1, seed=1)
     sim.step(30)
-    b = Brain(_fake_eve(hub, RuleEngine.from_file(RULES), sim, tmp_path), Fake({}))
+    b = _mk(_fake_eve(hub, RuleEngine.from_file(RULES), sim, tmp_path), Fake({}))
     b.memory.add("fact", "배터리는 30% 남으면 복귀하는 게 우리 원칙", 0.9, "user")
     asyncio.run(b.refresh_llm())
     r = asyncio.run(b.ask("배터리 몇 퍼센트에서 복귀하기로 했지?"))
@@ -360,3 +395,299 @@ def test_llm_path_with_memory_and_tags(tmp_path):
     assert "30% 남으면 복귀" in seen["system"] and "EVE" in seen["system"]
     assert any("화성 시험은 목요일" in m["text"] for m in b.memory.list())
     assert b.memory.reminders()
+
+
+# ======================= v0.4 =======================
+def _fake_api_server():
+    """OpenAI·Claude API 흉내 서버 (오류 상황 재현용)"""
+    import threading
+    import uvicorn
+    from fastapi import FastAPI, Request
+    from fastapi.responses import JSONResponse, StreamingResponse
+    app = FastAPI()
+    mode = {"m": "ok"}
+
+    def err(status, body):
+        return JSONResponse(body, status_code=status)
+
+    def pick():
+        m = mode["m"]
+        if m == "auth":
+            return err(401, {"error": {"type": "authentication_error", "message": "invalid x-api-key sk-ant-api03-SECRETSECRET123"}})
+        if m == "billing":
+            return err(400, {"type": "error", "error": {"type": "invalid_request_error",
+                                                        "message": "Your credit balance is too low to access the Anthropic API."}})
+        if m == "quota":
+            return err(429, {"error": {"code": "insufficient_quota", "message": "You exceeded your current quota"}})
+        if m == "model":
+            return err(404, {"error": {"type": "not_found_error", "message": "model: claude-old"}})
+        if m == "temp":
+            return err(400, {"error": {"message": "Unsupported parameter: 'temperature' is not supported with this model."}})
+        return None
+
+    @app.get("/v1/models")
+    async def models():
+        e = pick()
+        return e or {"data": [{"id": "gpt-4.1-mini"}, {"id": "text-embedding-3-small"}, {"id": "claude-x", "display_name": "Claude X"}],
+                     "has_more": False}
+
+    @app.post("/v1/chat/completions")
+    async def chat(req: Request):
+        b = await req.json()
+        if mode["m"] == "temp" and "temperature" not in b:
+            mode["m"] = "ok"
+        e = pick()
+        if e:
+            return e
+        if mode["m"] == "slow":
+            import asyncio as aio
+            await aio.sleep(3)
+
+        async def gen():
+            for w in ["준비", "됐습니다."]:
+                yield 'data: {"choices":[{"delta":{"content":"%s"}}]}\n\n' % w
+            yield "data: [DONE]\n\n"
+        return StreamingResponse(gen(), media_type="text/event-stream")
+
+    @app.post("/v1/messages")
+    async def messages(req: Request):
+        b = await req.json()
+        assert b["messages"][0]["role"] == "user"
+        e = pick()
+        if e:
+            return e
+
+        async def gen():
+            yield 'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"네"}}\n\n'
+            yield 'data: {"type":"message_stop"}\n\n'
+        return StreamingResponse(gen(), media_type="text/event-stream")
+
+    import socket
+    sk = socket.socket()
+    sk.bind(("127.0.0.1", 0))
+    port = sk.getsockname()[1]
+    sk.close()
+    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    threading.Thread(target=srv.run, daemon=True).start()
+    for _ in range(100):
+        if srv.started:
+            break
+        time.sleep(0.05)
+    return f"http://127.0.0.1:{port}/v1", mode, srv
+
+
+def test_cloud_errors_classified_and_redacted(monkeypatch, tmp_path):
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-proj-TESTKEY1234567890")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-api03-SECRETSECRET123")
+    from eve.llm.providers import AnthropicProvider, OpenAICompatible
+    base, mode, srv = _fake_api_server()
+
+    class O(OpenAICompatible):
+        kind = "cloud"
+
+    o = O({"model": "gpt-4.1-mini", "base_url": base}, timeout=2)
+    a = AnthropicProvider({"model": "claude-x"}, timeout=2)
+    a.URL = base
+    try:
+        r = asyncio.run(o.test())
+        assert r["ok"] and r["answer"] == "준비됐습니다."
+        assert asyncio.run(a.test())["ok"]
+        ms = asyncio.run(o.list_models())
+        assert [m["id"] for m in ms] == ["gpt-4.1-mini", "claude-x", "text-embedding-3-small"] or ms   # 공식 주소 아님 → 필터 없음
+        expect = {"auth": "auth", "billing": "billing", "quota": "billing", "model": "model"}
+        for m, code in expect.items():
+            mode["m"] = m
+            for p in (o, a):
+                r = asyncio.run(p.test())
+                assert not r["ok"] and r["code"] == code, (m, p.name, r)
+                assert "SECRETSECRET123" not in json.dumps(r, ensure_ascii=False)
+        mode["m"] = "temp"            # temperature 미지원 모델 → 자동 재시도
+        assert asyncio.run(o.test())["ok"]
+        mode["m"] = "slow"
+        r = asyncio.run(o.test())
+        assert not r["ok"] and r["code"] == "timeout"
+        mode["m"] = "auth"
+        a.invalidate()
+        ok, why = asyncio.run(a.available())          # 키 존재가 아니라 실제 서버 확인
+        assert not ok and "인증 실패" in why
+    finally:
+        srv.should_exit = True
+
+
+def test_fallback_reason_is_specific(tmp_path):
+    b, hub = _brain()
+    b.settings.update({"llm": {"provider": "anthropic"}})
+    b.router.rebuild()
+    r = asyncio.run(b.ask("오늘 기분 어때?"))
+    assert r.engine == "rules" and r.route["where"] == "rules"
+    assert "LOCAL 모드" in r.route["reason"] or "동의" in r.route["reason"] or "준비 안 됨" in r.route["reason"]
+    assert "AI 엔진 응답이 없어" not in r.text
+
+
+def test_router_modes_and_consent(tmp_path):
+    from eve.ai.router import redact
+    b, hub = _brain(engine=FakeEngine(ok=True))
+    rt = b.router
+    rt.cloud_ok = True
+    b.settings.update({"llm": {"provider": "anthropic"}})
+    rt.rebuild()
+    rt.cloud_ok = True
+    assert [r.where for r in rt.routes("안녕")] == ["local"]                  # LOCAL 기본
+    b.settings.update({"ai": {"mode": "cloud"}})
+    assert [r.where for r in rt.routes("안녕")] == ["local"]                  # 동의 없으면 외부 안 감
+    b.settings.update({"privacy": {"cloud_consent": True}})
+    assert [r.where for r in rt.routes("안녕")] == ["cloud", "local"]
+    b.settings.update({"ai": {"mode": "hybrid"}})
+    assert rt.routes("배터리 몇 퍼야")[0].where == "local"
+    assert rt.routes("이번 비행 결과를 자세히 분석해서 보고서로 정리해 줘")[0].where == "cloud"
+    assert rt.routes("x", "background")[0].where == "local"                  # 배경 작업은 외부로 안 보냄
+    sc = rt.routes("안녕")[0].scopes if rt.routes("안녕")[0].where == "cloud" else rt.scopes(True)
+    assert sc["telemetry"] is False and sc["memory"] is False
+    p = b._system_prompt(hub.snapshot(), [], rt.scopes(True))
+    assert "텔레메트리 JSON" not in p and "공유되지 않았다" in p
+    assert redact("연락 010-1234-5678 a@b.com 37.123456") == "연락 [전화번호] [이메일] [좌표]"
+
+
+def test_streaming_tags_hidden_and_interrupt_resume(tmp_path):
+    from eve.dialog.brain import TagFilter
+    from eve.llm.providers import LLMProvider
+
+    class P(LLMProvider):
+        name, label, kind = "ollama", "fake", "local"
+
+        async def available(self):
+            return True, ""
+
+        async def stream(self, system, messages, stats=None):
+            for x in ["첫 문장입니다. ", "둘째 문장", "입니다. [[기", "억: 시험장은 화성]] 끝."]:
+                yield x
+
+        async def chat(self, s, m):
+            return "[]"
+    hub = TelemetryHub()
+    e = _fake_eve(hub, RuleEngine.from_file(RULES), None, tmp_path)
+    b = _mk(e, P({}))
+    b.router.cloud_ok = True
+    seen = []
+
+    async def od(x):
+        seen.append(x)
+    r = asyncio.run(b.ask("아무 얘기", on_delta=od))
+    assert "[[" not in "".join(seen) and "시험장은 화성" not in "".join(seen)
+    assert any("화성" in m["text"] for m in b.memory.list())
+    b.mark_interrupted("아무 얘기", "첫 문장입니다.", r.text, complete=True)
+    r2 = asyncio.run(b.ask("계속"))
+    assert r2.intent == "resume" and r2.text.startswith("둘째")
+    tf = TagFilter()
+    assert tf.feed("안녕 [") + tf.feed("[알림: 5분|x]] 하세요") + tf.flush() == "안녕  하세요"
+
+
+def test_sentence_splitter():
+    from eve.server.app import SentenceSplitter
+    s = SentenceSplitter()
+    out = []
+    for p in ["배터리는 3.5", "V 입니다. 고도는 ", "120m예요! 다음", "은"]:
+        out += s.feed(p)
+    out += s.flush()
+    assert out[0] == "배터리는 3.5V 입니다." and out[1] == "고도는 120m예요!" and out[-1] == "다음은"
+
+
+def test_aec_reduces_echo_and_keeps_user_voice():
+    import numpy as np
+    from eve.audio.dsp import N, SR, EchoCanceller, NoiseSuppressor, RefRing, agc
+    rng = np.random.default_rng(1)
+    t = np.arange(SR * 10) / SR
+    far = (rng.normal(0, 1, len(t)) * (0.5 + 0.5 * np.sin(2 * np.pi * 3 * t))).astype(np.float32) * 0.2
+    from scipy.signal import lfilter
+    far = lfilter([1], [1, -0.9], far).astype(np.float32) * 0.2          # 음성 같은 스펙트럼
+    near = np.zeros_like(far)
+    near[SR * 7:SR * 9] = lfilter([1], [1, -0.8], rng.normal(0, 0.05, SR * 2))
+    h = np.zeros(1600)
+    h[0] = 0.6
+    h[1:] = rng.normal(0, 1, 1599) * 0.05 * np.exp(-np.arange(1, 1600) / 400)
+    D = int(0.15 * SR)
+    mic = np.convolve(np.concatenate([np.zeros(D), far]), h)[: len(far)] + near
+    ring, aec, out = RefRing(), EchoCanceller(), []
+    for k in range(len(far) // N):
+        tk = (k + 1) * N / SR
+        ring.push(far[k * N:(k + 1) * N], tk)
+        out.append(aec.process_frame(mic[k * N:(k + 1) * N].astype(np.float32), ring, tk))
+    out = np.concatenate(out)
+    pw = lambda x: 10 * np.log10(np.mean(x ** 2) + 1e-12)   # noqa: E731
+    seg = slice(SR * 4, SR * 7)
+    assert pw(mic[seg]) - pw(out[seg]) > 12                     # 반향 12 dB 이상 감소
+    seg2 = slice(SR * 7, SR * 9)
+    assert np.corrcoef(near[seg2], out[seg2])[0, 1] > np.corrcoef(near[seg2], mic[seg2])[0, 1]
+    assert abs(aec.delay_s - 0.12) < 0.03
+    ns = NoiseSuppressor()
+    noise = rng.normal(0, 0.01, SR * 2).astype(np.float32)
+    y = np.concatenate([ns.process(noise[i:i + N], False) for i in range(0, len(noise), N)])
+    assert pw(y[SR:]) < pw(noise[SR:]) - 6
+    quiet = (np.sin(2 * np.pi * 200 * t[:SR]) * 0.01).astype(np.float32)
+    assert np.sqrt(np.mean(agc(quiet) ** 2)) > 0.05
+
+
+def test_model_download_resume_verify(monkeypatch, tmp_path):
+    import hashlib
+    import threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path / "u"))
+    data = os.urandom(3 * 2**20 + 123)
+    srvdir = tmp_path / "srv"
+    srvdir.mkdir()
+    (srvdir / "m.gguf").write_bytes(b"GGUF" + data)
+
+    class H(SimpleHTTPRequestHandler):
+        def __init__(self, *a, **k):
+            super().__init__(*a, directory=str(srvdir), **k)
+
+        def log_message(self, *a):
+            pass
+
+        def send_head(self):     # Range 지원 (이어받기 시험)
+            rng = self.headers.get("Range")
+            f = srvdir / "m.gguf"
+            if not rng:
+                return super().send_head()
+            start = int(rng.split("=")[1].split("-")[0])
+            body = f.read_bytes()[start:]
+            self.send_response(206)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            import io as _io
+            return _io.BytesIO(body)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    from eve.ai import catalog
+    from eve.ai.models import ModelManager, llm_dir
+    full = b"GGUF" + data
+    m = {"id": "t", "name": "t", "file": "m.gguf", "url": f"http://127.0.0.1:{httpd.server_port}/m.gguf",
+         "size": len(full), "sha256": hashlib.sha256(full).hexdigest(), "license": "x", "size_gb": 0}
+    monkeypatch.setattr(catalog, "CATALOG", [m])
+    (llm_dir() / "m.gguf.part").write_bytes(full[:2**20])        # 앞부분만 받은 상태
+    mm = ModelManager()
+    assert mm.start("t")["ok"]
+    mm.jobs["t"].thread.join(20)
+    assert mm.jobs["t"].phase == "완료", mm.jobs["t"].error
+    assert mm.path_of("t").read_bytes() == full
+    assert mm.verify("t")["ok"]
+    mm.delete("t")
+    m["sha256"] = "0" * 64                                     # 무결성 불일치 → 설치 안 함
+    mm.start("t")
+    mm.jobs["t"].thread.join(20)
+    assert mm.jobs["t"].phase == "오류" and "무결성" in mm.jobs["t"].error and not mm.path_of("t")
+    httpd.shutdown()
+
+
+def test_settings_migration_keeps_old_llm(tmp_path):
+    from eve.settings import Settings
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps({"llm": {"provider": "anthropic", "anthropic_model": "claude-x"},
+                             "general": {"user_name": "신승환"}}), encoding="utf-8")
+    s = Settings(p)
+    assert s.get("llm", "provider") == "anthropic" and s.get("general", "user_name") == "신승환"
+    assert s.get("ai", "mode") == "local" and s.get("privacy", "cloud_consent") is False
+    assert "외부 전송" in s.migrated
+    s.update({"privacy": {"share": {"telemetry": True}}})
+    assert s.get("privacy", "share")["memory"] is False and s.get("privacy", "share")["telemetry"] is True

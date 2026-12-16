@@ -297,3 +297,52 @@ details summary{cursor:pointer;font-size:13px;color:var(--tx2);padding:6px 0}
 .audit .denied,.audit .rejected,.audit .failed{color:var(--warn)}.audit .executed{color:var(--ok)}.audit .requested{color:var(--caution)}
 .msg.eve.proactive{border-color:rgba(143,216,255,.35)}
 .msg.eve.proactive::before{content:"먼저 · ";font-size:10.5px;color:var(--ice)}
+
+/* ---------------- v0.4 통합 지능 ---------------- */
+.chip.ai{display:inline-flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--line2);background:transparent;font:inherit;font-size:11.5px;color:var(--tx2)}
+.chip.ai i{width:7px;height:7px;border-radius:50%;background:var(--tx3)}
+.chip.ai.ok i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.chip.ai.load i{background:var(--caution);animation:blink 1s infinite}
+.chip.ai.cloud i{background:#b69cff;box-shadow:0 0 8px #b69cff}
+.chip.ai.bad i{background:var(--warn)}
+@keyframes blink{50%{opacity:.25}}
+.group-h{margin:18px 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ice);font-weight:600}
+.group-h small{letter-spacing:0;text-transform:none;color:var(--tx3);font-weight:400;margin-left:6px}
+.card{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.6;color:var(--tx2);background:rgba(127,140,160,.05);margin:6px 0}
+.card b{color:var(--tx)}
+.card .ok{color:var(--ok)}.card .bad{color:var(--warn)}.card .mid{color:var(--caution)}
+.card.warnbox{border-color:rgba(83,224,161,.35)}
+.card .kvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;margin-top:6px;font-family:var(--mono);font-size:11.5px}
+.card .kvs span{color:var(--tx3)}
+.seg4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seg4 button{border:1px solid var(--line2);border-radius:10px;background:transparent;padding:10px 8px;text-align:left;cursor:pointer;color:var(--tx2)}
+.seg4 button b{display:block;font-size:13px;letter-spacing:.08em;color:var(--tx)}
+.seg4 button small{font-size:11px}
+.seg4 button.on{border-color:var(--ice);background:color-mix(in srgb,var(--ice) 12%,transparent)}
+.models{display:flex;flex-direction:column;gap:8px}
+.mdl{border:1px solid var(--line2);border-radius:12px;padding:11px 14px;display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:12.5px;color:var(--tx2)}
+.mdl.rec{border-color:var(--ice)}
+.mdl.using{border-color:var(--ok)}
+.mdl h4{margin:0;font-size:13.5px;color:var(--tx);font-weight:600}
+.mdl h4 em{font-style:normal;font-size:10.5px;padding:1px 6px;border-radius:6px;margin-left:6px;border:1px solid var(--line2);color:var(--tx2);vertical-align:1px}
+.mdl h4 em.rec{border-color:var(--ice);color:var(--ice)}.mdl h4 em.use{border-color:var(--ok);color:var(--ok)}
+.mdl .meta{font-family:var(--mono);font-size:11px;color:var(--tx3)}
+.mdl .acts{display:flex;gap:6px;align-items:start;flex-wrap:wrap;justify-content:flex-end}
+.mdl .prog{grid-column:1/-1;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.mdl .prog i{display:block;height:100%;background:var(--ice);transition:width .4s}
+.mdl .pt{grid-column:1/-1;font-family:var(--mono);font-size:11px;color:var(--tx3)}
+.mdl .err{grid-column:1/-1;color:var(--warn);font-size:12px}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:11.5px;color:var(--tx2);padding:2px 2px 6px}
+.res .m{display:flex;flex-direction:column;gap:3px}
+.res .m span{color:var(--tx3);font-size:10.5px}
+.res .m b{font-family:var(--mono);font-weight:500;color:var(--tx)}
+.res .bar{height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+.res .bar i{display:block;height:100%;background:var(--ice)}
+.msg.eve.streaming::after{content:"▍";animation:blink .9s infinite;color:var(--ice);margin-left:2px}
+.msg .meta.fb{color:var(--caution);font-family:var(--sans);font-size:11px;white-space:normal}
+.msg .meta .rt{color:var(--ice)}
+.sheet.small{width:min(560px,94vw);height:auto;max-height:88vh}
+.sheet-body.pad{display:block;padding:18px;overflow:auto}
+.banner{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:40;max-width:min(760px,92vw);padding:10px 14px;border-radius:12px;
+  border:1px solid rgba(255,191,60,.45);background:color-mix(in srgb,var(--bg) 88%,#ffbf3c);font-size:12.5px;color:var(--tx);display:flex;gap:10px;align-items:center}
+.banner.hidden{display:none}

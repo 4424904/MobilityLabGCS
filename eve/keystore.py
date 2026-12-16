@@ -84,6 +84,42 @@ def delete_secret(name: str):
         _file().write_text(json.dumps(data), encoding="utf-8")
 
 
+def source(name: str) -> str:
+    """키를 어디서 읽는지 (진단용, 값은 노출하지 않음)"""
+    env = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}.get(name)
+    if env and os.environ.get(env):
+        return f"환경변수 {env}"
+    kr = _keyring()
+    if kr:
+        try:
+            if kr.get_password(SERVICE, name):
+                return backend()
+        except Exception:  # noqa: BLE001
+            pass
+    return "사용자 폴더 보호 파일" if _read_file().get(name) else "없음"
+
+
+_PAT = None
+
+
+def redact_secrets(text: str) -> str:
+    """오류 메시지·로그에서 API 키 형태의 문자열과 저장된 키 값을 가림"""
+    import re
+    global _PAT
+    if _PAT is None:
+        _PAT = re.compile(r"(sk-(?:ant-)?[A-Za-z0-9_\-]{8,}|(?:Bearer|bearer)\s+[A-Za-z0-9._\-]{8,}|"
+                          r"(?:x-api-key|api[_-]?key|authorization)[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9._\-]{8,})")
+    text = _PAT.sub("[가려짐]", str(text))
+    for n in ("openai", "anthropic"):
+        try:
+            v = get_secret(n)
+        except Exception:  # noqa: BLE001
+            v = ""
+        if v and len(v) >= 8:
+            text = text.replace(v, "[가려짐]")
+    return text
+
+
 def masked(name: str) -> str:
     v = get_secret(name)
     return f"저장됨 ····{v[-4:]}" if v else "없음"

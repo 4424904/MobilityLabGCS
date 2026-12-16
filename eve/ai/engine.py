@@ -1,0 +1,373 @@
+"""내장 AI 엔진 — llama.cpp `llama-server` 를 EVE 가 직접 실행·감시·종료합니다.
+
+- 사용자는 서버·터미널을 다룰 필요가 없습니다. EVE 시작 시 자동 실행, 종료 시 자동 종료.
+- 127.0.0.1 의 빈 포트에만 열리므로 외부에서 접근할 수 없습니다.
+- 가속 순서: CUDA 가속 팩(설치된 경우) → Vulkan(GPU 공용) → CPU. GPU 실행이 실패하면 CPU 로 자동 전환합니다.
+- EVE 가 비정상 종료돼도 남지 않도록: Windows 는 작업 개체(Job Object), Linux 는 부모 종료 신호를 사용하고,
+  다음 시작 때 PID 파일로 남은 프로세스를 정리합니다.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from collections import deque
+from pathlib import Path
+
+from ..paths import app_root, log_dir, user_dir
+from . import catalog, hardware
+
+log = logging.getLogger("eve.ai.engine")
+EXE = "llama-server.exe" if sys.platform.startswith("win") else "llama-server"
+
+
+def bundled_runtime(kind: str) -> Path | None:
+    """설치 파일에 포함된 실행 파일: <앱>/runtime/llama/<cpu|vulkan>/llama-server"""
+    env = os.environ.get("EVE_LLAMA_DIR")
+    roots = [Path(env)] if env else []
+    roots.append(app_root() / "runtime" / "llama")
+    for r in roots:
+        p = r / kind / EXE
+        if p.exists():
+            return p
+    return None
+
+
+def free_port() -> int:
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+class _WinJob:
+    """Windows 작업 개체 — EVE 프로세스가 끝나면 자식(llama-server)도 OS 가 강제 종료"""
+
+    def __init__(self):
+        self.h = None
+        try:
+            import ctypes
+            from ctypes import wintypes
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            self.k32 = k32
+            h = k32.CreateJobObjectW(None, None)
+
+            class BASIC(ctypes.Structure):
+                _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                            ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                            ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                            ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                            ("SchedulingClass", wintypes.DWORD)]
+
+            class IOC(ctypes.Structure):
+                _fields_ = [(n, ctypes.c_uint64) for n in ("a", "b", "c", "d", "e", "f")]
+
+            class EXT(ctypes.Structure):
+                _fields_ = [("Basic", BASIC), ("Io", IOC), ("ProcessMemoryLimit", ctypes.c_size_t),
+                            ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                            ("PeakJobMemoryUsed", ctypes.c_size_t)]
+            info = EXT()
+            info.Basic.LimitFlags = 0x2000          # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            k32.SetInformationJobObject(h, 9, ctypes.byref(info), ctypes.sizeof(info))
+            self.h = h
+        except Exception as e:  # noqa: BLE001
+            log.debug("작업 개체 생성 실패: %s", e)
+
+    def add(self, pid: int):
+        if not self.h:
+            return
+        try:
+            hp = self.k32.OpenProcess(0x1F0FFF, False, pid)
+            self.k32.AssignProcessToJobObject(self.h, hp)
+            self.k32.CloseHandle(hp)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _linux_pdeathsig():
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").prctl(1, signal.SIGTERM)      # PR_SET_PDEATHSIG
+    except Exception:  # noqa: BLE001
+        pass
+
+
+class LocalEngine:
+    """상태: off | starting | ready | error | no_model | no_runtime"""
+
+    def __init__(self, settings, models, on_change=None):
+        self.settings = settings
+        self.models = models
+        self.on_change = on_change or (lambda: None)
+        self.proc: subprocess.Popen | None = None
+        self.port = 0
+        self.state = "off"
+        self.detail = ""
+        self.backend = ""
+        self.model_id = ""
+        self.logs: deque[str] = deque(maxlen=80)
+        self._lock = threading.RLock()
+        self._job = _WinJob() if sys.platform.startswith("win") else None
+        self.busy = 0
+        self.stats = {"first_token_ms": None, "tok_s": None, "total_ms": None, "prompt_tok_s": None, "n": 0,
+                      "avg_first_ms": None, "avg_tok_s": None}
+        self.load_s = None
+        self._want = False
+        # 실행·중지는 항상 같은 상주 스레드에서 처리 (Linux 의 '부모 종료 시 함께 종료' 신호가
+        # 프로세스를 띄운 스레드 기준이라, 잠깐 쓰고 끝나는 스레드에서 띄우면 바로 종료됨)
+        import queue
+        self._cmdq: "queue.Queue" = queue.Queue()
+        self._done = threading.Event()
+        threading.Thread(target=self._worker, daemon=True, name="llama-supervisor").start()
+
+    def _worker(self):
+        while True:
+            cmd, ev = self._cmdq.get()
+            try:
+                if cmd == "start":
+                    self._start()
+                elif cmd == "stop":
+                    with self._lock:
+                        self._stop_proc()
+                        self._set("off", "")
+            except Exception as e:  # noqa: BLE001
+                log.exception("내장 AI 관리 오류")
+                self._set("error", str(e))
+            finally:
+                if ev:
+                    ev.set()
+
+    # ---------------- 설정 ----------------
+    @property
+    def cfg(self) -> dict:
+        return self.settings.get("ai") or {}
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def runtimes(self) -> dict:
+        return {"cuda": self.models.pack_ready("cuda"), "vulkan": bundled_runtime("vulkan"),
+                "cpu": bundled_runtime("cpu")}
+
+    def _order(self) -> list[str]:
+        want = self.cfg.get("accel", "auto")            # auto | cuda | vulkan | cpu
+        rt = self.runtimes()
+        hw = hardware.detect()
+        if want == "cpu":
+            order = ["cpu"]
+        elif want in ("cuda", "vulkan"):
+            order = [want, "cpu"]
+        else:
+            order = []
+            if hw.get("nvidia"):
+                order.append("cuda")
+            if hw.get("nvidia") or any((g.get("vram_total_gb") or 0) >= 2 for g in hw.get("gpus", [])):
+                order.append("vulkan")
+            order.append("cpu")
+        return [k for k in order if rt.get(k)]
+
+    def _model_path(self) -> tuple[str, Path | None]:
+        mid = self.cfg.get("local_model") or ""
+        p = self.models.path_of(mid) if mid else None
+        if not p:                        # 설정된 모델이 없으면 설치된 것 중 첫 번째
+            for k in self.models.installed():
+                mid, p = k, self.models.path_of(k)
+                break
+        return mid, p
+
+    # ---------------- 실행 ----------------
+    def start(self, wait: bool = False):
+        self._want = True
+        ev = threading.Event()
+        self._cmdq.put(("start", ev))
+        if wait:
+            ev.wait()
+
+    def _set(self, state, detail=""):
+        self.state, self.detail = state, detail
+        self.on_change()
+
+    def _start(self):
+        with self._lock:
+            self._stop_proc()
+            self._cleanup_orphan()
+            mid, path = self._model_path()
+            if not path:
+                return self._set("no_model", "설치된 AI 모델이 없습니다 — 설정 > AI 엔진 > 모델 관리에서 설치하세요.")
+            order = self._order()
+            if not order:
+                return self._set("no_runtime", "내장 AI 실행 파일(llama.cpp)을 찾지 못했습니다. 설치 파일을 다시 실행해 주세요.")
+            m = catalog.get(mid) or {}
+            last_err = ""
+            for kind in order:
+                if not self._want:
+                    return self._set("off", "")
+                self._set("starting", f"{m.get('name', mid)} 불러오는 중 ({kind.upper()})")
+                ok, err = self._launch(kind, path, m)
+                if ok:
+                    self.backend, self.model_id = kind, mid
+                    return self._set("ready", f"{m.get('name', mid)} · {kind.upper()}")
+                last_err = err
+                log.warning("내장 AI %s 실행 실패 → 다음 방식 시도: %s", kind, err)
+            self._set("error", f"내장 AI 를 시작하지 못했습니다: {last_err}")
+
+    def _args(self, kind: str, path: Path, m: dict) -> list[str]:
+        hw = hardware.detect()
+        c = self.cfg
+        threads = int(c.get("threads") or 0) or max(1, (hw["cpu"]["physical"] or 2) - 1)   # 음성 처리용 코어 1개 남김
+        ctx = int(c.get("ctx") or m.get("ctx") or 4096)
+        exe = str(self.runtimes()[kind])
+        a = [exe, "-m", str(path), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(ctx),
+             "-t", str(threads), "-np", "1", "--no-webui", "-cram", "256", "--reasoning", "off",
+             "--log-disable"]
+        if kind == "cpu":
+            a += ["-ngl", "0", "-dev", "none"]
+        else:
+            ngl = c.get("gpu_layers", "auto")
+            a += ["-ngl", "999" if ngl in ("auto", None, "") else str(int(ngl))]
+        return a
+
+    def _launch(self, kind: str, path: Path, m: dict) -> tuple[bool, str]:
+        self.port = free_port()
+        args = self._args(kind, path, m)
+        exe_dir = str(Path(args[0]).parent)
+        env = dict(os.environ)
+        if not sys.platform.startswith("win"):
+            env["LD_LIBRARY_PATH"] = exe_dir + os.pathsep + env.get("LD_LIBRARY_PATH", "")
+        flags = 0
+        kw = {}
+        if sys.platform.startswith("win"):
+            flags = 0x08000000 | 0x00004000      # CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS (UI·음성 우선)
+        else:
+            kw["preexec_fn"] = lambda: (_linux_pdeathsig(), os.nice(5))
+        t0 = time.time()
+        logf = open(log_dir() / "llama-server.log", "a", encoding="utf-8", errors="replace")
+        logf.write(f"\n==== {time.strftime('%F %T')} {kind} {' '.join(args[1:])}\n")
+        logf.flush()
+        try:
+            self.proc = subprocess.Popen(args, cwd=exe_dir, env=env, stdout=logf, stderr=subprocess.STDOUT,
+                                         stdin=subprocess.DEVNULL, creationflags=flags, **kw)
+        except OSError as e:
+            return False, str(e)
+        finally:
+            logf.close()
+        if self._job:
+            self._job.add(self.proc.pid)
+        try:
+            (user_dir() / "runtime").mkdir(exist_ok=True)
+            (user_dir() / "runtime" / "llama.pid").write_text(str(self.proc.pid))
+        except OSError:
+            pass
+        import httpx
+        deadline = time.time() + float(self.cfg.get("load_timeout_s", 180))
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                return False, f"종료 코드 {self.proc.returncode} — {self._tail()}"
+            if not self._want:
+                self._stop_proc()
+                return False, "중지됨"
+            try:
+                r = httpx.get(self.url + "/health", timeout=2, trust_env=False)
+                if r.status_code == 200 and r.json().get("status") == "ok":
+                    self.load_s = round(time.time() - t0, 1)
+                    return True, ""
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(0.4)
+        self._stop_proc()
+        return False, "모델을 불러오는 시간이 초과되었습니다"
+
+    def _tail(self) -> str:
+        try:
+            lines = (log_dir() / "llama-server.log").read_text(encoding="utf-8", errors="replace").splitlines()
+            keep = [x for x in lines[-30:] if any(w in x.lower() for w in ("error", "fail", "unable", "out of memory"))]
+            return (keep or lines[-3:])[-1][:200] if lines else ""
+        except OSError:
+            return ""
+
+    def _cleanup_orphan(self):
+        pf = user_dir() / "runtime" / "llama.pid"
+        if not pf.exists():
+            return
+        try:
+            import psutil
+            pid = int(pf.read_text().strip())
+            p = psutil.Process(pid)
+            if "llama-server" in p.name().lower():
+                p.kill()
+                log.info("이전에 남아 있던 내장 AI 프로세스 정리 (pid %s)", pid)
+        except Exception:  # noqa: BLE001
+            pass
+        pf.unlink(missing_ok=True)
+
+    def _stop_proc(self):
+        p, self.proc = self.proc, None
+        if p and p.poll() is None:
+            try:
+                p.terminate()
+                p.wait(timeout=5)
+            except Exception:  # noqa: BLE001
+                try:
+                    p.kill()
+                except Exception:  # noqa: BLE001
+                    pass
+        (user_dir() / "runtime" / "llama.pid").unlink(missing_ok=True)
+
+    def stop(self, wait: bool = True):
+        self._want = False
+        ev = threading.Event()
+        self._cmdq.put(("stop", ev))
+        if wait:
+            ev.wait(10)
+
+    def restart(self):
+        self.start()
+
+    def ready(self) -> bool:
+        if self.state == "ready" and self.proc and self.proc.poll() is not None:
+            self._set("error", f"내장 AI 가 예기치 않게 종료되었습니다 — {self._tail()}")
+            if self._want and self.cfg.get("auto_restart", True):
+                self.start()
+        return self.state == "ready"
+
+    # ---------------- 통계·자원 ----------------
+    def record(self, first_ms, tok_s, total_ms, prompt_tok_s=None):
+        s = self.stats
+        s.update(first_token_ms=first_ms, tok_s=tok_s, total_ms=total_ms, prompt_tok_s=prompt_tok_s, n=s["n"] + 1)
+        a = 0.3
+        if first_ms is not None:
+            s["avg_first_ms"] = round(first_ms if s["avg_first_ms"] is None else (1 - a) * s["avg_first_ms"] + a * first_ms)
+        if tok_s:
+            s["avg_tok_s"] = round(tok_s if s["avg_tok_s"] is None else (1 - a) * s["avg_tok_s"] + a * tok_s, 1)
+
+    def usage(self) -> dict:
+        out = {"rss_gb": None, "cpu_pct": None}
+        if self.proc and self.proc.poll() is None:
+            try:
+                import psutil
+                p = psutil.Process(self.proc.pid)
+                out["rss_gb"] = round(p.memory_info().rss / 2**30, 2)
+                out["cpu_pct"] = round(p.cpu_percent(interval=None) / max(1, os.cpu_count() or 1), 1)
+            except Exception:  # noqa: BLE001
+                pass
+        return out
+
+    def status(self) -> dict:
+        m = catalog.get(self.model_id) or {}
+        return {"state": self.state, "detail": self.detail, "backend": self.backend, "model_id": self.model_id,
+                "model_name": m.get("name") or self.model_id, "port": self.port if self.state == "ready" else None,
+                "load_s": self.load_s, "stats": self.stats, "busy": self.busy > 0,
+                "runtimes": {k: bool(v) for k, v in self.runtimes().items()}, "usage": self.usage(),
+                "build": catalog.LLAMA_BUILD}
+
+
+def dumps(x) -> str:
+    return json.dumps(x, ensure_ascii=False)

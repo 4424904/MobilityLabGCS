@@ -26,6 +26,7 @@
     <div id="micStatus" class="mic-status"><i></i><span>마이크 꺼짐</span></div>
   </div>
   <div class="top-right">
+    <button id="aiChip" class="chip ai" title="지금 답을 만드는 AI — 눌러서 AI 엔진 설정"><i></i><span>AI 확인 중</span></button>
     <div id="modeChip" class="chip" title="이브가 판단한 현재 상황">평상시</div>
     <div id="memChip" class="chip ghost" title="장기 기억 수 — 설정 > 기억에서 관리">기억 0</div>
     <div id="dataBadge" class="badge none" title="표시 중인 데이터의 출처">데이터 없음</div>
@@ -66,6 +67,8 @@
     <div id="alertList" class="alert-list"><div class="empty">활성 경고 없음</div></div>
     <div class="panel-h small"><span>시스템</span><em id="sysNote"></em></div>
     <div id="engines" class="engines"></div>
+    <div class="panel-h small"><span>자원 · 응답 속도</span><em id="resNote"></em></div>
+    <div id="resources" class="res"></div>
   </section>
 
   <section class="panel chat">
@@ -96,7 +99,8 @@
         <button data-tab="general" class="on">일반</button><button data-tab="voice">음성</button>
         <button data-tab="persona">성격·대화</button><button data-tab="proactive">능동 대화</button>
         <button data-tab="memory">기억</button><button data-tab="perm">권한</button>
-        <button data-tab="mic">마이크</button><button data-tab="ai">AI 엔진</button><button data-tab="system">시스템</button>
+        <button data-tab="mic">마이크</button><button data-tab="ai">AI 엔진</button><button data-tab="models">모델 관리</button>
+        <button data-tab="privacy">개인정보·외부 전송</button><button data-tab="system">시스템</button>
       </nav>
       <div class="tab-pages">
         <section data-page="general" class="on">
@@ -140,21 +144,71 @@
           <label class="row"><span>호출 후 대화 유지 (초)</span><input type="range" min="5" max="60" step="5" data-k="mic.follow_up_s" data-num><output></output></label>
           <label class="row"><span>답변 중 끼어들기</span><input type="checkbox" data-k="mic.barge_in"></label>
           <label class="row"><span>외부(인터넷) 음성 인식 허용</span><input type="checkbox" data-k="mic.online_stt"></label>
-          <p class="hint">기본은 오프라인 인식(Whisper)이며 음성은 외부로 전송되지 않습니다. EVE가 말하는 동안에는 마이크 입력을 막아 자기 목소리를 다시 인식하지 않습니다.</p>
+          <div class="group-h">음성 처리</div>
+          <label class="row"><span>반향 제거 (EVE 목소리 빼기)</span><input type="checkbox" data-k="audio.aec"></label>
+          <label class="row"><span>잡음 억제</span><input type="checkbox" data-k="audio.noise_suppress"></label>
+          <label class="row"><span>자동 감도 (작은 목소리 보정)</span><input type="checkbox" data-k="audio.agc"></label>
+          <label class="row"><span>EVE 가 말하는 중에도 듣기 (실험적)</span><input type="checkbox" data-k="audio.full_duplex"></label>
+          <div id="dspState" class="hint"></div>
+          <p class="hint">기본은 오프라인 인식(Whisper)이며 음성은 외부로 전송되지 않습니다. EVE 가 말하는 동안에는 기본적으로 끼어들기만 감지합니다. 반향 제거가 충분히 학습되면(반향 감소 6dB 이상) 사용자의 끼어든 말도 버리지 않고 인식합니다. 스피커 음량이 크면 헤드셋이 가장 확실합니다.</p>
         </section>
         <section data-page="ai">
-          <label class="row"><span>대화 엔진</span><select data-k="llm.provider"><option value="none">내장 규칙 대화 (오프라인)</option><option value="ollama">로컬 LLM (Ollama)</option><option value="openai">OpenAI 호환 API</option><option value="anthropic">Anthropic Claude API</option></select></label>
-          <label class="row"><span>Ollama 모델</span><input data-k="llm.ollama_model"></label>
-          <label class="row"><span>Ollama 주소</span><input data-k="llm.ollama_url"></label>
-          <div class="row"><span>OpenAI API 키</span><div class="keyrow"><input type="password" id="keyOpenai" placeholder="sk-…" autocomplete="off"><button class="btn sm" data-key="openai">저장</button><button class="btn ghost sm" data-keydel="openai">삭제</button><small id="kmOpenai"></small></div></div>
+          <div class="group-h">AI 모드</div>
+          <div class="seg4" id="aiModeSeg">
+            <button data-aimode="local"><b>LOCAL</b><small>내장 AI만 · 완전 오프라인</small></button>
+            <button data-aimode="auto"><b>AUTO</b><small>내장 우선 · 안 되면 외부</small></button>
+            <button data-aimode="hybrid"><b>HYBRID</b><small>복잡한 요청만 외부</small></button>
+            <button data-aimode="cloud"><b>CLOUD</b><small>외부 AI 우선</small></button>
+          </div>
+          <div id="aiModeNote" class="hint"></div>
+
+          <div class="group-h">내장 AI 엔진 <small>llama.cpp · 이 PC 안에서만 동작</small></div>
+          <div id="engineCard" class="card"></div>
+          <div class="row-btns"><button class="btn sm" data-eng="start">시작</button><button class="btn ghost sm" data-eng="stop">중지</button>
+            <button class="btn ghost sm" data-eng="restart">다시 시작</button><button class="btn ghost sm" data-eng="bench">속도 시험</button></div>
+          <label class="row"><span>EVE 와 함께 자동 시작</span><input type="checkbox" data-k="ai.local_enabled"></label>
+          <label class="row"><span>가속</span><select data-k="ai.accel"><option value="auto">자동 (GPU 있으면 GPU)</option><option value="cuda">NVIDIA CUDA (가속 팩 필요)</option><option value="vulkan">GPU 공용 (Vulkan)</option><option value="cpu">CPU 전용</option></select></label>
+          <label class="row"><span>CPU 스레드 (0=자동)</span><input type="number" min="0" max="64" data-k="ai.threads" data-num></label>
+          <label class="row"><span>문맥 길이 (0=모델 권장)</span><select data-k="ai.ctx" data-num><option value="0">자동</option><option value="2048">2048</option><option value="4096">4096</option><option value="6144">6144</option><option value="8192">8192</option></select></label>
+          <label class="row"><span>답을 문장 단위로 바로 말하기</span><input type="checkbox" data-k="ai.stream_speech"></label>
+          <label class="row"><span>내장 AI 응답 제한 (초)</span><input type="range" min="15" max="180" step="5" data-k="ai.timeout_s" data-num><output></output></label>
+
+          <div class="group-h">외부 AI <small>Claude · OpenAI · Ollama — 개인정보 탭의 동의가 있어야 사용</small></div>
+          <label class="row"><span>공급자</span><select data-k="llm.provider"><option value="none">사용 안 함</option><option value="anthropic">Claude API (Anthropic)</option><option value="openai">OpenAI API (또는 호환 서버)</option><option value="ollama">Ollama (별도 설치)</option></select></label>
           <div class="row"><span>Claude API 키</span><div class="keyrow"><input type="password" id="keyAnthropic" placeholder="sk-ant-…" autocomplete="off"><button class="btn sm" data-key="anthropic">저장</button><button class="btn ghost sm" data-keydel="anthropic">삭제</button><small id="kmAnthropic"></small></div></div>
+          <div class="row"><span>OpenAI API 키</span><div class="keyrow"><input type="password" id="keyOpenai" placeholder="sk-…" autocomplete="off"><button class="btn sm" data-key="openai">저장</button><button class="btn ghost sm" data-keydel="openai">삭제</button><small id="kmOpenai"></small></div></div>
           <p class="hint" id="keyStore"></p>
-          <label class="row"><span>OpenAI 호환 주소</span><input data-k="llm.openai_base_url"></label>
-          <label class="row"><span>OpenAI 모델</span><input data-k="llm.openai_model"></label>
-          <label class="row"><span>Claude 모델</span><input data-k="llm.anthropic_model"></label>
-          <div class="row-btns"><button id="llmTest" class="btn">연결 시험</button></div>
-          <div id="llmState" class="hint"></div>
-          <p class="hint">AI 엔진이 연결되면 이브는 문맥을 이해해 답하고, 대화에서 기억할 정보를 스스로 골라 저장합니다. 연결이 없거나 응답이 없으면 내장 대화로 자동 전환됩니다. 클라우드 AI(OpenAI·Claude)를 쓰면 질문, 관련 기억 몇 개, 현재 텔레메트리 요약이 해당 회사 서버로 전송됩니다. 로컬 LLM(Ollama)은 PC 밖으로 나가지 않습니다. 기체 제어 요청은 AI와 무관하게 항상 거절됩니다.</p>
+          <div class="row"><span>모델</span><div class="keyrow"><select id="cloudModel"></select><button class="btn ghost sm" id="loadModels">모델 목록 불러오기</button></div></div>
+          <label class="row" id="rowOaiUrl"><span>OpenAI 호환 주소</span><input data-k="llm.openai_base_url"></label>
+          <label class="row" id="rowOllamaUrl"><span>Ollama 주소</span><input data-k="llm.ollama_url"></label>
+          <label class="row"><span>외부 AI 응답 제한 (초)</span><input type="range" min="10" max="180" step="5" data-k="llm.timeout_s" data-num><output></output></label>
+          <div class="row-btns"><button id="llmTest" class="btn">연결 시험 (실제 요청)</button></div>
+          <div id="llmState" class="card"></div>
+          <p class="hint">연결 시험은 '준비됐어?' 한 문장을 실제로 보내 답을 받아 봅니다. 평소에는 비용이 들지 않는 모델 목록 조회로 키·권한을 확인합니다. 기체 제어 요청은 어떤 AI 를 쓰든 항상 거절됩니다.</p>
+        </section>
+        <section data-page="models">
+          <div id="hwCard" class="card"></div>
+          <div class="row-btns"><button class="btn ghost sm" id="hwRefresh">사양 다시 확인</button></div>
+          <div class="group-h">모델 <small id="diskFree"></small></div>
+          <div id="modelList" class="models"></div>
+          <div class="group-h">가속 팩</div>
+          <div id="packList" class="models"></div>
+          <div class="group-h">직접 가진 GGUF 파일 등록</div>
+          <div class="row"><span>파일 경로</span><div class="keyrow"><input id="ggufPath" placeholder="C:\models\my-model.gguf"><button class="btn ghost sm" id="ggufAdd">등록</button></div></div>
+          <p class="hint">목록의 모델은 모두 상업적 이용이 가능한 라이선스(Apache-2.0)입니다. EXAONE 은 비상업 라이선스라 제외했고, Gemma 는 별도 이용 약관이 있어 기본 목록에서 뺐습니다. 직접 등록한 모델의 라이선스는 사용자가 확인해야 합니다. 모델은 한 번 내려받으면 인터넷 없이 동작합니다.</p>
+        </section>
+        <section data-page="privacy">
+          <div class="card warnbox"><b>기본값: 외부로 아무것도 보내지 않습니다.</b><br>내장 AI(LOCAL)는 대화·기억·기체 데이터를 이 PC 밖으로 내보내지 않습니다. 아래 동의를 켜야 외부 AI(Claude·OpenAI·다른 PC 의 Ollama)를 씁니다.</div>
+          <label class="row"><span>외부 AI 로 대화 내용 보내기에 동의</span><input type="checkbox" data-k="privacy.cloud_consent"></label>
+          <div class="group-h">함께 보낼 수 있는 정보 <small>질문 문장은 항상 전송</small></div>
+          <label class="row"><span>최근 대화 맥락 (이전 질문·답 몇 개)</span><input type="checkbox" data-share="history"></label>
+          <label class="row"><span>기체·텔레메트리 데이터</span><input type="checkbox" data-share="telemetry"></label>
+          <label class="row"><span>상황 분석·경고 요약</span><input type="checkbox" data-share="situation"></label>
+          <label class="row"><span>EVE 의 장기 기억 (관련 항목·지난 대화 요약)</span><input type="checkbox" data-share="memory"></label>
+          <label class="row"><span>사용자 이름·호칭·대화 습관</span><input type="checkbox" data-share="profile"></label>
+          <label class="row"><span>이메일·전화번호·좌표 가리고 보내기</span><input type="checkbox" data-k="privacy.redact"></label>
+          <div id="privacyNote" class="hint"></div>
+          <p class="hint">기억 추출·대화 요약 같은 배경 작업은 외부로 보내지 않습니다. 외부로 보낼 때마다 권한 탭의 사용 기록에 'cloud.send'(공급자·항목·글자 수)가 남습니다. API 키는 운영체제 자격 증명 저장소에 보관되고 화면·설정 파일·로그에 남지 않습니다.</p>
         </section>
         <section data-page="persona">
           <label class="row"><span>말투</span><select data-k="persona.formality"><option value="casual">편안하게 (해요체)</option><option value="balanced">균형 (평소 해요체, 보고는 합니다체)</option><option value="formal">격식 (합니다체)</option></select></label>
@@ -207,6 +261,13 @@
     <div class="boot-full">Always Watching. Always Ready.</div>
     <div class="boot-bar"><i></i></div>
     <div id="bootMsg" class="boot-note">엔진 연결 중…</div>
+  </div>
+</div>
+<div id="banner" class="banner hidden"><span id="bannerText"></span><button class="btn sm" id="bannerGo">설정 열기</button><button class="icon-btn" id="bannerX">✕</button></div>
+<div id="welcome" class="modal hidden" role="dialog" aria-label="AI 두뇌 설치">
+  <div class="sheet small">
+    <div class="sheet-h"><b>EVE 의 AI 두뇌 설치</b><button class="icon-btn" data-wclose>✕</button></div>
+    <div class="sheet-body pad" id="welcomeBody"></div>
   </div>
 </div>
 <div id="approvals" class="approvals"></div>
