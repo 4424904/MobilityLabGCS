@@ -142,6 +142,16 @@ class Brain:
         await self.router.refresh()
         return self.llm_ok, self.llm_status
 
+    async def prime_local(self):
+        """내장 AI 가 준비되면 대화용 문맥(정체성·규칙·사용자 정보)을 미리 계산해 둠"""
+        try:
+            snap = self.hub.snapshot()
+            sec = await self.router.local.prime(self._system_prompt(snap, []))
+            if sec is not None:
+                log.info("내장 AI 문맥 예열 %.1f초", sec)
+        except Exception as e:  # noqa: BLE001
+            log.debug("예열 실패: %s", e)
+
     # ---------- 끊긴 답 ----------
     def mark_interrupted(self, q: str, said: str, full: str, complete: bool = True):
         """complete=False: 답을 만드는 도중 끊김(뒷부분은 아직 없음)"""
@@ -283,6 +293,15 @@ class Brain:
             return q
         return (f"(참고: 직전 내 답변 '{it['said'][:120]}' 다음 부분은 사용자가 말을 끊어 전달되지 않았다. "
                 f"전달 못 한 내용: '{it['rest'][:200]}'. 필요하면 자연스럽게 반영하라.)\n{q}")
+
+    def _recent_openers(self) -> str:
+        """최근 내 답의 첫마디·끝맺음 — 같은 틀을 반복하지 않도록 알려 줌"""
+        prev = [m["content"] for m in self.short if m["role"] == "assistant"][-4:]
+        if len(prev) < 2:
+            return ""
+        heads = [re.split(r"[.!?,]", p.strip())[0][:14] for p in prev if p.strip()]
+        return ("[반복 피하기] 최근 내 답의 첫마디: " + " / ".join(f"'{h}'" for h in heads) +
+                " — 이번 답은 다른 말로 시작하고, 같은 문장 틀·맺음말을 되풀이하지 마라. 바로 핵심부터 말해도 된다.")
 
     # ---------- 사용자 말투 학습 ----------
     def _observe_style(self, q: str):
@@ -534,8 +553,7 @@ class Brain:
         rel = relationship(self.memory)
         prof = self.memory.profile()
         compact = {"data_origin": snap["origin"], "source": snap["source_detail"],
-                   "vehicles": [{k: _rnd(k, v) for k, v in x.items()
-                                 if v is not None and k not in ("extra", "home_lat", "home_lon", "vid", "t", "last_t")}
+                   "vehicles": [{k: _rnd(k, v) for k, v in x.items() if v is not None and k in TELEM_KEYS}
                                 for x in snap["vehicles"]],
                    "alerts": [{"level": a.level, "text": a.text} for a in active]}
         mem_lines = "\n".join(f"- [{KINDS.get(m['kind'], m['kind'])}] {m['text']}" for m in mem) or "- (관련 기억 없음)"
@@ -549,6 +567,9 @@ class Brain:
             f"{IDENTITY}\n\n{STYLE_RULES}",
             EPISTEMIC,
             f"[내가 할 수 있는 일] {caps}. 기체 제어 명령은 불가(잠김).",
+            ("[기체 데이터 읽는 법] alt=고도 m, spd=대지속도 m/s, bat=배터리, sat=위성 수, hdop=위치 정밀도(낮을수록 좋음), "
+             "link=통신 품질, wind=추정 풍속 m/s, home=홈까지 거리 m, STALE=수신 끊김(오래된 값). 여기 없는 값은 모른다고 말할 것. "
+             "SIM 은 가상 데이터라고 밝힐 것. 답할 때는 한국어로 풀어서 말할 것.") if sc["telemetry"] else "",
             ("[출력 도구] 사용자가 기억해 달라고 했거나 꼭 기억할 새 사실이 있으면 답 끝에 [[기억: 내용]] 을, "
              "알림을 요청받으면 [[알림: N분 | 내용]] 을 붙여라. 일반 대화에는 붙이지 마라."),
             (f"[사용자] 호칭: {self.address()}. 알려진 정보: {json.dumps(prof, ensure_ascii=False) if prof else '없음'}.")
@@ -556,19 +577,21 @@ class Brain:
             self.style_note() if sc["profile"] else "",
             ("[지난 대화 요약 — 이어서 일할 때 참고]\n" + "\n".join(f"- {x}" for x in sess)) if sess else "",
             style_for(self.settings.get('persona'), sit, rel),
+            self._recent_openers(),
             (f"[관련 기억 — 필요할 때만 자연스럽게 활용, 기억에 없는 사실은 만들지 말 것]\n{mem_lines}") if sc["memory"] else "",
             f"[예정 알림] {reminders or '없음'}" if sc["memory"] else "",
             f"[지금] {now:%Y-%m-%d %H:%M}" + (f", 상황={'경고 상황' if sit == 'emergency' else '비행 중' if sit == 'flight' else '평상시'}"
                                               f", 함께한 대화 {rel['turns']}회" if sc["situation"] else ""),
             f"[상황 분석] {self.situation.summary(snap, active)}" if sc["situation"] else "",
-            (f"[텔레메트리 JSON — 여기 없는 값은 모른다고 말할 것. data_origin 이 SIM 이면 가상 데이터라고 밝힐 것. "
-             f"stale=true 는 끊긴 데이터]\n{json.dumps(compact, ensure_ascii=False, separators=(',', ':'))}") if sc["telemetry"]
+            (f"[기체 데이터]\n"
+             f"{telemetry_lines(snap, active)}") if sc["telemetry"]
             else "[텔레메트리] 이 대화에는 기체 데이터가 공유되지 않았다. 기체 상태를 물으면 '외부 AI 에는 기체 데이터를 보내지 않도록 설정돼 있다'고 답하라.",
         ]
         return "\n".join(x for x in parts if x)
 
     def _post(self, ans: str) -> str:
         ans = re.sub(r"[*#`>]+", "", ans).strip()
+        ans = _dedupe_sentences(ans)
         for kind, body in TAG.findall(ans):
             if kind == "기억":
                 self._save_memory({"kind": "fact", "text": body.strip(), "importance": 0.7}, source="eve")
@@ -768,6 +791,55 @@ class Brain:
         g = m.group(1)
         n = int(g) if g.isdigit() else KO_NUM.get(g)
         return next((v for v in vs if v["vid"] == n), None)
+
+
+def telemetry_lines(snap: dict, active: list) -> str:
+    """기체 데이터를 짧은 한 줄씩으로 (JSON 보다 토큰이 절반 이하 → 첫 응답이 빨라짐)"""
+    out = [f"출처 {snap['origin']} ({snap.get('source_detail', '')})"]
+    f = lambda v, n=0: "-" if v is None else (f"{v:.{n}f}" if isinstance(v, (int, float)) else str(v))   # noqa: E731
+    for v in snap["vehicles"]:
+        parts = [v.get("name", "?"), v.get("origin", ""), "armed" if v.get("armed") else "disarmed", v.get("mode") or "-",
+                 f"alt {f(v.get('alt_m'))}", f"spd {f(v.get('groundspeed'), 1)}",
+                 f"bat {f(v.get('battery_pct'))}% {f(v.get('battery_v'), 1)}V",
+                 f"sat {f(v.get('satellites'))} {v.get('gps_fix_name') or ''} hdop {f(v.get('hdop'), 1)}".replace("  ", " "),
+                 f"link {f(v.get('link_pct'))}%", f"wind {f(v.get('wind_ms'), 1)}", f"home {f(v.get('home_dist_m'))}"]
+        if v.get("ekf_ok") is False:
+            parts.append("EKF bad")
+        if v.get("lat") is not None:
+            parts.append(f"pos {v['lat']:.5f},{v['lon']:.5f}")
+        if v.get("stale"):
+            parts.append(f"STALE {f(v.get('age_s'))}s")
+        if v.get("status_text"):
+            parts.append(f"msg '{v['status_text']}'")
+        out.append(" | ".join(parts))
+    out += [f"[{a.level}] {a.text}" for a in active] or ["경고 없음"]
+    return "\n".join(out)
+
+
+# AI 에 넘기는 기체 값 (문맥 길이 = 첫 응답 시간이므로 판단에 쓰는 값만)
+TELEM_KEYS = ("name", "origin", "armed", "mode", "alt_m", "groundspeed", "battery_pct", "battery_v", "satellites",
+              "gps_fix_name", "hdop", "link_pct", "wind_ms", "home_dist_m", "lat", "lon", "stale", "age_s", "ekf_ok",
+              "status_text")
+
+
+def _dedupe_sentences(text: str) -> str:
+    """같은 답 안에서 똑같은 문장이 반복되면 한 번만 남김 (작은 모델에서 자주 생김). 줄바꿈은 유지"""
+    seen, lines = set(), []
+    for line in text.split("\n"):
+        keep = []
+        for part in re.split(r"(?<=[.!?])\s+", line):
+            k = re.sub(r"\W", "", part)
+            if k and k in seen:
+                continue
+            if k:
+                seen.add(k)
+            keep.append(part)
+        joined = " ".join(keep).strip()
+        if re.fullmatch(r"(\d{1,2}[.)]|[-•*])", joined):
+            continue                      # 내용이 빠진 목록 번호만 남으면 줄째 생략
+        if joined or not line.strip():
+            lines.append(joined)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def _rnd(k, v):

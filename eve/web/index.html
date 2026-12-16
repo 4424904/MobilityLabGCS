@@ -127,7 +127,8 @@
           <p class="hint">대화·안내는 항상 변환 음성으로만 말합니다(실패하면 소리 대신 원인 표시). 긴급 경고는 미리 만들어 둔 변환 음성으로 즉시 재생하고, 아직 없는 문구만 이 시간까지 변환을 기다립니다. 넘으면 경고가 빠지지 않도록 기본 음성(그것도 안 되면 경보음)으로 말하고, 다음부터는 변환 음성을 씁니다.</p>
           <label class="row"><span>짧은 맞장구</span><input type="checkbox" data-k="voice.backchannel"></label>
           <p class="hint">음성으로 물었을 때 답을 생각하는 데 1초 넘게 걸리면 "잠시만요" 같은 짧은 말을 먼저 합니다 (미리 준비된 같은 목소리 문장만 사용).</p>
-          <label class="row"><span>처리 장치</span><select data-k="voice.processing"><option value="auto">자동 (GPU 있으면 GPU)</option><option value="cpu">CPU</option><option value="gpu">GPU</option></select></label>
+          <label class="row"><span>처리 장치</span><select data-k="voice.processing"><option value="auto">자동 (전용 GPU 있으면 GPU, 느리면 CPU)</option><option value="cpu">CPU</option><option value="gpu">GPU (Windows)</option></select></label>
+          <label class="row"><span>음색 변환 속도</span><select data-k="voice.rvc_speed_mode"><option value="auto">자동 (RAM 16GB 이상이면 빠른 모드)</option><option value="fast">빠른 모드 (메모리 약 +1.5GB)</option><option value="lowmem">메모리 절약 모드</option></select></label>
           <label class="row"><span>기본 음성 순서</span><select data-k="voice.tts_order" data-list>
             <option value="edge,os,melo,browser">온라인 신경망(SunHi) 우선</option>
             <option value="os,edge,melo,browser">오프라인 OS 음성 우선</option></select></label>

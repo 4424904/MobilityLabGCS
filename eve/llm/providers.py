@@ -450,10 +450,13 @@ class OpenAICompatible(_CloudBase):
                 "messages": [{"role": "system", "content": system}] + clean_messages(messages)}
         if "temperature" not in drop:
             body["temperature"] = 0.6
+            if self.official:
+                body["presence_penalty"] = 0.3          # 같은 표현 반복 줄이기
         # 최신 OpenAI 모델은 max_tokens 대신 max_completion_tokens 를 받음
         body["max_completion_tokens" if self.official else "max_tokens"] = self.max_tokens
         if self.official and re.match(r"^(o\d|gpt-5)", self.model):
             body.pop("temperature", None)                                 # 추론 모델은 temperature 미지원
+            body.pop("presence_penalty", None)
             body["max_completion_tokens"] = max(self.max_tokens, 2000)    # 내부 추론 토큰 포함
         return body
 
@@ -539,9 +542,25 @@ class LocalProvider(LLMProvider):
         return False, self.engine.detail or "내장 AI 꺼짐"
 
     def _body(self, system, messages, stream):
-        return {"model": "local", "temperature": 0.6, "top_p": 0.9, "max_tokens": self.max_tokens, "stream": stream,
+        return {"model": "local", "temperature": 0.65, "top_p": 0.9, "max_tokens": self.max_tokens, "stream": stream,
+                "repeat_penalty": 1.08, "presence_penalty": 0.3,      # 같은 표현 반복 줄이기
                 "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
                 "messages": [{"role": "system", "content": system}] + messages}
+
+    async def prime(self, system: str) -> float | None:
+        """시스템 문맥을 미리 계산해 캐시에 넣어 둠 (첫 질문의 첫 응답 시간 단축). 걸린 초 반환"""
+        if not self.engine.ready() or self.engine.busy:
+            return None
+        body = self._body(system, [{"role": "user", "content": "준비"}], False)
+        body["max_tokens"] = 1
+        t0 = time.time()
+        try:
+            async with _client(self.engine.url, httpx.Timeout(120.0)) as c:
+                r = await c.post(self.engine.url + "/v1/chat/completions", json=body)
+                r.raise_for_status()
+            return round(time.time() - t0, 2)
+        except Exception:  # noqa: BLE001
+            return None
 
     async def chat(self, system, messages):
         out = []

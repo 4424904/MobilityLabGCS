@@ -45,12 +45,23 @@ def out(o):
     _PROTO.flush()
 
 
+def _trim_heap():
+    """변환 후 남은 메모리를 운영체제에 돌려줌 (Linux). 긴 문장 뒤 메모리가 계속 커지는 것 방지"""
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 class Engine:
     def __init__(self):
         self.vc = None
         self.np = None
 
-    def load(self, model: str, index: str, device: str = "auto"):
+    def load(self, model: str, index: str, device: str = "auto", threads: int = 0, pad_s: float = 0.3,
+             mkldnn: bool = True):
         t0 = time.time()
         if device == "cpu":
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
@@ -75,7 +86,10 @@ class Engine:
                 k["weights_only"] = True
                 return _load(*a, **k)
             torch.load = safe_load
-            torch.set_num_threads(max(1, os.cpu_count() or 2))    # CPU 코어 전부 사용 (변환 1개씩 처리)
+            # 메모리 절약 모드: CPU 가속 라이브러리(oneDNN)를 끄면 길이별 준비 작업·추가 메모리가 없음 (조금 느림)
+            torch.backends.mkldnn.enabled = bool(mkldnn)
+            # CPU 스레드: 내장 AI 와 동시에 돌 때 서로 느려지지 않도록 EVE 가 나눠 줌 (0=전부)
+            torch.set_num_threads(int(threads) if threads else max(1, os.cpu_count() or 2))
             try:
                 torch.set_num_interop_threads(1)
             except RuntimeError:
@@ -95,6 +109,12 @@ class Engine:
         finally:
             sys.argv = argv
             os.chdir(cwd)
+        # v0.4.1: 앞뒤 여유 구간(기본 1초)을 0.3초로 줄임 — 짧은 문장일수록 변환 시간이 크게 줄고 음질 차이는 측정상 없음
+        P = self.vc.pipeline
+        P.x_pad = float(pad_s)
+        P.t_pad = int(P.sr * P.x_pad)
+        P.t_pad_tgt = int(self.vc.tgt_sr * P.x_pad)
+        P.t_pad2 = P.t_pad * 2
         # 첫 변환은 느리므로 짧은 음으로 미리 데워 둠
         sr = 16000
         t = self.np.arange(int(sr * 0.6)) / sr
@@ -110,20 +130,52 @@ class Engine:
         except Exception:  # noqa: BLE001
             pass
         return {"ok": True, "version": self.vc.version, "sr": int(self.vc.tgt_sr), "device": dev,
-                "half": bool(self.cfg.is_half), "ms": int((time.time() - t0) * 1000)}
+                "half": bool(self.cfg.is_half), "ms": int((time.time() - t0) * 1000), "rtf": self.bench()}
+
+    def bench(self) -> float:
+        """2초 분량 시험 변환의 처리 속도 (변환 시간 / 음성 길이)"""
+        np = self.np
+        sr = 16000
+        t = np.arange(sr * 2) / sr
+        x = (0.08 * np.sin(2 * np.pi * 180 * t) * (1 + 0.5 * np.sin(2 * np.pi * 3 * t))
+             + 0.02 * np.sin(2 * np.pi * 900 * t)).astype("float32")
+        t0 = time.time()
+        self._convert_array(x, 0, 0.3, 0.5, 0.25)
+        return round((time.time() - t0) / 2.0, 3)
+
+    BUCKET = 8000      # 0.5 초 (16 kHz)
 
     def _convert_array(self, audio16k, pitch, index_rate, protect, rms_mix):
+        """v0.4.1: 입력 길이를 0.5초 단위로 맞춰(뒤에 무음) 변환.
+        CPU 연산 라이브러리(oneDNN)가 '처음 보는 길이'마다 계산 방식을 새로 만드느라 2~3배 느려지는 문제를 피함.
+        같은 길이 구간은 미리 데워 두므로(warm) 실제 문장은 빠른 경로로 처리됨"""
         np = self.np
         audio = audio16k.astype("float32")
-        m = np.abs(audio).max() / 0.95
+        m = np.abs(audio).max() / 0.95 if len(audio) else 0
         if m > 1:
             audio = audio / m
+        L = len(audio)
+        B = int(np.ceil(max(L, 1) / self.BUCKET) * self.BUCKET)
+        if B > L:
+            audio = np.pad(audio, (0, B - L))
         times = [0, 0, 0]
         opt = self.vc.pipeline.pipeline(
             self.vc.hubert_model, self.vc.net_g, 0, audio, times, int(pitch), "rmvpe",
             self.index if index_rate > 0 else "", float(index_rate), self.vc.if_f0, self.vc.tgt_sr,
             0, float(rms_mix), self.vc.version, float(protect))
-        return opt
+        keep = int(round(L * self.vc.tgt_sr / 16000))
+        _trim_heap()
+        return opt[:keep]
+
+    def warm(self, secs: float) -> dict:
+        """해당 길이 구간을 미리 한 번 변환해 둠 (이후 같은 길이 문장은 빠름)"""
+        np = self.np
+        n = int(secs * 16000)
+        t = np.arange(n) / 16000
+        x = (0.08 * np.sin(2 * np.pi * 190 * t) * (1 + 0.5 * np.sin(2 * np.pi * 2.5 * t))).astype("float32")
+        t0 = time.time()
+        self._convert_array(x, 0, 0.3, 0.5, 0.25)
+        return {"ok": True, "secs": secs, "ms": int((time.time() - t0) * 1000)}
 
     def convert(self, src, dst, pitch=0, index_rate=0.6, protect=0.33, rms_mix=0.25):
         import soundfile as sf
@@ -148,13 +200,16 @@ def main() -> int:
             job = json.loads(raw.decode("utf-8"))
             op = job.get("op")
             if op == "load":
-                out(eng.load(job["model"], job.get("index", ""), job.get("device", "auto")))
+                out(eng.load(job["model"], job.get("index", ""), job.get("device", "auto"), job.get("threads", 0),
+                             job.get("pad_s", 0.3), job.get("mkldnn", True)))
             elif op == "convert":
                 if eng.vc is None:
                     out({"ok": False, "error": "모델이 로드되지 않음"})
                     continue
                 out(eng.convert(job["in"], job["out"], job.get("pitch", 0), job.get("index_rate", 0.6),
                                 job.get("protect", 0.33), job.get("rms_mix", 0.25)))
+            elif op == "warm":
+                out(eng.warm(float(job.get("secs", 1.0))))
             elif op == "selftest":   # 설치판 점검용: 음성 모델 없이 hubert·rmvpe·torch 로딩만 확인
                 t0 = time.time()
                 import torch

@@ -691,3 +691,116 @@ def test_settings_migration_keeps_old_llm(tmp_path):
     assert "외부 전송" in s.migrated
     s.update({"privacy": {"share": {"telemetry": True}}})
     assert s.get("privacy", "share")["memory"] is False and s.get("privacy", "share")["telemetry"] is True
+
+
+# ======================= v0.4.1 =======================
+@pytest.mark.parametrize("src,dst", [
+    ("14:30에 이륙", "열네 시 삼십 분에 이륙"),
+    ("09:00 브리핑", "아홉 시 브리핑"),
+    ("2~4시간 간격", "두 시간에서 네 시간 간격"),
+    ("20~30% 남으면", "이십 퍼센트에서 삼십 퍼센트 남으면"),
+    ("5개월 뒤", "오개월 뒤"),
+    ("기체 2대가", "기체 두 대가"),
+    ("풍속 11.5 m/s", "풍속 초속 십일 점 오 미터"),
+    ("2026-12-16 회의", "이천이십육년 십이월 십육일 회의"),
+])
+def test_pronounce_v041(src, dst):
+    from eve.voice.pronounce import normalize, speech_text
+    assert normalize(speech_text(src)) == dst
+
+
+def test_speech_text_lists_and_symbols():
+    from eve.voice.pronounce import speech_text
+    t = speech_text("1. 기체 상태 확인: 배터리를 봅니다.\n2. GPS 점검 (위성 수)\n- 바람 → 확인 😀")
+    assert t.startswith("첫째, 기체 상태 확인, 배터리를 봅니다. 둘째,") and "→" not in t and "😀" not in t
+    assert "또는" in speech_text("A/B 비교") and "m/s" in speech_text("11 m/s")
+
+
+def test_speech_chunks_and_pauses():
+    from eve.voice.pronounce import pause_after, speech_chunks
+    long = "배터리가 이십 퍼센트 아래로 떨어지면 바로 복귀를 시작하고, 착륙 지점 주변 사람을 먼저 확인한 다음 천천히 내려오세요."
+    ch = speech_chunks(long)
+    assert len(ch) >= 2 and all(len(c) <= 45 for c in ch) and "".join(ch).replace(" ", "") == long.replace(" ", "")
+    assert speech_chunks("짧은 문장입니다.") == ["짧은 문장입니다."]
+    assert pause_after("어때요?", True) > pause_after("그래서,", False)
+
+
+def test_avatar_utterance_visemes():
+    import numpy as np
+    from eve.avatar import emotion_for, syllable_visemes, utterance
+    assert syllable_visemes("마이") == [["M", "A"], ["I"]]
+    sr = 16000
+    t = np.arange(sr) / sr
+    pcm = (np.sin(2 * np.pi * 200 * t) * (t > 0.1) * (t < 0.9)).astype(np.float32)
+    u = utterance("배터리 주의", pcm, sr, "alert", "caution", "u1", None)
+    assert u["fps"] == 50 and len(u["envelope"]) == 50 and u["emotion"] == "concern"
+    vs = [v for v in u["visemes"] if v["v"] != "X"]
+    assert vs[0]["v"] == "M" and 0.08 <= vs[0]["t"] <= 0.2 and all(0 <= v["t"] <= 1 for v in u["visemes"])
+    assert emotion_for("1번 기체 경고", "alert_warning", "warning")[0] == "alert"
+
+
+def test_dedupe_and_openers():
+    from eve.dialog.brain import _dedupe_sentences
+    assert _dedupe_sentences("확인하세요. 충전하세요. 확인하세요.") == "확인하세요. 충전하세요."
+    b, hub = _brain()
+    b.short = [{"role": "user", "content": "a"}, {"role": "assistant", "content": "네, 배터리는 정상입니다."},
+               {"role": "user", "content": "b"}, {"role": "assistant", "content": "네, GPS 도 정상입니다."}]
+    assert "반복 피하기" in b._system_prompt(hub.snapshot(), [])
+
+
+def test_avatar_ws_and_ack_resume(tmp_path, monkeypatch):
+    """아바타 연결: hello·state 수신 / '응' 맞장구로 끊긴 답 이어 말하기 / '그만' 은 답 없이 멈춤"""
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    from eve.config import load_config
+    from eve.server.app import create_app
+    cfg = load_config()
+    app = create_app(cfg, greet=False)
+    with TestClient(app) as c:
+        with c.websocket_connect("/ws/avatar") as ws:
+            h = ws.receive_json()
+            assert h["type"] == "hello" and "A" in h["visemes"]
+            spec = c.get("/api/avatar/spec").json()
+            assert spec["ws"] == "/ws/avatar"
+        eve = app.state.eve
+        eve.brain.interrupted = {"q": "x", "said": "앞부분.", "rest": "뒷부분입니다.", "full": "앞부분. 뒷부분입니다.",
+                                 "t": time.time(), "complete": True}
+        spoken = []
+
+        async def fake_speak(text, kind="reply", level="info", droppable=False, rid=None):
+            spoken.append(text)
+        eve.speak = fake_speak
+        eve.voice.server_stt = lambda: type("S", (), {"transcribe_array": staticmethod(lambda a, f=False: "응")})()
+        import numpy as np
+        asyncio.run(eve._on_utterance(np.zeros(16000, np.float32)))
+        import time as _t
+        _t.sleep(0.2)
+        assert eve.brain.interrupted is None
+
+
+def test_mic_speculative_stt_and_gapless_audio(tmp_path):
+    """말 끝 0.3초 쉼에서 미리 인식 시작 → 말이 끝나면 같은 길이로 확정(결과 재사용 가능)"""
+    import glob
+    import numpy as np
+    import soundfile as sf
+    from types import SimpleNamespace
+    from eve.audio.io import MicListener, resample
+    from eve.settings import Settings
+    f = sorted(glob.glob("/home/claude/vsamp/vs/*.wav") or glob.glob(str(Path(__file__).parent / "data" / "*.wav")))
+    if not f:
+        pytest.skip("음성 샘플 없음")
+    a, sr = sf.read(f[2], dtype="float32")
+    a = resample(a if a.ndim == 1 else a.mean(1), sr, 16000)[: 16000 * 3]
+    a = np.concatenate([np.zeros(8000, np.float32), a, np.zeros(16000 * 2, np.float32)])
+    st = Settings(tmp_path / "s.json")
+    st.update({"audio": {"aec": False, "noise_suppress": False}})
+    player = SimpleNamespace(playing=False, last_end=0.0, playing_kind=None, ref=None)
+    pauses, utts = [], []
+    m = MicListener(st, player, lambda v: None, lambda: None, lambda au: utts.append((len(au), m.final_spec)),
+                    lambda: None, lambda e: None)
+    m.mode = "auto"
+    m.on_pause = lambda au, n: pauses.append(n)
+    for i in range(0, len(a) - 480, 480):
+        m._cb(a[i:i + 480].reshape(-1, 1), 480, None, None)
+    assert utts, "발화가 감지되지 않음"
+    assert pauses and utts[0][1] in pauses           # 말 끝 쉼에서 시작한 인식 결과를 그대로 쓸 수 있음

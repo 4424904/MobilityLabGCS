@@ -140,70 +140,107 @@ class AudioOut:
             if self.current and self.current.kind in kinds:
                 self._stop_current.set()
 
-    def _run(self):
-        while True:
-            with self.cv:
-                while not self.q:
-                    self.cv.wait()
-                item = heapq.heappop(self.q)
-                self.current = item
-                self._stop_current.clear()
-            self.on_event("start", {"kind": item.kind, **item.meta})
-            interrupted = False
-            try:
-                interrupted = self._play_one(item)
-            except Exception as e:  # noqa: BLE001
-                self.error = f"재생 실패: {e}"
-                log.warning(self.error)
-            self.current = None
-            self.last_end = time.time()
-            self.on_level(0.0)
-            self.on_event("end", {"kind": item.kind, "interrupted": interrupted, **item.meta})
+    # ---- v0.4.1: 출력 장치를 계속 열어 둔 채 이어서 재생 ----
+    # 문장마다 장치를 열고 닫으면 장치에 따라 0.05~2초의 들쭉날쭉한 틈·딸깍 소리가 생겨 말투가 끊겨 들림.
+    # 한 번 연 출력 흐름에 문장을 이어 붙여 재생하고, 5초 동안 말이 없으면 닫음.
+    IDLE_CLOSE_S = 5.0
 
-    def _play_one(self, item: _Item) -> bool:
-        vol = float(self.settings.get("voice", "volume") or 0.9)
+    def _open_stream(self):
         dev = _dev(self.settings.get("voice", "output_device"))
         try:
             rate = int(sd.query_devices(dev if dev is not None else sd.default.device[1])["default_samplerate"])
         except Exception:  # noqa: BLE001
             rate = 48000
-        pcm = resample(item.pcm, item.sr, rate) * vol
-        pcm = np.clip(pcm, -1, 1)
-        pos = 0
-        block = int(rate * 0.02)
-        done = threading.Event()
-        last_lv = [0.0]
-        lat = [0.05]
+        self._rate, self._dev_key = rate, dev
+        self._buf = None
+        self._pos = 0
+        self._done = threading.Event()
+        self._last_lv = 0.0
+        st = sd.OutputStream(samplerate=rate, channels=1, dtype="float32", device=dev, blocksize=int(rate * 0.02),
+                             callback=self._cb, latency="low")
+        st.start()
+        try:
+            self._lat = float(st.latency)
+        except Exception:  # noqa: BLE001
+            self._lat = 0.05
+        self.stream = st
 
-        def cb(outdata, frames, t, status):
-            nonlocal pos
-            if self._stop_current.is_set():
-                outdata[:] = 0
-                raise sd.CallbackStop
-            chunk = pcm[pos:pos + frames]
-            outdata[:len(chunk), 0] = chunk
-            try:   # 반향 제거 참조 신호: 실제로 스피커에서 나올 시각(지금 + 출력 지연)과 함께 저장
-                self.ref.push(resample(chunk, rate, DSP_SR), time.monotonic() + lat[0])
-            except Exception:  # noqa: BLE001
-                pass
-            if len(chunk) < frames:
-                outdata[len(chunk):, 0] = 0
-                pos += len(chunk)
-                raise sd.CallbackStop
-            pos += frames
-            now = time.time()
-            if now - last_lv[0] > 0.03:
-                last_lv[0] = now
-                self.on_level(float(min(1.0, np.sqrt(np.mean(chunk ** 2)) * 4.0)))
-
-        with sd.OutputStream(samplerate=rate, channels=1, dtype="float32", device=dev, blocksize=block,
-                             callback=cb, finished_callback=done.set) as st:
+    def _close_stream(self):
+        st, self.stream = getattr(self, "stream", None), None
+        if st is not None:
             try:
-                lat[0] = float(st.latency)
+                st.stop()
+                st.close()
             except Exception:  # noqa: BLE001
                 pass
-            done.wait(timeout=len(pcm) / rate + 5)
-        return self._stop_current.is_set()
+
+    def _cb(self, outdata, frames, t, status):
+        buf = self._buf
+        if buf is None:
+            outdata[:] = 0
+            return
+        if self._stop_current.is_set():
+            outdata[:] = 0
+            self._buf = None
+            self._done.set()
+            return
+        chunk = buf[self._pos:self._pos + frames]
+        n = len(chunk)
+        outdata[:n, 0] = chunk
+        if n < frames:
+            outdata[n:, 0] = 0
+        self._pos += n
+        try:   # 반향 제거 참조 신호: 실제로 스피커에서 나올 시각(지금 + 출력 지연)과 함께 저장
+            self.ref.push(resample(chunk, self._rate, DSP_SR), time.monotonic() + self._lat)
+        except Exception:  # noqa: BLE001
+            pass
+        now = time.time()
+        if now - self._last_lv > 0.03 and n:
+            self._last_lv = now
+            self.on_level(float(min(1.0, np.sqrt(np.mean(chunk ** 2)) * 4.0)))
+        if self._pos >= len(buf):
+            self._buf = None
+            self._done.set()
+
+    def _run(self):
+        self.stream = None
+        while True:
+            with self.cv:
+                if not self.q:
+                    self.cv.wait(timeout=self.IDLE_CLOSE_S)
+                if not self.q:
+                    if self.stream is not None:
+                        self._close_stream()
+                    continue
+                item = heapq.heappop(self.q)
+                self.current = item
+                self._stop_current.clear()
+            interrupted = False
+            try:
+                dev = _dev(self.settings.get("voice", "output_device"))
+                if self.stream is not None and dev != self._dev_key:
+                    self._close_stream()            # 출력 장치를 바꿨으면 다시 열기
+                if self.stream is None:
+                    self._open_stream()
+                vol = float(self.settings.get("voice", "volume") or 0.9)
+                pcm = np.clip(resample(item.pcm, item.sr, self._rate) * vol, -1, 1).astype(np.float32)
+                self._done.clear()
+                self._pos = 0
+                self.on_event("start", {"kind": item.kind, **item.meta})
+                self._buf = pcm
+                self._done.wait(timeout=len(pcm) / self._rate + 5)
+                interrupted = self._stop_current.is_set()
+                if not self._done.is_set():
+                    raise TimeoutError("출력 장치 응답 없음")
+            except Exception as e:  # noqa: BLE001
+                self.error = f"재생 실패: {e}"
+                log.warning(self.error)
+                self._buf = None
+                self._close_stream()
+            self.current = None
+            self.last_end = time.time()
+            self.on_level(0.0)
+            self.on_event("end", {"kind": item.kind, "interrupted": interrupted, **item.meta})
 
 
 class MicListener:
@@ -235,6 +272,9 @@ class MicListener:
         self._speech_prev = False
         self._recent: list[np.ndarray] = []     # EVE 가 말하는 동안의 (반향 제거된) 최근 0.6 초
         self.barging = False                    # 끼어든 뒤 사용자의 말을 계속 받는 중
+        self.on_pause = None                    # 말 사이 0.3초 쉼 → 미리 음성 인식 시작 (v0.4.1)
+        self.spec_len = None                    # 미리 인식을 시작한 시점의 버퍼 길이 (그 뒤 말이 없으면 결과 재사용)
+        self.final_spec = None
         self.in_lat = 0.02
         try:
             import webrtcvad
@@ -316,6 +356,7 @@ class MicListener:
 
     def _reset(self):
         self.barging = False
+        self.spec_len = None
         self.buf, self.pre = [], []
         self.in_speech, self.speech_frames, self.silence_frames, self.loud_frames = False, 0, 0, 0
 
@@ -417,11 +458,20 @@ class MicListener:
                 self.on_speech_start()
         else:
             self.buf.append(x)
+            if speech:
+                self.spec_len = None            # 다시 말하기 시작 → 미리 인식한 결과는 못 씀
             self.silence_frames = 0 if speech else self.silence_frames + 1
+            if self.silence_frames == 10 and self.on_pause and self.spec_len is None:
+                self.spec_len = len(self.buf)
+                try:
+                    self.on_pause(np.concatenate(self.buf), self.spec_len)
+                except Exception:  # noqa: BLE001
+                    pass
             too_long = len(self.buf) * self.FRAME > self.SR * 15
             need = int(float(self.settings.get("mic", "end_silence_s") or 0.9) / 0.03)
             if (self.silence_frames >= need and time.time() > self.hold_until) or too_long:   # 말 끝 침묵
                 audio = np.concatenate(self.buf)
+                self.final_spec = self.spec_len
                 self._reset()
                 self.barging = False
                 if len(audio) > self.SR * 0.45:

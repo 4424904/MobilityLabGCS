@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from ..paths import cache_dir
-from .pronounce import normalize
+from .pronounce import normalize, speech_text
 from .rvc_client import RVCClient, resolve_model
 from .stt.engines import STT_ENGINES
 from .tts.engines import TTS_ENGINES
@@ -208,7 +208,7 @@ class VoiceManager:
 
     def has_ready(self, sentence: str) -> bool:
         """지연 없이 같은 목소리로 바로 낼 수 있는 문장인지 (맞장구용)"""
-        speech = normalize(sentence)
+        speech = normalize(speech_text(sentence))
         if self.strict():
             return self.rvc_cached(speech) is not None
         return any((cache_dir() / "base" / f"{self._key(speech, n)}.wav").exists() for n in self.order())
@@ -285,7 +285,7 @@ class VoiceManager:
     # ---------- 한 문장 ----------
     async def synth_sentence(self, sentence: str, urgent: bool = False, level: str = "info", prio: int = 1) -> dict:
         """반환: pcm, sr, voice('winter'|'base'|'beep'|'window'|None), why, error"""
-        speech = normalize(sentence)
+        speech = normalize(speech_text(sentence))
         r = {"speech": speech, "text": sentence, "pcm": None, "sr": None, "voice": None, "why": "", "error": None,
              "engine": None}
         if not self.strict():
@@ -388,7 +388,7 @@ class VoiceManager:
             self.prewarm["running"] = True
             while self.rvc.state == "loading":
                 await asyncio.sleep(1.0)
-            speech = normalize(s)
+            speech = normalize(speech_text(s))
             try:
                 if self.strict() and self.rvc.ready and not self.rvc_cached(speech):
                     base = await self._base(speech, 0, 10)

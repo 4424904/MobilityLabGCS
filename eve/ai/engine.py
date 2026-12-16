@@ -273,7 +273,11 @@ class LocalEngine:
     def _args(self, kind: str, path: Path, m: dict) -> list[str]:
         hw = hardware.detect()
         c = self.cfg
-        threads = int(c.get("threads") or 0) or max(1, (hw["cpu"]["physical"] or 2) - 1)   # 음성 처리용 코어 1개 남김
+        phys = hw["cpu"]["physical"] or 2
+        v = self.settings.get("voice") or {}
+        # 답을 만드는 동안 음색 변환(RVC)도 함께 돌므로 코어를 나눔: CPU 변환이면 약 1/3 을 음성용으로 남김
+        reserve = max(1, round(phys * 0.35)) if v.get("rvc_enabled") and v.get("processing") != "gpu" else 1
+        threads = int(c.get("threads") or 0) or max(1, phys - reserve)
         ctx = int(c.get("ctx") or m.get("ctx") or 4096)
         exe = str(self.runtimes()[kind])
         a = [exe, "-m", _arg_path(path), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(ctx),

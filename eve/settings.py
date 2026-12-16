@@ -45,7 +45,9 @@ DEFAULTS = {
         "rvc_index_rate": 0.3,
         "rvc_protect": 0.5,
         "rvc_rms_mix": 0.25,
-        "processing": "auto",       # auto | cpu | gpu
+        "processing": "auto",       # auto | cpu | gpu  (auto: Windows 전용 GPU 가 있으면 GPU 시도, 느리면 CPU)
+        "rvc_pad_s": 0.3,           # 음색 변환 앞뒤 여유 구간(초). 짧을수록 빠름
+        "rvc_speed_mode": "auto",   # auto | fast(빠름, 메모리 +1.5GB) | lowmem(메모리 절약) — auto: RAM 15GB 이상이면 fast
         "alert_wait_s": 3.0,        # 경고 음성이 변환을 기다리는 최대 시간 (넘으면 기본 음성 즉시)
         "announce": True,           # 능동 안내
         "backchannel": True,        # 생각이 길어지면 '잠시만요' 같은 짧은 맞장구

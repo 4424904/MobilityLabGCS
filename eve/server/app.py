@@ -34,6 +34,8 @@ from ..persona import Phrases
 from ..proactive import Proactive
 from ..situation import SituationTracker
 from ..ai import hardware
+from ..avatar import AVATAR_API_VERSION, EMOTIONS, STATE_EMOTION, VISEMES, utterance as avatar_utterance
+from ..voice.pronounce import pause_after, speech_chunks
 from ..ai.catalog import CATALOG
 from ..ai.engine import LocalEngine
 from ..ai.models import ModelManager
@@ -55,6 +57,11 @@ GCS_FIELDS = {"armed", "mode", "lat", "lon", "alt_m", "groundspeed", "climb", "h
 WAKE_RE = re.compile(r"^\s*(이브\s*야|이브야|이브|에브|이부야|이보야|eve)[\s,.!?~]*", re.IGNORECASE)
 
 
+FIRST_CUT = re.compile(r"(,\s|(?:고|며|서|는데|지만|으면|니까)\s)")
+ACK_ONLY = re.compile(r"^(응+|어+|네+|예|그래|그렇구나|그렇군|맞아|오케이|음+|아하|좋아|알았어|그치)[\s.!?~]*$")
+STOP_ONLY = re.compile(r"^(그만|잠깐|멈춰|스톱|됐어|조용|쉿|이제\s*됐어)[\s.!?~]*(해)?[\s.!?~]*$")
+
+
 class SentenceSplitter:
     """스트리밍 글자 → 완성된 문장. 첫 문장은 쉼표에서도 끊어 첫 소리를 빨리 냅니다."""
     END = re.compile(r"(?<!\d)([.!?…。]+|다\.|요\.)(?=\s)|[\n]+")
@@ -69,9 +76,13 @@ class SentenceSplitter:
         while True:
             m = self.END.search(self.buf)
             cut = m.end() if m else -1
-            if cut < 0 and self.count == 0 and len(self.buf) > 45:
-                i = max(self.buf.rfind(", ", 0, 80), self.buf.rfind("고 ", 0, 80))
-                cut = i + 1 if i > 15 else -1
+            if cut < 0 and self.count == 0 and len(self.buf) > 18:
+                # 첫 마디는 쉼표·연결 어미에서 바로 끊어 말하기 시작 (첫 소리까지 시간 단축)
+                m2 = None
+                for m2 in FIRST_CUT.finditer(self.buf):
+                    if m2.end() >= 10:
+                        break
+                cut = m2.end() if m2 and m2.end() >= 10 else -1
             if cut < 0:
                 break
             sent, rest = self.buf[:cut].strip(), self.buf[cut:]
@@ -122,6 +133,7 @@ class EVE:
         self.events = EventMonitor(self._event_announce)
         self.last_flight_brief = ""
         self.clients: set[WebSocket] = set()
+        self.avatar_clients: set[WebSocket] = set()
         self.audio_blobs: dict[str, tuple[bytes, str, float]] = {}
         self.state = "idle"
         self.alerts: list = []
@@ -137,10 +149,13 @@ class EVE:
         self.out = AudioOut(self.settings, self._out_level, self._out_event)
         self.mic = MicListener(self.settings, self.out, self._in_level, self._speech_start, self._utterance,
                                self._barge_in, lambda e: self._error("마이크", e))
+        self.mic.on_pause = self._pause
         self._lv = {"in": 0.0, "out": 0.0, "t": 0.0}
         self.last_voice: dict = {}
         self._phr = Phrases()
         self._speech_task: asyncio.Task | None = None
+        self._spec = None
+        self.stt_reused = 0
         self._cur: dict | None = None          # 지금 말하고 있는 답 {id, q, full, said, done}
         self._ai_push_t = 0.0
         self._res = {"t": 0.0, "gpu": []}
@@ -372,6 +387,20 @@ class EVE:
             return
         self.state = state
         await self.broadcast({"type": "state", "state": state})
+        emo, inten = STATE_EMOTION.get(state, ("neutral", 0.3))
+        await self.broadcast_avatar({"type": "state", "state": state, "emotion": emo, "intensity": inten,
+                                     "t": time.time()})
+
+    async def broadcast_avatar(self, msg: dict):
+        """아바타 연결(/ws/avatar)로 보냄 — 연결이 없으면 아무 일도 하지 않음"""
+        if not self.avatar_clients:
+            return
+        data = json.dumps(msg, ensure_ascii=False)
+        for ws in list(self.avatar_clients):
+            try:
+                await ws.send_text(data)
+            except Exception:  # noqa: BLE001
+                self.avatar_clients.discard(ws)
 
     def _out_level(self, v):
         self._level("out", v)
@@ -384,17 +413,25 @@ class EVE:
         self._lv[src] = v
         if now - self._lv["t"] > 0.033:
             self._lv["t"] = now
-            self._threadsafe(self.broadcast, {"type": "level", "in": round(self._lv["in"], 3),
-                                              "out": round(self._lv["out"], 3)})
+            lv = {"type": "level", "in": round(self._lv["in"], 3), "out": round(self._lv["out"], 3)}
+            self._threadsafe(self.broadcast, lv)
+            if self.avatar_clients:
+                self._threadsafe(self.broadcast_avatar, {**lv, "t": now})
 
     def _out_event(self, ev, meta):
         async def go():
+            av = meta.pop("avatar", None)
             if ev == "start":
                 if self._cur and meta.get("rid") == self._cur["id"]:
                     self._cur["said"].append(meta.get("text", ""))
                 await self.set_state("speaking")
                 await self.broadcast({"type": "speaking", **meta})
-            elif not self.out.playing and not self.out.q:
+                if av:
+                    await self.broadcast_avatar({**av, "t_start": time.time()})
+            else:
+                await self.broadcast_avatar({"type": "utterance_end", "id": meta.get("uid"),
+                                             "interrupted": bool(meta.get("interrupted"))})
+            if ev != "start" and not self.out.playing and not self.out.q:
                 await self.set_state("alert" if any(a.level == "warning" for a in self.alerts) else "idle")
                 await self.broadcast({"type": "speaking_end"})
         self._threadsafe(go)
@@ -427,8 +464,11 @@ class EVE:
                 if sent is None:
                     await tasks.put(None)
                     return
-                await tasks.put((sent, asyncio.ensure_future(
-                    self.voice.synth_sentence(sent, urgent=urgent, level=level, prio=prio))))
+                # 긴 문장은 쉼표·연결 어미에서 나눠 짧은 단위로 (첫 소리 빨라지고 음색 변환도 빠름)
+                chunks = speech_chunks(sent) if not urgent else [sent]
+                for i, ch in enumerate(chunks):
+                    await tasks.put((ch, i == len(chunks) - 1, asyncio.ensure_future(
+                        self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio))))
 
         prod = asyncio.ensure_future(producer())
         pending = []
@@ -437,7 +477,7 @@ class EVE:
                 item = await tasks.get()
                 if item is None:
                     break
-                sent, t = item
+                sent, last, t = item
                 pending.append(t)
                 try:
                     r = await t
@@ -448,7 +488,7 @@ class EVE:
                         a, sr = beep(level)
                         r.update({"pcm": a, "sr": sr, "voice": "beep", "why": "음성 처리 오류 → 경보음", "error": None})
                 meta = {"text": sent, "engine": r.get("engine"), "voice": r.get("voice"), "rvc": r.get("voice") == "winter",
-                        "why": r.get("why", ""), "kind": akind, "rid": rid}
+                        "why": r.get("why", ""), "kind": akind, "rid": rid, "uid": uuid.uuid4().hex[:10]}
                 self.last_voice = {**meta, "t": time.time(), "error": r.get("error")}
                 if droppable and time.time() - t_req > 12:
                     # 오래 밀린 능동 안내(모드 변경 등)는 이미 지난 상황이므로 소리는 생략, 기록에는 남김
@@ -461,7 +501,10 @@ class EVE:
                     continue
                 if r["pcm"] is not None:
                     import numpy as np
-                    gap = 0.32 if sent.rstrip().endswith("?") else 0.22   # 문장 사이 쉼 (숨 고르기)
+                    if self.avatar_clients:        # 아바타 립싱크·표정용 (말소리 부분만으로 계산)
+                        meta["avatar"] = avatar_utterance(r.get("speech") or sent, r["pcm"], r["sr"], akind, level,
+                                                          meta["uid"], rid)
+                    gap = pause_after(sent, last)    # 문장 끝·질문·쉼표에 따라 다른 쉼
                     r["pcm"] = np.concatenate([r["pcm"], np.zeros(int(r["sr"] * gap), dtype=np.float32)])
                 if r["pcm"] is not None and self.out.available:
                     self.out.play(r["pcm"], r["sr"], akind, meta)
@@ -473,8 +516,12 @@ class EVE:
                     self.audio_blobs[aid] = (buf.getvalue(), "audio/wav", time.time())
                     if self._cur and rid == self._cur["id"]:
                         self._cur["said"].append(sent)
+                    av = meta.pop("avatar", None)
                     await self.broadcast({"type": "say", "level": level, "audio_url": f"/api/audio/{aid}", **meta})
+                    if av:   # 창에서 재생: 재생 시각은 창이 정하므로 대략 지금 기준
+                        await self.broadcast_avatar({**av, "t_start": time.time(), "playback": "window"})
                 else:
+                    meta.pop("avatar", None)
                     await self.broadcast({"type": "say", "level": level, "speech": r.get("speech"), **meta})
         except asyncio.CancelledError:
             prod.cancel()
@@ -483,7 +530,7 @@ class EVE:
             while not tasks.empty():
                 it = tasks.get_nowait()
                 if it:
-                    it[1].cancel()
+                    it[-1].cancel()
             raise
 
     def stop_speaking(self):
@@ -517,6 +564,7 @@ class EVE:
         stream_speech = speak and bool(self.settings.get("ai", "stream_speech"))
         sq: asyncio.Queue | None = None
         splitter = SentenceSplitter()
+        spoken_keys: set[str] = set()
         t0 = time.time()
         first = {"t": None}
 
@@ -531,6 +579,10 @@ class EVE:
             await self.broadcast({"type": "reply_delta", "rid": rid, "text": piece})
             if stream_speech:
                 for sent in splitter.feed(piece):
+                    key = re.sub(r"\W", "", sent)
+                    if key in spoken_keys:          # 같은 답 안에서 같은 문장 반복은 말하지 않음
+                        continue
+                    spoken_keys.add(key)
                     if sq is None:
                         sq = asyncio.Queue()
                         self._speech_task = asyncio.ensure_future(self._speak_queue(sq, "reply", rid=rid))
@@ -574,7 +626,8 @@ class EVE:
         elif sq is not None:
             # 스트리밍으로 이미 말하는 중 → 남은 문장만 마저 넣음
             for sent in splitter.flush():
-                sq.put_nowait(sent)
+                if re.sub(r"\W", "", sent) not in spoken_keys:
+                    sq.put_nowait(sent)
             sq.put_nowait(None)
             self._reply_task = self._speech_task
         else:
@@ -598,7 +651,20 @@ class EVE:
         await self.broadcast({"type": "event", "text": "답변을 멈추고 듣습니다.", "level": "info"})
 
     def _utterance(self, audio):
-        self._threadsafe(self._on_utterance, audio)
+        spec, self.mic.final_spec = self.mic.final_spec, None
+        self._threadsafe(self._on_utterance, audio, spec)
+
+    def _pause(self, audio, n):
+        self._threadsafe(self._on_pause, audio, n)
+
+    async def _on_pause(self, audio, n):
+        """사용자가 말을 멈춘 지 0.3초 — 말이 끝났을 가능성이 높으므로 음성 인식을 미리 시작.
+        말이 끝난 것으로 확정되면(약 0.9초) 이 결과를 그대로 써서 대기 시간을 줄임"""
+        stt = self.voice.server_stt()
+        if not stt:
+            return
+        a = agc(audio) if (self.settings.get("audio") or {}).get("agc", True) else audio
+        self._spec = (n, asyncio.ensure_future(asyncio.to_thread(stt.transcribe_array, a, False)))
 
     async def _mic_loop(self):
         """실시간 자막: 말하는 중 1.2초마다 빠른 인식 결과를 보냄"""
@@ -606,7 +672,7 @@ class EVE:
         while True:
             await asyncio.sleep(0.3)
             m, stt = self.mic, self.voice.server_stt()
-            if not (m.in_speech or m.manual_active) or self.partial_busy or not stt:
+            if not (m.in_speech or m.manual_active) or self.partial_busy or not stt or m.spec_len is not None:
                 continue
             buf = list(m.buf)
             n = sum(len(x) for x in buf)
@@ -627,7 +693,7 @@ class EVE:
             finally:
                 self.partial_busy = False
 
-    async def _on_utterance(self, audio):
+    async def _on_utterance(self, audio, spec_n=None):
         stt = self.voice.server_stt()
         if not stt:
             await self.broadcast({"type": "partial", "text": "(오프라인 음성 인식 엔진 없음)"})
@@ -636,8 +702,15 @@ class EVE:
         await self.set_state("analyzing")
         if (self.settings.get("audio") or {}).get("agc", True):
             audio = agc(audio)                       # 자동 감도: 작게·멀리서 말해도 인식되게
+        spec, self._spec = self._spec, None
         try:
-            text = (await asyncio.to_thread(stt.transcribe_array, audio, False)).strip()
+            if spec and spec_n is not None and spec[0] == spec_n:
+                text = (await spec[1]).strip()       # 말 끝나기 전에 미리 인식해 둔 결과 (같은 음성)
+                self.stt_reused += 1
+            else:
+                if spec:
+                    spec[1].cancel()
+                text = (await asyncio.to_thread(stt.transcribe_array, audio, False)).strip()
         except Exception as e:  # noqa: BLE001
             self._error("음성 인식", str(e))
             await self.set_state("idle")
@@ -645,12 +718,13 @@ class EVE:
         text = re.sub(r"^[\s.,!?]+|\s+$", "", text)
         mic = self.settings.get("mic")
         now = time.time()
-        if len(text) < 2:
+        recent_cut = self.brain.interrupted and now - self.brain.interrupted["t"] < 12
+        if len(text) < 2 and not (recent_cut and ACK_ONLY.match(text)):
             await self.broadcast({"type": "partial", "text": ""})
             await self.set_state("idle")
             return
         m = WAKE_RE.match(text)
-        if mic.get("mode") == "auto" and mic.get("wake_word") and now > self.follow_until:
+        if mic.get("mode") == "auto" and mic.get("wake_word") and now > self.follow_until and not recent_cut:
             if not m:
                 await self.broadcast({"type": "heard", "text": text, "ignored": True})
                 await self.set_state("idle")
@@ -668,6 +742,24 @@ class EVE:
         if mic.get("mode") == "auto":
             self.follow_until = now + float(mic.get("follow_up_s", 20))
         await self.broadcast({"type": "heard", "text": text, "ignored": False})
+        it = self.brain.interrupted
+        if it and time.time() - it["t"] < 12:
+            # 말하는 중 "응", "그래" 같은 맞장구로 끊긴 경우 → 끊긴 곳부터 이어서 말함
+            if ACK_ONLY.match(text) and it.get("complete", True) and it.get("rest"):
+                self.brain.interrupted = None
+                self.history_add("user", text, source="voice")
+                await self.broadcast({"type": "user", "text": text, "source": "voice"})
+                rid = uuid.uuid4().hex[:10]
+                self._cur = {"id": rid, "q": it["q"], "parts": [], "said": [], "done": True, "text": it["rest"]}
+                self._reply_task = asyncio.create_task(self.speak(it["rest"], kind="reply", rid=rid))
+                return
+        if STOP_ONLY.match(text):
+            # "그만", "잠깐" → 멈추고 조용히 기다림 (새 답을 만들지 않음)
+            self.history_add("user", text, source="voice")
+            await self.broadcast({"type": "user", "text": text, "source": "voice"})
+            await self.broadcast({"type": "event", "text": "멈췄습니다. 말씀하세요.", "level": "info"})
+            await self.set_state("idle")
+            return
         await self.ask(text, source="voice")
 
     # ---------------- 설정 ----------------
@@ -703,6 +795,11 @@ class EVE:
         return {**self.ai.status(), "engine": self.engine.status()}
 
     async def _push_ai(self):
+        e = self.engine
+        key = (e.state, e.model_id, e.port)
+        if e.state == "ready" and key != getattr(self, "_primed", None):
+            self._primed = key
+            asyncio.ensure_future(self.brain.prime_local())
         now = time.time()
         if now - self._ai_push_t < 0.4:
             return
@@ -738,7 +835,7 @@ class EVE:
                     "detail": getattr(self.brain, "llm_status", ""), "key_store": key_backend(),
                     "keys": {"openai": masked("openai"), "anthropic": masked("anthropic")}},
             "ai": self.ai_status(),
-            "dsp": self.mic.dsp_status(),
+            "dsp": self.mic.dsp_status(), "avatar_clients": len(self.avatar_clients), "stt_reused": self.stt_reused,
             "migration_note": getattr(self.settings, "migrated", ""),
             "mode": self.situation.mode(self.hub.snapshot(), self.alerts),
             "memory_count": self.memory.count(), "approvals": self.perms.pending_list(),
@@ -1117,6 +1214,32 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
             raise HTTPException(404, "알 수 없는 동작")
         await eve._push_ai()
         return {"ok": True, "engine": eve.engine.status()}
+
+    @app.get("/api/avatar/spec")
+    async def avatar_spec():
+        return {"version": AVATAR_API_VERSION, "ws": "/ws/avatar", "emotions": EMOTIONS, "visemes": VISEMES,
+                "fps": 50, "doc": "docs/AVATAR_API.md"}
+
+    @app.websocket("/ws/avatar")
+    async def ws_avatar(ws: WebSocket):
+        """아바타 프로그램용 실시간 연결 (같은 PC 전용). 받기만 하며 EVE 를 조작하는 명령은 없음"""
+        host = ws.client.host if ws.client else ""
+        if host not in ("127.0.0.1", "::1", "localhost", "testclient"):
+            await ws.close(code=1008)
+            return
+        await ws.accept()
+        eve.avatar_clients.add(ws)
+        emo, inten = STATE_EMOTION.get(eve.state, ("neutral", 0.3))
+        await ws.send_text(json.dumps({"type": "hello", "version": AVATAR_API_VERSION, "app": APP_NAME,
+                                       "state": eve.state, "emotion": emo, "intensity": inten,
+                                       "emotions": EMOTIONS, "visemes": VISEMES}, ensure_ascii=False))
+        try:
+            while True:
+                await ws.receive_text()      # 연결 유지용 (보낸 내용은 무시)
+        except WebSocketDisconnect:
+            pass
+        finally:
+            eve.avatar_clients.discard(ws)
 
     @app.get("/api/resources")
     async def resources():

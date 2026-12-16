@@ -355,7 +355,9 @@ async function fillSettings(withDevices = true) {
   });
   const rv = status.rvc, st = rv.state;
   const cls = { ready: "ok", loading: "mid", error: "bad", off: "mid" }[st];
+  const wm = rv.warm && rv.warm.total ? ` · 길이별 예열 ${rv.warm.done}/${rv.warm.total}` : "";
   $("#voiceCard").innerHTML = `<b>현재 음성</b><br>기본 음성: ${esc((status.tts.find((x) => x.ok && x.name !== "browser") || { label: "창 내장 음성(대체)" }).label)}<br>
+    <span class="hint">음색 변환: ${esc(rv.mode || "-")}${wm}${rv.rtf ? ` · 변환 속도 ×${rv.rtf} (1보다 작으면 말하는 속도보다 빠름)` : ""}</span><br>
     음색 변환: <span class="${cls}">${esc(rv.detail)}</span>${rv.last_ms ? ` · 최근 변환 ${(rv.last_ms / 1000).toFixed(1)}초` : ""}<br>
     <span class="hint">${status.voice_strict ? "항상 같은 목소리 모드 — 대화·안내·경고 모두 변환 음성. " : "음색 변환을 쓰지 않는 중 — 기본 음성으로 말합니다. "}경고 음성 사전 생성 ${status.prewarm.done}/${status.prewarm.total}, 저장된 변환 음성 ${status.prewarm.cached}개.</span>`;
   renderAI();
@@ -385,6 +387,8 @@ async function fillSettings(withDevices = true) {
     ["음성 엔진", s.tts.map((x) => `${x.ok ? "●" : "○"} ${x.label}: ${x.detail}`).join("<br>")],
     ["음성 인식", s.stt.map((x) => `${x.ok ? "●" : "○"} ${x.label}: ${x.detail}`).join("<br>")],
     ["음색 변환", `${rv.state} — ${esc(rv.detail)}${rv.load_ms ? ` (로딩 ${(rv.load_ms / 1000).toFixed(1)}초)` : ""}`],
+    ["아바타 연결", `${s.avatar_clients || 0}개 연결 · ws://127.0.0.1:${location.port}/ws/avatar (립싱크·표정 정보, docs/AVATAR_API.md)`],
+    ["음성 인식 단축", `말 끝 미리 인식 재사용 ${s.stt_reused || 0}회`],
     ["최근 오류", (s.errors || []).map((e) => `${new Date(e.t * 1000).toTimeString().slice(0, 8)} ${esc(e.where)}: ${esc(e.msg)}`).join("<br>") || "없음"],
   ];
   $("#sysInfo").innerHTML = `<table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table>`;

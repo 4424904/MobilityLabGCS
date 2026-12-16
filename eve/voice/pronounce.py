@@ -97,11 +97,57 @@ def read_number(s: str) -> str:
 _NUM = r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?"
 
 
+ORDINAL = ["", "첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째", "여덟째", "아홉째", "열째"]
+_RANGE_UNITS = "|".join(re.escape(u) for u in sorted(
+    list(NATIVE_COUNTERS) + ["분", "초", "일", "월", "년", "도", "번", "회", "배", "층"] + [u[0] for u in UNITS], key=len, reverse=True))
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
+
+
+def speech_text(text: str) -> str:
+    """말하기용 문장 정리 (화면 표시는 그대로): 목록 기호·괄호·화살표·이모지 등을 소리 내 읽기 좋게"""
+    lines = []
+    for ln in text.splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        m = re.match(r"^(\d{1,2})[.)]\s+(.*)$", ln)            # "1. 내용" → "첫째, 내용"
+        if m and 0 < int(m.group(1)) < len(ORDINAL):
+            ln = f"{ORDINAL[int(m.group(1))]}, {m.group(2)}"
+        ln = re.sub(r"^[-•*·▶▷]\s+", "", ln)                     # 글머리 기호
+        lines.append(ln)
+    t = " ".join(lines)
+    t = _EMOJI.sub("", t)
+    t = re.sub(r"[*#`_>|]+", "", t)
+    t = re.sub(r"\s*(→|⇒|->)\s*", ", ", t)
+    t = re.sub(r"(?<=[가-힣])\s*/\s*(?=[가-힣])", " 또는 ", t)
+    t = re.sub(r"(?<![A-Za-z])([A-Z])\s*/\s*([A-Z])(?![A-Za-z])", r"\1 또는 \2", t)
+    t = re.sub(r"\s*&\s*", " 그리고 ", t)
+    t = re.sub(r"\s*\(([^()]{1,40})\)", r", \1,", t)          # 괄호 안 내용은 쉼표로 감싸 읽음
+    t = re.sub(r"[\[\]{}「」『』“”\"']", "", t)
+    t = re.sub(r"(\.{3,}|…)", ", ", t)
+    t = re.sub(r"(?<=[가-힣])\s*:\s+", ", ", t)                 # "요약: 내용" → "요약, 내용"
+    t = re.sub(r"~+(?=\s|$|[.!?])", "", t)                       # 말끝 물결표
+    t = re.sub(r"\s*,\s*([,.!?])", r"\1", t)
+    t = re.sub(r",\s*,", ",", t)
+    return re.sub(r"\s{2,}", " ", t).strip(" ,")
+
+
 def normalize(text: str) -> str:
     t = text
+    # 날짜 2026-12-16 → 2026년 12월 16일
+    t = re.sub(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", lambda m: f"{m.group(1)}년 {int(m.group(2))}월 {int(m.group(3))}일", t)
+    # 범위 2~4시간 → 2시간에서 4시간, 20~30% → 20%에서 30%
+    t = re.sub(rf"(\d+(?:\.\d+)?)\s*[~∼]\s*(\d+(?:\.\d+)?)\s*({_RANGE_UNITS})",
+               lambda m: f"{m.group(1)}{m.group(3)}에서 {m.group(2)}{m.group(3)}", t)
+    t = re.sub(r"(\d+(?:\.\d+)?)\s*[~∼]\s*(\d+(?:\.\d+)?)", r"\1에서 \2", t)
     for k in sorted(ACRONYMS, key=len, reverse=True):
         t = re.sub(rf"(?<![A-Za-z]){re.escape(k)}(?![A-Za-z])", ACRONYMS[k], t)
     t = t.replace("↔", " 그리고 ").replace("—", ", ").replace("·", ", ")
+
+    # 시각 '14:05' → 열네 시 오 분 (시는 고유어, 분은 한자어, 0분은 생략)
+    t = re.sub(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)",
+               lambda m: f"{native(int(m.group(1))) if int(m.group(1)) else '영'} 시" +
+                         (f" {sino(int(m.group(2)))} 분" if int(m.group(2)) else ""), t)
 
     # 숫자 + 고유어 단위 (위성 5개 → 다섯 개, 2대 → 두 대)
     def _native(m):
@@ -109,10 +155,7 @@ def normalize(text: str) -> str:
         if "." in n or "," in n or n.startswith("-") or int(n) >= 100:
             return read_number(n) + " " + unit
         return native(int(n)) + " " + unit
-    t = re.sub(rf"(\d+)\s*({'|'.join(NATIVE_COUNTERS)})(?![가-힣])", _native, t)
-    # 시각 '14:05' → 십사 시 오 분
-    t = re.sub(r"\b(\d{1,2}):(\d{2})\b", lambda m: f"{sino(int(m.group(1)))} 시 {sino(int(m.group(2)))} 분", t)
-
+    t = re.sub(rf"(\d+)\s*({'|'.join(NATIVE_COUNTERS)})(?!월|국|학|점|각|대|명사|수)", _native, t)
     # 숫자 + 단위
     for pat, pre, post in UNITS:
         t = re.sub(rf"({_NUM})\s*{re.escape(pat)}(?![A-Za-z/])",
@@ -120,10 +163,49 @@ def normalize(text: str) -> str:
     # 남은 숫자
     t = re.sub(_NUM, lambda m: read_number(m.group(0)), t)
     # 남은 영문 대문자 약어는 알파벳 이름으로 읽기 (예: ABC → 에이비씨)
-    t = re.sub(r"\b[A-Z]{2,6}\b", lambda m: "".join(LETTERS.get(c, c) for c in m.group(0)), t)
+    t = re.sub(r"(?<![A-Za-z])[A-Z]{1,6}(?![A-Za-z])", lambda m: "".join(LETTERS.get(c, c) for c in m.group(0)), t)
     return re.sub(r"\s{2,}", " ", t).strip()
 
 
 LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
                    ["에이", "비", "씨", "디", "이", "에프", "지", "에이치", "아이", "제이", "케이", "엘", "엠",
                     "엔", "오", "피", "큐", "알", "에스", "티", "유", "브이", "더블유", "엑스", "와이", "지"]))
+
+
+_CUT = re.compile(r"(,\s+|(?:고|며|서|는데|지만|으면|니까|으나|거나|도록)\s+)")
+
+
+def speech_chunks(sentence: str, max_chars: int = 32) -> list[str]:
+    """긴 문장을 말하기 단위(약 5초 이하)로 나눔 — 쉼표·연결 어미에서만 자름.
+    짧은 단위로 나누면 첫 소리가 빨리 나오고 음색 변환도 빠르며 메모리도 적게 씀"""
+    s = sentence.strip()
+    if len(s) <= max_chars:
+        return [s] if s else []
+    best = None
+    for m in _CUT.finditer(s):
+        cut = m.end()
+        left, right = s[:cut].strip(), s[cut:].strip()
+        if len(left) < 10 or len(right) < 8:
+            continue
+        score = abs(len(left) - len(s) / 2)
+        if best is None or score < best[0]:
+            best = (score, cut)
+    if best is None:
+        return [s]
+    return speech_chunks(s[:best[1]], max_chars) + speech_chunks(s[best[1]:], max_chars)
+
+
+def pause_after(text: str, last_in_sentence: bool, rng=None) -> float:
+    """말 사이 쉼(초) — 사람처럼 문장 끝·질문·쉼표에 따라 다르게, 약간의 변화"""
+    import random
+    r = (rng or random).uniform(-0.04, 0.05)
+    t = text.rstrip()
+    if not last_in_sentence:
+        return max(0.05, 0.1 + r / 2)          # 문장 안 쉼표 단위: 짧은 숨
+    if t.endswith("?"):
+        return 0.36 + r
+    if t.endswith("!"):
+        return 0.28 + r
+    if len(t) < 12:
+        return 0.2 + r                         # 짧은 맞장구·대답 뒤는 짧게
+    return 0.26 + r
