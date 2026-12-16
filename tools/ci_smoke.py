@@ -96,6 +96,40 @@ if st:
         post("/api/ai/engine/start", b"{}")
     except Exception as ex:  # noqa: BLE001
         out["ai_error"] = repr(ex)
+    # ---------------- v0.8 업무 수행: PC 상태 · 할 일 · 파일 찾기→요약→초안(승인) · 권한 잠금 ----------------
+    try:
+        wdir = pathlib.Path(kdir, "업무폴더")
+        wdir.mkdir(exist_ok=True)
+        pathlib.Path(wdir, "CI점검_메모.txt").write_text("CI 점검 메모. 배터리 3개 충전 완료. 다음 비행 시험은 금요일 10시. 담당 김성택.", encoding="utf-8")
+        post("/api/settings", json.dumps({"work": {"roots": [str(wdir)], "output_dir": str(wdir / "결과")}}).encode())
+        wk = get("/api/work")
+        out["work_formats"] = wk.get("formats")
+        out["work_pc"] = post("/api/ask", json.dumps({"text": "PC 상태 어때?", "speak": False}).encode())["text"][:160]
+        out["work_todo"] = post("/api/ask", json.dumps({"text": "할 일에 내일 3시까지 CI 결과 확인 추가해줘", "speak": False}).encode())["text"]
+        out["work_cmd"] = post("/api/ask", json.dumps({"text": "cmd 열어줘", "speak": False}).encode())["text"]
+        out["work_plan"] = post("/api/ask", json.dumps({"text": "CI점검 메모 파일 찾아서 요약하고 메모로 작성해줘", "speak": False}).encode())["text"]
+        jid = get("/api/jobs")["items"][0]["id"]
+        post(f"/api/jobs/{jid}/approve", b"{}")
+        t0 = time.time()
+        while time.time() - t0 < 300:
+            time.sleep(3)
+            j = [x for x in get("/api/jobs")["items"] if x["id"] == jid][0]
+            if j["status"] not in ("running", "awaiting"):
+                break
+        out["work_job"] = {"status": j["status"], "steps": [(s["tool"], s["status"], s["result"][:80]) for s in j["steps"]],
+                           "result": j["result"][:200], "s": round(time.time() - t0)}
+        saved = list((wdir / "결과").glob("*.docx"))
+        out["work_saved"] = [x.name for x in saved]
+        if saved:
+            out["work_read_docx"] = post("/api/ask", json.dumps({"text": f"{saved[0].stem.split()[-1]} 파일 찾아줘", "speak": False}).encode())["text"]
+        perms = {c["id"]: c for c in get("/api/permissions")["capabilities"]}
+        out["work_locks"] = {k: perms[k]["policy"] for k in ("file.delete", "shell.exec", "admin.elevate", "vehicle.command", "net.send")}
+        out["work_gcs"] = get("/api/gcs/check")["control"]
+        out["work_ok"] = bool(all((wk.get("formats") or {}).values()) and j["status"] == "done" and saved and "추가했어요" in out["work_todo"]
+                              and "열지 않아요" in out["work_cmd"] and set(out["work_locks"].values()) == {"deny"})
+    except Exception as ex:  # noqa: BLE001
+        out["work_error"] = repr(ex)
+        out["work_ok"] = False
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -124,5 +158,5 @@ av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) an
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = ai_ok and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = ai_ok and out.get("work_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)

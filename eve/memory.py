@@ -25,7 +25,8 @@ import time
 from pathlib import Path
 
 KINDS = {"profile": "사용자 정보", "preference": "선호", "fact": "기억할 사실", "task": "업무·일정",
-         "summary": "대화 요약", "flight": "비행 기록", "note": "메모"}
+         "summary": "대화 요약", "flight": "비행 기록", "note": "메모",
+         "doc": "문서 요약", "work": "업무 기록"}
 
 
 def grams(text: str) -> set[str]:
@@ -113,7 +114,8 @@ class MemoryStore:
         # v0.7 열 추가 (기존 DB 그대로 이어서 사용)
         cols = {r["name"] for r in self.db.execute("PRAGMA table_info(memories)")}
         for c, ddl in (("tier", "TEXT DEFAULT 'important'"), ("confidence", "REAL DEFAULT 0.8"),
-                       ("status", "TEXT DEFAULT 'active'"), ("evidence", "TEXT"), ("replaced_by", "INTEGER")):
+                       ("status", "TEXT DEFAULT 'active'"), ("evidence", "TEXT"), ("replaced_by", "INTEGER"),
+                       ("project", "TEXT"), ("ref", "TEXT")):           # v0.8 프로젝트·관련 파일
             if c not in cols:
                 self.db.execute(f"ALTER TABLE memories ADD COLUMN {c} {ddl}")
         self.db.commit()
@@ -132,7 +134,8 @@ class MemoryStore:
             self.db.commit()
 
     def add(self, kind: str, text: str, importance: float = 0.5, source: str = "auto", key: str | None = None,
-            evidence: str | None = None, confidence: float | None = None, tier: str | None = None) -> dict:
+            evidence: str | None = None, confidence: float | None = None, tier: str | None = None,
+            project: str | None = None, ref: str | None = None) -> dict:
         """기억 추가.
         - key 가 같은 기억(예: profile:role)의 내용이 바뀌면: 이전 기억은 '대체됨'으로 남기고 새 기억을 씀 (수정 이력)
         - 내용이 거의 같은 기억은 합침 (중복 관리)"""
@@ -155,8 +158,9 @@ class MemoryStore:
                         self.db.commit()
                         return {**dict(r), "text": text, "updated": now, "merged": True}
                     cur = self.db.execute(
-                        "INSERT INTO memories(kind,text,key,importance,source,created,updated,last_used,tier,confidence,status,evidence) "
-                        "VALUES(?,?,?,?,?,?,?,?,?,?,'active',?)", (kind, text, key, importance, source, now, now, None, tier, conf, ev))
+                        "INSERT INTO memories(kind,text,key,importance,source,created,updated,last_used,tier,confidence,status,evidence,project,ref) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,'active',?,?,?)", (kind, text, key, importance, source, now, now, None, tier, conf, ev,
+                                                                   project, ref))
                     self.db.execute("UPDATE memories SET status='superseded', replaced_by=?, key=NULL, updated=? WHERE id=?",
                                     (cur.lastrowid, now, r["id"]))
                     self.db.commit()
@@ -170,8 +174,9 @@ class MemoryStore:
                     self.db.commit()
                     return {**dict(r), "text": keep, "merged": True}
             cur = self.db.execute(
-                "INSERT INTO memories(kind,text,key,importance,source,created,updated,last_used,tier,confidence,status,evidence) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,'active',?)", (kind, text, key, importance, source, now, now, None, tier, conf, ev))
+                "INSERT INTO memories(kind,text,key,importance,source,created,updated,last_used,tier,confidence,status,evidence,project,ref) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,'active',?,?,?)", (kind, text, key, importance, source, now, now, None, tier, conf, ev,
+                                                           project, ref))
             self.db.commit()
             return self._row(self.db.execute("SELECT * FROM memories WHERE id=?", (cur.lastrowid,)).fetchone())
 
@@ -210,7 +215,7 @@ class MemoryStore:
         return [dict(r) for r in rows]
 
     def update(self, mid: int, **f) -> dict | None:
-        allowed = {k: v for k, v in f.items() if k in ("text", "importance", "pinned", "kind", "tier", "status")}
+        allowed = {k: v for k, v in f.items() if k in ("text", "importance", "pinned", "kind", "tier", "status", "project")}
         if not allowed:
             return self.get(mid)
         allowed["updated"] = time.time()
@@ -229,11 +234,14 @@ class MemoryStore:
             self.db.commit()
         return n > 0
 
-    def list(self, kind: str | None = None, q: str | None = None, limit: int = 300, include_old: bool = False) -> list[dict]:
+    def list(self, kind: str | None = None, q: str | None = None, limit: int = 300, include_old: bool = False,
+             project: str | None = None) -> list[dict]:
         cond = [] if include_old else ["status='active'"]
         args: list = []
         if kind:
             cond.append("kind=?"); args.append(kind)
+        if project:
+            cond.append("project=?"); args.append(project)
         where = (" WHERE " + " AND ".join(cond)) if cond else ""
         rows = self.db.execute("SELECT * FROM memories" + where + " ORDER BY pinned DESC, updated DESC LIMIT ?",
                                (*args, limit)).fetchall()
@@ -241,6 +249,72 @@ class MemoryStore:
         if q:
             out = [r for r in out if q.lower() in r["text"].lower()]
         return out
+
+    def projects(self) -> list[str]:
+        return [r["project"] for r in self.db.execute(
+            "SELECT DISTINCT project FROM memories WHERE project IS NOT NULL AND project<>'' AND status='active'")]
+
+    def related(self, ref: str | None = None, text: str | None = None, k: int = 5) -> list[dict]:
+        """문서 ↔ 대화 연결: 같은 파일을 가리키는 기억, 또는 내용이 비슷한 업무 기억"""
+        out = []
+        if ref:
+            out = [dict(r) for r in self.db.execute("SELECT * FROM memories WHERE ref=? AND status='active' ORDER BY updated DESC",
+                                                    (ref,)).fetchall()]
+        if text:
+            for m in self.search(text, k, kinds=("doc", "work", "task", "summary", "fact")):
+                if m["id"] not in {x["id"] for x in out}:
+                    out.append(m)
+        return out[:k]
+
+    def consolidate(self, older_days: int = 14) -> int:
+        """오래된 대화 요약을 월별 한 줄로 합침 (원본은 '대체됨'으로 남겨 이력 유지)"""
+        cut = time.time() - older_days * 86400
+        rows = [dict(r) for r in self.db.execute(
+            "SELECT * FROM memories WHERE kind='summary' AND status='active' AND pinned=0 AND created<? AND "
+            "(evidence IS NULL OR evidence<>'monthly') ORDER BY created", (cut,)).fetchall()]
+        groups: dict[str, list] = {}
+        for r in rows:
+            groups.setdefault(time.strftime("%Y-%m", time.localtime(r["created"])), []).append(r)
+        n = 0
+        for month, rs in groups.items():
+            if len(rs) < 4:
+                continue
+            seen, bits = set(), []
+            for r in rs:
+                t = re.sub(r"^\d{2}월 \d{2}일\s*", "", r["text"]).strip()
+                k = t[:24]
+                if k not in seen:
+                    seen.add(k)
+                    bits.append(t.rstrip("."))
+            text = f"{month} 대화 요약({len(rs)}회): " + "; ".join(bits)[:420]
+            now = time.time()
+            with self.lock:
+                cur = self.db.execute(
+                    "INSERT INTO memories(kind,text,importance,source,created,updated,tier,confidence,status,evidence) "
+                    "VALUES('summary',?,0.5,'eve',?,?,'important',0.85,'active','monthly')", (text, rs[-1]["created"], now))
+                self.db.executemany("UPDATE memories SET status='superseded', replaced_by=?, updated=? WHERE id=?",
+                                    [(cur.lastrowid, now, r["id"]) for r in rs])
+                self.db.commit()
+            n += 1
+        return n
+
+    def backup_to(self, dst: Path):
+        """실행 중에도 안전하게 DB 복사 (SQLite 백업 API)"""
+        with self.lock:
+            out = sqlite3.connect(str(dst))
+            self.db.backup(out)
+            out.close()
+
+    def restore_from(self, src: Path):
+        con = sqlite3.connect(str(src))
+        try:
+            ok = con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='memories'").fetchone()
+            if not ok:
+                raise ValueError("EVE 기억 백업 파일이 아닙니다")
+            with self.lock:
+                con.backup(self.db)
+        finally:
+            con.close()
 
     def count(self) -> int:
         return self.db.execute("SELECT COUNT(*) c FROM memories WHERE status='active'").fetchone()["c"]
@@ -322,7 +396,8 @@ class MemoryStore:
             self.db.execute("DELETE FROM memories WHERE kind='summary' AND pinned=0 AND id NOT IN "
                             "(SELECT id FROM memories WHERE kind='summary' ORDER BY created DESC LIMIT 30)")
             self.db.commit()
-        return {"merged": merged, "removed": removed}
+        cons = self.consolidate()
+        return {"merged": merged, "removed": removed, "consolidated": cons}
 
     # ---------- 리마인더 ----------
     def add_reminder(self, due: float, text: str) -> dict:

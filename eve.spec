@@ -8,7 +8,8 @@ binaries, hidden = [], ["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protoc
                         "pymavlink.dialects.v20.ardupilotmega", "pymavlink.dialects.v20.common"]
 for pkg in ("faster_whisper", "ctranslate2", "webview", "edge_tts", "miniaudio", "sounddevice", "_sounddevice_data",
             "librosa", "parselmouth", "faiss", "torchfcpe", "local_attention", "hyper_connections", "einops",
-            "transformers", "soundfile", "webrtcvad", "torch_directml", "keyring"):
+            "transformers", "soundfile", "webrtcvad", "torch_directml", "keyring",
+            "docx", "openpyxl", "pypdf", "lxml"):          # v0.8 문서 (python-docx 기본 서식 파일 포함)
     try:
         d, b, h = collect_all(pkg)
         datas += d; binaries += b; hidden += h

@@ -10,10 +10,21 @@
 v0.7: 개입 판단 — 사용자가 말하는 중·이브가 말하는 중·방금 대화한 직후·이륙/착륙 중에는
 안전과 직접 관련된 알림(배터리 예측·놓친 경고)만 하고, 나머지(리마인더·제안·변화 알림·요약)는 미룹니다.
 변화 알림: 비행 중 풍속이 5분 사이 2.5 m/s 이상 세지거나 통신 품질이 15%p 이상 떨어지면 먼저 짚어 줍니다.
+
+v0.8: 업무 능동 지원 (설정 > 능동 대화에서 범위별로 켜고 끔)
+- 출근 브리핑: 그날 첫 실행(또는 첫 대화) 때 할 일·마감·알림·미완료 작업·지난 대화·PC 이상을 한 번에
+- PC 이상: CPU 과부하 지속·메모리 부족·저장공간 부족·네트워크 끊김 (같은 내용은 30분~하루 안에 반복 안 함)
+- 할 일: 마감 30분 전 한 번, 지난 마감은 하루 한 번
+- 제안: 업무일지를 쓰던 시간대·다운로드 폴더가 많이 쌓였을 때 (각각 하루·일주일에 한 번)
+- 회의·발표 중(Zoom·Teams 회의 창, 슬라이드 쇼)이면 안전 경고 외에는 말하지 않음
+- 반복 방지 기록은 재시작 후에도 유지 (memory.db meta)
 """
 from __future__ import annotations
 
+import datetime as dt
+import json
 import time
+from pathlib import Path
 
 from .mind.awareness import Awareness
 
@@ -28,6 +39,41 @@ class Proactive:
         self.said_keys: dict[str, float] = {}
         self.flight_was = False
         self.greeted = False
+        self.busy_reason = ""
+        self._work_t = 0.0
+        try:
+            self.durable: dict[str, float] = json.loads(eve.memory.meta_get("proactive_keys", "{}") or "{}")
+        except ValueError:
+            self.durable = {}
+
+    @property
+    def scope(self) -> dict:
+        return self.eve.settings.get("proactive") or {}
+
+    def _once(self, key: str, every_s: float) -> bool:
+        """재시작해도 유지되는 반복 방지"""
+        now = time.time()
+        if now - self.durable.get(key, 0) < every_s:
+            return False
+        self.durable[key] = now
+        self.durable = {k: v for k, v in self.durable.items() if now - v < 8 * 86400}
+        try:
+            self.eve.memory.meta_set("proactive_keys", json.dumps(self.durable))
+        except Exception:  # noqa: BLE001
+            pass
+        return True
+
+    def focus_reason(self) -> str:
+        """회의·발표 중이면 이유 문자열 (설정에서 끌 수 있음)"""
+        if not self.scope.get("respect_focus", True):
+            return ""
+        w = getattr(self.eve, "work", None)
+        if not w:
+            return ""
+        try:
+            return w.sys.meeting(w.window())
+        except Exception:  # noqa: BLE001
+            return ""
 
     @property
     def level(self) -> int:
@@ -49,6 +95,12 @@ class Proactive:
 
     # ---------- 시작 인사 ----------
     def startup_text(self) -> str:
+        w = getattr(self.eve, "work", None)
+        if w and self.level >= 1:
+            from .work.briefing import briefing, morning_due
+            if morning_due(self.eve, w):
+                self.eve.memory.meta_set("briefing_day", time.strftime("%Y-%m-%d"))
+                return briefing(self.eve, w, morning=True)
         b = self.eve.brain
         g = b.greeting()
         parts = [g]
@@ -70,6 +122,13 @@ class Proactive:
     def tick(self, snap: dict, alerts: list, an: dict):
         now = time.time()
         busy, self.busy_reason = Awareness.busy(self.eve, alerts, an)
+        if now - self._work_t > 15:              # 업무 쪽 점검은 15초마다 (가볍게)
+            self._work_t = now
+            try:
+                self._work_tick(now, busy, an)
+            except Exception as e:  # noqa: BLE001
+                import logging
+                logging.getLogger("eve.proactive").debug("업무 능동 점검 오류: %s", e)
         # 리마인더 (low 이상, 시간 되면 — 사용자가 바쁘면 잠시 미룸)
         if self.level >= 1 and not busy:
             for r in self.eve.memory.due_reminders(now):
@@ -120,3 +179,91 @@ class Proactive:
         if self.level >= 3 and flying and quiet > 300 and not alerts and not busy:
             if self._can("quiet", 3, 300):
                 self._say("quiet", "조용하니 짧게 보고드릴게요. " + self.eve.situation.summary(snap, alerts))
+
+
+    # ---------- v0.8 업무 능동 지원 ----------
+    def _work_tick(self, now: float, busy: bool, an: dict):
+        w = getattr(self.eve, "work", None)
+        if not w or self.level < 1 or busy:
+            return
+        focus = self.focus_reason()
+        if focus:
+            self.busy_reason = f"회의·발표 중 ({focus})"
+            return
+        if an.get("flying", 0) > 0:          # 비행 중에는 업무 이야기를 꺼내지 않음
+            return
+        sc = self.scope
+        b = self.eve.brain
+        from .work.briefing import briefing, morning_due
+        from .work.todo import due_text
+        # 출근 브리핑: EVE 를 밤새 켜 둔 경우 — 오늘 첫 대화 직후 (대화가 끝나고 20초 뒤)
+        if sc.get("briefing", True) and morning_due(self.eve, w) and b.last_user_t > now - 300 and now - b.last_user_t > 20:
+            self.eve.memory.meta_set("briefing_day", time.strftime("%Y-%m-%d"))
+            self._say("brief", briefing(self.eve, w, morning=True))
+            return
+        if now - self.last_said < MIN_GAP.get(self.level, 45):
+            return
+        # 할 일 마감
+        if sc.get("todo", True):
+            for t in w.todos.list("open"):
+                if not t["due"]:
+                    continue
+                left = t["due"] - now
+                if 0 < left <= 30 * 60 and not t.get("followed"):
+                    w.todos.update(t["id"], followed=now)
+                    self._say(f"todo:{t['id']}", f"'{t['text']}' 마감이 {max(1, round(left / 60))}분 남았어요.", "info")
+                    return
+                if left < 0 and self._once(f"overdue:{t['id']}:{time.strftime('%Y%m%d')}", 86400) and self.level >= 2:
+                    self._say(f"todo:{t['id']}", f"'{t['text']}'은(는) {due_text(t['due'])} 마감이었는데 아직 남아 있어요. "
+                                                 "끝났으면 완료라고 말씀해 주세요.", "info")
+                    return
+        # PC 이상
+        if sc.get("system", True) and self.level >= 1:
+            for a in w.sys.anomalies():
+                every = 86400 if a["key"].startswith("disk") else 1800
+                if self._once(f"sys:{a['key']}", every):
+                    self._say(f"sys:{a['key']}", a["text"] + ".", "caution" if a["level"] == "caution" else "info")
+                    return
+        # 패턴 기반 제안
+        if sc.get("suggest", True) and self.level >= 2 and now - b.last_user_t > 60:
+            self._suggest(now, w)
+
+    def _suggest(self, now: float, w):
+        hour = dt.datetime.now().hour
+        today = time.strftime("%Y-%m-%d")
+        # 1) 업무일지를 쓰던 시간대 (지난 기록 2일 이상)
+        logs = [j for j in w.store.jobs.values() if j.status == "done" and any(
+            s.tool == "draft.write" and s.args.get("kind") == "업무일지" for s in j.steps)]
+        days = {time.strftime("%Y-%m-%d", time.localtime(j.created)) for j in logs}
+        if len(days - {today}) >= 2 and today not in days:
+            hours = sorted(dt.datetime.fromtimestamp(j.created).hour for j in logs)
+            if hour == hours[len(hours) // 2] and self._once(f"sg:worklog:{today}", 86400):
+                def yes():
+                    self._work_later("업무일지 작성해줘")
+                    return "업무일지 초안을 만들게요."
+                self.eve.brain.ask_user("업무일지 쓸까요?", yes)
+                self._say("sg:worklog", "이 시간쯤 업무일지를 쓰셨죠. 오늘 것도 초안 만들어 둘까요?")
+                return
+        # 2) 다운로드 폴더에 파일이 많이 쌓임 (일주일에 한 번)
+        dl = w.files.resolve_folder("다운로드")
+        if dl:
+            try:
+                n = sum(1 for p in Path(dl).iterdir() if p.is_file())
+            except OSError:
+                n = 0
+            if n >= 40 and self._once("sg:downloads", 7 * 86400):
+                def yes2():
+                    self._work_later("다운로드 폴더 정리해줘")
+                    return "정리 계획부터 보여 드릴게요."
+                self.eve.brain.ask_user("다운로드 폴더 정리할까요?", yes2)
+                self._say("sg:downloads", f"다운로드 폴더에 파일이 {n}개 쌓였어요. 종류별로 정리해 드릴까요? 계획을 먼저 보여 드릴게요.")
+
+    def _work_later(self, text: str):
+        import asyncio
+
+        async def go():
+            await asyncio.sleep(2.5)            # 방금 한 대답을 먼저 끝까지 말하게
+            msg = await self.eve.work.handle(text)
+            if msg:
+                self.eve.proactive_say(msg)
+        asyncio.ensure_future(go())

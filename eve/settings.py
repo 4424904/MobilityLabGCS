@@ -56,8 +56,22 @@ DEFAULTS = {
                 "humor": 1,                  # 0 없음 | 1 가끔 | 2 자주
                 "verbosity": "normal",       # short | normal | detailed
                 "candor": True},             # 사용자와 판단이 다르면 의견 제시
-    "proactive": {"level": "normal"},        # off | low | normal | high
+    "proactive": {"level": "normal",         # off | low | normal | high
+                  # v0.8 능동 제안 범위 (각각 켜고 끌 수 있음)
+                  "briefing": True,          # 출근(그날 첫 실행) 브리핑
+                  "system": True,            # PC 이상(과부하·저장공간·네트워크) 알림
+                  "todo": True,              # 할 일 마감·미완료 작업 후속 확인
+                  "suggest": True,           # 업무 패턴 기반 제안
+                  "respect_focus": True,     # 회의·발표·집중 중에는 말 걸지 않기
+                  "briefing_hour": 6},       # 이 시각 이후 그날 첫 실행 때 브리핑
     "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)
+    # v0.8 업무 수행
+    "work": {"roots": [],                    # 허용 폴더 (비우면 문서·바탕화면·다운로드)
+             "output_dir": "",               # 보고서·메모 저장 폴더 (비우면 문서/EVE 업무자료)
+             "apps": [],                     # 사용자가 등록한 실행 프로그램 [{name, path}]
+             "projects": [],                 # 프로젝트 이름 목록 (기억·할 일 분류)
+             "sysmon": True,                 # PC 상태 측정
+             "doc_format": "docx"},          # 초안 저장 형식 docx | md
     # 화면 중앙 표시: v0.6 에너지 코어(기본) · v0.5 3D 홀로그램 아바타 · 기존 원형
     "avatar": {"mode": "core",            # core | avatar | circle
                "quality": "auto",         # auto | high | balanced | low
@@ -76,7 +90,7 @@ DEFAULTS = {
            "stream_speech": True},       # AI 답을 문장 단위로 바로 말하기
     "privacy": {"cloud_consent": False,  # 외부 AI 로 보내는 것에 대한 사용자 동의 (기본: 꺼짐)
                 "share": {"telemetry": False, "memory": False, "profile": False, "situation": False,
-                          "history": True},
+                          "history": True, "documents": False},   # documents: 문서 내용 (v0.8)
                 "redact": True},         # 외부 전송 시 이메일·전화번호·좌표 가림
     "audio": {"aec": True,               # 소프트웨어 반향 제거 (EVE 목소리가 마이크로 다시 들어오는 것)
               "noise_suppress": True,    # 잡음 억제 (스펙트럼 차감)

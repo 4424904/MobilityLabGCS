@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 env:
-  EVE_VERSION: "0.7.0"
+  EVE_VERSION: "0.8.0"
 jobs:
   windows:
     runs-on: windows-latest
@@ -116,5 +116,5 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "MOBILITY LAB EVE v${{ env.EVE_VERSION }} (사전 배포)"
           prerelease: true
-          body: "MOBILITY LAB EVE v0.7.0 — Intelligence & Personality (성격·장기 기억·상황 인식 고도화). 에너지 코어 인터페이스 유지. 내장 AI 엔진(llama.cpp b13350, MIT) 포함. AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음 (설정 > 음성에서 추가). 독립형 관제 보조 AI, 기체 제어 권한 없음."
+          body: "MOBILITY LAB EVE v0.8.0 — Autonomous Assistant & Advanced Intelligence (능동형 업무 수행 및 지능 고도화). PC 상태 인식·파일/문서 업무·할 일·작업 계획 실행(승인 기반)·출근 브리핑·기억 백업/복원·GCS 연동 기반(읽기 전용). 에너지 코어 인터페이스 유지. 내장 AI 엔진(llama.cpp b13350, MIT) 포함. AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음 (설정 > 음성에서 추가). 독립형 관제 보조 AI, 기체 제어 권한 없음(잠김 유지). 파일 삭제·임의 명령·관리자 권한 실행 없음."
           files: rel/*

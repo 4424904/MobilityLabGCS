@@ -62,6 +62,7 @@
     <div id="caption" class="caption"></div>
     <div id="voiceTag" class="voice-tag"></div>
     <div id="subtitle" class="subtitle"></div>
+    <div id="jobCard" class="job-card hidden" aria-live="polite"></div>
     <canvas id="wave" class="wave"></canvas>
   </section>
 
@@ -82,6 +83,9 @@
       <button data-q="배터리 어때?">배터리</button>
       <button data-q="GPS 상태 알려줘">GPS</button>
       <button data-q="복귀 판단에 필요한 정보 알려줘">복귀 판단</button>
+      <button data-q="오늘 브리핑 해줘">오늘 브리핑</button>
+      <button data-q="할 일 뭐 남았어?">할 일</button>
+      <button data-q="PC 상태 어때?">PC 상태</button>
     </div>
     <form id="askForm" class="ask" autocomplete="off">
       <button type="button" id="micBtn" class="mic" title="누르고 말하기 (Space 길게 누르기)">
@@ -99,7 +103,7 @@
     <div class="sheet-h"><b>설정</b><button class="icon-btn" data-close>✕</button></div>
     <div class="sheet-body">
       <nav class="tabs">
-        <button data-tab="general" class="on">일반</button><button data-tab="voice">음성</button>
+        <button data-tab="general" class="on">일반</button><button data-tab="work">업무</button><button data-tab="jobs">작업 기록</button><button data-tab="voice">음성</button>
         <button data-tab="persona">성격·대화</button><button data-tab="proactive">능동 대화</button>
         <button data-tab="memory">기억</button><button data-tab="perm">권한</button>
         <button data-tab="avatar">아바타</button><button data-tab="mic">마이크</button><button data-tab="ai">AI 엔진</button><button data-tab="models">모델 관리</button>
@@ -112,6 +116,30 @@
           <label class="row"><span>테마</span><select data-k="general.theme"><option value="dark">다크</option><option value="light">라이트</option><option value="system">시스템 설정 따름</option></select></label>
           <label class="row"><span>능동 음성 안내</span><input type="checkbox" data-k="voice.announce"></label>
           <p class="hint">연결·비행 준비·시동·모드 변경·비행 종료 브리핑을 묻지 않아도 먼저 안내합니다. 긴급 경고는 항상 우선 재생됩니다.</p>
+        </section>
+        <section data-page="work">
+          <div class="group-h">PC 상태 <small>5초마다 측정 · 이 PC 안에서만</small><button class="btn ghost sm" id="pcRefresh" style="margin-left:auto">새로 고침</button></div>
+          <div id="pcBox" class="card">불러오는 중…</div>
+          <div class="group-h">할 일·일정</div>
+          <div class="mem-tools"><input id="todoText" placeholder="예: 내일 3시까지 실증 보고서 제출" style="flex:1"><button class="btn sm" id="todoAdd">추가</button>
+            <select id="todoFilter"><option value="open">남은 일</option><option value="done">완료</option><option value="all">전체</option></select></div>
+          <div id="todoList" class="mem-list"></div>
+          <div class="group-h">업무 폴더 <small>이 폴더들 안에서만 파일을 찾고 읽고 정리합니다</small></div>
+          <label class="row col"><span>허용 폴더 (한 줄에 하나, 비우면 문서·바탕화면·다운로드)</span><textarea id="workRoots" rows="3" spellcheck="false"></textarea></label>
+          <label class="row"><span>보고서·메모 저장 폴더 (비우면 문서/EVE 업무자료)</span><input data-k="work.output_dir" placeholder="자동"></label>
+          <label class="row"><span>초안 저장 형식</span><select data-k="work.doc_format"><option value="docx">Word (.docx)</option><option value="md">텍스트 (.md)</option></select></label>
+          <label class="row"><span>프로젝트 이름 (쉼표로 구분 — 할 일·기억 분류)</span><input data-k="work.projects" data-list placeholder="예: TRX-600, 오리건 실증"></label>
+          <label class="row"><span>PC 상태 측정</span><input type="checkbox" data-k="work.sysmon"></label>
+          <div id="workInfo" class="hint"></div>
+          <div class="group-h">실행할 수 있는 프로그램 <small>목록에 있는 것만 실행 · 관리자 권한·명령 프롬프트는 실행하지 않음</small></div>
+          <div id="appList" class="mem-list"></div>
+          <div class="mem-tools"><input id="appName" placeholder="이름 (예: 사내 ERP)"><input id="appPath" placeholder="실행 파일 전체 경로 (.exe 등)" style="flex:1"><button class="btn sm" id="appAdd">등록</button></div>
+          <p class="hint">말로 시키는 법: "PC 상태 어때?", "출장비 엑셀 찾아서 요약해줘", "다운로드 폴더 정리해줘", "그 내용으로 보고서 작성해줘", "할 일에 내일 3시까지 ○○ 추가해줘", "엑셀 열어줘", "작업 취소", "정리 되돌려줘". 화면 이미지 내용 인식과 파일 삭제는 지원하지 않습니다.</p>
+        </section>
+        <section data-page="jobs">
+          <div class="group-h">작업 기록 <small>계획·승인·단계별 결과 · 최근 60개</small><button class="btn ghost sm" id="jobsRefresh" style="margin-left:auto">새로 고침</button></div>
+          <div id="jobList" class="job-list"></div>
+          <p class="hint">모든 작업과 단계 결과는 사용자 폴더의 work/jobs.jsonl 과 권한 탭의 사용 기록에 남습니다. 폴더 정리는 '되돌리기'로 원래 위치로 돌릴 수 있습니다.</p>
         </section>
         <section data-page="voice">
           <div class="voice-card" id="voiceCard"></div>
@@ -226,6 +254,7 @@
           <label class="row"><span>상황 분석·경고 요약</span><input type="checkbox" data-share="situation"></label>
           <label class="row"><span>EVE 의 장기 기억 (관련 항목·지난 대화 요약)</span><input type="checkbox" data-share="memory"></label>
           <label class="row"><span>사용자 이름·호칭·대화 습관</span><input type="checkbox" data-share="profile"></label>
+          <label class="row"><span>업무 문서 내용 (요약·초안 작성 — 켜도 매번 승인 필요)</span><input type="checkbox" data-share="documents"></label>
           <label class="row"><span>이메일·전화번호·좌표 가리고 보내기</span><input type="checkbox" data-k="privacy.redact"></label>
           <div id="privacyNote" class="hint"></div>
           <p class="hint">기억 추출·대화 요약 같은 배경 작업은 외부로 보내지 않습니다. 외부로 보낼 때마다 권한 탭의 사용 기록에 'cloud.send'(공급자·항목·글자 수)가 남습니다. API 키는 운영체제 자격 증명 저장소에 보관되고 화면·설정 파일·로그에 남지 않습니다.</p>
@@ -258,14 +287,28 @@
             <tr><td>배터리 예측 경고 (20%까지 3분 미만)</td><td></td><td>●</td><td>●</td></tr>
             <tr><td>비행 후 "결과를 기억해 둘까요?"</td><td></td><td>●</td><td>●</td></tr>
             <tr><td>조용한 비행 중 상황 요약 (5분 간격)</td><td></td><td></td><td>●</td></tr>
+            <tr><td>출근 브리핑 · PC 이상 · 할 일 마감 30분 전</td><td>●</td><td>●</td><td>●</td></tr>
+            <tr><td>지난 마감 재알림 · 업무 패턴 제안</td><td></td><td>●</td><td>●</td></tr>
           </table>
+          <div class="group-h">업무 능동 지원 범위 <small>v0.8</small></div>
+          <label class="row"><span>출근 브리핑 (그날 첫 실행·첫 대화 때 할 일·일정·미완료 작업)</span><input type="checkbox" data-k="proactive.briefing"></label>
+          <label class="row"><span>브리핑 시작 시각</span><select data-k="proactive.briefing_hour" data-num><option value="5">5시 이후</option><option value="6">6시 이후</option><option value="7">7시 이후</option><option value="8">8시 이후</option><option value="9">9시 이후</option></select></label>
+          <label class="row"><span>PC 이상 알림 (과부하·메모리·저장공간·네트워크)</span><input type="checkbox" data-k="proactive.system"></label>
+          <label class="row"><span>할 일 마감 알림</span><input type="checkbox" data-k="proactive.todo"></label>
+          <label class="row"><span>업무 패턴 제안 (업무일지 시간·다운로드 폴더 정리)</span><input type="checkbox" data-k="proactive.suggest"></label>
+          <label class="row"><span>회의·발표 중에는 말 걸지 않기 (Zoom·Teams 회의, 슬라이드 쇼)</span><input type="checkbox" data-k="proactive.respect_focus"></label>
+          <p class="hint">회의 감지는 실행 중인 프로그램과(권한에서 허용한 경우) 활성 창 제목으로만 판단합니다. 같은 알림·제안은 재시작해도 반복하지 않습니다.</p>
           <p class="hint">안전 경고(배터리·통신·GPS·EKF·근접)는 이 설정과 상관없이 항상 안내합니다. 같은 내용은 반복하지 않고, 능동 발화 사이에 최소 간격(낮음 2분·보통 45초·높음 20초)을 둡니다.</p>
         </section>
         <section data-page="memory">
-          <div class="mem-tools"><select id="memKind"><option value="">전체</option></select><input id="memQ" placeholder="검색"><button class="btn sm" id="memAddBtn">추가</button><button class="btn ghost sm" id="memClean">정리</button></div>
+          <div id="memOverview" class="mem-overview"></div>
+          <div class="mem-tools"><select id="memProj"><option value="">모든 프로젝트</option></select><select id="memKind"><option value="">전체</option></select><input id="memQ" placeholder="검색"><button class="btn sm" id="memAddBtn">추가</button><button class="btn ghost sm" id="memClean">정리</button></div>
           <div id="memList" class="mem-list"></div>
           <div class="panel-h small" style="padding-left:0"><span>예정된 알림</span></div>
           <div id="remList" class="mem-list"></div>
+          <div class="panel-h small" style="padding-left:0"><span>백업·복원</span><em>기억·할 일·작업 기록·설정 (API 키·음성 모델 제외)</em></div>
+          <div class="mem-tools"><button class="btn sm" id="memBackup">지금 백업</button><span id="backupFolder" class="hint"></span></div>
+          <div id="backupList" class="mem-list"></div>
           <p class="hint">기억은 이 PC의 사용자 폴더(memory.db)에만 저장됩니다. 대화할 때는 질문과 관련된 기억만 골라 씁니다. 📌 고정한 기억은 정리 대상에서 빠지고 항상 우선 고려됩니다.</p>
         </section>
         <section data-page="perm">

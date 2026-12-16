@@ -386,3 +386,52 @@ body.avatar-full .avatar-stage.core-mode{background:var(--bg,#0b0d11)}
 body.core-mode .av-caption{color:var(--tx,#eef1f5);text-shadow:none}
 body.core-mode .av-ask{background:rgba(127,140,160,.10);border-color:rgba(127,140,160,.25)}
 body.core-mode .av-ask .send{background:rgba(127,160,200,.16);border-color:rgba(127,160,200,.35);color:var(--tx,#eef1f5)}
+
+/* ---------- v0.8 작업 카드 · 업무 화면 (에너지 코어 화면은 그대로, 작업 있을 때만 작게 표시) ---------- */
+.core-wrap{position:relative}
+.job-card{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(440px,92%);z-index:6;
+  background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--line2);border-radius:14px;padding:12px 14px;font-size:13px;box-shadow:0 14px 40px rgba(0,0,0,.35);animation:jobin .25s}
+@keyframes jobin{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+.group-h:has(button){display:flex;align-items:center}
+.job-card.awaiting{border-color:color-mix(in srgb,var(--caution) 70%,transparent)}
+.job-card.failed{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+.job-card.hidden{display:none}
+.job-card .jh,.job .jh{display:flex;align-items:center;gap:10px}
+.job-card .jh b,.job .jh b{font-size:11px;letter-spacing:.08em;color:var(--ice);white-space:nowrap}
+.job-card.awaiting .jh b{color:var(--caution)}
+.job-card .jh span,.job .jh span{flex:1;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job-card ol,.job ol{list-style:none;margin:8px 0 4px;padding:0;display:flex;flex-direction:column;gap:5px}
+.job-card li.st,.job li.st{display:flex;gap:8px;line-height:1.4;color:var(--tx2)}
+li.st i{font-style:normal;width:14px;color:var(--tx3)}
+li.st.done i{color:var(--ok)} li.st.run i{color:var(--ice);animation:blink 1s infinite} li.st.fail i{color:var(--warn)}
+li.st.run{color:var(--tx)}
+li.st small{display:block;color:var(--tx3);font-size:11.5px}
+li.st em.act{font-style:normal;font-size:10.5px;padding:1px 6px;border-radius:6px;border:1px solid var(--line2);color:var(--tx2);margin-left:4px}
+li.st em.a-수정,li.st em.a-실행{border-color:color-mix(in srgb,var(--caution) 55%,transparent)}
+li.st em.a-삭제,li.st em.a-외부\ 전송{border-color:color-mix(in srgb,var(--warn) 60%,transparent);color:var(--warn)}
+.job-card .jn,.job .jn{color:var(--tx2);font-size:12.5px;line-height:1.5;margin-top:4px}
+.job-card .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.job-card .bar{height:3px;border-radius:2px;background:var(--line);margin-top:9px;overflow:hidden}
+.job-card .bar i{display:block;height:100%;background:var(--ice);transition:width .4s}
+@keyframes blink{50%{opacity:.35}}
+.job-list{display:flex;flex-direction:column;gap:8px}
+.job{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px}
+.job .jh small{color:var(--tx3);font-size:11px}
+.job .req{color:var(--tx3);font-size:12px;margin-top:4px}
+.job.failed{border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+.job.awaiting,.job.running{border-color:color-mix(in srgb,var(--ice) 40%,transparent)}
+.mem.todo.done .t{text-decoration:line-through;color:var(--tx3)}
+.mem .a button{background:none;border:0;cursor:pointer;color:var(--tx2);font-size:13px;padding:2px 5px}
+.row.col{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.row textarea{border-radius:9px;border:1px solid var(--line2);background:rgba(127,140,160,.08);padding:8px 10px;font:12.5px var(--mono);color:var(--tx);resize:vertical}
+table.kv{width:100% !important;table-layout:fixed;display:table;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+table.kv td{padding:4px 6px;border-top:1px solid var(--line);vertical-align:top}
+table.kv td:first-child{color:var(--tx3);width:96px;white-space:nowrap}
+.mem-overview{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}
+.mem-overview div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.mem-overview b{display:block;font-size:18px;color:var(--ice)}
+.mem-overview span{font-size:10.5px;color:var(--tx3)}
+.mem-overview p{grid-column:1/-1;margin:2px 0 0}
+.mem-tools input{min-width:0}
+@media (max-width:900px){.mem-overview{grid-template-columns:repeat(3,1fr)}}

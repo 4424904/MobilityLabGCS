@@ -66,6 +66,10 @@ SC_WORDS = [("배터리", "low_battery"), ("gps", "gps_degraded"), ("지피에�
 KO_NUM = {"일": 1, "이": 2, "삼": 3, "사": 4, "한": 1, "두": 2, "세": 3, "네": 4}
 YES = re.compile(r"^(응|네|예|그래|좋아|부탁해|해\s*줘|승인|그렇게\s*해|오케이|ok|웅|어\s*그래|저장해|지워)", re.I)
 NO = re.compile(r"^(아니|아뇨|됐어|괜찮아|하지\s*마|거부|취소|안\s*해|필요\s*없)", re.I)
+WORK_CLAIM = re.compile(r"(파일|문서|할\s*일|폴더|보고서|초안|프로그램|일정|메모).{0,14}(추가했|저장했|작성했|정리했|옮겼|열었|실행했|등록했|"
+                        r"진행할게요|추가할게요|저장할게요|작성할게요|정리할게요|등록할게요|열어\s*드릴게요)")
+JOB_YES = re.compile(r"^(응|네|예|그래|좋아|진행|실행|승인|시작|해\s*줘|그렇게\s*해|오케이|ok|웅)", re.I)
+JOB_NO = re.compile(r"^(아니|아뇨|됐어|하지\s*마|거부|취소|안\s*해|필요\s*없|그만|중지)", re.I)
 TAG = re.compile(r"\[\[(기억|알림)\s*[:：]\s*(.+?)\]\]")
 CONTINUE = re.compile(r"^(계속|이어서|하던\s*(말|얘기)|아까.{0,6}(말|얘기|하던)|마저|그래서\s*\??$|계속\s*해)")
 
@@ -224,9 +228,15 @@ class Brain:
         self.changes = self.aware.turn(snap, active, self.situation.analyze(snap))
         self.style_changes = self.adapter.observe(q)
         self.facts, self.facts_reply, self.period = "", None, None
-        r = (self._guard(q, origin) or self._resume(q, origin) or self._answer_pending(q, origin) or self._quick(q, origin)
-             or self._builtin_command(q, origin) or self._correction(q, origin) or self._memory_cmd(q, origin)
-             or self._reminder_cmd(q, origin) or self._self_cmd(q, snap))
+        r = self._guard(q, origin) or self._resume(q, origin)
+        if r is None:
+            r = await self._job_answer(q, origin)          # v0.8 작업 계획 승인·거부 (음성)
+        r = r or (self._answer_pending(q, origin) or self._quick(q, origin)
+                  or self._builtin_command(q, origin) or self._correction(q, origin) or self._memory_cmd(q, origin)
+                  or self._reminder_cmd(q, origin))
+        if r is None:
+            r = await self._work_cmd(q, origin)            # v0.8 업무 수행 (PC·파일·문서·프로그램·할 일·GCS 점검)
+        r = r or self._self_cmd(q, snap)
         mem = []
         if r is None:
             can_read = self.perms.policy("memory.read") == "allow"
@@ -418,6 +428,47 @@ class Brain:
             self.pending_q = None
             msg = p["no"]() if p.get("no") else None
             return Reply(msg or "알겠습니다.", intent="pending_no", origin=origin)
+        return None
+
+    # ---------- v0.8 업무 ----------
+    async def _job_answer(self, q: str, origin: str) -> Reply | None:
+        w = getattr(self.eve, "work", None)
+        j = w.awaiting() if w else None
+        if not j:
+            return None
+        s = q.strip()
+        if JOB_YES.match(s) or JOB_NO.match(s):
+            msg = await w.approve(j.id, bool(JOB_YES.match(s)) and not JOB_NO.match(s))
+            return Reply(msg, intent="job", origin=origin)
+        return None
+
+    async def _work_cmd(self, q: str, origin: str) -> Reply | None:
+        w = getattr(self.eve, "work", None)
+        if not w:
+            return None
+        g = self._gcs_cmd(q, origin)
+        if g:
+            return g
+        try:
+            msg = await w.handle(q)
+        except Exception as e:  # noqa: BLE001
+            log.exception("업무 처리 오류")
+            return Reply(f"작업을 처리하다 문제가 생겼어요: {e}", intent="job", origin=origin)
+        if msg is None:
+            return None
+        return Reply(msg, intent="job", origin=origin, engine="work")
+
+    def _gcs_cmd(self, q: str, origin: str) -> Reply | None:
+        from ..gcs import fleet_text, preflight_text
+        if re.search(r"(비행|이륙)\s*전\s*(점검|체크|확인)|프리\s*플라이트|preflight", q, re.I):
+            vs = self.eve.gcs.vehicles()
+            pick = self._pick_vehicle(q, vs)
+            return Reply(preflight_text([pick] if pick else vs), intent="preflight", origin=origin)
+        if re.search(r"비행\s*(후\s*)?(요약|결과|정리)|방금\s*(한\s*)?비행\s*(어땠|요약|정리)", q):
+            return Reply(self.eve.flights.summary(), intent="postflight", origin=origin)
+        if re.search(r"(전체|모든|기체들)\s*(기체)?\s*(요약|상태\s*요약|한\s*번에)|기체\s*(전체|별)\s*요약", q):
+            return Reply(fleet_text(self.eve.gcs.vehicles(), [a.to_dict() for a in self.eve.alerts]),
+                         intent="fleet", origin=origin)
         return None
 
     # ---------- 3. 자체 기능 ----------
@@ -772,6 +823,8 @@ class Brain:
             ans = re.sub(r"^(안녕하세요|안녕)[^.!?]{0,15}[.!?]\s*", "", ans) or ans
         if re.search(r"(이륙|착륙|복귀|시동|조치).{0,6}(하겠습니다|시키겠습니다|했습니다|명령을 보냈|해\s*드릴게요|시켜\s*드릴게요)", ans):
             ans += " 참고로 저는 기체 제어 권한이 없어 실제 명령은 보내지 않았습니다."
+        if WORK_CLAIM.search(ans):          # v0.8: 대화 답이 실행하지 않은 작업을 한 것처럼 말하는 경우
+            ans += " 참고로 이건 대화로 답한 것이고 실제 작업은 실행하지 않았어요. 필요하면 '할 일에 ○○ 추가해 줘'처럼 말씀해 주세요."
         return ans
 
     def _learn_rules(self, q: str):

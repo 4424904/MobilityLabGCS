@@ -48,6 +48,8 @@ from ..telemetry.hub import TelemetryHub
 from ..telemetry.model import LIVE
 from ..telemetry.simulator import SCENARIOS, SimulatedSource
 from ..voice.manager import VoiceManager, split_sentences
+from ..work.manager import WorkManager
+from ..gcs import FlightRecorder, HubLink, fleet_text, preflight, preflight_text
 
 log = logging.getLogger("eve")
 
@@ -128,6 +130,9 @@ class EVE:
         self.models = ModelManager(on_change=lambda: self._threadsafe(self._push_ai))
         self.engine = LocalEngine(self.settings, self.models, on_change=lambda: self._threadsafe(self._push_ai))
         self.ai = AIRouter(self, self.engine)
+        self.work = WorkManager(self, user_dir() / "work")          # v0.8 업무 수행
+        self.gcs = HubLink(self.hub)                                  # v0.8 GCS 연동 기반 (읽기 전용)
+        self.flights = FlightRecorder()
         self.brain = Brain(self, self.ai)
         self.proactive = Proactive(self)
         self.events = EventMonitor(self._event_announce)
@@ -228,6 +233,7 @@ class EVE:
                         asyncio.create_task(self._mic_loop()),
                         asyncio.create_task(self._preload_stt())]
         self.mic.set_mode(self.settings.get("mic", "mode"))
+        self.work.start()
         await asyncio.sleep(0)
         self.voice.schedule_prewarm(self.prewarm_phrases())
         self.settings.listeners.append(self._on_settings)
@@ -240,6 +246,7 @@ class EVE:
             pass
         for t in self._tasks:
             t.cancel()
+        self.work.stop()
         self.mic.set_mode("off")
         if self.source:
             await self.source.stop()
@@ -290,6 +297,10 @@ class EVE:
                 self.alerts = active
                 self.events.process(snap)
                 self.situation.record(snap)
+                self.flights.feed(snap["vehicles"])
+                for a in new:
+                    for vid in a.vids or []:
+                        self.flights.note_alert(vid, a.text)
                 if tick % 2 == 0:
                     try:
                         self.proactive.tick(snap, active, self.situation.analyze(snap))
@@ -348,6 +359,15 @@ class EVE:
 
     def flight_summary_text(self) -> str:
         return self.last_flight_brief
+
+    async def job_report(self, job, text: str, level: str = "info"):
+        """작업 결과 보고 — 화면·대화 기록·음성 (회의·집중 중이면 화면만)"""
+        self.history_add("eve", text, engine="job", origin=self.hub.origin(), intent="job", job=job.id)
+        await self.broadcast({"type": "reply", "question": None, "data": {
+            "text": text, "engine": "job", "origin": self.hub.origin(), "intent": "job", "job": job.id}})
+        quiet = self.proactive.focus_reason() if hasattr(self.proactive, "focus_reason") else ""
+        if not quiet:
+            asyncio.ensure_future(self.speak(text, kind="system", level=level))
 
     def on_permission_decided(self, r: dict):
         asyncio.ensure_future(self.broadcast({"type": "approval_result", "data": {k: v for k, v in r.items() if k != "run"}}))
@@ -1017,9 +1037,10 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
 
     # ---- 기억 관리 ----
     @app.get("/api/memory")
-    async def memory_list(kind: str | None = None, q: str | None = None, old: int = 0):
+    async def memory_list(kind: str | None = None, q: str | None = None, old: int = 0, project: str | None = None):
         from ..memory import TIERS
-        return {"kinds": KINDS, "tiers": TIERS, "items": eve.memory.list(kind or None, q or None, include_old=bool(old)),
+        return {"kinds": KINDS, "tiers": TIERS, "items": eve.memory.list(kind or None, q or None, include_old=bool(old),
+                                                                         project=project or None),
                 "count": eve.memory.count(), "reminders": eve.memory.reminders()}
 
     @app.get("/api/memory/{mid}/history")
@@ -1273,6 +1294,139 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
     @app.get("/api/resources")
     async def resources():
         return await asyncio.to_thread(eve.resources)
+
+    # ---- v0.8 업무 ----
+    @app.get("/api/pc")
+    async def pc(window: int = 0):
+        w = eve.work
+        snap = await asyncio.to_thread(w.sys.snapshot)
+        win = None
+        if window and eve.perms.policy("screen.read") == "allow":
+            win = await asyncio.to_thread(w.window, True)
+        return {"snapshot": {k: v for k, v in snap.items() if k != "procs"}, "describe": w.sys.describe(True),
+                "programs": w.sys.programs(15), "anomalies": w.sys.anomalies(), "window": win,
+                "screen_policy": eve.perms.policy("screen.read"), "gpu_note": "" if snap.get("gpu") else
+                "GPU 사용률은 NVIDIA 그래픽 카드(nvidia-smi)가 있을 때만 측정합니다"}
+
+    @app.get("/api/jobs")
+    async def jobs():
+        a = eve.work.runner.active
+        return {"items": eve.work.store.list(60), "active": a.to_dict() if a and a.status in ("running", "awaiting") else None}
+
+    @app.post("/api/jobs/{jid}/{action}")
+    async def job_action(jid: str, action: str):
+        w = eve.work
+        if action in ("approve", "reject"):
+            msg = await w.approve(jid, action == "approve")
+            eve.history_add("eve", msg, engine="job", intent="job")
+            return {"ok": True, "message": msg}
+        if action == "cancel":
+            return {"ok": w.cancel(jid)}
+        if action == "undo":
+            j = w.store.jobs.get(jid)
+            if not j or not j.undo:
+                raise HTTPException(404, "되돌릴 기록이 없습니다")
+            r = await asyncio.to_thread(w.files.undo, j.undo)
+            eve.perms.log("executed", "file.organize", {"job": jid, "undo": True}, f"되돌리기 {r}", "user")
+            j.undo = ""
+            w.store.save()
+            return {"ok": True, **r}
+        raise HTTPException(400, "지원하지 않는 동작")
+
+    @app.get("/api/todos")
+    async def todos(status: str = "open"):
+        return {"items": eve.work.todos.list(None if status == "all" else status), "today": eve.work.todos.today()}
+
+    @app.post("/api/todos")
+    async def todo_add(req: Request):
+        b = await req.json()
+        from ..work.todo import parse_due
+        due = b.get("due") or parse_due(b.get("text", ""))
+        r = eve.work.todos.add(b.get("text", ""), due, b.get("project") or None)
+        eve.perms.log("executed", "todo.write", {"text": r["text"]}, "사용자가 화면에서 추가", "user")
+        return r
+
+    @app.patch("/api/todos/{tid}")
+    async def todo_edit(tid: int, req: Request):
+        r = eve.work.todos.update(tid, **(await req.json()))
+        eve.perms.log("executed", "todo.write", {"id": tid}, "사용자가 화면에서 수정", "user")
+        return r or JSONResponse({"error": "없음"}, 404)
+
+    @app.delete("/api/todos/{tid}")
+    async def todo_delete(tid: int):
+        ok = eve.work.todos.delete(tid)
+        eve.perms.log("executed", "todo.delete", {"id": tid}, "사용자가 화면에서 삭제", "user")
+        return {"ok": ok}
+
+    @app.get("/api/work")
+    async def work_info():
+        w = eve.work
+        from ..work.files import output_dir
+        fmts = {}
+        for name, mod in (("docx", "docx"), ("xlsx", "openpyxl"), ("pdf", "pypdf")):
+            try:
+                __import__(mod)
+                fmts[name] = True
+            except Exception:  # noqa: BLE001
+                fmts[name] = False
+        return {"roots": [str(r) for r in w.files.roots()], "output_dir": str(output_dir(eve.settings)), "formats": fmts,
+                "apps": list(w.apps.registry().values()), "projects": (eve.settings.get("work") or {}).get("projects", []),
+                "doc_external": w.doc_route_external()}
+
+    @app.get("/api/memory/overview")
+    async def memory_overview():
+        m = eve.memory
+        kinds = {}
+        for r in m.db.execute("SELECT kind, COUNT(*) c FROM memories WHERE status='active' GROUP BY kind"):
+            kinds[r["kind"]] = r["c"]
+        long_term = sum(v for k, v in kinds.items() if k in ("profile", "fact", "summary", "flight", "note"))
+        return {"short_term": len(eve.brain.short), "long_term": long_term, "preferences": kinds.get("preference", 0),
+                "work": kinds.get("task", 0) + kinds.get("doc", 0) + kinds.get("work", 0),
+                "todos_open": len(eve.work.todos.list("open")), "jobs": len(eve.work.store.jobs),
+                "projects": sorted(set(m.projects()) | set((eve.settings.get("work") or {}).get("projects", []))),
+                "kinds": kinds, "learned_style": eve.brain.adapter.describe()}
+
+    @app.get("/api/memory/backups")
+    async def memory_backups():
+        from ..work.backup import list_backups
+        return {"items": list_backups(user_dir() / "backups"), "folder": str(user_dir() / "backups")}
+
+    @app.post("/api/memory/backup")
+    async def memory_backup():
+        from ..work.backup import backup, prune
+        p = await asyncio.to_thread(backup, eve, user_dir() / "backups", "사용자 백업")
+        prune(user_dir() / "backups")
+        eve.perms.log("executed", "memory.backup", {"file": p.name}, "사용자가 화면에서 백업", "user")
+        return {"ok": True, "name": p.name}
+
+    @app.post("/api/memory/restore")
+    async def memory_restore(req: Request):
+        b = await req.json()
+        from ..work.backup import restore
+        if eve.perms.policy("memory.restore") == "deny":
+            raise HTTPException(403, "권한 설정에서 기억 복원이 막혀 있습니다")
+        folder = user_dir() / "backups"
+        p = (folder / Path(b.get("name", "")).name)
+        if not p.exists():
+            raise HTTPException(404, "백업 파일이 없습니다")
+        if not b.get("confirm"):
+            raise HTTPException(400, "복원은 확인(confirm)이 필요합니다")
+        try:
+            r = await asyncio.to_thread(restore, eve, p, folder, bool(b.get("with_settings")))
+        except (ValueError, KeyError, OSError) as e:
+            eve.perms.log("failed", "memory.restore", {"file": p.name}, str(e), "user")
+            raise HTTPException(400, str(e))
+        eve.perms.log("executed", "memory.restore", {"file": p.name}, f"사용자 승인 복원: {r}", "user")
+        return {"ok": True, **r}
+
+    @app.get("/api/gcs/check")
+    async def gcs_check():
+        vs = eve.gcs.vehicles()
+        return {"preflight": [preflight(v) for v in vs], "preflight_text": preflight_text(vs),
+                "fleet": fleet_text(vs, [a.to_dict() for a in eve.alerts]), "postflight": eve.flights.summary(),
+                "flights": [{k: (sorted(v) if isinstance(v, set) else v) for k, v in f.items()} for f in eve.flights.done[-10:]],
+                "link": eve.gcs.name, "capabilities": eve.gcs.capabilities,
+                "control": "잠김 — 이번 버전은 기체 직접 제어 기능을 활성화하지 않습니다"}
 
     @app.get("/api/system")
     async def system():

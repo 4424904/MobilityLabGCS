@@ -488,11 +488,12 @@ $("#approvals").addEventListener("click", async (e) => {
 let memKinds = {};
 async function loadMemory() {
   const kind = $("#memKind").value, q = $("#memQ").value.trim();
-  const d = await api(`/api/memory?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}`);
+  const proj = $("#memProj") ? $("#memProj").value : "";
+  const d = await api(`/api/memory?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}&project=${encodeURIComponent(proj)}`);
   memKinds = d.kinds;
   if ($("#memKind").options.length <= 1) $("#memKind").innerHTML = `<option value="">전체 (${d.count})</option>` + Object.entries(d.kinds).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   $("#memList").innerHTML = d.items.length ? d.items.map((m) => `<div class="mem ${m.pinned ? "pinned" : ""}" data-id="${m.id}">
-      <span class="k">${esc(d.kinds[m.kind] || m.kind)} · ${esc((d.tiers || {})[m.tier] || "")}<br>${new Date(m.updated * 1000).toLocaleDateString("ko-KR")}<br><span title="출처">${esc({ user: "사용자 말함", eve: "이브 정리", auto: "대화 추출", ai: "AI 추출" }[m.source] || m.source || "")}</span></span>
+      <span class="k">${esc(d.kinds[m.kind] || m.kind)} · ${esc((d.tiers || {})[m.tier] || "")}${m.project ? " · " + esc(m.project) : ""}${m.ref ? `<br><span title="${esc(m.ref)}">📄 ${esc(m.ref.split(/[\\/]/).pop())}</span>` : ""}<br>${new Date(m.updated * 1000).toLocaleDateString("ko-KR")}<br><span title="출처">${esc({ user: "사용자 말함", eve: "이브 정리", auto: "대화 추출", ai: "AI 추출" }[m.source] || m.source || "")}</span></span>
       <span class="t" contenteditable="true" spellcheck="false">${esc(m.text)}</span>
       <span class="a"><button data-act="pin" title="고정">${m.pinned ? "📌" : "📍"}</button><button data-act="del" title="삭제">✕</button></span></div>`).join("")
     : `<div class="empty">저장된 기억이 없습니다. 대화 중 "기억해 줘"라고 하거나 위의 '추가'를 누르세요.</div>`;
@@ -887,4 +888,161 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest && e.target.closest("[data-tab]");
   if (t && t.dataset.tab === "persona") loadLearned();
   if (e.target.id === "learnedReset") fetch("/api/persona/learned/reset", { method: "POST" }).then(loadLearned);
+});
+
+/* ---------------- v0.8 작업 · 업무 ---------------- */
+const JST = { planned: "계획", awaiting: "승인 대기", running: "진행 중", done: "완료", failed: "실패", cancelled: "취소됨",
+  rejected: "실행 안 함", interrupted: "중단됨", retried: "다시 실행함", dismissed: "정리됨" };
+const SST = { wait: "○", run: "◐", done: "●", fail: "✕", skip: "–" };
+let jobHide = null;
+function stepLine(s, showExpect) {
+  return `<li class="st ${s.status}"><i>${SST[s.status] || "○"}</i><span>${esc(s.desc)}${s.action ? ` <em class="act a-${esc(s.action)}">${esc(s.action)}${s.policy === "ask" ? " · 승인" : ""}</em>` : ""}
+    ${showExpect && s.expect ? `<small>예상 결과: ${esc(s.expect)}</small>` : ""}${!showExpect && s.result && s.status !== "wait" ? `<small>${esc(s.result.slice(0, 140))}</small>` : ""}</span></li>`;
+}
+function renderJob(j) {
+  const c = $("#jobCard"); if (!c) return;
+  clearTimeout(jobHide);
+  if (!j) { c.classList.add("hidden"); return; }
+  const pct = Math.round((j.progress || 0) * 100);
+  if (j.status === "awaiting") {
+    c.innerHTML = `<div class="jh"><b>작업 계획</b><span>${esc(j.title)}</span></div><ol>${j.steps.map((s) => stepLine(s, true)).join("")}</ol>
+      <div class="jn">승인이 필요한 권한: ${esc((j.needs || []).join(", "))}. 파일 삭제·덮어쓰기는 하지 않습니다.</div>
+      <div class="btns"><button class="btn ghost sm" data-job="${j.id}" data-ja="reject">취소</button><button class="btn sm" data-job="${j.id}" data-ja="approve">실행</button></div>`;
+  } else if (j.status === "running") {
+    c.innerHTML = `<div class="jh"><b>작업 중</b><span>${esc(j.title)}</span><button class="btn ghost sm" data-job="${j.id}" data-ja="cancel">중지</button></div>
+      <div class="bar"><i style="width:${pct}%"></i></div><ol>${j.steps.map((s) => stepLine(s, false)).join("")}</ol>`;
+  } else {
+    c.innerHTML = `<div class="jh"><b>${esc(JST[j.status] || j.status)}</b><span>${esc(j.title)}</span>${j.undo ? `<button class="btn ghost sm" data-job="${j.id}" data-ja="undo">되돌리기</button>` : ""}</div>
+      <div class="jn">${esc((j.result || "").slice(0, 220))}</div>`;
+    jobHide = setTimeout(() => c.classList.add("hidden"), j.undo ? 30000 : 9000);
+  }
+  c.className = "job-card " + j.status;
+  if ($("#jobList") && $("[data-page=jobs]").classList.contains("on")) loadJobs();
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest && e.target.closest("[data-ja]"); if (!b) return;
+  const a = b.dataset.ja, id = b.dataset.job;
+  if (a === "undo" && !confirm("정리로 옮긴 파일을 원래 위치로 되돌릴까요?")) return;
+  b.disabled = true;
+  try {
+    const r = await api(`/api/jobs/${id}/${a}`, {});
+    if (a === "undo") toast(`파일 ${r.restored}개를 원래 위치로 돌려놨습니다`);
+    if (a === "reject") renderJob(null);
+  } catch (x) { toast(x.message, true); }
+  b.disabled = false; if ($("[data-page=jobs]").classList.contains("on")) loadJobs();
+});
+async function loadJobs() {
+  const d = await api("/api/jobs");
+  $("#jobList").innerHTML = d.items.length ? d.items.map((j) => `<div class="job ${j.status}">
+      <div class="jh"><b>${esc(JST[j.status] || j.status)}</b><span>${esc(j.title)}</span><small>${new Date(j.created * 1000).toLocaleString("ko-KR")}</small>
+      ${j.status === "awaiting" ? `<button class="btn sm" data-job="${j.id}" data-ja="approve">실행</button><button class="btn ghost sm" data-job="${j.id}" data-ja="reject">취소</button>` : ""}
+      ${j.status === "running" ? `<button class="btn ghost sm" data-job="${j.id}" data-ja="cancel">중지</button>` : ""}
+      ${j.undo ? `<button class="btn ghost sm" data-job="${j.id}" data-ja="undo">되돌리기</button>` : ""}</div>
+      <div class="req">“${esc(j.request)}”</div><ol>${j.steps.map((s) => stepLine(s, false)).join("")}</ol>
+      ${j.result ? `<div class="jn">${esc(j.result)}</div>` : ""}</div>`).join("")
+    : `<div class="empty">아직 작업 기록이 없습니다. "출장비 엑셀 찾아서 요약해줘"처럼 말해 보세요.</div>`;
+}
+async function loadPC() {
+  const d = await api("/api/pc?window=1").catch(() => null); if (!d) return;
+  const s = d.snapshot, gb = (x) => x == null ? "-" : x + " GB";
+  const disks = (s.disks || []).map((k) => `${esc(k.path)} 여유 ${k.free_gb} GB (${k.free_pct}%)`).join(" · ");
+  const gpu = (s.gpu || []).map((g) => `${esc(g.name)} ${g.util}% · ${g.temp}°C · 메모리 ${g.mem_used_gb}/${g.mem_total_gb} GB`).join("<br>") || `<span class="hint">${esc(d.gpu_note)}</span>`;
+  $("#pcBox").innerHTML = `<b>${esc(d.describe)}</b>
+    <table class="kv"><tr><td>CPU</td><td>${s.cpu}% (${s.cpu_count}스레드)</td></tr><tr><td>메모리</td><td>${gb(s.ram_used_gb)} / ${gb(s.ram_total_gb)} (${s.ram_pct}%)</td></tr>
+    <tr><td>저장공간</td><td>${disks || "-"}</td></tr><tr><td>네트워크</td><td>${s.online === false ? "연결 안 됨" : s.online ? "연결됨" : "확인 중"}${s.net ? ` · ↓${(s.net.down_kbps / 1000).toFixed(2)} ↑${(s.net.up_kbps / 1000).toFixed(2)} Mbps` : ""}</td></tr>
+    <tr><td>GPU</td><td>${gpu}</td></tr><tr><td>EVE 메모리</td><td>${s.eve_mem_mb} MB</td></tr>
+    <tr><td>활성 창</td><td>${d.window ? esc(`${d.window.app} — ${d.window.title}`) : d.screen_policy === "allow" ? "읽을 수 없음 (Ubuntu 는 xdotool 필요)" : `권한 '${esc(POL[d.screen_policy] || d.screen_policy)}' — 권한 탭의 '현재 활성 창 제목 읽기'를 허용하면 표시`}</td></tr>
+    <tr><td>주요 프로그램</td><td>${d.programs.filter((p) => p.known).map((p) => esc(p.name)).join(", ") || "-"}</td></tr>
+    <tr><td>이상 징후</td><td>${d.anomalies.map((a) => esc(a.text)).join("<br>") || "없음"}</td></tr></table>`;
+}
+async function loadTodos() {
+  const d = await api(`/api/todos?status=${$("#todoFilter").value}`);
+  $("#todoList").innerHTML = d.items.length ? d.items.map((t) => `<div class="mem todo ${t.status}" data-tid="${t.id}">
+      <span class="k">${t.due ? new Date(t.due * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "마감 없음"}${t.project ? "<br>" + esc(t.project) : ""}</span>
+      <span class="t">${esc(t.text)}</span>
+      <span class="a">${t.status === "open" ? `<button data-ta="done" title="완료">✓</button>` : `<button data-ta="open" title="되살리기">↺</button>`}<button data-ta="del" title="삭제">✕</button></span></div>`).join("")
+    : `<div class="empty">${$("#todoFilter").value === "open" ? "남은 할 일이 없습니다" : "기록 없음"}</div>`;
+}
+$("#todoAdd").addEventListener("click", async () => { const t = $("#todoText").value.trim(); if (!t) return; await api("/api/todos", { text: t }); $("#todoText").value = ""; loadTodos(); });
+$("#todoText").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#todoAdd").click(); });
+$("#todoFilter").addEventListener("change", loadTodos);
+$("#todoList").addEventListener("click", async (e) => {
+  const a = e.target.dataset.ta, row = e.target.closest(".mem"); if (!a || !row) return;
+  const id = row.dataset.tid;
+  if (a === "del") { if (!confirm("이 할 일을 삭제할까요?")) return; await fetch(`/api/todos/${id}`, { method: "DELETE" }); }
+  else await fetch(`/api/todos/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: a }) });
+  loadTodos();
+});
+async function loadWork() {
+  const d = await api("/api/work");
+  if (document.activeElement !== $("#workRoots")) $("#workRoots").value = (settings.work.roots || []).join("\n");
+  $("#workRoots").placeholder = d.roots.join("\n");
+  $("#workInfo").innerHTML = `지금 허용된 폴더: ${d.roots.map(esc).join(" · ")}<br>저장 폴더: ${esc(d.output_dir)}<br>문서 요약에 쓰는 AI: ${d.doc_external ? "외부 AI (개인정보 탭에서 '업무 문서 내용' 공유를 켬 · 매번 승인)" : "내장 AI (문서가 PC 밖으로 나가지 않음)"}`;
+  $("#appList").innerHTML = d.apps.map((a) => `<div class="mem" data-app="${esc(a.name)}"><span class="k">${a.builtin ? "기본" : "등록"}</span>
+      <span class="t">${esc(a.name)} <small class="hint">${a.available ? esc(a.path || "") : "이 PC에서 찾지 못함"}</small></span>
+      <span class="a">${a.builtin ? "" : `<button data-appdel="${esc(a.name)}">✕</button>`}</span></div>`).join("");
+  loadPC(); loadTodos();
+}
+$("#workRoots").addEventListener("change", () => api("/api/settings", { work: { roots: $("#workRoots").value.split("\n").map((x) => x.trim()).filter(Boolean) } }).then((d) => { settings = d; loadWork(); toast("허용 폴더를 바꿨습니다"); }));
+$("#appAdd").addEventListener("click", async () => {
+  const name = $("#appName").value.trim(), path = $("#appPath").value.trim(); if (!name || !path) return toast("이름과 경로를 입력하세요", true);
+  const apps = (settings.work.apps || []).filter((a) => a.name !== name).concat([{ name, path }]);
+  settings = await api("/api/settings", { work: { apps } }); $("#appName").value = $("#appPath").value = ""; loadWork();
+});
+$("#appList").addEventListener("click", async (e) => {
+  const n = e.target.dataset.appdel; if (!n) return;
+  settings = await api("/api/settings", { work: { apps: (settings.work.apps || []).filter((a) => a.name !== n) } }); loadWork();
+});
+$("#pcRefresh").addEventListener("click", loadPC);
+$("#jobsRefresh").addEventListener("click", loadJobs);
+async function loadMemExtra() {
+  const o = await api("/api/memory/overview").catch(() => null);
+  if (o) {
+    $("#memOverview").innerHTML = [["단기 기억 (이번 대화)", o.short_term], ["장기 기억", o.long_term], ["선호", o.preferences], ["업무 기억 (업무·문서)", o.work],
+      ["남은 할 일", o.todos_open], ["작업 기록", o.jobs]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join("") +
+      `<p class="hint">학습된 대화 방식: ${esc(o.learned_style || "없음")}</p>`;
+    const sel = $("#memProj"), cur = sel.value;
+    sel.innerHTML = `<option value="">모든 프로젝트</option>` + o.projects.map((p) => `<option>${esc(p)}</option>`).join(""); sel.value = cur;
+  }
+  const b = await api("/api/memory/backups").catch(() => null);
+  if (b) {
+    $("#backupFolder").textContent = b.folder;
+    $("#backupList").innerHTML = b.items.length ? b.items.map((x) => `<div class="mem" data-bk="${esc(x.name)}"><span class="k">${new Date(x.t * 1000).toLocaleString("ko-KR")}<br>v${esc(x.version)}</span>
+      <span class="t">${esc(x.note || "백업")} · 기억 ${x.memories}개 · 할 일 ${x.todos}개 · ${(x.size / 1024).toFixed(0)} KB</span>
+      <span class="a"><button data-bka="restore" title="이 백업으로 복원">복원</button></span></div>`).join("") : `<div class="empty">백업이 없습니다</div>`;
+  }
+}
+$("#memBackup").addEventListener("click", async () => { const r = await api("/api/memory/backup", {}); toast(`백업했습니다: ${r.name}`); loadMemExtra(); });
+$("#backupList").addEventListener("click", async (e) => {
+  const row = e.target.closest(".mem"); if (!row || e.target.dataset.bka !== "restore") return;
+  if (!confirm("이 백업으로 기억·할 일·작업 기록을 복원할까요?\n현재 상태는 복원 직전에 자동으로 백업됩니다.")) return;
+  const ws = confirm("설정도 함께 복원할까요? (취소 = 기억만 복원)");
+  try { const r = await api("/api/memory/restore", { name: row.dataset.bk, confirm: true, with_settings: ws }); toast(`복원했습니다 (기억 ${r.memories}개). 복원 전 상태: ${r.safety_backup}`); loadMemory(); loadMemExtra(); }
+  catch (x) { toast(x.message, true); }
+});
+$("#memProj").addEventListener("change", loadMemory);
+const ACT_ORDER = ["조회", "실행", "수정", "삭제", "외부 전송"];
+const _loadPerms0 = loadPerms;
+loadPerms = async function () {
+  await _loadPerms0();
+  const d = await api("/api/permissions");
+  $("#permTable").innerHTML = ACT_ORDER.map((act) => {
+    const cs = d.capabilities.filter((c) => (c.action || "조회") === act); if (!cs.length) return "";
+    return `<div class="group-h">${act}</div>` + cs.map((c) => `<div class="perm"><div>${esc(c.name)}<small>${esc(c.id)}${c.note ? " · " + esc(c.note) : ""}${c.always_ask ? " · 되돌리기 어려운 작업이라 '허용'으로 바꿀 수 없음" : ""}</small></div>
+      <span class="cat ${c.category}">${c.risk === "high" ? "위험 높음" : c.risk === "medium" ? "주의" : "낮음"}</span>
+      ${c.locked ? `<span class="lock">🔒 ${POL[c.policy]} (잠김)</span>` : `<select data-cap="${c.id}">${Object.entries(POL).filter(([k]) => !(c.always_ask && k === "allow")).map(([k, v]) => `<option value="${k}" ${k === c.policy ? "selected" : ""}>${v}</option>`).join("")}</select>`}</div>`).join("");
+  }).join("");
+};
+const _origHandle2 = handle;
+handle = function (m) {
+  _origHandle2(m);
+  if (m.type === "job") renderJob(m.data);
+  if (m.type === "hello") api("/api/jobs").then((d) => d.active && renderJob(d.active)).catch(() => {});
+};
+document.addEventListener("click", (e) => {
+  const t = e.target.closest && e.target.closest("[data-tab]");
+  if (!t) return;
+  if (t.dataset.tab === "work") loadWork();
+  if (t.dataset.tab === "jobs") loadJobs();
+  if (t.dataset.tab === "memory") loadMemExtra();
 });

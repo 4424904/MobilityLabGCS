@@ -22,7 +22,8 @@ from ..llm.providers import LLMProvider, LocalProvider, NoneProvider, make_provi
 MODES = {"local": "LOCAL — 내장 AI 만", "cloud": "CLOUD — 외부 AI 우선", "hybrid": "HYBRID — 복잡한 요청만 외부",
          "auto": "AUTO — 상황에 따라 자동"}
 SCOPES = {"telemetry": "기체·텔레메트리 데이터", "memory": "EVE 의 장기 기억", "profile": "사용자 이름·호칭·프로필",
-          "situation": "상황 분석·경고 요약", "history": "최근 대화 맥락(이전 질문·답)"}
+          "situation": "상황 분석·경고 요약", "history": "최근 대화 맥락(이전 질문·답)",
+          "documents": "업무 문서 내용 (요약·초안 작성 시, 매번 승인)"}
 COMPLEX = re.compile(r"(분석|요약|정리해|작성|써\s*줘|만들어\s*줘|계획|비교해|설명해\s*줘|자세히|보고서|번역|코드|왜\s|이유)")
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
@@ -120,6 +121,19 @@ class AIRouter:
         ext_ok = ext_ok and self.cloud_ok
         mode = self.mode
         out: list[Route] = []
+        if purpose == "doc":                  # v0.8 문서 요약·초안: 외부 AI 는 '문서 내용' 공유가 켜져 있을 때만
+            doc_ok = ext_ok and bool((self.privacy.get("share") or {}).get("documents")) and \
+                self.eve.perms.policy("cloud.documents") != "deny"
+            ext_first = doc_ok and self.cloud.kind == "cloud" and mode in ("cloud", "hybrid")
+            if ext_first:
+                out.append(self._cloud_route("문서 작업 → 외부 AI (문서 공유 허용)"))
+            if local_ok:
+                out.append(self._local_route("문서 작업 → 내장 AI"))
+            if self.cloud.kind == "local" and self.cloud_ok:
+                out.append(self._cloud_route("문서 작업 → 같은 PC Ollama"))
+            elif doc_ok and not ext_first and mode != "local":
+                out.append(self._cloud_route("내장 AI 실패 → 외부 AI (문서 공유 허용)"))
+            return out
         if purpose == "background":           # 기억 추출·요약: 외부로 보내지 않음 (내장·같은 PC Ollama 만)
             if local_ok:
                 out.append(self._local_route("배경 작업"))
