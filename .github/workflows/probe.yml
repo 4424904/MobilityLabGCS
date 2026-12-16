@@ -50,10 +50,10 @@ jobs:
           import json
           ok=[r for r in json.load(open("probe.json")) if r.get("status") in (302,200) and r.get("size")]
           pick=[]
-          for want in ("Qwen3-1.7B-Q4_K_M","kanana-1.5-2.1b-instruct-2505.Q4_K_M"):
-              c=[r for r in ok if want in r["file"]]
+          for want in ("unsloth/Qwen3-1.7B-GGUF",):
+              c=[r for r in ok if want in r["url"]]
               if c: pick.append(c[0])
-          open("pick.txt","w").write("\n".join(f"{r['url']} {r['file']}" for r in pick))
+          open("pick.txt","w").write("".join(f"{r['url']} {r['file']}\n" for r in pick))
           PY
           cat pick.txt
           while read url f; do curl -sfL -o "m/$f" "$url" && (cd m && sha256sum "$f" && split -b 90m "$f" "$f.part." && rm "$f"); done < pick.txt
