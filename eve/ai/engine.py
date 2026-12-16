@@ -418,6 +418,11 @@ class LocalEngine:
 
     def status(self) -> dict:
         m = catalog.get(self.model_id) or {}
+        if not m and self.model_id:                       # 직접 등록한 모델은 등록 이름
+            try:
+                m = self.models.installed().get(self.model_id) or {}
+            except Exception:  # noqa: BLE001
+                m = {}
         return {"state": self.state, "detail": self.detail, "backend": self.backend, "model_id": self.model_id,
                 "model_name": m.get("name") or self.model_id, "port": self.port if self.state == "ready" else None,
                 "load_s": self.load_s, "stats": self.stats, "busy": self.busy > 0,

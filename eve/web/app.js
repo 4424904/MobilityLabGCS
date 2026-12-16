@@ -492,7 +492,7 @@ async function loadMemory() {
   memKinds = d.kinds;
   if ($("#memKind").options.length <= 1) $("#memKind").innerHTML = `<option value="">전체 (${d.count})</option>` + Object.entries(d.kinds).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   $("#memList").innerHTML = d.items.length ? d.items.map((m) => `<div class="mem ${m.pinned ? "pinned" : ""}" data-id="${m.id}">
-      <span class="k">${esc(d.kinds[m.kind] || m.kind)}<br>${new Date(m.updated * 1000).toLocaleDateString("ko-KR")}</span>
+      <span class="k">${esc(d.kinds[m.kind] || m.kind)} · ${esc((d.tiers || {})[m.tier] || "")}<br>${new Date(m.updated * 1000).toLocaleDateString("ko-KR")}<br><span title="출처">${esc({ user: "사용자 말함", eve: "이브 정리", auto: "대화 추출", ai: "AI 추출" }[m.source] || m.source || "")}</span></span>
       <span class="t" contenteditable="true" spellcheck="false">${esc(m.text)}</span>
       <span class="a"><button data-act="pin" title="고정">${m.pinned ? "📌" : "📍"}</button><button data-act="del" title="삭제">✕</button></span></div>`).join("")
     : `<div class="empty">저장된 기억이 없습니다. 대화 중 "기억해 줘"라고 하거나 위의 '추가'를 누르세요.</div>`;
@@ -870,3 +870,21 @@ handle = function (m) {
 };
 // 프로그램 종료 시 홀로그램 소멸 연출 (창이 닫히기 전에 호출됨)
 window.eveShutdown = async () => { if (AV) await AV.dissolve(); return true; };
+
+
+/* ---------------- v0.7 학습된 대화 방식 ---------------- */
+async function loadLearned() {
+  const el = $("#learnedStyle"); if (!el) return;
+  try {
+    const d = await (await fetch("/api/persona/learned")).json();
+    const bar = (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`;
+    el.innerHTML = `${esc(d.describe)}<br>답 길이 ${bar(d.state.verbosity)} · 위트 ${bar(d.state.humor)} · 말투 격식 ${bar(d.state.formality)}` +
+      (d.style ? `<br>${esc(d.style.replace("[사용자 대화 습관] ", "대화 습관: "))}` : "") +
+      (d.log && d.log.length ? `<br>최근 조정: ${d.log.slice(-3).map((x) => esc(x.why)).join(", ")}` : "");
+  } catch (e) { el.textContent = "불러오지 못했습니다"; }
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest && e.target.closest("[data-tab]");
+  if (t && t.dataset.tab === "persona") loadLearned();
+  if (e.target.id === "learnedReset") fetch("/api/persona/learned/reset", { method: "POST" }).then(loadLearned);
+});

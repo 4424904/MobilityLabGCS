@@ -1,5 +1,13 @@
 """EVE 장기 기억 (로컬 SQLite, 사용자 폴더 memory.db).
 
+v0.7 추가
+- 중요도 단계(tier): core(사용자 정체·핵심 선호) / important(업무·결정·약속) / casual(일상 대화)
+- 출처와 확신도: user(사용자가 직접 말함, 확신 1.0) · eve(이브가 정리) · auto(대화에서 추출) · ai(AI 추출 — 근거 확인 후 저장)
+- 근거(evidence): 사용자가 실제로 한 말의 일부. 사용자의 말에서 근거를 찾을 수 없는 AI 추출 기억은 저장하지 않음
+  → 확인되지 않은 정보가 기억처럼 만들어지지 않도록
+- 수정 이력: 같은 항목(예: 직책)이 새로 바뀌면 이전 기억은 '대체됨'으로 남기고 대화에는 쓰지 않음
+- 기간 회상: '어제', '지난주에' 같은 말로 그 기간의 대화 요약·기억을 찾음
+
 - 단기 기억: 대화 두뇌(Brain)의 최근 대화 몇 턴 (메모리 안, 종료 시 사라짐)
 - 장기 기억: 이 파일. 사용자 정보·선호·사실·업무·세션 요약·리마인더
 - 매번 전체 대화를 AI 에 넘기지 않고, 질문과 관련된 기억만 검색(한글 2글자 단위 색인 + 중요도 + 최근성)해 넘깁니다.
@@ -34,6 +42,51 @@ def grams(text: str) -> set[str]:
     return out
 
 
+SOURCE_CONF = {"user": 1.0, "eve": 0.85, "auto": 0.75, "ai": 0.6}
+TIERS = {"core": "핵심", "important": "중요", "casual": "일상"}
+_CORE = re.compile(r"(이름|호칭|직책|직함|역할|담당|소속|회사|부르|생일|싫어|선호|원함|알레르기)")
+_IMPORTANT = re.compile(r"(일정|예정|회의|마감|약속|결정|비행|시험|점검|출장|보고|제출|해야|프로젝트|과제|기체|배터리|규칙|기준)")
+
+
+def classify_tier(kind: str, text: str, importance: float = 0.5) -> str:
+    """중요한 정보와 일상 대화를 구분: core / important / casual"""
+    if kind == "profile" or (kind == "preference" and _CORE.search(text)):
+        return "core"
+    if kind in ("task", "flight") or _IMPORTANT.search(text) or importance >= 0.8:
+        return "important"
+    if kind in ("summary",):
+        return "important" if importance >= 0.6 else "casual"
+    return "casual" if importance < 0.6 else "important"
+
+
+def grounded(claim: str, utterance: str, min_overlap: float = 0.5) -> bool:
+    """AI 가 뽑은 기억이 사용자의 실제 발화에 근거하는지 — 기억 내용의 핵심 조각 절반 이상이 발화에 있어야 함.
+    (‘사용자는 …을 좋아함’ 같은 틀 문구는 제외하고 비교)"""
+    body = re.sub(r"(사용자(는|가|의)?|을\(를\)|좋아함|싫어함|선호함?|원함|예정|이다|함)", " ", claim)
+    cg, ug = grams(body), grams(utterance)
+    if not cg:
+        return False
+    return len(cg & ug) / len(cg) >= min_overlap
+
+
+_REL_DAYS = [(r"그저께|그제", 2, 2), (r"어제", 1, 1), (r"오늘|아까", 0, 0), (r"지난\s*주|저번\s*주", 7, 13),
+             (r"이번\s*주", 0, 6), (r"며칠\s*전", 2, 6), (r"지난\s*달|저번\s*달", 28, 62)]
+
+
+def time_scope(text: str, now: float | None = None) -> tuple[float, float, str] | None:
+    """'어제 뭐 얘기했지?' → (시작, 끝, '어제')"""
+    import datetime as _dt
+    now = now or time.time()
+    today = _dt.datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0)
+    for pat, a, b in _REL_DAYS:
+        m = re.search(pat, text)
+        if m:
+            t0 = (today - _dt.timedelta(days=b)).timestamp()
+            t1 = (today - _dt.timedelta(days=a)).timestamp() + 86400
+            return t0, min(t1, now + 1), m.group(0)
+    return None
+
+
 def similarity(a: str, b: str) -> float:
     ga, gb = grams(a), grams(b)
     if not ga or not gb:
@@ -57,6 +110,12 @@ class MemoryStore:
             id INTEGER PRIMARY KEY AUTOINCREMENT, due REAL NOT NULL, text TEXT NOT NULL, created REAL, done INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
         """)
+        # v0.7 열 추가 (기존 DB 그대로 이어서 사용)
+        cols = {r["name"] for r in self.db.execute("PRAGMA table_info(memories)")}
+        for c, ddl in (("tier", "TEXT DEFAULT 'important'"), ("confidence", "REAL DEFAULT 0.8"),
+                       ("status", "TEXT DEFAULT 'active'"), ("evidence", "TEXT"), ("replaced_by", "INTEGER")):
+            if c not in cols:
+                self.db.execute(f"ALTER TABLE memories ADD COLUMN {c} {ddl}")
         self.db.commit()
 
     # ---------- 기본 ----------
@@ -72,35 +131,86 @@ class MemoryStore:
             self.db.execute("INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)", (k, str(v)))
             self.db.commit()
 
-    def add(self, kind: str, text: str, importance: float = 0.5, source: str = "auto", key: str | None = None) -> dict:
-        """기억 추가. key 가 같은 기억(예: profile:name)은 덮어쓰고, 내용이 거의 같은 기억은 합칩니다."""
+    def add(self, kind: str, text: str, importance: float = 0.5, source: str = "auto", key: str | None = None,
+            evidence: str | None = None, confidence: float | None = None, tier: str | None = None) -> dict:
+        """기억 추가.
+        - key 가 같은 기억(예: profile:role)의 내용이 바뀌면: 이전 기억은 '대체됨'으로 남기고 새 기억을 씀 (수정 이력)
+        - 내용이 거의 같은 기억은 합침 (중복 관리)"""
         text = re.sub(r"\s+", " ", text).strip()[:500]
         if not text:
             raise ValueError("빈 기억")
         now = time.time()
+        conf = confidence if confidence is not None else SOURCE_CONF.get(source, 0.7)
+        tier = tier or classify_tier(kind, text, importance)
+        ev = (evidence or "")[:300] or None
         with self.lock:
             if key:
-                r = self.db.execute("SELECT * FROM memories WHERE key=?", (key,)).fetchone()
+                r = self.db.execute("SELECT * FROM memories WHERE key=? AND status='active'", (key,)).fetchone()
                 if r:
-                    self.db.execute("UPDATE memories SET text=?, importance=MAX(importance,?), updated=?, source=? WHERE id=?",
-                                    (text, importance, now, source, r["id"]))
+                    if similarity(r["text"], text) >= 0.75 or r["text"] == text:
+                        # 같은 내용을 다시 들은 경우: 더 확실한 출처(사용자 말함)를 낮은 출처로 덮지 않음
+                        src = source if conf >= (r["confidence"] if r["confidence"] is not None else 0) else r["source"]
+                        self.db.execute("UPDATE memories SET text=?, importance=MAX(importance,?), updated=?, source=?, "
+                                        "confidence=MAX(confidence,?) WHERE id=?", (text, importance, now, src, conf, r["id"]))
+                        self.db.commit()
+                        return {**dict(r), "text": text, "updated": now, "merged": True}
+                    cur = self.db.execute(
+                        "INSERT INTO memories(kind,text,key,importance,source,created,updated,last_used,tier,confidence,status,evidence) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,'active',?)", (kind, text, key, importance, source, now, now, None, tier, conf, ev))
+                    self.db.execute("UPDATE memories SET status='superseded', replaced_by=?, key=NULL, updated=? WHERE id=?",
+                                    (cur.lastrowid, now, r["id"]))
                     self.db.commit()
-                    return {**dict(r), "text": text, "updated": now, "merged": True}
-            for r in self.db.execute("SELECT * FROM memories WHERE kind=?", (kind,)).fetchall():
+                    out = self._row(self.db.execute("SELECT * FROM memories WHERE id=?", (cur.lastrowid,)).fetchone())
+                    return {**out, "replaced": dict(r)}
+            for r in self.db.execute("SELECT * FROM memories WHERE kind=? AND status='active'", (kind,)).fetchall():
                 if similarity(r["text"], text) >= 0.75:
                     keep = text if len(text) >= len(r["text"]) else r["text"]
-                    self.db.execute("UPDATE memories SET text=?, importance=MAX(importance,?), updated=? WHERE id=?",
-                                    (keep, importance, now, r["id"]))
+                    self.db.execute("UPDATE memories SET text=?, importance=MAX(importance,?), updated=?, "
+                                    "confidence=MAX(confidence,?) WHERE id=?", (keep, importance, now, conf, r["id"]))
                     self.db.commit()
                     return {**dict(r), "text": keep, "merged": True}
             cur = self.db.execute(
-                "INSERT INTO memories(kind,text,key,importance,source,created,updated,last_used) VALUES(?,?,?,?,?,?,?,?)",
-                (kind, text, key, importance, source, now, now, None))
+                "INSERT INTO memories(kind,text,key,importance,source,created,updated,last_used,tier,confidence,status,evidence) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,'active',?)", (kind, text, key, importance, source, now, now, None, tier, conf, ev))
             self.db.commit()
             return self._row(self.db.execute("SELECT * FROM memories WHERE id=?", (cur.lastrowid,)).fetchone())
 
+    def correct(self, mid: int, new_text: str, source: str = "user") -> dict | None:
+        """잘못된 기억 수정: 이전 내용은 '대체됨'으로 남기고 새 내용을 확신도 높게 저장"""
+        old = self.get(mid)
+        if not old:
+            return None
+        now = time.time()
+        with self.lock:
+            cur = self.db.execute(
+                "INSERT INTO memories(kind,text,key,importance,source,created,updated,last_used,tier,confidence,status,evidence,pinned) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,'active',?,?)",
+                (old["kind"], new_text.strip()[:500], old["key"], max(old["importance"], 0.7), source, now, now, None,
+                 old.get("tier") or "important", SOURCE_CONF.get(source, 0.9), "사용자 정정", old["pinned"]))
+            self.db.execute("UPDATE memories SET status='superseded', replaced_by=?, key=NULL, pinned=0, updated=? WHERE id=?",
+                            (cur.lastrowid, now, mid))
+            self.db.commit()
+        return self.get(cur.lastrowid)
+
+    def history_of(self, mid: int) -> list[dict]:
+        """이 기억이 대체한 이전 내용들 (최근 것부터)"""
+        out, cur = [], mid
+        for _ in range(10):
+            r = self.db.execute("SELECT * FROM memories WHERE replaced_by=?", (cur,)).fetchone()
+            if not r:
+                break
+            out.append(dict(r)); cur = r["id"]
+        return out
+
+    def between(self, t0: float, t1: float, kinds: tuple = ("summary", "task", "fact", "flight", "note")) -> list[dict]:
+        """기간 회상: 그 기간에 만들어진 기억 (대화 요약 우선)"""
+        q = ",".join("?" * len(kinds))
+        rows = self.db.execute(f"SELECT * FROM memories WHERE status='active' AND kind IN ({q}) AND created BETWEEN ? AND ? "
+                               "ORDER BY (kind='summary') DESC, created DESC LIMIT 8", (*kinds, t0, t1)).fetchall()
+        return [dict(r) for r in rows]
+
     def update(self, mid: int, **f) -> dict | None:
-        allowed = {k: v for k, v in f.items() if k in ("text", "importance", "pinned", "kind")}
+        allowed = {k: v for k, v in f.items() if k in ("text", "importance", "pinned", "kind", "tier", "status")}
         if not allowed:
             return self.get(mid)
         allowed["updated"] = time.time()
@@ -119,20 +229,25 @@ class MemoryStore:
             self.db.commit()
         return n > 0
 
-    def list(self, kind: str | None = None, q: str | None = None, limit: int = 300) -> list[dict]:
-        rows = self.db.execute("SELECT * FROM memories" + (" WHERE kind=?" if kind else "") +
-                               " ORDER BY pinned DESC, updated DESC LIMIT ?", ((kind, limit) if kind else (limit,))).fetchall()
+    def list(self, kind: str | None = None, q: str | None = None, limit: int = 300, include_old: bool = False) -> list[dict]:
+        cond = [] if include_old else ["status='active'"]
+        args: list = []
+        if kind:
+            cond.append("kind=?"); args.append(kind)
+        where = (" WHERE " + " AND ".join(cond)) if cond else ""
+        rows = self.db.execute("SELECT * FROM memories" + where + " ORDER BY pinned DESC, updated DESC LIMIT ?",
+                               (*args, limit)).fetchall()
         out = [dict(r) for r in rows]
         if q:
             out = [r for r in out if q.lower() in r["text"].lower()]
         return out
 
     def count(self) -> int:
-        return self.db.execute("SELECT COUNT(*) c FROM memories").fetchone()["c"]
+        return self.db.execute("SELECT COUNT(*) c FROM memories WHERE status='active'").fetchone()["c"]
 
     # ---------- 검색 ----------
     def search(self, query: str, k: int = 6, kinds: tuple | None = None, min_score: float = 0.08) -> list[dict]:
-        rows = [dict(r) for r in self.db.execute("SELECT * FROM memories").fetchall()]
+        rows = [dict(r) for r in self.db.execute("SELECT * FROM memories WHERE status='active'").fetchall()]
         if kinds:
             rows = [r for r in rows if r["kind"] in kinds]
         if not rows:
@@ -154,7 +269,9 @@ class MemoryStore:
             if rel < 0.35 and not r["pinned"]:
                 continue
             age_days = (now - (r["last_used"] or r["updated"] or now)) / 86400
-            score = rel + 0.25 * r["importance"] + 0.15 * math.exp(-age_days / 14) + (0.2 if r["pinned"] else 0)
+            tierw = {"core": 0.15, "important": 0.05, "casual": -0.05}.get(r.get("tier") or "important", 0)
+            score = (rel + 0.25 * r["importance"] + 0.15 * math.exp(-age_days / 14) + (0.2 if r["pinned"] else 0) + tierw) \
+                * (0.6 + 0.4 * float(r.get("confidence") if r.get("confidence") is not None else 0.8))
             if rel > 0 or r["pinned"]:
                 scored.append((score, r))
         scored.sort(key=lambda x: -x[0])
@@ -168,13 +285,13 @@ class MemoryStore:
 
     def profile(self) -> dict:
         p = {}
-        for r in self.db.execute("SELECT key,text FROM memories WHERE key LIKE 'profile:%'").fetchall():
+        for r in self.db.execute("SELECT key,text FROM memories WHERE key LIKE 'profile:%' AND status='active'").fetchall():
             p[r["key"].split(":", 1)[1]] = r["text"]
         return p
 
     def recent(self, kind: str, n: int = 3) -> list[dict]:
-        return [dict(r) for r in self.db.execute("SELECT * FROM memories WHERE kind=? ORDER BY created DESC LIMIT ?",
-                                                  (kind, n)).fetchall()]
+        return [dict(r) for r in self.db.execute("SELECT * FROM memories WHERE kind=? AND status='active' "
+                                                  "ORDER BY created DESC LIMIT ?", (kind, n)).fetchall()]
 
     # ---------- 정리 ----------
     def cleanup(self, days_unused: int = 60) -> dict:
@@ -182,7 +299,11 @@ class MemoryStore:
         removed = merged = 0
         now = time.time()
         with self.lock:
-            rows = [dict(r) for r in self.db.execute("SELECT * FROM memories ORDER BY importance DESC, updated DESC")]
+            # 대체된 이전 기억은 최근 5개 이력만 남김
+            self.db.execute("DELETE FROM memories WHERE status='superseded' AND id NOT IN "
+                            "(SELECT id FROM memories WHERE status='superseded' ORDER BY updated DESC LIMIT 50)")
+            rows = [dict(r) for r in self.db.execute("SELECT * FROM memories WHERE status='active' "
+                                                     "ORDER BY importance DESC, updated DESC")]
             seen: list[dict] = []
             for r in rows:
                 dup = next((s for s in seen if s["kind"] == r["kind"] and similarity(s["text"], r["text"]) >= 0.75), None)
@@ -192,8 +313,9 @@ class MemoryStore:
                     continue
                 seen.append(r)
                 last = r["last_used"] or r["updated"] or now
-                if (not r["pinned"] and r["source"] == "auto" and r["importance"] < 0.35
-                        and now - last > days_unused * 86400):
+                old_days = days_unused // 2 if (r.get("tier") == "casual") else days_unused
+                if (not r["pinned"] and r["source"] in ("auto", "ai") and r["importance"] < 0.45 and r.get("tier") != "core"
+                        and now - last > old_days * 86400):
                     self.db.execute("DELETE FROM memories WHERE id=?", (r["id"],))
                     removed += 1
             # 세션 요약은 최근 30개만
@@ -243,7 +365,7 @@ def extract(text: str) -> list[dict]:
     if m:
         out.append({"kind": "profile", "key": "profile:address", "text": f"호칭: '{m.group(1).strip()}'(으)로 불러 주길 원함",
                     "importance": 0.9, "value": m.group(1).strip(), "field": "address"})
-    m = re.search(r"(?:내|제)\s*(?:직책|직함|직급|역할|담당|업무)은\s*(.+?)" + _END, t)
+    m = re.search(r"(?:(?:내|제)\s*|(?:^|[.,]\s*|고\s+|요\s+))(?:직책|직함|직급|역할|담당|업무)은\s*(.+?)(?:이고요?|이며|고요?)?" + _END, t)
     if m:
         out.append({"kind": "profile", "key": "profile:role", "text": f"사용자 직책·역할: {m.group(1).strip()}",
                     "importance": 0.85})
@@ -271,6 +393,21 @@ def extract(text: str) -> list[dict]:
         out.append({"kind": "task", "text": f"{t.rstrip('.!')} (말한 날: {time.strftime('%Y-%m-%d')})",
                     "importance": 0.6})
     return out
+
+
+_CORR = re.compile(r"^(?:아니[야요]?|아뇨|틀렸어|틀렸어요|그게\s*아니라|잘못\s*(?:알고|기억)\S*)[,.!\s]*(.+)$")
+
+
+def parse_correction(text: str) -> str | None:
+    """'아니야, 내 직책은 팀장이야' → '내 직책은 팀장이야' (정정 내용). 정정이 아니면 None"""
+    t = text.strip()
+    m = _CORR.match(t)
+    if m and len(m.group(1)) >= 4:
+        return m.group(1).strip()
+    m = re.search(r"(?:잘못\s*(?:기억|알고)\s*있|틀리게\s*기억)\S*[,.\s]+(.+)$", t)
+    if m and len(m.group(1)) >= 4:
+        return m.group(1).strip()
+    return None
 
 
 def parse_reminder(text: str, now: float | None = None) -> tuple[float, str] | None:

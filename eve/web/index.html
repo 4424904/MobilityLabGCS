@@ -240,6 +240,12 @@
             <b>이브의 기본 성격</b><br>차분하고 지적이며 자신감 있는 관제 AI. 평소엔 친근하게, 비행 중엔 간결한 관제 보고, 경고 상황에선 단호하게. 모르는 건 모른다고 말하고, 가상 데이터와 실제 데이터를 구분합니다. 같은 뜻도 표현을 바꿔 가며 말하고, 대화가 쌓일수록(관계) 말투가 조금씩 편해집니다.
             <p class="hint" style="margin:6px 0 0">음성 자체의 감정·억양 표현은 현재 음성 엔진(SunHi + Winter 변환)이 지원하지 않아 조절하지 않습니다. 말의 내용·속도·문장 사이 쉼으로만 자연스러움을 조절합니다.</p>
           </div>
+          <div class="persona-card">
+            <b>대화하며 학습한 내용</b> <span class="hint">(v0.7 — 위 설정 위에 조금씩 얹히는 보정)</span>
+            <div id="learnedStyle" class="hint" style="margin:6px 0">불러오는 중…</div>
+            <button class="btn ghost sm" id="learnedReset">학습 내용 초기화</button>
+            <p class="hint" style="margin:6px 0 0">"너무 길어", "더 자세히", "농담 그만", "재밌네" 같은 말과 대화 습관(존댓말·질문 길이)에 따라 답 길이·위트·말투를 조금씩 맞춥니다. 사람 같은 감정이나 자아가 있다고 주장하지 않으며, 성격은 어떤 AI 엔진을 쓰든 같게 유지됩니다.</p>
+          </div>
         </section>
         <section data-page="proactive">
           <label class="row"><span>능동 대화 빈도</span><select data-k="proactive.level"><option value="off">끔 (안전 경고만)</option><option value="low">낮음</option><option value="normal">보통</option><option value="high">높음</option></select></label>

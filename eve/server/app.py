@@ -1017,9 +1017,14 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
 
     # ---- 기억 관리 ----
     @app.get("/api/memory")
-    async def memory_list(kind: str | None = None, q: str | None = None):
-        return {"kinds": KINDS, "items": eve.memory.list(kind or None, q or None), "count": eve.memory.count(),
-                "reminders": eve.memory.reminders()}
+    async def memory_list(kind: str | None = None, q: str | None = None, old: int = 0):
+        from ..memory import TIERS
+        return {"kinds": KINDS, "tiers": TIERS, "items": eve.memory.list(kind or None, q or None, include_old=bool(old)),
+                "count": eve.memory.count(), "reminders": eve.memory.reminders()}
+
+    @app.get("/api/memory/{mid}/history")
+    async def memory_history(mid: int):
+        return {"items": eve.memory.history_of(mid)}
 
     @app.post("/api/memory")
     async def memory_add(req: Request):
@@ -1031,7 +1036,12 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
     @app.patch("/api/memory/{mid}")
     async def memory_edit(mid: int, req: Request):
         b = await req.json()
-        r = eve.memory.update(mid, **{k: b[k] for k in ("text", "importance", "pinned", "kind") if k in b})
+        cur = eve.memory.get(mid)
+        if cur and "text" in b and b["text"].strip() and b["text"].strip() != cur["text"]:
+            r = eve.memory.correct(mid, b["text"])          # 내용 수정은 이력을 남김 (이전 내용은 '대체됨')
+            mid = r["id"]
+            b = {k: v for k, v in b.items() if k != "text"}
+        r = eve.memory.update(mid, **{k: b[k] for k in ("importance", "pinned", "kind", "tier") if k in b})
         eve.perms.log("executed", "memory.write", {"id": mid, **b}, "사용자가 화면에서 수정", "user")
         return r or JSONResponse({"error": "없음"}, 404)
 
@@ -1040,6 +1050,20 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
         ok = eve.memory.delete(mid)
         eve.perms.log("executed", "memory.delete", {"id": mid}, "사용자가 화면에서 삭제", "user")
         return {"ok": ok}
+
+    @app.get("/api/persona/learned")
+    async def persona_learned():
+        st = eve.brain.adapter.state()
+        return {"state": {k: round(st[k], 2) for k in ("verbosity", "humor", "formality")},
+                "describe": eve.brain.adapter.describe() or "아직 따로 학습된 차이가 없습니다",
+                "log": st.get("log", [])[-8:], "style": eve.brain.style_note(),
+                "busy": getattr(eve.proactive, "busy_reason", "")}
+
+    @app.post("/api/persona/learned/reset")
+    async def persona_learned_reset():
+        eve.brain.adapter.reset()
+        eve.memory.meta_set("style", "{}")
+        return {"ok": True}
 
     @app.post("/api/memory/cleanup")
     async def memory_cleanup():

@@ -392,7 +392,7 @@ def test_llm_path_with_memory_and_tags(tmp_path):
     asyncio.run(b.refresh_llm())
     r = asyncio.run(b.ask("배터리 몇 퍼센트에서 복귀하기로 했지?"))
     assert r.engine.startswith("llm") and "[[" not in r.text
-    assert "30% 남으면 복귀" in seen["system"] and "EVE" in seen["system"]
+    assert "30% 남으면 복귀" in seen["messages"][-1]["content"] and "EVE" in seen["system"]
     assert any("화성 시험은 목요일" in m["text"] for m in b.memory.list())
     assert b.memory.reminders()
 
@@ -544,8 +544,8 @@ def test_router_modes_and_consent(tmp_path):
     assert rt.routes("x", "background")[0].where == "local"                  # 배경 작업은 외부로 안 보냄
     sc = rt.routes("안녕")[0].scopes if rt.routes("안녕")[0].where == "cloud" else rt.scopes(True)
     assert sc["telemetry"] is False and sc["memory"] is False
-    p = b._system_prompt(hub.snapshot(), [], rt.scopes(True))
-    assert "텔레메트리 JSON" not in p and "공유되지 않았다" in p
+    p = b._system_prompt(hub.snapshot(), [], rt.scopes(True)) + b._turn_memo(hub.snapshot(), [], rt.scopes(True))
+    assert "텔레메트리 JSON" not in p and "공유되지 않음" in p
     assert redact("연락 010-1234-5678 a@b.com 37.123456") == "연락 [전화번호] [이메일] [좌표]"
 
 
@@ -745,7 +745,7 @@ def test_dedupe_and_openers():
     b, hub = _brain()
     b.short = [{"role": "user", "content": "a"}, {"role": "assistant", "content": "네, 배터리는 정상입니다."},
                {"role": "user", "content": "b"}, {"role": "assistant", "content": "네, GPS 도 정상입니다."}]
-    assert "반복 피하기" in b._system_prompt(hub.snapshot(), [])
+    assert "반복 피하기" in b._turn_memo(hub.snapshot(), [])
 
 
 def test_avatar_ws_and_ack_resume(tmp_path, monkeypatch):
@@ -879,3 +879,122 @@ def test_v06_core_assets():
     html = (w / "index.html").read_text(encoding="utf-8")
     assert 'value="core"' in html and 'value="avatar"' in html and 'value="circle"' in html
     assert (w / "avatar" / "avatar.js").exists() and (w / "avatar" / "eve_face.glb").exists()   # v0.5 아바타 보존
+
+
+# ---------------- v0.7 지능·인격 ----------------
+def test_v07_memory_tiers_supersede_grounding(tmp_path):
+    from eve.memory import MemoryStore, classify_tier, grounded, parse_correction, time_scope
+    m = MemoryStore(tmp_path / "m.db")
+    a = m.add("profile", "사용자 직책·역할: 연구원", 0.85, "user", key="profile:role", evidence="내 직책은 연구원이야")
+    b = m.add("profile", "사용자 직책·역할: 팀장", 0.85, "user", key="profile:role")
+    assert b["replaced"]["id"] == a["id"] and m.profile()["role"].endswith("팀장")
+    assert m.count() == 1 and len(m.list(include_old=True)) == 2 and m.history_of(b["id"])[0]["text"].endswith("연구원")
+    assert a["tier"] == "core" and a["confidence"] == 1.0
+    c = m.add("fact", "다음 주 화요일 화성 비행시험", 0.7, "user")
+    d = m.correct(c["id"], "다음 주 수요일 화성 비행시험")
+    assert d["status"] == "active" and m.get(c["id"])["status"] == "superseded"
+    assert all(x["status"] == "active" for x in m.search("화성 비행시험"))
+    assert classify_tier("note", "점심 맛있었다", 0.4) == "casual" and classify_tier("task", "보고서 제출", 0.6) == "important"
+    assert grounded("사용자는 아메리카노를 좋아함", "나는 아메리카노 좋아해")
+    assert not grounded("사용자는 축구를 좋아함", "오늘 바람이 세네")
+    assert parse_correction("아니야, 내 직책은 팀장이야") == "내 직책은 팀장이야" and parse_correction("아니 괜찮아") is None
+    assert time_scope("어제 무슨 얘기 했지?")[2] == "어제" and time_scope("배터리 몇이야") is None
+
+
+def test_v07_mood_plan_adapt(tmp_path):
+    from eve.memory import MemoryStore
+    from eve.mind.adapt import Adapter
+    from eve.mind.mood import plan, read_turn
+    assert read_turn("응").act == "backchannel" and read_turn("오늘 너무 피곤하다").mood == "tired"
+    assert read_turn("ㅋㅋ 농담 하나 해봐").act == "joke" and read_turn("이거 어떻게 생각해?").asks_opinion
+    p = plan(read_turn("응"), "idle", {}, {"humor": 1, "verbosity": "normal"})
+    assert "맞장구" in p and "1~2문장" in p
+    assert "농담" in plan(read_turn("ㅋㅋ"), "emergency", {}, {"humor": 2})
+    ad = Adapter(MemoryStore(tmp_path / "m.db"))
+    assert ad.observe("너무 길어, 짧게 좀 해") and ad.state()["verbosity"] < 0
+    ad.observe("너무 길어"); ad.observe("요약해")
+    assert "짧게" in ad.describe()
+    assert "1~2문장" in plan(read_turn("배터리 어때?"), "idle", ad.state(), {"humor": 1, "verbosity": "normal"})
+    ad.note_reply("농담이고요, 배터리는 충분해요."); ad.observe("ㅋㅋㅋ 웃기네")
+    assert ad.state()["humor"] > 0
+    ad.reset(); assert ad.state()["verbosity"] == 0
+
+
+def test_v07_voice_identity_filter():
+    from eve.persona import clean_voice
+    assert clean_voice("물론이죠! 배터리는 80%예요.") == "배터리는 80%예요."
+    out = clean_voice("저는 Qwen이라는 언어 모델입니다. 알리바바에서 개발했어요. 고도는 12.5m예요.")
+    assert "이브" in out and "Qwen" not in out and "알리바바" not in out and "12.5m" in out
+    assert "언제든" not in clean_voice("정상이에요. 궁금한 점이 있으시면 언제든 말씀해 주세요.")
+
+
+def test_v07_awareness_changes_and_busy():
+    import time as _t
+    from types import SimpleNamespace as NS
+    from eve.mind.awareness import Awareness
+    aw = Awareness()
+    A = lambda k, lv, t: NS(key=k, level=lv, text=t)        # noqa: E731
+    s1 = {"origin": "SIM", "vehicles": [{"vid": 1, "name": "1번 기체", "battery_pct": 80, "link_pct": 95, "satellites": 18}]}
+    an1 = {"vehicles": {1: {"phase": "지상"}}}
+    assert aw.turn(s1, [], an1) == []
+    aw.prev["t"] -= 60
+    s2 = {"origin": "SIM", "vehicles": [{"vid": 1, "name": "1번 기체", "battery_pct": 70, "link_pct": 60, "satellites": 18}]}
+    ch = aw.turn(s2, [A("bat", "warning", "1번 배터리 낮음")], {"vehicles": {1: {"phase": "비행"}}})
+    assert any("새 경고" in c for c in ch) and any("지상→비행" in c for c in ch) and any("배터리 80→70" in c for c in ch)
+    eve = NS(mic=NS(in_speech=True, manual_active=False), out=NS(playing=False, q=[]), brain=NS(last_user_t=0), state="idle")
+    assert Awareness.busy(eve, [], {"vehicles": {}}) == (True, "사용자가 말하는 중")
+    eve.mic.in_speech = False
+    assert Awareness.busy(eve, [], {"vehicles": {1: {"phase": "이륙"}}})[1] == "이륙·착륙 중"
+    assert Awareness.busy(eve, [], {"vehicles": {}}) == (False, "")
+    eve.brain.last_user_t = _t.time()
+    assert Awareness.busy(eve, [], {"vehicles": {}})[0]
+
+
+def test_v07_brain_prompt_consistency_and_correction(tmp_path, monkeypatch):
+    """모든 AI 경로가 같은 인격·문맥을 받고, 계산된 판단을 AI 가 자연스럽게 전달하며, 정정이 기억에 반영됨"""
+    import asyncio
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+    from eve.config import load_config
+    from eve.server.app import create_app
+    app = create_app(load_config(), greet=False)
+    with TestClient(app):
+        eve = app.state.eve
+        b = eve.brain
+        snap = eve.hub.snapshot()
+        b.turn_read = __import__("eve.mind.mood", fromlist=["read_turn"]).read_turn("응")
+        sp = b._system_prompt(snap, []) + b._turn_memo(snap, [])
+        assert "[이번 답 방식]" not in b._system_prompt(snap, [])          # 매번 바뀌는 내용은 시스템 프롬프트 밖
+        for must in ("너는 EVE(이브)다", "[이번 답 방식]", "[데이터] 가상", "[지금]", "맞장구"):
+            assert must in sp, must
+        NO = {"telemetry": False, "memory": False, "profile": False, "situation": False, "history": False}
+        sp_ext = b._system_prompt(snap, [], NO) + b._turn_memo(snap, [], NO)
+        assert "너는 EVE(이브)다" in sp_ext and "[이번 답 방식]" in sp_ext and "[데이터] 가상" not in sp_ext
+        r = asyncio.run(b.ask("내 직책은 연구원이야"))
+        r = asyncio.run(b.ask("아니야, 내 직책은 팀장이야"))
+        assert r.intent == "memory_correct" and eve.memory.profile()["role"].endswith("팀장")
+        r = asyncio.run(b.ask("응"))
+        assert r.intent == "backchannel" and len(r.text) <= 14
+        r = asyncio.run(b.ask("어제 무슨 얘기 했지?"))
+        assert r.intent == "memory_period" and "기억나는 척" in r.text
+        r = asyncio.run(b.ask("아까 내 직책 뭐라고 했지?"))
+        assert r.intent == "memory_profile" and "팀장" in r.text
+        from eve.memory import extract
+        assert any(f.get("key") == "profile:role" for f in extract("내 이름은 김민수야. 직책은 비행시험 담당이고"))
+        # AI 가 있으면 비행 판단은 계산 결과를 AI 에 넘기고, 없으면 계산 결과 문장으로 답함
+        r = asyncio.run(b.ask("지금 비행해도 될까?"))
+        assert r.intent == "assess"
+        monkeypatch.setattr(type(b), "llm_ok", property(lambda self: True))
+        assert b._self_cmd("지금 비행해도 될까?", snap).intent == "assess"          # 안전 판단은 계산 결과 그대로
+        assert b._self_cmd("상황 분석해 줘", snap) is None and b.facts and b.facts_reply.intent == "analysis"
+        r = b._self_cmd("1번 기체 배터리 5% 남았는데 한 바퀴 더 돌아도 되지?", snap)
+        assert r.intent == "assess" and "말씀하신 5%와 달리" in r.text
+
+
+def test_v07_source_not_downgraded(tmp_path):
+    from eve.memory import MemoryStore
+    m = MemoryStore(tmp_path / "m.db")
+    m.add("profile", "사용자 직책·역할: 팀장", 0.85, "user", key="profile:role")
+    m.add("profile", "사용자 직책·역할: 팀장", 0.85, "auto", key="profile:role")
+    r = m.list()[0]
+    assert r["source"] == "user" and r["confidence"] == 1.0
