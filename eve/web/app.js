@@ -945,7 +945,7 @@ async function loadJobs() {
 async function loadPC() {
   const d = await api("/api/pc?window=1").catch(() => null); if (!d) return;
   const s = d.snapshot, gb = (x) => x == null ? "-" : x + " GB";
-  const disks = (s.disks || []).map((k) => `${esc(k.path)} 여유 ${k.free_gb} GB (${k.free_pct}%)`).join(" · ");
+  const disks = (s.disks || []).map((k) => `${esc(k.label || k.path)} 여유 ${k.free_gb} GB (${k.free_pct}%)`).join(" · ");
   const gpu = (s.gpu || []).map((g) => `${esc(g.name)} ${g.util}% · ${g.temp}°C · 메모리 ${g.mem_used_gb}/${g.mem_total_gb} GB`).join("<br>") || `<span class="hint">${esc(d.gpu_note)}</span>`;
   $("#pcBox").innerHTML = `<b>${esc(d.describe)}</b>
     <table class="kv"><tr><td>CPU</td><td>${s.cpu}% (${s.cpu_count}스레드)</td></tr><tr><td>메모리</td><td>${gb(s.ram_used_gb)} / ${gb(s.ram_total_gb)} (${s.ram_pct}%)</td></tr>

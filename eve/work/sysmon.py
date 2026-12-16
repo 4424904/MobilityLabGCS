@@ -47,6 +47,22 @@ def _gpu() -> list[dict]:
         return []
 
 
+def _mount_of(path: str) -> str:
+    """경로가 들어 있는 디스크(드라이브·마운트 위치)"""
+    if sys.platform.startswith("win"):
+        return os.path.splitdrive(os.path.abspath(path))[0].upper() + "\\"
+    p = os.path.realpath(path)
+    while not os.path.ismount(p):
+        p = os.path.dirname(p)
+    return p
+
+
+def _disk_label(mount: str) -> str:
+    if sys.platform.startswith("win"):
+        return f"{mount[0]} 드라이브"
+    return "시스템 디스크" if mount == "/" else f"{mount} 디스크"
+
+
 def active_window() -> dict | None:
     """현재 활성 창 {title, app}. 지원 안 되면 None (권한 확인은 호출하는 쪽에서)"""
     try:
@@ -113,15 +129,16 @@ class SystemMonitor:
         self.cpu_hist.append((now, cpu))
         vm = psutil.virtual_memory()
         disks, seen = [], set()
-        for path in {os.path.abspath(os.sep) if not sys.platform.startswith("win") else os.environ.get("SystemDrive", "C:") + "\\",
-                     os.path.abspath(self.data_dir)}:
+        sysdrive = os.environ.get("SystemDrive", "C:") + "\\" if sys.platform.startswith("win") else os.path.abspath(os.sep)
+        for path in (sysdrive, os.path.abspath(self.data_dir)):      # 시스템 디스크 먼저
             try:
-                du = shutil.disk_usage(path)
-                if (du.total, du.free // 2**24) in seen:       # 같은 디스크면 한 번만
+                mount = _mount_of(path)
+                if mount in seen:                                     # 같은 디스크면 한 번만
                     continue
-                seen.add((du.total, du.free // 2**24))
-                disks.append({"path": path, "total_gb": round(du.total / 2**30, 1), "free_gb": round(du.free / 2**30, 1),
-                              "free_pct": round(du.free / du.total * 100, 1)})
+                seen.add(mount)
+                du = shutil.disk_usage(mount)
+                disks.append({"path": mount, "label": _disk_label(mount), "total_gb": round(du.total / 2**30, 1),
+                              "free_gb": round(du.free / 2**30, 1), "free_pct": round(du.free / du.total * 100, 1)})
             except OSError:
                 pass
         io = psutil.net_io_counters()
@@ -190,7 +207,7 @@ class SystemMonitor:
         for d in s.get("disks", []):
             if d["free_pct"] < 10 or d["free_gb"] < 5:
                 out.append({"key": f"disk:{d['path']}", "level": "caution",
-                            "text": f"{d['path']} 저장공간이 {d['free_gb']:.0f}GB({d['free_pct']:.0f}%)밖에 안 남았어요"})
+                            "text": f"{d.get('label', d['path'])} 저장공간이 {d['free_gb']:.0f}GB({d['free_pct']:.0f}%)밖에 안 남았어요"})
         if s.get("online") is False:
             out.append({"key": "net", "level": "info", "text": "인터넷 연결이 끊긴 것 같아요. 외부 AI 와 업데이트를 쓸 수 없어요"})
         if s.get("eve_mem_mb", 0) > 6000:
@@ -208,10 +225,10 @@ class SystemMonitor:
             parts.append(f"그래픽 카드 {g['name']}은 {g['util']:.0f}% 쓰고 있고 온도 {g['temp']:.0f}도예요")
         low = [d for d in s.get("disks", []) if d["free_pct"] < 15]
         if low:
-            parts.append(", ".join(f"{d['path']} 여유 공간 {d['free_gb']:.0f}GB" for d in low) + "로 넉넉하지 않아요")
+            parts.append(", ".join(f"{d.get('label', d['path'])} 여유 공간이 {d['free_gb']:.0f}GB" for d in low) + "로 넉넉하지 않아요")
         elif detail and s.get("disks"):
             d = s["disks"][0]
-            parts.append(f"저장공간은 {d['path']}에 {d['free_gb']:.0f}GB 남아 있어요")
+            parts.append(f"저장공간은 {d.get('label', d['path'])}에 {d['free_gb']:.0f}GB 남아 있어요")
         if s.get("online") is False:
             parts.append("인터넷은 연결이 안 되는 것 같아요")
         elif detail and s.get("net"):
