@@ -1,0 +1,6 @@
+bin-win-cpu-x64.zip content-length: 27331800
+bin-win-vulkan-x64.zip content-length: 30575662
+bin-win-cuda-12.4-x64.zip content-length: 388072727
+bin-ubuntu-x64.tar.gz content-length: 24368868
+bin-ubuntu-vulkan-x64.tar.gz content-length: 28870738
+cudart content-length: 391443627
