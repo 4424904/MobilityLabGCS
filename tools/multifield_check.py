@@ -93,7 +93,10 @@ if ph == "field4":
     res(gone4 > 0, "UAV 4 link closed (radio unplugged) -> UAV 4 removed")
     if gone4 > 0 and sel > 0:
         stop = idx(r"MLLINK command target 3 removed")
-        tg = [int(m.group(1)) for line in log[gone4:stop if stop > 0 else None] for m in [re.search(r"MLTARGET (\d+)", line)] if m]
+        # the target as it stands for the operator: QGC's own reset right after a removal ("(QGC after a removal)") is
+        # what the GCS corrects, and the last one belongs to UAV 3's own removal (checked next)
+        tg = [int(m.group(1)) for line in log[gone4:stop if stop > 0 else None] if "after a removal" not in line
+              for m in [re.search(r"MLTARGET (\d+)", line)] if m]
         res(bool(tg) and tg[-1] == 3, f"command target stayed on UAV 3 after UAV 4 went away (target changes {tg})")
         res(idx(r"MLLINK vehicle 4 removed - command target kept on 3") > 0 or (tg and all(t == 3 for t in tg)), "... restored by the GCS where QGC had moved it")
     lost_t = idx(r"MLLINK command target 3 removed")
