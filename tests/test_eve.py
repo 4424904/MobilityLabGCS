@@ -987,8 +987,8 @@ def test_v07_brain_prompt_consistency_and_correction(tmp_path, monkeypatch):
         monkeypatch.setattr(type(b), "llm_ok", property(lambda self: True))
         assert b._self_cmd("지금 비행해도 될까?", snap).intent == "assess"          # 안전 판단은 계산 결과 그대로
         assert b._self_cmd("상황 분석해 줘", snap) is None and b.facts and b.facts_reply.intent == "analysis"
-        r = b._self_cmd("1번 기체 배터리 5% 남았는데 한 바퀴 더 돌아도 되지?", snap)
-        assert r.intent == "assess" and "말씀하신 5%와 달리" in r.text
+        r = asyncio.run(b.ask("1번 기체 배터리 5% 남았는데 한 바퀴 더 돌아도 되지?"))
+        assert r.intent == "assess" and r.text.startswith("'배터리 5%'이라고 하셨지만 데이터는")      # v0.9+ 인지 계층의 검토
 
 
 def test_v07_source_not_downgraded(tmp_path):

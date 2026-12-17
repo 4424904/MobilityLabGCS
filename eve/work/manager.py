@@ -92,7 +92,7 @@ class WorkManager:
                 "file.search": self.t_search, "doc.read": self.t_read, "doc.summarize": self.t_summarize,
                 "file.open": self.t_open, "app.launch": self.t_launch, "folder.organize": self.t_organize,
                 "draft.write": self.t_draft, "todo.add": self.t_todo_add, "todo.list": self.t_todo_list,
-                "todo.done": self.t_todo_done, "brief": self.t_brief, "undo": self.t_undo}
+                "todo.done": self.t_todo_done, "brief": self.t_brief, "undo": self.t_undo, "doc.compare": self.t_compare}
 
     def t_sys(self, a, ctx, job=None):
         return self.sys.describe(detail=a.get("detail", False))
@@ -133,7 +133,15 @@ class WorkManager:
                                      cancel=lambda: bool(job and job.cancel_flag))
         ctx["files"] = self.last_files = hits
         if not hits:
-            raise FileNotFoundError(f"'{a.get('query') or '조건'}'에 맞는 파일을 찾지 못했어요")
+            # v0.10 대안 제시: 단어 하나씩으로 다시 찾아 비슷한 파일을 알려 줌
+            alt = []
+            for wd in [x for x in (a.get("query") or "").split() if len(x) >= 2][:3]:
+                for cut in {wd, wd[:2]}:
+                    alt += self.files.search(cut, exts, folder, limit=3, budget_s=2)
+            alt = list({h["path"]: h for h in alt}.values())[:3]
+            tip = (" 비슷한 이름은 " + ", ".join(h["name"] for h in alt) + "이 있어요.") if alt else \
+                  " 다른 이름으로 저장했거나 허용 폴더 밖에 있을 수 있어요(설정 > 업무에서 폴더 추가)."
+            raise FileNotFoundError(f"'{a.get('query') or '조건'}'에 맞는 파일을 찾지 못했어요.{tip}")
         names = ", ".join(h["name"] for h in hits[:3])
         when = kt("%m월 %d일", hits[0]["mtime"])
         ctx["final"] = f"{len(hits)}개 찾았어요. 가장 최근 것은 {hits[0]['name']}({when} 수정)이에요." + \
@@ -170,7 +178,9 @@ class WorkManager:
         task = f"질문: {q}\n" if q else "할 일: 이 문서의 핵심을 자연스러운 문장 3~5개로 요약하라. 무엇에 관한 문서인지, 중요한 수치, 결정되거나 해야 할 일 순서로.\n"
         out, where = await self.llm(sys_p, d["text"], task + f"[문서: {d['name']} / {d['kind']}]", allow_ext)
         if out:
+            from ..dialog.brain import drop_garbled, to_haeyo
             out = " ".join(re.sub(r"^\s*([-•*]|\d+[.)])\s*", "", ln).strip() for ln in out.splitlines() if ln.strip())
+            out = to_haeyo(drop_garbled(out))
             out = re.sub(r"(목적|주요\s*수치|결정\s*사항|임무|해야\s*할\s*일)\s*:\s*", "", out)
         if not out:
             out = "AI 엔진 없이 문장을 골라 요약했어요. " + extractive_summary(d["text"], 4)
@@ -226,7 +236,15 @@ class WorkManager:
         if topic == kind and ctx.get("doc"):
             topic = Path(ctx["doc"]["name"]).stem[:30]
         p = self.files.save_draft(f"{topic if topic != kind else ''} {kind}".strip(), body, fmt)
-        ctx["final"] = f"{kind} 초안을 '{p.name}'로 저장했어요. 내용은 꼭 한 번 검토해 주세요."
+        # v0.10 결과 확인: 저장한 파일을 다시 열어 읽히는지 검사 (실제로 확인한 것만 '저장했다'고 말함)
+        try:
+            chk = self.files.read(p)
+            n = len([x for x in chk["text"].splitlines() if x.strip()])
+            if n == 0:
+                raise ValueError("빈 파일")
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError(f"초안 파일은 만들었지만 다시 열어 보니 읽을 수 없어요({e}). 저장 폴더와 디스크 공간을 확인해 주세요") from e
+        ctx["final"] = f"{kind} 초안을 '{p.name}'로 저장했고, 다시 열어 {n}줄이 제대로 들어간 걸 확인했어요. 내용은 꼭 한 번 검토해 주세요."
         ctx["saved"] = str(p)
         self._link_memory("work", f"{kind} 초안 작성: {p.name} ({topic})", str(p), job)
         return f"{p.name} 저장 ({where})"
@@ -258,6 +276,44 @@ class WorkManager:
                                 for t in td["overdue"] + td["today"] + td["undated"][:5]] or ["- (없음)"])
         lines += ["## 특이 사항", "- (확인 필요)"]
         return "\n".join(lines)
+
+    async def t_compare(self, a, ctx, job=None):
+        """두 문서 비교 (v0.10): 각각 찾아 읽고 → 숫자·항목 차이(규칙) + 요약 비교(AI, 근거 문서 내용만)"""
+        docs = []
+        for key in ("a", "b"):
+            hits = await asyncio.to_thread(self.files.search, a[key], None, None, 5, False)
+            if not hits:
+                hits = await asyncio.to_thread(self.files.search, a[key], None, None, 5, True)
+            hits = [h for h in hits if Path(h["path"]).suffix.lower() in DOC_EXT and h["path"] not in [d["path"] for d in docs]]
+            if not hits:
+                raise FileNotFoundError(f"'{a[key]}'에 맞는 문서를 찾지 못했어요")
+            # v0.10: 이름이 요청과 가장 가까운 원본을 우선 (이브가 만든 '… 보고서' 초안이 원본을 가리지 않도록)
+            want = re.sub(r"\s+", "", a[key])
+            hits.sort(key=lambda h: (re.sub(r"[\s_]", "", Path(h["path"]).stem) != re.sub(r"[\s_]", "", want),
+                                     bool(re.match(r"\d{8}\s", Path(h["path"]).name)), len(Path(h["path"]).stem)))
+            docs.append(await asyncio.to_thread(self.files.read, hits[0]["path"]))
+        da, db = docs
+        diffs = _number_diffs(da["text"], db["text"])
+        q = a.get("focus") or ""
+        sys_p = ("너는 모빌리티랩 엔지니어 AI 이브다. 두 문서 발췌만 근거로 공통점과 차이점을 한국어로 3~5문장으로 말한다. "
+                 "문서에 없는 내용은 만들지 않는다. 숫자는 문서 그대로. 목록·이모지 없이.")
+        src = f"[문서 A: {da['name']}]\n{da['text'][:1500]}\n\n[문서 B: {db['name']}]\n{db['text'][:1500]}"
+        if diffs:
+            src += "\n\n[규칙으로 찾은 숫자 차이]\n" + "\n".join(diffs[:8])
+        out, where = await self.llm(sys_p, src, f"할 일: 두 문서를 비교하라. {('관점: ' + q) if q else ''}",
+                                    any(s.cap == "cloud.documents" for s in (job.steps if job else [])), limit_local=3200)
+        if not out:
+            out = ("AI 없이 비교했어요. " + ("숫자가 다른 항목: " + "; ".join(diffs[:5]) if diffs else "숫자로 드러나는 차이는 찾지 못했어요") + ".")
+            where = "규칙 비교"
+        from ..dialog.brain import drop_garbled, to_haeyo
+        out = to_haeyo(drop_garbled(" ".join(x.strip() for x in out.splitlines() if x.strip())))
+        out = out.replace("문서 A", da["name"].rsplit(".", 1)[0]).replace("문서 B", db["name"].rsplit(".", 1)[0])
+        if diffs and where != "규칙 비교":
+            out += " 숫자로 보면 " + ", ".join(diffs[:4]) + "예요."         # 규칙으로 확인한 숫자 차이는 그대로
+        ctx["final"] = f"{da['name']}와 {db['name']} 비교예요. {out}"
+        self.last_doc = db
+        self._link_memory("doc", f"{da['name']} ↔ {db['name']} 비교: {out[:200]}", db["path"], job)
+        return f"비교 완료 ({where}, 숫자 차이 {len(diffs)}건)"
 
     def t_todo_add(self, a, ctx, job=None):
         t = self.todos.add(a["text"], a.get("due"), a.get("project"))
@@ -373,7 +429,8 @@ class WorkManager:
         if UNDO.search(p):
             return [Step("undo", {}, "최근 폴더 정리 되돌리기", "file.organize", "옮긴 파일을 원래 자리로")]
         if BRIEF.search(p):
-            return [Step("brief", {}, "오늘 브리핑", "memory.read", "할 일·일정·미완료 작업 요약")]
+            return [Step("brief", {"morning": bool(re.search(r"(좋은\s*아침|출근|굿모닝)", p))}, "오늘 브리핑", "memory.read",
+                         "할 일·일정·미완료 작업 요약")]
         if TODO_LIST.search(p) and not TODO_ADD.search(p):
             return [Step("todo.list", {}, "할 일 목록", "memory.read", "남은 할 일")]
         if TODO_DONE.search(p) and not re.search(r"(찾아|요약|정리해)", p):
@@ -419,6 +476,13 @@ class WorkManager:
             return [Step("folder.organize", {"moves": moves, "folder": str(folder), "folder_name": folder.name, "by": by},
                          f"{folder.name} 폴더 {'날짜별' if by == 'date' else '종류별'} 정리 (파일 {len(moves)}개 이동)", "file.organize",
                          f"하위 폴더로 이동: {exp}. 삭제·덮어쓰기 없음, 되돌리기 가능")]
+        m = re.search(r"(.+?)\s*(이랑|랑|와|과|하고|vs)\s+(.+?)\s*(을|를)?\s*(비교|차이)", p)
+        if m and (DOCWORD.search(p) or re.search(r"(비교해|차이\s*(점|가)?\s*(뭐|알려|정리))", p)):
+            qa, qb = _strip_query(m.group(1)), _strip_query(m.group(3))
+            if qa and qb and not re.search(r"(기체|드론|x500|탠덤|헬기)", (qa + qb).lower()):
+                ext = self.doc_route_external()
+                return [Step("doc.compare", {"a": qa, "b": qb, "focus": ""}, f"'{qa}'와 '{qb}' 문서 비교" + (" (외부 AI 사용)" if ext else ""),
+                             "cloud.documents" if ext else "file.read", "두 문서를 찾아 읽고 공통점·차이점·숫자 차이 정리")]
         if DRAFT.search(p):
             kind = next((k for k in ("업무일지", "회의록", "보고서", "메모") if k in p.replace(" ", "")), "메모")
             if "일지" in p and kind == "메모":
@@ -610,6 +674,19 @@ class WorkManager:
         self.sys.stop()
 
 
+def _number_diffs(a: str, b: str) -> list[str]:
+    """'항목 숫자단위' 짝을 두 문서에서 찾아 같은 항목인데 숫자가 다른 것 (예: '비행 14회' vs '비행 16회')"""
+    pat = re.compile(r"([가-힣A-Za-z]{2,10})\s*[:은는이가]?\s*(?:총\s*)?(\d[\d,.]*)\s*(회|%|분|초|kg|m/s|km|m|원|명|대|개|건|시간|일)")
+
+    def grab(t):
+        d = {}
+        for k, n, u in pat.findall(t):
+            d.setdefault((k, u), n)
+        return d
+    da, db = grab(a), grab(b)
+    return [f"{k} {da[(k, u)]}{u} → {db[(k, u)]}{u}" for (k, u) in da if (k, u) in db and da[(k, u)] != db[(k, u)]]
+
+
 def _fit(text: str, limit: int) -> str:
     """긴 문서는 앞부분 + 핵심 문장으로 줄여 AI 에 전달 (작은 모델의 문맥 한도)"""
     head = text[: limit // 2]
@@ -618,7 +695,7 @@ def _fit(text: str, limit: int) -> str:
 
 
 def _title(steps: list[Step]) -> str:
-    names = {"file.search": "파일 찾기", "doc.read": "문서 읽기", "doc.summarize": "문서 요약", "folder.organize": "폴더 정리",
+    names = {"doc.compare": "문서 비교", "file.search": "파일 찾기", "doc.read": "문서 읽기", "doc.summarize": "문서 요약", "folder.organize": "폴더 정리",
              "draft.write": "초안 작성", "file.open": "파일 열기", "app.launch": "프로그램 실행", "todo.add": "할 일 추가"}
     seq = list(dict.fromkeys(names.get(s.tool, s.desc) for s in steps if s.tool != "doc.read"))
     return " → ".join(seq[:4]) or steps[0].desc

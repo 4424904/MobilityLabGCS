@@ -64,7 +64,9 @@ DEFAULTS = {
                   "todo": True,              # 할 일 마감·미완료 작업 후속 확인
                   "suggest": True,           # 업무 패턴 기반 제안
                   "respect_focus": True,     # 회의·발표·집중 중에는 말 걸지 않기
-                  "briefing_hour": 6},       # 이 시각 이후 그날 첫 실행 때 브리핑
+                  "briefing_hour": 6,        # 이 시각 이후 그날 첫 실행 때 브리핑
+                  "wrapup_hour": 18,         # v0.10 이 시각 이후 '오늘 정리' 제안 (하루 한 번)
+                  "dnd_until": 0},           # v0.10 방해 금지 끝나는 시각 (말로 "1시간 동안 조용히")
     "sim": {"scenario": "ground"},           # 시험 모드 시작 시나리오 (마지막으로 고른 것이 저장됨). 기본: 지상 대기
     "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)
     # v0.8 업무 수행

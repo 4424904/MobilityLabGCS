@@ -141,6 +141,11 @@ class EVE:
             self.hub.source_kind, self.hub.source_detail = "gcs", "GCS 연동 대기 (데이터 수신 시 LIVE)"
         self.rules = RuleEngine.from_file(cfg.resolve(cfg["rules"]["file"]))
         self.voice = VoiceManager(self.settings)
+        # v0.10 데이터 보호: 기억 DB 무결성 검사(손상 시 최근 백업에서 복원) · 비정상 종료 감지
+        from ..work.safety import RunFlag, check_memory_db
+        self.db_check = check_memory_db(user_dir() / "memory.db", user_dir() / "backups")
+        self.runflag = RunFlag(user_dir())
+        self.prev_crash = self.runflag.start()
         self.memory = MemoryStore(user_dir() / "memory.db")
         self.situation = SituationTracker()
         self.perms = PermissionManager(self.settings, user_dir() / "audit.jsonl")
@@ -253,6 +258,11 @@ class EVE:
         self.mic.set_mode(self.settings.get("mic", "mode"))
         self.work.start()
         self._migrate_v09()
+        try:
+            from ..work.safety import daily_backup
+            daily_backup(self, user_dir() / "backups")
+        except Exception as e:  # noqa: BLE001
+            log.warning("자동 백업 실패: %s", e)
         try:                                       # 하드웨어 조회(Windows PowerShell 은 처음에 수 초)를 미리 해 둠
             from ..ai import hardware as _hw
             asyncio.get_running_loop().run_in_executor(None, _hw.detect)
@@ -270,6 +280,7 @@ class EVE:
             pass
         for t in self._tasks:
             t.cancel()
+        self.runflag.clear()                                     # 정상 종료 표시
         self.work.stop()
         self.mic.set_mode("off")
         if self.source:
@@ -344,6 +355,8 @@ class EVE:
                 for a in sorted(new, key=lambda x: x.level != "warning"):
                     self.history_add("alert", a.text, level=a.level, origin=a.origin)
                     if a.level == "info" or not self.settings.get("voice", "announce"):
+                        continue
+                    if a.level != "warning" and self.proactive.dnd():     # 방해 금지: 주의는 화면만, 위험 경고는 말함
                         continue
                     gap = float(self.cfg["assistant"].get("min_announce_gap_s", 6))
                     if time.time() - self.last_spoken.get(a.key, 0) < gap:
@@ -680,6 +693,9 @@ class EVE:
             await self.broadcast({"type": "reply_delta", "rid": rid, "text": piece})
             if stream_speech:
                 for sent in splitter.feed(piece):
+                    sent = self.brain.clean_spoken(sent)     # v0.10: 말로 나가기 전에도 메모 머리말·말투·상투어 정리
+                    if not sent:
+                        continue
                     key = re.sub(r"\W", "", sent)
                     if key in spoken_keys:          # 같은 답 안에서 같은 문장 반복은 말하지 않음
                         continue
@@ -728,10 +744,11 @@ class EVE:
         elif sq is not None:
             # 스트리밍으로 이미 말하는 중 → 남은 문장만 마저 넣음
             for sent in splitter.flush():
-                if re.sub(r"\W", "", sent) not in spoken_keys:
+                sent = self.brain.clean_spoken(sent)
+                if sent and re.sub(r"\W", "", sent) not in spoken_keys:
                     sq.put_nowait(sent)
             # 인지 계층이 답 끝에 덧붙인 문장(예: 의존 방지 한 마디)도 말함
-            extra = _unspoken_tail("".join(cur["parts"]), reply.text)
+            extra = _unspoken_tail(self.brain.clean_spoken("".join(cur["parts"])), reply.text)
             if extra:
                 for sent in split_sentences(extra):
                     if re.sub(r"\W", "", sent) not in spoken_keys:

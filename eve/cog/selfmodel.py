@@ -156,7 +156,7 @@ class SelfModel:
 
     def recent_mistakes(self, n: int = 2) -> list[str]:
         out = [j for j in self.d["judgments"] if j.get("status") == "wrong"]
-        res = [f"'{j['q'][:40]}' → {j['verdict'][:60]} (정정: {j.get('correction', '')[:60]})" for j in out[-n:]]
+        res = [f"'{j['q'][:40]}'에 대한 판단을 '{j.get('correction', '')[:60]}'라고 정정받았어요" for j in out[-n:]]
         if len(res) < n:                      # 판단 기록 밖의 정정(대화 중 바로잡힌 답)도 자기 기억으로
             for r in self.memory.db.execute("SELECT text FROM lessons WHERE kind='correction' AND active=1 ORDER BY updated DESC LIMIT ?",
                                             (n - len(res),)).fetchall() if self._has_lessons() else []:

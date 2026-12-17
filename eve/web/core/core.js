@@ -203,6 +203,7 @@ export class EveCore {
   stopSpeaking() { if (this.utt) this.utt.ended = true; this.bands.fill(0); }
   setLevel(out) { this.levelOut = out || 0; }
   /** v0.9 인격 상태 → 흐름 속도·빛 세기를 ±10% 안에서만 (경고 색·상태 애니메이션은 그대로) */
+  setWorking(on) { this.working = !!on; this.kick && this.kick(); }
   setMood(m) { if (!m) return; this.mood = { energy: Math.max(0.3, Math.min(1, +m.energy || 0.5)), tension: Math.max(0, Math.min(1, +m.tension || 0)) }; this.kick && this.kick(); }
   setMic(v) { this.micRaw = v || 0; if (this.state === "listening") this.kick(); }
   form() { this.revealTarget = 1; this.kick(); }
@@ -215,7 +216,8 @@ export class EveCore {
     const k = 1 - Math.exp(-dt / 0.32);
     const talking = this.utt && !this.utt.ended;
     const st = talking ? "speaking" : this.state;   // 실제 소리가 나는 동안은 응답 상태로
-    const tg = [st === "listening" ? 1 : 0, st === "thinking" ? 1 : 0, st === "speaking" ? 1 : 0, this.alert ? 1 : 0];
+    // v0.10: 작업 실행 중에는 대기 상태에서도 '생각' 흐름을 약하게(0.3) — 일하고 있다는 미세한 표시
+    const tg = [st === "listening" ? 1 : 0, st === "thinking" ? 1 : (this.working && st !== "speaking" ? 0.3 : 0), st === "speaking" ? 1 : 0, this.alert ? 1 : 0];
     for (let i = 0; i < 4; i++) this.S[i] += (tg[i] - this.S[i]) * (i === 3 && tg[i] > this.S[i] ? 1 - Math.exp(-dt / 0.12) : k);
     // 실제 재생 중인 음성의 대역·크기 (서버가 재생 시각과 함께 보냄)
     let L = 0; const B = new Float32Array(8);

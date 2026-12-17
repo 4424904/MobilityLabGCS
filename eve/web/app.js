@@ -1090,3 +1090,22 @@ handle = function (m) {
   _origHandle3(m);
   if (m.type === "mind" && typeof AV !== "undefined" && AV && AV.setMood) AV.setMood(m.core);
 };
+
+/* ---------------- v0.10 작업 중 코어 표시 · 방해 금지 표시 ---------------- */
+const _origHandle4 = handle;
+handle = function (m) {
+  _origHandle4(m);
+  if (m.type === "job" && typeof AV !== "undefined" && AV && AV.setWorking) AV.setWorking(m.data && m.data.status === "running");
+  if (m.type === "reply" || m.type === "hello" || m.type === "status") refreshDnd();
+};
+async function refreshDnd() {
+  try {
+    const st = await api("/api/settings");
+    const until = (st.proactive && st.proactive.dnd_until) || 0, chip = $("#dndChip");
+    const on = until * 1000 > Date.now();
+    chip.classList.toggle("hidden", !on);
+    if (on) chip.textContent = "방해 금지 ~" + new Date(until * 1000).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  } catch (e) { /* 무시 */ }
+}
+$("#dndChip").addEventListener("click", async () => { await api("/api/settings", { proactive: { dnd_until: 0 } }); refreshDnd(); toast("방해 금지를 풀었습니다"); });
+setInterval(refreshDnd, 60000); refreshDnd();

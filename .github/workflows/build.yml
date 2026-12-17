@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 env:
-  EVE_VERSION: "0.9.1"
+  EVE_VERSION: "0.10.0"
 jobs:
   windows:
     runs-on: windows-latest
@@ -124,7 +124,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "MOBILITY LAB EVE v${{ env.EVE_VERSION }} (사전 배포)"
           prerelease: true
-          body: "MOBILITY LAB EVE v0.9.1 — 시험 모드 개선: 기본 '지상 대기(비행 안 함)', '기체 없음(가상 데이터 끄기)' 추가, 고른 시나리오 유지. 그 밖은 v0.9.0과 같음 — Cognitive Personality & Intelligence Upgrade (인격·지능 고도화). 통합 인지 구조(자기 모델·감정 상태·관계·독립적 판단·경험 기억·자기 성찰·목표), 사용자 주장 검토·정정 기록 대조, 배운 점 계층, 인격 상태에 따른 말 속도·쉼, 엔진 교체에도 같은 정체성. v0.8 업무 기능·에너지 코어 유지. 내장 AI 엔진(llama.cpp b13350, MIT) 포함. AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음 (설정 > 음성에서 추가). 기체 제어 권한 없음(잠김 유지). 파일 삭제·임의 명령·관리자 권한 실행 없음."
+          body: "MOBILITY LAB EVE v0.10.0 — Advanced Personality, Intelligence & Human Interaction. 작은 내장 모델용 압축 문맥(응답 빨라짐, 판단·수치는 이브가 계산한 그대로), 해요체·깨진 글자 정리, 방해 금지, 하루 업무 정리·이어 하기, 경고 원인 후보 분석, 우선순위, 드론 운용 지식, 문서 비교, 작업 결과 재확인, memory.db 손상 자동 복구·비정상 종료 감지·자동 백업. 검증·미검증 구분은 docs/VERIFICATION_v0.10.md. 내장 AI 엔진(llama.cpp, MIT) 포함, AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음. 기체 제어 권한 없음(잠김 유지). 파일 삭제·임의 명령·관리자 권한 실행 없음."
           files: rel/*
       - name: 태그·빌드 커밋 일치 확인
         env: { GH_TOKEN: "${{ github.token }}" }

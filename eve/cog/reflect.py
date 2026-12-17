@@ -138,14 +138,14 @@ class Reflection:
         return None
 
     # ---------- 쓰기 ----------
-    def relevant(self, q: str, k: int = 2) -> list[dict]:
+    def relevant(self, q: str, k: int = 2, min_score: float = 0.18) -> list[dict]:
         rows = self.list(include_off=False)
         scored = []
         for r in rows:
             s = max(similarity(q, r["trigger"] or ""), similarity(q, r["text"]) * 0.8)
             if r["kind"] == "procedure":
                 s += 0.1
-            if s >= 0.18:
+            if s >= min_score:
                 scored.append((s + 0.05 * min(r["count"], 5), r))
         scored.sort(key=lambda x: -x[0])
         out = [r for _, r in scored[:k]]

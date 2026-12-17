@@ -63,7 +63,13 @@ class Proactive:
             pass
         return True
 
+    def dnd(self) -> bool:
+        """사용자가 '○분 동안 조용히'라고 한 방해 금지 시간인지"""
+        return time.time() < float((self.eve.settings.get("proactive") or {}).get("dnd_until") or 0)
+
     def focus_reason(self) -> str:
+        if self.dnd():
+            return "방해 금지 중"
         """회의·발표 중이면 이유 문자열 (설정에서 끌 수 있음)"""
         if not self.scope.get("respect_focus", True):
             return ""
@@ -90,11 +96,25 @@ class Proactive:
         return True
 
     def _say(self, key: str, text: str, level: str = "info"):
+        if self.dnd() and level != "warning":          # 방해 금지: 안전 경고만
+            self.said_keys[key] = time.time()
+            return
         self.said_keys[key] = self.last_said = time.time()
         self.eve.proactive_say(text, level)
 
     # ---------- 시작 인사 ----------
     def startup_text(self) -> str:
+        t = self._startup_text()
+        notes = []
+        dc = getattr(self.eve, "db_check", {}) or {}
+        if dc.get("restored") and "복원" not in t:
+            notes.append(f"기억 데이터가 손상돼 있어 최근 백업에서 복원했어요.")
+        if getattr(self.eve, "prev_crash", None) and "정상적으로 종료" not in t:
+            un = getattr(self.eve, "work", None) and self.eve.work.store.unfinished()
+            notes.append("지난번엔 정상적으로 종료되지 않았어요." + (" 멈춘 작업이 있어요." if un else ""))
+        return (t + " " + " ".join(notes)).strip()
+
+    def _startup_text(self) -> str:
         w = getattr(self.eve, "work", None)
         if w and self.level >= 1:
             from .work.briefing import briefing, morning_due
@@ -237,6 +257,16 @@ class Proactive:
     def _suggest(self, now: float, w):
         hour = dt.datetime.now().hour
         today = time.strftime("%Y-%m-%d")
+        # 0) 업무 끝날 무렵(설정 시각 이후) 오늘 정리 제안 — 오늘 대화·작업이 있었고 아직 정리 안 했을 때, 하루 한 번
+        end_h = int(self.scope.get("wrapup_hour", 18))
+        if hour >= end_h and self.eve.memory.meta_get("wrapup_day") != today and self.eve.brain.last_user_t > now - 3600 \
+                and self._once(f"sg:wrapup:{today}", 86400):
+            def yes_w():
+                from .work.briefing import wrapup
+                return wrapup(self.eve, w)
+            self.eve.brain.ask_user("오늘 정리할까요?", yes_w)
+            self._say("sg:wrapup", "오늘 한 일하고 남은 일, 정리해 드릴까요?")
+            return
         # 1) 업무일지를 쓰던 시간대 (지난 기록 2일 이상)
         logs = [j for j in w.store.jobs.values() if j.status == "done" and any(
             s.tool == "draft.write" and s.args.get("kind") == "업무일지" for s in j.steps)]

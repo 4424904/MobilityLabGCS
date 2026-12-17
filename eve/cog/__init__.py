@@ -91,7 +91,7 @@ class Cognition:
                 if j and j["status"] == "open" and j["q"] == self.prev["q"][:120]:      # 바로 앞 답에 대한 정정일 때만
                     self.self.mark_wrong(j, q)
         # 5. 배운 점
-        t.lessons = self.reflect.relevant(q, 2)
+        t.lessons = self.reflect.relevant(q, 2, min_score=0.3 if self.brain._compact_for_local() else 0.18)
         self.turn = t
         return t
 

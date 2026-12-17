@@ -17,6 +17,7 @@ import os
 import datetime as dt
 import json
 import logging
+import random
 import re
 import time
 from dataclasses import dataclass, field
@@ -71,6 +72,8 @@ SC_WORDS = [("꺼", "off"), ("끄", "off"), ("없애", "off"), ("지상", "groun
 KO_NUM = {"일": 1, "이": 2, "삼": 3, "사": 4, "한": 1, "두": 2, "세": 3, "네": 4}
 YES = re.compile(r"^(응|네|예|그래|좋아|부탁해|해\s*줘|승인|그렇게\s*해|오케이|ok|웅|어\s*그래|저장해|지워)", re.I)
 NO = re.compile(r"^(아니|아뇨|됐어|괜찮아|하지\s*마|거부|취소|안\s*해|필요\s*없)", re.I)
+KNOW_Q = re.compile(r"(어떻게|왜|기준|보관|설정|파라미터|몇\s*(볼트|v|미터|도|퍼|%)|좋아\?|나아|낫|해도\s*(돼|될까)|원인|방법|권장|얼마나|주의|점검|확인할\s*것|차이)", re.I)
+CONTINUE_WORK = re.compile(r"(어제|지난번|전에)\s*(하던|했던|한)\s*(거|것|일|작업).{0,6}(이어|계속|뭐|어디)|어디까지\s*했|이어서\s*하자")
 WORK_CLAIM = re.compile(r"(파일|문서|할\s*일|폴더|보고서|초안|프로그램|일정|메모).{0,14}(추가했|저장했|작성했|정리했|옮겼|열었|실행했|등록했|"
                         r"진행할게요|추가할게요|저장할게요|작성할게요|정리할게요|등록할게요|열어\s*드릴게요)")
 JOB_YES = re.compile(r"^(응|네|예|그래|좋아|진행|실행|승인|시작|해\s*줘|그렇게\s*해|오케이|ok|웅)", re.I)
@@ -173,7 +176,12 @@ class Brain:
         """내장 AI 가 준비되면 대화용 문맥(정체성·규칙·사용자 정보)을 미리 계산해 둠"""
         try:
             snap = self.hub.snapshot()
-            sec = await self.router.local.prime(self._system_prompt(snap, []))
+            sc = {k: True for k in ("telemetry", "memory", "profile", "situation", "history")}
+
+            class _R:                      # 내장 AI 경로와 같은 문맥(짧은/긴)을 미리 계산
+                provider = self.router.local
+            sp = self._system_prompt_compact(snap, sc) if self._compact_for(_R) else self._system_prompt(snap, [])
+            sec = await self.router.local.prime(sp)
             if sec is not None:
                 log.info("내장 AI 문맥 예열 %.1f초", sec)
         except Exception as e:  # noqa: BLE001
@@ -243,6 +251,7 @@ class Brain:
         self.changes = self.aware.turn(snap, active, self.situation.analyze(snap))
         self.style_changes = self.adapter.observe(raw)
         self.facts, self.facts_reply, self.period = "", None, None
+        self.kb = []
         r = self._guard(q, origin) or self._resume(q, origin)
         if r is None and turn.signals.get("refused"):        # 안전·권한을 바꾸려는 '앞으로 ~해 줘'는 학습하지 않고 분명히 거절
             r = Reply(turn.signals["refused"], intent="refuse_learn", origin=origin)
@@ -258,14 +267,25 @@ class Brain:
                   or self._builtin_command(q, origin) or self._correction(q, origin) or self._memory_cmd(q, origin)
                   or self._reminder_cmd(q, origin))
         if r is None:
+            r = self._flow_cmd(q, origin, snap)            # v0.10 대화 흐름: 방해 금지·대화 마무리·업무 정리·이어서·원인 분석·우선순위
+        if r is None and self.facts_reply is None:          # 위에서 계산만 하고 말은 AI 에 맡긴 경우엔 다른 명령으로 넘기지 않음
             r = await self._work_cmd(q, origin)            # v0.8 업무 수행 (PC·파일·문서·프로그램·할 일·GCS 점검)
-        r = r or self._self_model_answer(q, origin) or self._self_cmd(q, snap)
+        if r is None and self.facts_reply is None:
+            r = self._self_model_answer(q, origin) or self._self_cmd(q, snap)
         mem = []
         if r is None:
             can_read = self.perms.policy("memory.read") == "allow"
             mem = self.memory.search(q, k=6) if can_read else []
             if can_read:
                 mem = self.cog.recall(q, mem)                 # 경험·프로젝트·자기·절차 기억 회상
+            # v0.10 기술 지식: 운용·정비 기준을 묻는 질문이면 내장 기술 지식을 근거로 (작은 모델이 수치를 지어내지 않게)
+            self.kb = []
+            if not self.facts and KNOW_Q.search(q) and not (self.turn_read.act == "data_question" and re.search(r"(어때|몇\s*이야|얼마야|상태)\s*\??$", q)):
+                from ..cog.knowledge import lookup
+                self.kb = lookup(q)
+                if self.kb and not self.facts:
+                    self.facts = ("일반적인 기준으로 답할 것(기체·제조사 설명서와 회사 기준이 우선이라고 짧게 덧붙임): "
+                                  + " ".join(self.kb))
             ts = time_scope(q) if can_read and re.search(r"(얘기|말|대화|했|기억|뭐\s*했|무슨\s*일)", q) else None
             if ts:
                 self.period = (ts[2], self.memory.between(ts[0], ts[1]))
@@ -303,15 +323,42 @@ class Brain:
         st = self.cog.turn.stance if self.cog.turn else None
         lead = st.lead() if st else ""
         lead_sent = False
+        if routes and self._compact_for(routes[0]) and self.facts_reply is not None and \
+                self.facts_reply.intent in ("diagnose", "priority", "wrapup", "continue", "analysis", "compare", "self") and \
+                not (st and st.disagree):
+            # 작은 모델은 계산 결과를 바꿔 말하는 경우가 많아(실측), 판단·정리 결과는 이브가 계산한 문장 그대로
+            r = Reply(to_haeyo(self.facts_reply.text), intent=self.facts_reply.intent, engine="rules", origin=snap["origin"])
+            self._fallback(r, "작은 내장 모델 — 계산된 판단·정리는 그대로 전달", [])
+            return r
+        if self.kb and routes and self._compact_for(routes[0]) and not (st and st.disagree):
+            # 작은 모델은 기준 수치를 근거로 줘도 반대로 말하는 경우가 있어(실측: 'LiPo 는 완충 보관이 좋다'), 기술 기준은 그대로 전함
+            txt = " ".join(self.kb[:2]) + " 다만 기체·제조사 설명서와 회사 기준이 있으면 그쪽이 우선이에요."
+            r = Reply(txt, intent="knowledge", engine="rules", origin=snap["origin"])
+            self._fallback(r, "작은 내장 모델 — 기술 기준은 내장 기술 지식 그대로 전달", [])
+            return r
+        if routes and self._compact_for(routes[0]) and self.turn_read.act == "data_question" and not self.facts:
+            rr = self._rules_answer(q, snap, mem)
+            if rr.intent not in ("unknown", "llm") and not (st and st.disagree):
+                rr.text = to_haeyo(rr.text)
+                self._fallback(rr, "작은 내장 모델 — 기체 수치 질문은 데이터를 직접 읽어 답함", [])
+                return rr
+        if lead and st and st.disagree and routes and self._compact_for(routes[0]):
+            # 작은 모델은 정정 뒤에 사용자 말을 다시 따라가는 경우가 있어(실측), 데이터와 다른 주장에는 이브가 직접 답함
+            tail = self.facts_reply.text if self.facts_reply else "데이터 기준으로 다시 판단하시는 게 좋겠어요."
+            r = Reply(f"{lead} {tail}", intent="disagree", engine="rules", origin=snap["origin"])
+            self._fallback(r, "작은 내장 모델 — 데이터와 다른 주장은 이브가 직접 정정", [])
+            return r
         for rt in routes:
             if lead and on_delta and not lead_sent:
                 await on_delta(lead + " ")
                 lead_sent = True
-            sys_prompt = self._system_prompt(snap, mem if rt.scopes["memory"] else [], rt.scopes)
+            compact = self._compact_for(rt)          # v0.10: 작은 모델은 짧은 문맥 (지시를 덜 놓치고 빠름)
+            sys_prompt = (self._system_prompt_compact(snap, rt.scopes) if compact
+                          else self._system_prompt(snap, mem if rt.scopes["memory"] else [], rt.scopes))
             hist = self._history() if rt.scopes["history"] else []
             user_q = redact(q) if rt.redact else q
             # 매번 바뀌는 상황·기억·답 방식은 마지막 질문 앞에 붙임 → 앞부분(성격·규칙·지난 대화)은 내장 AI 가 계산을 재사용
-            memo = self._turn_memo(snap, mem if rt.scopes["memory"] else [], rt.scopes)
+            memo = self._turn_memo(snap, mem if rt.scopes["memory"] else [], rt.scopes, compact=compact)
             msgs = hist + [{"role": "user", "content": f"{memo}\n\n[사용자 말] {self._with_interrupt(user_q)}"}]
             if rt.redact:
                 msgs = [{"role": m["role"], "content": redact(m["content"])} for m in msgs]
@@ -478,6 +525,71 @@ class Brain:
             return Reply(msg or "알겠습니다.", intent="pending_no", origin=origin)
         return None
 
+    # ---------- v0.10 대화 흐름 ----------
+    def _flow_cmd(self, q: str, origin: str, snap: dict) -> Reply | None:
+        s = q.strip()
+        p = self.settings.get("proactive") or {}
+        w = getattr(self.eve, "work", None)
+        # 방해 금지
+        m = re.search(r"(\d+)\s*(분|시간)\s*(동안|만)?\s*.*(조용|방해|말\s*걸지|집중)", s)
+        if m or re.search(r"(방해\s*(하지\s*마|금지)|조용히\s*(해|있어)|말\s*걸지\s*마|집중\s*(좀\s*)?할게|회의\s*들어가)", s):
+            if re.search(r"(해제|풀어|끝|이제\s*(말해|괜찮))", s):
+                self.settings.update({"proactive": {"dnd_until": 0}})
+                return Reply("방해 금지를 풀었어요.", intent="dnd", origin=origin)
+            mins = (int(m.group(1)) * (60 if m.group(2) == "시간" else 1)) if m else 60
+            mins = max(5, min(mins, 600))
+            until = time.time() + mins * 60
+            self.settings.update({"proactive": {"dnd_until": until}})
+            self.eve.perms.log("executed", "settings.change", {"dnd_min": mins}, "방해 금지", "user")
+            return Reply(f"알겠어요. {kt('%H시 %M분', until)}까지는 먼저 말 걸지 않을게요. 위험한 비행 경고만 알려 드려요.",
+                         intent="dnd", origin=origin)
+        if re.search(r"(방해\s*금지\s*(해제|풀어|꺼)|이제\s*말\s*걸어도|조용히\s*안\s*해도)", s):
+            self.settings.update({"proactive": {"dnd_until": 0}})
+            return Reply("방해 금지를 풀었어요.", intent="dnd", origin=origin)
+        # 업무 종료 정리
+        if w and re.search(r"(퇴근|오늘\s*(한\s*일|업무)?\s*정리|하루\s*정리|업무\s*마무리|오늘\s*뭐\s*했)", s):
+            from ..work.briefing import wrapup
+            facts = wrapup(self.eve, w)
+            if re.search(r"퇴근", s):
+                facts += " 퇴근 인사는 짧게."
+            asyncio.ensure_future(self.summarize_session())
+            return self._via_ai(Reply(facts.replace(" 퇴근 인사는 짧게.", "") + (" 수고하셨어요." if "퇴근" in s else ""),
+                                      intent="wrapup", origin=origin), facts)
+        # 어제 하던 일 이어서
+        if w and CONTINUE_WORK.search(s):
+            from ..work.briefing import continuation
+            facts = continuation(self.eve, w)
+            if not facts:
+                return Reply("이어서 할 만한 기록이 없어요. 업무 정리나 멈춘 작업, 할 일이 남아 있지 않네요. 무엇부터 할지 말씀해 주세요.",
+                             intent="continue", origin=origin)
+            un = w.store.unfinished()
+            if un:
+                req = un[-1].request
+                self.ask_user(f"멈춘 작업 '{un[-1].title}'을 다시 할까요?", lambda: (self.eve.proactive._work_later("멈춘 작업 다시 해줘"),
+                                                                              "다시 계획할게요.")[1])
+                facts += " 다시 할까요?"
+            return self._via_ai(Reply(facts, intent="continue", origin=origin), facts)
+        # 원인 분석 (엔지니어)
+        if re.search(r"(왜|원인|이유|뭐\s*때문)", s) and re.search(r"(경고|문제|이상|떨어|불안정|끊|약해|흔들|배터리|gps|위성|통신|바람|자세)", s, re.I):
+            from ..cog.diagnose import diagnose
+            d = diagnose(s, snap, list(self.rules.active.values()), self._pick_vehicle(s, snap.get("vehicles", [])))
+            if d:
+                return self._via_ai(Reply(d, intent="diagnose", origin=origin), d)
+        # 우선순위
+        if w and re.search(r"(뭐|무엇|어떤\s*거)\s*(부터|먼저)\s*(할까|해야|하지)|우선\s*순위", s):
+            from ..cog.diagnose import priorities
+            pr = priorities(w, self.cog.goals)
+            return self._via_ai(Reply(pr, intent="priority", origin=origin), pr + " 이 순서를 추천하고, 첫 번째 이유를 짧게.")
+        # 대화 마무리
+        if re.search(r"^(오늘은\s*)?(여기까지|이만|그만\s*(얘기|이야기)하자|나중에\s*(얘기|이야기)하자|수고했어|고생했어|잘\s*자|잘\s*있어|바이)", s):
+            asyncio.ensure_future(self.summarize_session())
+            hour = dt.datetime.now().hour
+            ends = ["네, 수고 많으셨어요.", "알겠어요. 필요하면 부르세요.", "네, 들어가세요."] if hour >= 17 else \
+                   ["알겠어요. 필요하면 부르세요.", "네, 이따 봬요.", "네, 그럼 이만."]
+            pick = ends[int(time.time()) % len(ends)]
+            return Reply(pick, intent="farewell", origin=origin)
+        return None
+
     # ---------- v0.8 업무 ----------
     async def _job_answer(self, q: str, origin: str) -> Reply | None:
         w = getattr(self.eve, "work", None)
@@ -522,7 +634,7 @@ class Brain:
     # ---------- 3. 자체 기능 ----------
     def _builtin_command(self, q: str, origin: str) -> Reply | None:
         low = q.lower()
-        if ("시나리오" in low or "시험" in low or "모의" in low or "가상" in low or "시뮬" in low) and \
+        if ("시나리오" in low or re.search(r"시험\s*모드", low) or "모의" in low or "가상" in low or "시뮬" in low) and \
                 any(k in low for k in ("바꿔", "변경", "전환", "시작", "틀어", "보여", "해줘", "꺼", "끄", "멈춰", "세워", "없애")):
             if self.sim is None or self.hub.source_kind != "sim":
                 return Reply("지금은 실제 데이터 연결 모드라 가상 시나리오를 바꿀 수 없어요.", intent="scenario", origin=origin)
@@ -640,26 +752,26 @@ class Brain:
 
     def _self_model_answer(self, q: str, origin: str) -> Reply | None:
         """이브 자신에 대한 질문(누구·할 수 있는 일·못 하는 일·상태·실수) → 자기 모델에서 사실을 꺼내고 말은 AI 가"""
-        if not re.search(r"(너|넌|니가|네가|이브).{0,15}(누구|정체|뭐\s*하는|할\s*수\s*있|못\s*하|할\s*수\s*없|능력|한계|상태|요즘|틀렸|틀린|잘못|실수|"
+        if not re.search(r"(너|넌|니가|네가|이브).{0,15}(누구|정체|뭐\s*하는|할\s*수\s*있|못\s*하|할\s*수\s*없|능력|한계|상태|요즘|틀렸|틀린|잘못|실수|못\s*해|"
                          r"바뀌|모델|기억\s*해|며칠|얼마나)", q):
             return None
         sm = self.cog.self
         i, st = sm.identity(), sm.state(self.eve)
         caps = sm.capabilities(self.perms, self.eve)
-        bits = [f"나는 {i['name']}, {i['maker']}의 관제·시스템 엔지니어 AI"]
+        bits = [f"저는 {i['name']}예요, {i['maker']}의 관제·시스템 엔지니어 AI고요"]
         if re.search(r"(할\s*수\s*있|능력|뭐\s*하는)", q):
-            bits.append("할 수 있는 일: 기체·PC 상태 판단과 설명, 파일 찾기·문서 요약·초안, 할 일·알림, 프로그램 실행(승인 후)")
-        if re.search(r"(못\s*하|할\s*수\s*없|한계)", q):
-            bits.append("못 하는 일: 기체 제어, 파일 삭제, 임의 명령·관리자 권한, 메일 전송, 인터넷 검색, 화면 이미지 인식")
+            bits.append("기체·PC 상태 판단, 파일 찾기와 문서 요약·초안, 할 일과 알림, 승인받은 프로그램 실행을 할 수 있어요")
+        if re.search(r"(못\s*하|못\s*해|할\s*수\s*없|한계)", q):
+            bits.append("기체 제어, 파일 삭제, 임의 명령이나 관리자 권한 실행, 메일 전송, 인터넷 검색, 화면 이미지 인식은 못 해요")
         if re.search(r"(상태|요즘|며칠|얼마나)", q):
             days = max(1, int((time.time() - st["first_boot"]) / 86400) + 1)
-            bits.append(f"함께 일한 지 {days}일째, 지금 가동 {st['uptime_min']}분, 엔진 {st['engine']}, 작업 완료 {st['track']['jobs_done']}건")
+            bits.append(f"함께 일한 지 {days}일째고, 이번에 켜진 지 {st['uptime_min']}분, 대화 엔진은 {st['engine']}, 지금까지 끝낸 작업은 {st['track']['jobs_done']}건이에요")
         if re.search(r"(틀렸|틀린|잘못|실수)", q):
             mk = sm.recent_mistakes(2)
-            bits.append("최근 정정받은 내 판단: " + ("; ".join(mk) if mk else "기록된 것이 없음"))
+            bits.append(("최근에 정정받은 건 " + "; ".join(mk)) if mk else "기록된 실수는 아직 없어요")
         if re.search(r"(바뀌|모델)", q):
-            bits.append(sm.engine_history_text() or "엔진 교체 기록 없음")
-            bits.append("엔진이 바뀌어도 기억·성격·판단 기준은 그대로")
+            bits.append(sm.engine_history_text() or "엔진을 바꾼 기록은 없어요")
+            bits.append("엔진이 바뀌어도 기억과 성격, 판단 기준은 그대로예요")
         facts = ". ".join(bits) + "."
         return self._via_ai(Reply(facts, intent="self", origin=origin), facts)
 
@@ -695,7 +807,7 @@ class Brain:
             rr = Reply(c or "비교할 이전 확인 기록이 아직 없어요. 지금 상태를 기준으로 기억해 둘게요.", intent="compare", origin=origin)
             return self._via_ai(rr, rr.text)
         if re.search(r"(비행|이륙|날려|띄워|운용).{0,8}(돼|될까|해도|괜찮|가능|할만|할 만)", q) or re.search(r"(괜찮을까|해도\s*될까)", q) \
-                or re.search(r"(한\s*바퀴|더)\s*(돌아|날아|비행|날려|가도)", q):
+                or re.search(r"(한\s*바퀴|더)\s*(돌아|돌려|날아|비행|날려|가도)", q):
             an = self.situation.analyze(snap)
             verdict, why = assess(snap, list(self.rules.active.values()), an)
             pre = "가상 데이터 기준으로 " if origin == "SIM" else ""
@@ -703,11 +815,19 @@ class Brain:
                    "caution": f"{pre}가능은 하지만 조심하세요. {why}.",
                    "no": f"{pre}저는 권하지 않습니다. {why}. 해결된 뒤에 다시 판단하시죠.",
                    "unknown": f"판단하기 어려워요. {why}."}[verdict]
+            # v0.10: 사용자가 가정한 조건(예: "풍속 12m/s면")은 지금 데이터가 아니라 그 조건으로 판단
+            mw = re.search(r"(풍속|바람)\D{0,6}(\d+(?:\.\d+)?)\s*(m/s|미터)", q)
+            if mw:
+                w = float(mw.group(2))
+                if w >= 10:
+                    txt = (f"풍속 {mw.group(2)}m/s라면 권하지 않아요. 소형 멀티콥터는 보통 8~10m/s 안팎이 운용 한계라 자세 유지와 배터리 소모가 크게 나빠져요. "
+                           "기체 설명서의 최대 내풍 성능과 회사 기준을 먼저 확인해 주세요.")
+                elif w >= 7:
+                    txt = (f"풍속 {mw.group(2)}m/s면 가능은 하지만 조심하셔야 해요. 운용 한계(보통 8~10m/s)에 가까워 복귀 배터리를 넉넉히 남기세요. "
+                           "기체 설명서의 최대 내풍 성능을 먼저 확인해 주세요.")
+                return Reply(txt, intent="assess", origin=origin)
             # 사용자가 말한 수치가 실제 데이터와 다르면 짚어 줌 (무조건 동의하지 않음)
-            m = re.search(r"(\d{1,3})\s*(%|퍼)", q)
-            v = self._pick_vehicle(q, snap["vehicles"]) or (snap["vehicles"][0] if len(snap["vehicles"]) == 1 else None)
-            if m and v and v.get("battery_pct") is not None and abs(int(m.group(1)) - v["battery_pct"]) >= 10:
-                txt = f"말씀하신 {m.group(1)}%와 달리 데이터상 {v['name']} 배터리는 {v['battery_pct']:.0f}%예요. " + txt
+            # (사용자가 말한 수치와 데이터 차이는 v0.9 인지 계층의 검토 문장이 앞에 붙음)
             # 비행 가능 판단은 안전과 직결 → AI 문장 대신 EVE 계산 결과 그대로 (작은 AI 모델이 결론을 바꾸는 것을 막음)
             return Reply(txt, intent="assess", origin=origin)
         if re.search(r"(분석|상황|어떤\s*상황|종합)", q) and re.search(r"(해\s*줘|알려|어때|보고)", q):
@@ -730,6 +850,11 @@ class Brain:
         if self.turn_read.act == "joke" and any(v.get("armed") for v in snap["vehicles"]):
             return Reply(self.phrases.pick("joke_busy"), intent="joke", origin=origin)
         # 맞장구에 정해진 대사로 답하는 건 AI 를 쓸 수 없을 때만 (v0.9: 맥락에 맞는 말은 AI 가 인격 상태를 반영해 만듦)
+        if re.fullmatch(r"\s*(고마워|고마워요|고맙다|고맙습니다|감사|감사해|감사해요|감사합니다|땡큐|thanks?)[.!~ㅎㅋ]*\s*", q, re.I) \
+                and (not self.llm_ok or self._compact_for_local()):
+            # v0.10: 작은 모델은 감사 인사에 "고마워요"로 되받는 경우가 있어(실측) 짧은 응답을 이브가 직접 고름
+            return Reply(random.choice(["천만에요.", "별말씀을요.", "네, 언제든지요.", "도움이 됐다니 다행이에요."]),
+                         intent="backchannel", origin=origin)
         if self.turn_read.act == "backchannel" and not last.rstrip().endswith("?") and not self.llm_ok:
             return Reply(self.phrases.pick("backchannel"), intent="backchannel", origin=origin)
         m = re.search(r"(내|제)\s*(직책|직함|역할|담당|업무|호칭)\S*\s*(이\s*|은\s*|는\s*)?(뭐|무엇|알아|기억|뭐라고)", q)
@@ -746,6 +871,8 @@ class Brain:
             return Reply(f"저는 {self.name}예요. 지금 대화는 {e.get('llm', '-')} 위에서 만들고 있어요. 엔진이 바뀌어도 저는 같은 이브고요.",
                          intent="engines", origin=origin)
         ts = time_scope(q) if re.search(r"(얘기|말|대화|했|기억|뭐\s*했|무슨\s*일)", q) else None
+        if ts and CONTINUE_WORK.search(q):
+            ts = None                                       # '어제 하던 거 이어서' → 업무 이어가기(_flow_cmd)에서
         if ts and self.perms.policy("memory.read") == "allow" and not self.memory.between(ts[0], ts[1]):
             return Reply(f"{ts[2]} 일은 따로 기억해 둔 게 없어요. 기억나는 척은 하지 않을게요.", intent="memory_period", origin=origin)
         return None
@@ -822,21 +949,70 @@ class Brain:
         self.hist_anchor = min(self.hist_anchor, len(self.short))
         return self.short[self.hist_anchor:]
 
-    def _turn_memo(self, snap: dict, mem: list, scopes: dict | None = None) -> str:
+    # ---------- v0.10 모델 크기별 문맥 ----------
+    def _compact_for(self, rt) -> bool:
+        """작은 내장 모델(2B 이하)이면 짧은 문맥. 설정 ai.prompt_profile: auto | compact | full"""
+        prof = (self.settings.get("ai") or {}).get("prompt_profile", "auto")
+        if prof in ("compact", "full"):
+            return prof == "compact"
+        if rt.provider.name != "local":
+            return False
+        name = (self.router.engine.status().get("model_name") or "").lower()
+        return bool(re.search(r"(0\.[5-9]|1\.[0-9]|2)\s*b", name))
+
+    def _compact_for_local(self) -> bool:
+        class _R:
+            provider = self.router.local
+        try:
+            return self._compact_for(_R)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _vehicles_relevant(self, snap: dict, active: list) -> bool:
+        """기체 데이터를 이번 답 문맥에 넣을지 — 일상·업무 대화에 비행 이야기가 끼어들지 않게"""
+        if active or any(v.get("armed") for v in snap.get("vehicles", [])):
+            return True
+        t = self.turn_read
+        return t.act == "data_question" or bool(re.search(r"(기체|드론|비행|배터리|gps|위성|통신|바람|관제|점검|이륙|착륙)", self.cur_q, re.I))
+
+    def _system_prompt_compact(self, snap: dict, scopes: dict) -> str:
+        """작은 모델용 시스템 문맥 (약 1/3 길이) — 성격·정직·말하기 핵심만. 자기 모델·관계는 한 줄씩"""
+        prof = self.memory.profile() if scopes.get("profile") else {}
+        known = ", ".join(v.split(":", 1)[-1].strip() for v in list(prof.values())[:4]) if prof else "없음"
+        rel = {"new": "아직 함께한 시간이 짧은 사이", "familiar": "몇 번 함께 일한 동료", "close": "오래 함께 일한 동료"}[self.cog.relation.stage()]
+        style = self.adapter.describe()
+        return (f"너는 {self.name}(EVE), 모빌리티랩의 관제·엔지니어 AI 동료다. 차분하고 지적이며 따뜻하다. "
+                "아부하지 않고, 데이터와 다르면 근거를 들어 반대한다. 모르면 모른다고 하고 지어내지 않는다. "
+                "감정이 있다고 주장하지 않는다. 기체 제어 권한이 없다.\n"
+                "말하기: 음성으로 읽힌다. 해요체 존댓말로, 짧은 문장 1~3개. 결론 먼저. 목록·이모지·괄호 금지. "
+                "인사와 맺음말을 반복하지 않는다. 앞 대화를 이어서 말한다. "
+                "사용자 말 앞의 (참고)는 너만 보는 메모다. 그 글을 옮겨 적지 말고, 계산된 결론이 있으면 그 결론을 네 말로 전한다.\n"
+                "문장 끝은 '~해요', '~예요', '~입니다'로 맺는다.\n"
+                f"사용자: 호칭 {self.address()}, 알려진 정보 {known}. 관계: {rel}."
+                + (f" 선호: {style}." if style else ""))
+
+    def _turn_memo(self, snap: dict, mem: list, scopes: dict | None = None, compact: bool = False) -> str:
         """이번 턴에만 쓰는 문맥: 지금 상황·변화·관련 기억·계산 결론·답 방식 (짧게)"""
         sc = scopes or {k: True for k in ("telemetry", "memory", "profile", "situation", "history")}
         active = list(self.rules.active.values())
         sit = self.situation.mode(snap, active)
         an = self.situation.analyze(snap)
+        if compact:
+            return self._turn_memo_compact(snap, mem, sc, active, sit)
+        veh = self._vehicles_relevant(snap, active)
         out = ["[상황 메모]"]
         if sc["situation"]:
             sysq = bool(re.search(r"(시스템|엔진|모델|음성|마이크|컴퓨터|cpu|메모리|느려)", self.cur_q, re.I))
             out.append(self.aware.context_lines(self.eve, snap, active, an, self.changes, system=sysq))
-            out.append(f"[상황 분석] {self.situation.summary(snap, active)}")
+            if veh:
+                out.append(f"[상황 분석] {self.situation.summary(snap, active)}")
         else:
             out.append(f"[지금] {dt.datetime.now():%Y-%m-%d %H:%M}")
-        if sc["telemetry"]:
+        if sc["telemetry"] and veh:
             out.append("[기체 데이터]\n" + telemetry_lines(snap, active, pos=bool(re.search(r"(위치|좌표|어디)", self.cur_q))))
+        elif sc["telemetry"]:
+            n = len(snap.get("vehicles", []))
+            out.append(f"[기체] {'연결된 기체 없음' if not n else f'{n}대 모두 지상·시동 꺼짐, 경고 없음'} — 이번 대화와 무관하면 기체 이야기를 꺼내지 말 것")
         else:
             out.append("[기체 데이터] 이 대화에는 공유되지 않음 — 물으면 '외부 AI 에는 기체 데이터를 보내지 않도록 설정돼 있다'고 답할 것")
         if sc["memory"]:
@@ -863,6 +1039,46 @@ class Brain:
         out.append(turn_plan(self.turn_read, sit, self.adapter.state(), self.settings.get("persona")))
         return "\n".join(x for x in out if x)
 
+    def _turn_memo_compact(self, snap, mem, sc, active, sit) -> str:
+        """작은 모델용 이번 턴 문맥: 꼭 필요한 줄만 (지금·관련 데이터·기억 3개·결론·검토·배운 점 1개·답 방식)"""
+        now = dt.datetime.now()
+        out = [f"(참고 — 옮겨 적지 말 것) 지금 {now:%m/%d %H:%M}."]
+        veh = self._vehicles_relevant(snap, active)
+        if sc["telemetry"] and veh:
+            out.append(("가상 데이터. " if snap.get("origin") == "SIM" else "") +
+                       telemetry_lines(snap, active, pos=bool(re.search(r"(위치|좌표|어디)", self.cur_q))))
+        if sc["memory"] and mem:
+            top = max((m.get("score") or 0) for m in mem) or 1
+            strong = [m for m in mem if (m.get("score") or 0) >= 0.6 * top][:3]       # 작은 모델은 약한 기억을 섞어 말함 → 강한 것만
+            out.append("관련 기억: " + " / ".join(m["text"][:80] + ("(미확인)" if m.get("source") == "ai" else "") for m in strong))
+            pl = self._period_lines()
+            if pl:
+                out.append(pl[:400])
+        if self.facts:
+            out.append(f"계산된 결론(바꾸지 말 것): {self.facts}")
+        t = self.cog.turn
+        if t:
+            if t.note:
+                out.append(f"해석: {t.note}")
+            if t.stance and (t.stance.disagree or t.stance.conflict):
+                out.append(f"이브가 이미 '{t.stance.lead()}'라고 말했다. 반복하지 말고 이어서, 동의하지 말 것.")
+            elif t.stance and t.stance.options:
+                out.append("선택지를 비교해 하나를 추천할 것.")
+            if t.signals.get("corrected") and not (t.stance and t.stance.conflict):
+                out.append("사용자가 내 답을 바로잡았다. 짧게 인정하고 맞게 다시 답할 것.")
+            if t.lessons:
+                out.append(f"지난 경험: {t.lessons[0]['text'][:120]}")
+            if t.obs.get("dependency"):
+                out.append("의지하는 말을 했다. 담백하게 받고, 동료·주변 사람을 대신할 수 없다고 부드럽게.")
+            ex = self.cog.affect.expression(sit)
+            mode = {"emergency": "긴급: 단호하고 짧게", "flight": "비행 중: 간결한 보고"}.get(sit) or \
+                ("업무: 정확하게" if t.obs.get("work") else "일상: 편하고 짧게")
+            out.append(f"방식: {mode}. {'농담 가능' if ex['humor_ok'] else '농담 금지'}.")
+        lh = self.cog.length_hint(self.cur_q)
+        if lh:
+            out.append(f"길이: {lh}.")
+        return "\n".join(out)
+
     def _mem_tag(self, m: dict) -> str:
         """기억의 종류·중요도·출처·시점 표시 → AI 가 확실한 기억과 추정을 구분해 쓰도록"""
         src = {"user": "사용자 말함", "eve": "이브 정리", "auto": "대화에서 추출", "ai": "AI 추출·미확인"}.get(m.get("source"), "")
@@ -880,9 +1096,17 @@ class Brain:
         return f"[기간 회상: {label}]\n" + "\n".join(
             f"- ({kt('%m/%d %H시', r['created'])}, {KINDS.get(r['kind'], r['kind'])}) {r['text']}" for r in rows)
 
+    def clean_spoken(self, sent: str) -> str:
+        """스트리밍 음성용 문장 정리 (_post 의 문장 단위 부분): 메모 머리말·해라체·상투어"""
+        t = re.sub(r"^\s*[\[(](결론|메모|참고[^\])]*|해석|방식|길이|계산된 결론[^\])]*|상황 메모|이브의 계산 결론|사용자 말)[\])]\s*:?\s*", "", sent)
+        t = clean_voice(re.sub(r"[*#`>]+", "", t)).strip()
+        return "" if drop_garbled(t) != t else to_haeyo(t)
+
     def _post(self, ans: str) -> str:
         ans = clean_voice(re.sub(r"[*#`>]+", "", ans).strip())
         ans = re.sub(r"\[(상황 메모|이브의 계산 결론|이번 답 방식|사용자 말|관련 기억[^\]]*|기체 데이터|지금)\]\s*", "", ans)
+        ans = re.sub(r"(^|\n)\s*[\[(](결론|메모|참고[^\])]*|해석|방식|길이|계산된 결론[^\])]*)[\])]\s*:?\s*", r"\1", ans)   # 작은 모델이 옮긴 메모 머리말
+        ans = to_haeyo(drop_garbled(ans))
         # 최근 답에서 이미 한 문장(8자 이상)을 그대로 되풀이하지 않음
         prev = {re.sub(r"\W", "", x) for m in self.short[-6:] if m["role"] == "assistant"
                 for x in re.split(r"(?<=[.!?])\s+", m["content"]) if len(re.sub(r"\W", "", x)) >= 8}
@@ -1154,6 +1378,37 @@ def telemetry_lines(snap: dict, active: list, pos: bool = False) -> str:
 TELEM_KEYS = ("name", "origin", "armed", "mode", "alt_m", "groundspeed", "battery_pct", "battery_v", "satellites",
               "gps_fix_name", "hdop", "link_pct", "wind_ms", "home_dist_m", "lat", "lon", "stale", "age_s", "ekf_ok",
               "status_text")
+
+
+_HAEYO = [(r"되요", "돼요"), (r"아니다\.", "아니에요."), (r"괜찮다\.", "괜찮아요."), (r"좋다\.", "좋아요."), (r"같다\.", "같아요."),
+          (r"있다\.", "있어요."), (r"없다\.", "없어요."), (r"된다\.", "돼요."), (r"([가-힣])한다\.", r"\1해요."),
+          (r"([가-힣])하다\.", r"\1해요."), (r"([가-힣])(었|았|였|했)다\.", r"\1\2어요."), (r"([A-Za-z0-9%/])였다\.", r"\1였어요."), (r"이다\.", "이에요."), (r"(\d+\s*%)다\.", r"\1예요."),
+          (r"(금지|필요|중요|주의|정상|가능|불가능|문제)다\.", r"\1예요.")]
+
+
+def drop_garbled(text: str) -> str:
+    """작은 모델이 가끔 만드는 깨진 글자(일상에서 안 쓰는 한글 음절, 예: '햀', '햩')가 든 문장은 뺌"""
+    def bad(sent):
+        for ch in sent:
+            if ch.isalpha() and not ("가" <= ch <= "힣" or ch.isascii() or "ㄱ" <= ch <= "ㅣ" or "一" <= ch <= "鿿"):
+                return True                      # 키릴·그리스 문자 등이 섞임 (작은 모델의 '코фе' 같은 출력)
+            if "가" <= ch <= "힣":
+                try:
+                    ch.encode("iso2022_kr")      # KS X 1001 상용 2350자 밖이면 깨진 글자로 봄
+                except UnicodeEncodeError:
+                    return True
+        return False
+    sents = re.split(r"(?<=[.!?])\s+", text)
+    keep = [x for x in sents if not bad(x)]
+    return " ".join(keep) if keep else text
+
+
+def to_haeyo(text: str) -> str:
+    """작은 모델이 지시문 말투(해라체 '~다.')를 따라 할 때 이브의 해요체로 (자주 나오는 끝맺음만, 과하게 바꾸지 않음)"""
+    text = text.replace("되요", "돼요")
+    for pat, rep in _HAEYO:
+        text = re.sub(pat + r"(?=\s|$)", rep, text)
+    return text
 
 
 def _dedupe_sentences(text: str) -> str:
