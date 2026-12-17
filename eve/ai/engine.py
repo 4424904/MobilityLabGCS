@@ -286,9 +286,29 @@ class LocalEngine:
         if kind == "cpu":
             a += ["-ngl", "0", "-dev", "none"]
         else:
-            ngl = c.get("gpu_layers", "auto")
-            a += ["-ngl", "999" if ngl in ("auto", None, "") else str(int(ngl))]
+            a += self.gpu_args(hw, v)
         return a
+
+    def gpu_args(self, hw: dict, voice: dict) -> list[str]:
+        """v0.12 GPU 실행 인자.
+        - gpu_layers='auto'(기본): llama.cpp 의 --fit 으로 남은 VRAM 에 맞게 층 수·문맥을 자동 결정
+          → 모델이 VRAM 에 다 안 들어가면 일부 층만 GPU 에 올리는 CPU/GPU 혼합 추론이 됨
+        - 음색 변환(RVC)도 GPU 에서 돌면 그 몫(약 2GB)을 남김
+        - Flash Attention 은 'auto'(지원할 때만), VRAM 8GB 미만이면 KV 캐시를 q8_0 으로 줄여 문맥을 더 담음
+        GPU 환경에서의 실제 속도는 이 개발 환경에서 측정하지 못함(docs/VERIFICATION_v0.12.md)"""
+        c = self.cfg
+        ngl = c.get("gpu_layers", "auto")
+        vram = max([g.get("vram_total_gb") or 0 for g in hw.get("nvidia", [])] +
+                   [g.get("vram_total_gb") or 0 for g in hw.get("gpus", [])] + [0])
+        out = ["-fa", "auto"]
+        if ngl in ("auto", None, ""):
+            margin = 2048 if voice.get("rvc_enabled") and voice.get("processing") == "gpu" else 768
+            out += ["-fit", "on", "-fitt", str(margin)]
+        else:
+            out += ["-ngl", str(int(ngl))]
+        if 0 < vram < 8 and c.get("kv_quant", "auto") in ("auto", "q8_0"):
+            out += ["-ctk", "q8_0", "-ctv", "q8_0"]
+        return out
 
     def _launch(self, kind: str, path: Path, m: dict) -> tuple[bool, str]:
         self.port = free_port()

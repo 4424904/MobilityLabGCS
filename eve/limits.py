@@ -22,6 +22,7 @@ FIELDS = {
     "alt_max_m": ("허가 고도", "m", 120),
     "home_max_m": ("이륙 지점 거리", "m", 500),
     "return_reserve_pct": ("복귀 여유 배터리", "%", 30),
+    "attitude_max_deg": ("자세각 주의", "°", 30),
 }
 DEFAULT_SOURCE = "EVE 기본값(시험용 초기값)"
 

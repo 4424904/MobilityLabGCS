@@ -31,19 +31,25 @@ def _gps_weak(v, L):
 
 
 def _att(v, L):
+    # v0.12: 고정 15° 대신 기체별 자세각 기준(attitude_max_deg)의 절반 이상일 때만 '함께 나타난 신호'로 봄
     r, p = _f(v, "roll"), _f(v, "pitch")
     m = max(abs(r or 0), abs(p or 0)) if (r is not None or p is not None) else None
-    return f"자세각 최대 {m:.0f}°, 15° 초과" if m is not None and m > 15 else None
+    th = L.get("attitude_max_deg", 30) * 0.5
+    return f"자세각 최대 {m:.0f}°, 자세각 주의 기준의 절반({th:g}°) 이상" if m is not None and m >= th else None
 
 
 def _far(v, L):
+    # v0.12: 고정 300m 대신 기체별 거리 기준(home_max_m)의 60% 이상
     d = _f(v, "home_dist_m")
-    return f"이륙 지점에서 {d:.0f}m, 300m 초과" if d is not None and d > 300 else None
+    th = L.get("home_max_m", 500) * 0.6
+    return f"이륙 지점에서 {d:.0f}m, 거리 기준의 60%({th:.0f}m) 이상" if d is not None and d >= th else None
 
 
 def _alt(v, L):
+    # v0.12: 고정 50m 대신 허가 고도(alt_max_m)의 절반 이상 — 높을수록 바람이 강해지는 경향(상관)일 뿐 원인 증거는 아님
     a = _f(v, "alt_m")
-    return f"고도 {a:.0f}m, 50m 초과" if a is not None and a > 50 else None
+    th = L.get("alt_max_m", 120) * 0.5
+    return f"고도 {a:.0f}m, 허가 고도의 절반({th:g}m) 이상" if a is not None and a >= th else None
 
 
 def _link_low(v, L):
@@ -110,11 +116,14 @@ RELEVANT = {"battery_critical": ["battery_pct", "battery_v", "wind_ms", "alt_m",
 
 
 def analyze(a, v: dict, L: dict) -> dict | None:
-    """경고 하나 → {관측 데이터, 뒷받침되는 후보(근거), 일반 후보(확인 불가·해당 안 됨), 추가 확인 항목}"""
+    """경고 하나 → {관측값, 함께 나타난 신호(상관), 일반 원인 후보, 해당하지 않는 후보, 확인된 원인(없음), 추가 확인 항목}
+    v0.12: 한 기체의 값만 씀(다른 기체 값 혼용 없음), 오래된 값은 판단에서 빼고 표시, 가상/실기체 구분 표시"""
     c = CAUSES.get(a.rule_id)
     if not c:
         return None
     cands, checks = c
+    age = v.get("age_s")
+    stale = bool(v.get("stale")) or (age is not None and age > 10)
     observed = []
     for k, f in OBS:
         if k in RELEVANT.get(a.rule_id, []) and v.get(k) is not None:
@@ -124,8 +133,11 @@ def analyze(a, v: dict, L: dict) -> dict | None:
                 pass
     supported, general, need = [], [], []
     for name, fn, needs in cands:
-        tele = [n for n in needs if n in v or n in ("wind_ms", "satellites", "hdop", "roll", "pitch", "alt_m", "home_dist_m", "link_pct")]
+        tele = [n for n in needs if n in ("wind_ms", "satellites", "hdop", "roll", "pitch", "alt_m", "home_dist_m", "link_pct")]
         have = [n for n in tele if v.get(n) is not None]
+        if stale and have:
+            general.append({"cause": name, "why": "데이터가 오래돼 판단에서 뺌"})
+            continue
         ev = fn(v, L) if fn and have else None
         if ev:
             supported.append({"cause": name, "evidence": ev})
@@ -135,8 +147,13 @@ def analyze(a, v: dict, L: dict) -> dict | None:
             missing = [n for n in needs if v.get(n) is None]
             general.append({"cause": name, "why": "지금 데이터로는 확인할 수 없음"})
             need += [m for m in missing if not m.isascii()]
-    return {"alert": a.text, "level": a.level, "risk": RISK.get(a.level, "보통"), "observed": observed,
-            "supported": supported, "general": general, "checks": checks + [f"{n} 확인" for n in dict.fromkeys(need)]}
+    src = "가상 데이터" if v.get("origin") == "SIM" else ("실기체 데이터" if v.get("origin") else "데이터 출처 미상")
+    who = v.get("name") or (f"{v['vid']}번 기체" if v.get("vid") is not None else "기체 미지정")
+    if stale:
+        checks = [f"{who} 데이터가 {age or 0:.0f}초 전 값 — 연결 상태부터 확인"] + checks
+    return {"alert": a.text, "level": a.level, "risk": RISK.get(a.level, "보통"), "vehicle": who, "source": src,
+            "stale": stale, "age_s": age, "observed": observed, "supported": supported, "general": general,
+            "confirmed": None, "checks": checks + [f"{n} 확인" for n in dict.fromkeys(need)]}
 
 
 def diagnose_struct(snap: dict, active: list, pick=None, limits=None) -> list[dict]:
@@ -156,30 +173,30 @@ def diagnose_struct(snap: dict, active: list, pick=None, limits=None) -> list[di
 
 
 def diagnose(q: str, snap: dict, active: list, pick=None, limits=None) -> str | None:
-    """'왜 경고야?', '원인이 뭐야?' → 경고마다 관측값 / 데이터로 뒷받침되는 후보 / 일반 후보 / 추가 확인. 경고가 없으면 None.
-    원인을 확정하지 않고, 비행 안전을 보증하지 않음."""
+    """'왜 경고야?' → 경고마다: 관측값 / 함께 나타난 신호(상관 — 원인 증거 아님) / 일반 원인 후보 / 해당하지 않는 후보 /
+    확인된 원인(로그·현장 확인 전에는 없음) / 추가 확인. 경고가 없으면 None. 원인을 확정하거나 비행 안전을 보증하지 않음."""
     rs = diagnose_struct(snap, active, pick, limits)
     if not rs:
         return None
     out = []
     for r in rs:
-        bits = [f"{r['alert']} — 위험도 {r['risk']}"]
+        bits = [f"[{r['source']}·{r['vehicle']}] {r['alert']} — 위험도 {r['risk']}"]
         if r["observed"]:
-            bits.append("관측값: " + ", ".join(r["observed"]))
+            bits.append("관측값: " + ", ".join(r["observed"]) + (f" ({r['age_s']:.0f}초 전 값)" if r["stale"] and r["age_s"] else ""))
         if r["supported"]:
-            bits.append("데이터로 뒷받침되는 후보: " + "; ".join(f"{x['cause']}({x['evidence']})" for x in r["supported"]))
+            bits.append("함께 나타난 신호(상관일 뿐 원인 증거는 아님): " + "; ".join(f"{x['cause']} — {x['evidence']}" for x in r["supported"]))
         else:
-            bits.append("지금 데이터로 뒷받침되는 원인 후보는 없음")
-        gen = [x["cause"] for x in r["general"] if x["why"] == "지금 데이터로는 확인할 수 없음"]
+            bits.append("지금 데이터에서 함께 나타난 신호는 없음")
+        gen = [x["cause"] for x in r["general"] if x["why"] in ("지금 데이터로는 확인할 수 없음", "데이터가 오래돼 판단에서 뺌")]
         if gen:
-            bits.append("데이터로 확인할 수 없는 일반적인 후보: " + ", ".join(gen))
+            bits.append("데이터로 확인할 수 없는 일반 원인 후보: " + ", ".join(gen))
         no = [x["cause"] for x in r["general"] if x["why"] == "지금 데이터로는 해당하지 않음"]
         if no:
             bits.append("지금 데이터로는 해당하지 않는 후보: " + ", ".join(no))
+        bits.append("확인된 원인: 아직 없음(로그·현장 점검으로만 확정)")
         bits.append("추가로 확인할 것: " + ", ".join(r["checks"][:4]))
         out.append(". ".join(bits))
-    src = "가상 데이터 기준이에요. " if snap.get("origin") == "SIM" else ""
-    return src + " / ".join(out) + ". 원인은 후보일 뿐이라 로그와 현장 확인 전에는 단정할 수 없고, 이 분석이 비행 안전을 보증하지는 않아요."
+    return " / ".join(out) + ". 이 분석은 원인을 단정하지 않고, 비행 안전을 보증하지도 않아요."
 
 
 def priorities(work, goals) -> str:

@@ -7,6 +7,17 @@ on:
 permissions:
   contents: read
 jobs:
+  catalog-info:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: quant variants (size / sha256, no download)
+        run: |
+          for spec in "unsloth/gemma-4-E4B-it-GGUF Q8_0" "unsloth/gemma-4-E4B-it-GGUF Q5_K_M" "unsloth/gemma-4-12b-it-GGUF Q5_K_M" "unsloth/gemma-4-12b-it-GGUF Q8_0" "unsloth/Qwen3-1.7B-GGUF Q8_0"; do
+            set -- $spec; python tools/hf_pick.py "$1" "$2" /tmp/x --info || true
+          done
   eval:
     runs-on: ubuntu-latest
     timeout-minutes: 330
@@ -14,12 +25,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.11 3차(최종) 시험 — 릴리스 직전 코드, 세트 A·B
+          # v0.12 최종 시험 — 릴리스 코드, 세트 A·B(기존)·C(새 3일 시나리오: 미리 준비하지 않은 주제, 잘못된 기억 주장, 엔진 강제 종료 복구)
           - { key: q17-A,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set A" }
           - { key: q17-B,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set B" }
+          - { key: q17-C,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set C" }
           - { key: e4b-A,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set A" }
           - { key: e4b-B,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set B" }
-          - { key: g12-A,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set A --short" }
+          - { key: e4b-C,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set C" }
+          - { key: g12-C,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set C" }
+          - { key: q17-soak, repo: "unsloth/Qwen3-1.7B-GGUF",    name: "Qwen3 1.7B",  opt: "--soak 30" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

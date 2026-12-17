@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 env:
-  EVE_VERSION: "0.11.0"
+  EVE_VERSION: "0.12.0"
 jobs:
   windows:
     runs-on: windows-latest
@@ -124,7 +124,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "MOBILITY LAB EVE v${{ env.EVE_VERSION }} (사전 배포)"
           prerelease: true
-          body: "MOBILITY LAB EVE v0.11.0 — Advanced Intelligence & Human Companion Experience. 10개 로컬 모델 실제 대화 비교 시험 → 표준 추천 Gemma 4 E4B, 고성능 Gemma 4 12B(GPU), 경량 Qwen3 1.7B. 모델 크기 등급·문맥 크기 자동 조절, AI 답의 근거 없는 수치·안전 보증 표현 검증, 결정·기술 문제 기록과 다음 날 이어 가기, 가정 질문 판단·입장 유지, 문서 속 사실 확인, 경고 원인 분석을 관측값/근거 있는 후보/일반 후보/확인 항목으로 구분, 기체별 운용 기준(출처 표시), 초안 내용 검토, 일상·보고·경고 말하기 방식 구분, 헤드리스 종료 처리 수정. 검증·미검증 구분은 docs/VERIFICATION_v0.11.md, 모델 비교는 docs/MODEL_EVALUATION_v0.11.md. 내장 AI 엔진(llama.cpp, MIT) 포함, AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음. 기체 제어 권한 없음(잠김 유지). 파일 삭제·임의 명령·관리자 권한 실행 없음."
+          body: "MOBILITY LAB EVE v0.12.0 — Real-Time Intelligence & Human Interaction Upgrade. 내장 AI 문맥 재사용(답한 뒤 다음 질문 대비 미리 읽기, 대화 기록 안정 유지)으로 첫 응답 단축(개발 PC 2코어·Qwen3 1.7B 실측 3.3~4.2초 → 1.1~1.7초), NVIDIA/GPU 자동 배치(-fit)·플래시 어텐션·8GB 미만 VRAM 문맥 양자화(GPU 실측 미검증), 엔진 연속 실패 시 자동 재시작과 솔직한 대체 답, 걸러진 답 1회 재생성. 경고 분석을 관측값/상관 신호/일반 후보/확인된 원인(없음)/추가 확인으로 구분, 자세각·거리·고도 기준을 기체별 기준에서 계산, 오래된 데이터 제외, 기체별·가상/실기체 출처 표시. AI 답의 근거 없는 단정·기록과 모순되는 주장 검증. 의미 기반 기억 검색, 일정·맡은 업무 기억, 질문을 사실로 저장하지 않음, 예전/낮은 신뢰도 기억 표시, 할 일 진행·보류 상태. 일상 대화에 기체 정보 끼어들기 방지, 반말·입버릇·영어 답 정리. 항공 용어·날짜·파라미터 발음 개선. 검증·미검증 구분은 docs/VERIFICATION_v0.12.md. 내장 AI 엔진(llama.cpp, MIT) 포함, AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음. 기체 제어 권한 없음(잠김 유지). 파일 삭제·임의 명령·관리자 권한 실행 없음."
           files: rel/*
       - name: 태그·빌드 커밋 일치 확인
         env: { GH_TOKEN: "${{ github.token }}" }

@@ -771,6 +771,8 @@ class EVE:
                          route=(d.get("route") or {}).get("provider"))
         await self.broadcast({"type": "reply", "question": text, "data": d})
         asyncio.ensure_future(self.broadcast_mind())
+        if (self.settings.get("ai") or {}).get("warm_next", True):
+            asyncio.ensure_future(self.brain.warm_next())        # v0.12: 다음 질문을 위해 지난 대화를 미리 계산
         if not speak:
             self._cur = None
             await self.set_state("idle")

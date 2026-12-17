@@ -52,6 +52,9 @@ def main():
         info = {"repo": repo, "file": f, "url": url, "size": int(h.get("x-linked-size") or 0),
                 "sha256": (h.get("x-linked-etag") or "").strip('"')}
         dest.mkdir(parents=True, exist_ok=True)
+        if "--info" in sys.argv:                  # 크기·SHA-256 만 확인 (카탈로그 갱신용, 내려받지 않음)
+            print(json.dumps(info, ensure_ascii=False))
+            return 0
         out = dest / pathlib.Path(f).name
         urllib.request.urlretrieve(url, out)
         info["downloaded"] = out.stat().st_size

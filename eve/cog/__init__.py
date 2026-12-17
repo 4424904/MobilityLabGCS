@@ -120,6 +120,13 @@ class Cognition:
             self._rel_block = (blk, time.time())
         return blk
 
+    @staticmethod
+    def _casual(q: str, act: str) -> bool:
+        """v0.12 일상·잡담인지 — 비행 중이어도 이런 말에는 관제 말투·기체 정보를 끼워 넣지 않음"""
+        return act in ("backchannel", "greeting", "thanks", "praise", "joke", "feeling_share", "smalltalk") or \
+            bool(re.search(r"(먹|점심|저녁|커피|날씨|주말|피곤|졸려|ㅋㅋ|ㅎㅎ|농담|영화|음악|운동|퇴근|회식)", q or "")) and \
+            not re.search(r"(기체|배터리|비행|경고|gps|통신)", q or "", re.I)
+
     def memo_lines(self) -> list[str]:
         """이번 턴 '상황 메모'에 들어가는 인지 결과 (짧게)"""
         t = self.turn
@@ -151,7 +158,7 @@ class Cognition:
         act = getattr(t.read, "act", "")
         if t.situation == "emergency":
             mode = "긴급 — 냉정하고 단호하게, 위험과 권고만"
-        elif t.situation == "flight":
+        elif t.situation == "flight" and not self._casual(t.q, act):
             mode = "비행 중 관제 — 간결한 보고 말투"
         elif t.stance and (t.stance.options or t.stance.disagree) or getattr(t.read, "asks_opinion", False):
             mode = "기술 검토 — 근거·조건·추천을 분명히, 필요하면 단호하게 반대"
@@ -161,6 +168,8 @@ class Cognition:
             mode = "업무 — 정확하고 효율적으로"
         else:
             mode = "일상 — 편하고 자연스럽게, 짧게"
+        if t.situation == "flight" and self._casual(t.q, act):
+            mode += " (기체는 비행 중이지만 이 대화와 무관 — 기체 이야기 꺼내지 말 것)"
         rel = self.relation.turn_note(t.obs)
         rel = "; ".join(x for x in rel.split("; ") if not x.startswith(("업무 대화다", "일상 대화다")))
         out.append(f"[이브 상태·대화 모드] {mode}. 상태 {ex['label']}" + (f" — {tone}" if tone else "")
@@ -229,7 +238,8 @@ class Cognition:
     def _episode(self, t: Turn, reply):
         """중요한 순간만 경험 기억으로 (결정·사건·정정·반대 의견)"""
         why = ""
-        if DECISION.search(t.q):
+        asking = bool(re.search(r"(\?|던가|었나|었지|였지|했나|했지|맞아|맞지|인가|일까)\s*[.!~]*$", t.q.strip()))
+        if DECISION.search(t.q) and not asking:
             why = "결정"
         elif EVENT.search(t.q):
             why = "사건"

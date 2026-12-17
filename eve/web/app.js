@@ -13,13 +13,23 @@ let lvIn = 0, lvOut = 0, lvAt = 0;           // 엔진이 보낸 실제 음성 �
 let actx = null, analyser = null, freq = null, timeBuf = null, winAudio = false; // 창 재생 대체 경로
 
 /* ---------------- 상태 ---------------- */
+let thinkT0 = 0, thinkTimer = null;
 function setState(s) {
   if (!STATES[s]) return;
+  const prev = state;
   state = s;
   document.body.dataset.state = s;
   $("#stateKo").textContent = STATES[s][0];
   $("#stateEn").textContent = STATES[s][1];
   $("#stopBtn").classList.toggle("hidden", s !== "speaking");
+  // v0.12 생각이 2초 넘게 걸릴 때만 경과 시간을 작게 표시 (답이 늦는 이유를 짐작할 수 있게, 평소에는 보이지 않음)
+  if (s === "analyzing" && prev !== "analyzing") {
+    thinkT0 = Date.now(); clearInterval(thinkTimer);
+    thinkTimer = setInterval(() => {
+      const sec = Math.floor((Date.now() - thinkT0) / 1000);
+      if (state === "analyzing" && sec >= 2) $("#stateEn").textContent = `THINKING · ${sec}s`;
+    }, 500);
+  } else if (s !== "analyzing") { clearInterval(thinkTimer); thinkTimer = null; }
 }
 function toast(t, err) { const e = $("#toast"); e.textContent = t; e.className = "toast on" + (err ? " err" : ""); clearTimeout(e._t); e._t = setTimeout(() => (e.className = "toast"), 3500); }
 

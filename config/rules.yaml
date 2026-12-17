@@ -72,7 +72,7 @@ rules:
   - id: attitude_large
     level: caution
     only_armed: true
-    any: [[roll, ">", 30], [roll, "<", -30], [pitch, ">", 30], [pitch, "<", -30]]
+    any: [[roll_abs, ">", "$attitude_max_deg"], [pitch_abs, ">", "$attitude_max_deg"]]
     text: "{name} 자세각 큼 (롤 {roll:.0f}°, 피치 {pitch:.0f}°)"
     speech: "주의. {name} 자세각이 큽니다."
 

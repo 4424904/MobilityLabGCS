@@ -88,6 +88,39 @@ def time_scope(text: str, now: float | None = None) -> tuple[float, float, str] 
     return None
 
 
+# v0.12 개념 묶음 — 같은 뜻·가까운 말을 함께 찾음 ("링크 품질" 질문에 "통신 끊김" 기억, "기한" 질문에 "까지 넘기기로" 기억).
+# 형태소·임베딩 모델 없이 가볍게 쓰는 방식이라 완전한 의미 검색은 아님 (docs/VERIFICATION_v0.12.md)
+CONCEPTS = [
+    {"배터리", "전지", "잔량", "충전", "리포", "lipo", "셀", "전압", "방전"},
+    {"통신", "링크", "텔레메트리", "무선", "신호", "끊김", "끊겨", "끊기", "rssi", "안테나", "케이블"},
+    {"gps", "위성", "측위", "hdop", "위치", "튀어", "튀는", "rtk"},
+    {"바람", "풍속", "돌풍", "기상", "날씨"},
+    {"보고서", "리포트", "결과서", "문서", "보고", "초안"},
+    {"마감", "기한", "데드라인", "까지", "넘기", "제출", "일정"},
+    {"결선도", "배선", "결선", "와이어링", "fcc", "인터페이스"},
+    {"시험", "테스트", "비행시험", "실증", "시험비행"},
+    {"출장", "해외", "오리건", "미국"},
+    {"정산", "비용", "영수증", "경비", "출장비"},
+    {"고장", "이상", "불량", "문제", "오류", "에러"},
+    {"점심", "식사", "밥", "메뉴", "저녁"},
+    {"회식", "술자리", "모임"},
+    {"목표", "계획", "할 일", "우선순위"},
+    {"결정", "정했", "하기로", "확정"},
+    {"모터", "esc", "프로펠러", "프롭", "진동"},
+    {"컴퍼스", "자력계", "나침반", "캘리브레이션", "보정"},
+]
+
+
+def expand_terms(text: str) -> set[str]:
+    """질문에 든 말과 같은 개념 묶음의 다른 말들 (질문에 이미 있는 말은 제외)"""
+    t = (text or "").lower()
+    out = set()
+    for grp in CONCEPTS:
+        if any(w in t for w in grp):
+            out |= {w for w in grp if w not in t}
+    return out
+
+
 def similarity(a: str, b: str) -> float:
     ga, gb = grams(a), grams(b)
     if not ga or not gb:
@@ -328,6 +361,10 @@ class MemoryStore:
         if not rows:
             return []
         qg = grams(query)
+        xg = set()
+        for w in expand_terms(query):
+            xg |= grams(w)
+        xg -= qg
         df: dict[str, int] = {}
         mg = []
         for r in rows:
@@ -340,7 +377,8 @@ class MemoryStore:
         scored = []
         for r, g in zip(rows, mg):
             hit = qg & g
-            rel = sum(math.log(1 + n / df[x]) for x in hit) / (1 + math.log(1 + len(g)))
+            rel = (sum(math.log(1 + n / df[x]) for x in hit) +
+                   0.6 * sum(math.log(1 + n / df[x]) for x in (xg & g))) / (1 + math.log(1 + len(g)))   # 개념 확장은 가중치 0.6
             if rel < 0.35 and not r["pinned"]:
                 continue
             age_days = (now - (r["last_used"] or r["updated"] or now)) / 86400
@@ -452,11 +490,18 @@ def extract(text: str) -> list[dict]:
         out.append({"kind": "profile", "key": "profile:role", "text": f"사용자 직책·역할: {m.group(1).strip()} 담당", "importance": 0.85})
     day = time.strftime("%Y-%m-%d")
     # v0.11 업무 연속성: 결정·기술 문제·계획을 그날 날짜와 함께 경험 기억으로
-    dec = re.search(r"(기로\s*(했|결정했|정했|합의했)|(결정|확정)\s*했|(으로|로)\s*정했)", t)
-    iss = re.search(r"(기체|gps|GPS|통신|배터리|모터|컴퍼스|프롭|프로펠러|카메라|GCS|ESC|짐벌|센서|링크|위성)", t) and \
-        re.search(r"(튀|끊기|끊겨|끊김|안\s*(돼|되|잡)|고장|불량|이상해|이상이|흔들|떨려|떨림|문제|에러|오류|안\s*켜|안\s*붙)", t)
-    if dec or iss:
-        tag = "기술 문제·결정" if dec and iss else ("결정" if dec else "기술 문제")
+    asking = bool(re.search(r"(\?|던가|었나|었지|였지|했나|했지|했니|맞아|맞지|아니었|인가|일까|잖아)\s*[.!~]*$", t))
+    dec = None if asking else re.search(r"(기로\s*(했|결정했|정했|합의했)|(결정|확정)\s*했|(으로|로)\s*정했)", t)
+    iss = re.search(r"(기체|gps|GPS|통신|배터리|모터|컴퍼스|프롭|프로펠러|카메라|GCS|ESC|짐벌|센서|링크|위성|영상|화면|열화상|모듈|송신기|수신기|전원)", t) and \
+        re.search(r"(튀|끊기|끊겨|끊김|멈춰|멈춤|멈추|안\s*(돼|되|잡)|고장|불량|이상해|이상이|흔들|떨려|떨림|문제|에러|오류|안\s*켜|안\s*붙)", t)
+    if asking:
+        iss = None
+    # v0.12: 일정(납품·마감 날짜)과 맡은 업무도 업무 맥락으로 기억 (질문은 사실로 저장하지 않음)
+    sched = None if asking or dec else re.search(r"(납품|마감|제출|발표|회의|출장|시험|미팅|계약|보고).{0,12}(\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}/\d{1,2}|다음\s*주|이번\s*주|내일|모레|월말|연말)"
+                                               r"|(\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}/\d{1,2})\s*(까지|에|부터)", t)
+    proj = None if asking or dec else re.search(r"(프로젝트|과제|사업|업무).{0,8}(맡|시작|착수|들어가|담당하게|배정)", t)
+    if dec or iss or sched or proj:
+        tag = "기술 문제·결정" if dec and iss else ("결정" if dec else "기술 문제" if iss else "일정" if sched else "업무")
         due = ""
         if re.search(r"(까지|마감|기한|에\s*(넘기|제출|보내)|날짜)", t):
             # '다음 주 화요일까지' 같은 상대 날짜는 말한 그날 기준으로 바로 날짜로 바꿔 둠 (다음 날 물어도 같은 날짜)

@@ -57,7 +57,7 @@ def test_diagnose_with_alerts(tmp_path, monkeypatch):
             eve.rules.evaluate(eve.hub.snapshot())
         assert eve.rules.active
         r = c.post("/api/ask", json={"text": "왜 GPS 경고가 뜬 거야?", "speak": False}).json()
-        assert r["intent"] == "diagnose" and "후보" in r["text"] and "단정할 수 없고" in r["text"]
+        assert r["intent"] == "diagnose" and "후보" in r["text"] and "단정하지 않고" in r["text"]
         print(r["text"])
         # v0.11: 근거가 없는 후보를 '데이터로 뒷받침됨'으로 표시하지 않음
         from eve.cog.diagnose import diagnose_struct
@@ -314,3 +314,73 @@ def test_v011_memo_topic_from_reference(tmp_path, monkeypatch):
         p = w.plan("그걸로 메모 하나 써줘")
         st = [s for s in p["job"].steps if s.tool == "draft.write"][0]
         assert st is not None and st.args["topic"] == "2차_비행시험_결과 요약" and st.args["use_doc"]
+
+
+def test_v012_todo_states_and_concept_search(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    app = _app(tmp_path, monkeypatch)
+    with TestClient(app) as c:
+        ask = lambda t: c.post("/api/ask", json={"text": t, "speak": False}).json()   # noqa: E731
+        ask("할 일에 결선도 검토 추가해줘")
+        ask("할 일에 출장비 정산 추가해줘")
+        assert "진행 중" in ask("결선도 검토 진행 중이야")["text"]
+        assert "보류" in ask("출장비 정산은 보류해줘")["text"]
+        l = ask("할 일 목록 알려줘")["text"]
+        assert "진행 중인 건 결선도 검토" in l and "보류해 둔 일이 1개" in l
+        assert "다시 할 일" in ask("출장비 정산 다시 시작하자")["text"]
+        m = app.state.eve.memory
+        m.add("episode", "[기술 문제] 2번 기체 통신이 가끔 끊겨서 안테나 케이블 바꿔 보기로 했어", importance=0.8, source="user")
+        assert m.search("링크 품질 문제 어떻게 됐지?", 3)[0]["text"].startswith("[기술 문제]")
+
+
+def test_v012_multi_vehicle_diagnosis_is_independent():
+    from eve.cog.diagnose import diagnose_struct, diagnose
+    from eve.rules.engine import Alert
+    snap = {"origin": "SIM", "vehicles": [
+        {"vid": 1, "name": "1번 기체", "origin": "SIM", "wind_ms": 12.0, "satellites": 20, "hdop": 0.6, "battery_pct": 80, "age_s": 0.5},
+        {"vid": 2, "name": "2번 기체", "origin": "LIVE", "wind_ms": 2.0, "satellites": 5, "hdop": 3.5, "battery_pct": 15, "age_s": 0.4}]}
+    a = Alert(key="bc2", rule_id="battery_critical", level="warning", text="2번 기체 배터리 15%", speech="", vids=[2], origin="LIVE")
+    r = diagnose_struct(snap, [a])[0]
+    assert r["vehicle"] == "2번 기체" and r["source"] == "실기체 데이터"
+    assert "12.0" not in " ".join(r["observed"]) and not r["supported"]          # 1번의 강풍을 2번 원인 신호로 쓰지 않음
+    assert r["confirmed"] is None
+    t = diagnose("왜?", snap, [a])
+    assert "확인된 원인: 아직 없음" in t and "실기체 데이터·2번 기체" in t
+    # 오래된 데이터는 판단에서 뺌
+    snap["vehicles"][1].update(age_s=40.0, stale=True, wind_ms=12.0)
+    r2 = diagnose_struct(snap, [a])[0]
+    assert r2["stale"] and not r2["supported"] and any("오래돼" in g["why"] for g in r2["general"])
+
+
+def test_v012_claim_check_and_pronounce():
+    from eve.dialog.brain import claim_check, drop_body_claims
+    from eve.voice.pronounce import normalize
+    t, n = claim_check("1차 시험에서는 통신이 한 번도 끊기지 않았어요. 수치 중심으로 보고하세요.", "통신 끊김 2회")
+    assert "한 번도" not in t and n
+    t2, _ = claim_check("원인은 확실히 안테나 문제입니다.", "", "왜 그래?")
+    assert t2.startswith("원인 후보는") and "확실히" not in t2
+    assert drop_body_claims("점심은 테이블에서 먹을게요.") == ""
+    assert normalize("BATT_LOW_VOLT 확인, 기한 12/22(화)예요") == "배트 로우 볼트 확인, 기한 십이월 이십이일 화요일이에요"
+
+
+def test_v012_routing_and_memory_regressions():
+    """세트 C(미리 준비하지 않은 대화)에서 드러난 오분류·기억 오류 — 일반 규칙으로 고친 것"""
+    from eve.memory import extract
+    from eve.dialog.brain import to_haeyo, _drop_unasked_control, _period_pick, CONTROL_VERBS
+    from eve.work.manager import STATUS, DRAFT
+    # 질문은 결정으로 저장하지 않음, 일정·업무·기술 문제는 저장
+    assert extract("아 맞다, 모터를 다른 걸로 바꾸기로 했던가?") == []
+    assert extract("보고서 제출은 3월 2일까지야")[0]["text"].startswith("[일정]")
+    assert extract("다음 주부터 방제 드론 과제 맡게 됐어")[0]["text"].startswith("[업무]")
+    assert extract("짐벌 영상이 자꾸 멈춰")[0]["text"].startswith("[기술 문제]")
+    # 반말 끝맺음 → 해요체, 묻지 않은 '제어 권한' 문장 제거
+    assert to_haeyo("전원 문제일 수도 있어.") == "전원 문제일 수도 있어요."
+    assert "권한" not in _drop_unasked_control("좋은 아침이에요. 기체 제어 권한이 없어서 데이터만 봐요.")
+    # 작별 인사만 남은 요약은 기간 회상에서 뺌
+    rows = [{"kind": "summary", "text": "오늘은 이만, 필요하면 부르세요"}, {"kind": "episode", "text": "[결정] A로 가기로 했어", "importance": 0.8}]
+    assert [r["text"] for r in _period_pick(rows)] == ["[결정] A로 가기로 했어"]
+    # 문서 작성 요청의 '진행 상황'은 작업 상태 질문이 아님
+    q = "방제 과제 진행 상황 정리해서 보고서로 써줘"
+    assert not (STATUS.search(q) and not DRAFT.search(q))
+    import re
+    assert re.search(CONTROL_VERBS, "멈춰")

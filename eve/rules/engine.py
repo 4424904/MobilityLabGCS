@@ -86,7 +86,11 @@ class RuleEngine:
             val = self._lim(v).get(val[1:])
             if val is None:
                 return False
-        x = v.get(fld)
+        if fld in ("roll_abs", "pitch_abs"):              # v0.12: 자세각은 절댓값을 기체별 기준과 비교
+            x = v.get(fld[:-4])
+            x = None if x is None else abs(x)
+        else:
+            x = v.get(fld)
         if x is None:
             return False
         try:

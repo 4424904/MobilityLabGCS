@@ -23,7 +23,7 @@ log = logging.getLogger("eve.work")
 CANCEL = re.compile(r"^(작업\s*)?(취소|중지|중단|멈춰|그만)(해|해줘|해 줘|하자)?[.!]?$|작업\s*(취소|중지|중단|그만)")
 RETRY = re.compile(r"(멈춘|아까|남은|그|이전)?\s*작업\s*(을|를)?\s*(다시|이어서)\s*(해|진행|시작)|^(다시|이어서)\s*(해|진행)\S*$")
 DISMISS = re.compile(r"(멈춘|아까|남은|이전)\s*작업\s*(은|는)?\s*(안\s*해도|필요\s*없|됐어|취소|지워)")
-STATUS = re.compile(r"(작업|일)\s*(어디까지|진행\s*상황|진행\s*중|얼마나|다\s*됐|끝났)|진행\s*상황")
+STATUS = re.compile(r"(작업|일)\s*(어디까지|진행\s*상황|진행\s*중|얼마나|다\s*됐|끝났)|^\s*(지금\s*)?진행\s*상황\s*(은|좀|어때|알려)?\s*\??$")
 SPLIT = re.compile(r"\s*(?:(?<=[가-힣])(?:하고서|하고|한\s*뒤에?)(?=\s)|그리고|그 ?다음(?:에)?|다음에|한\s*(?:다음|뒤|후)에?|하고\s*나서|(?<=[가-힣])고\s+나서|그\s*후에?)\s+")
 SYS = re.compile(r"(pc|컴퓨터|피씨|시스템|노트북)\s*(상태|어때|괜찮|느려|무거|점검|확인)|cpu|씨피유|램\b|메모리\s*(사용|얼마|상태|부족)|"
                  r"(저장\s*공간|디스크|용량)\s*(얼마|남|상태|확인|부족)|gpu|그래픽\s*카드|네트워크\s*(상태|어때|연결)|인터넷\s*(돼|연결|상태)|"
@@ -42,6 +42,8 @@ DOCWORD = re.compile(r"(파일|문서|자료|보고서|계획서|회의록|제�
                      r"사진|이미지|로그\s*파일|폴더|\.(docx|xlsx|pdf|hwpx?|pptx|txt|csv|md)\b)", re.I)
 TODO_LIST = re.compile(r"(할\s*일|투두|todo)\s*(목록|뭐|있어|알려|보여|남)|(뭐|무엇)\s*(해야|남았)|남은\s*(일|할\s*일)", re.I)
 TODO_DONE = re.compile(r"(끝냈|끝났|완료했|다\s*했|마쳤|처리했)\S*|완료\s*(처리|체크)")
+# v0.12 업무 상태: 진행 중 / 보류 / 다시 시작
+TODO_STATE = re.compile(r"(보류|미뤄|미루자|미룰게|나중에\s*하자|홀드)|(진행\s*중|하고\s*있어|시작했어|착수했)|(다시\s*(시작|진행)|재개)")
 BRIEF = re.compile(r"(브리핑|오늘\s*(일정|할\s*일|업무|뭐\s*해)|출근\s*(브리핑|했))")
 UNDO = re.compile(r"(정리|이동)\S*\s*(되돌려|취소해|원래대로|복구)")
 WORK_VERBS = re.compile(r"(해\s*줘|해\s*주세요|해\s*줄래|부탁|해봐)$")
@@ -145,7 +147,7 @@ class WorkManager:
                 "file.search": self.t_search, "doc.read": self.t_read, "doc.summarize": self.t_summarize,
                 "file.open": self.t_open, "app.launch": self.t_launch, "folder.organize": self.t_organize,
                 "draft.write": self.t_draft, "todo.add": self.t_todo_add, "todo.list": self.t_todo_list,
-                "todo.done": self.t_todo_done, "brief": self.t_brief, "undo": self.t_undo, "doc.compare": self.t_compare}
+                "todo.done": self.t_todo_done, "todo.status": self.t_todo_status, "brief": self.t_brief, "undo": self.t_undo, "doc.compare": self.t_compare}
 
     def t_sys(self, a, ctx, job=None):
         return self.sys.describe(detail=a.get("detail", False))
@@ -403,7 +405,10 @@ class WorkManager:
         if rest:
             s.append(("그 밖에 " if s else "") + ", ".join(t["text"] + (f"({due_text(t['due'])})" if t["due"] else "") for t in rest[:5]))
         n = len(td["overdue"]) + len(td["today"]) + len(rest)
-        return f"할 일이 {n}개 있어요. " + ". ".join(s) + "."
+        doing = [t["text"] for t in self.todos.list("doing")]
+        held = self.todos.list("hold")
+        tail = (f" 진행 중인 건 {', '.join(doing[:3])}이에요." if doing else "") + (f" 보류해 둔 일이 {len(held)}개 있어요." if held else "")
+        return f"할 일이 {n}개 있어요. " + ". ".join(s) + "." + tail
 
     def t_todo_done(self, a, ctx, job=None):
         t = self.todos.find(a["text"])
@@ -412,6 +417,15 @@ class WorkManager:
         self.todos.update(t["id"], status="done")
         left = len(self.todos.list("open"))
         return f"'{t['text']}' 완료로 표시했어요. 남은 할 일은 {left}개예요."
+
+    def t_todo_status(self, a, ctx, job=None):
+        t = self.todos.find(a["text"])
+        if not t:
+            return f"'{a['text']}'에 해당하는 할 일을 못 찾았어요."
+        self.todos.update(t["id"], status=a["status"])
+        label = {"hold": "보류로 돌려 뒀어요. 다시 할 때 말씀해 주세요", "doing": "진행 중으로 표시했어요",
+                 "open": "다시 할 일로 돌려 뒀어요"}[a["status"]]
+        return f"'{t['text']}' {label}."
 
     def t_brief(self, a, ctx, job=None):
         from .briefing import briefing
@@ -478,7 +492,7 @@ class WorkManager:
             return None
         # 단순 조회 한 단계는 바로 답 (작업 카드 없이)
         if len(steps) == 1 and steps[0].tool in ("sys.status", "sys.programs", "todo.list", "brief", "todo.add",
-                                                 "todo.done", "screen.window", "file.open", "app.launch", "undo"):
+                                                 "todo.done", "todo.status", "screen.window", "file.open", "app.launch", "undo"):
             return {"direct": steps[0]}
         title = _title(steps)
         job = Job(self.store.new_id(), title, q, steps)
@@ -503,6 +517,14 @@ class WorkManager:
                          "할 일·일정·미완료 작업 요약")]
         if TODO_LIST.search(p) and not TODO_ADD.search(p):
             return [Step("todo.list", {}, "할 일 목록", "memory.read", "남은 할 일")]
+        ms = TODO_STATE.search(p)
+        if ms and not re.search(r"(찾아|요약|정리해|비교)", p):
+            state = "hold" if ms.group(1) else ("doing" if ms.group(2) else "open")
+            body = re.sub(r"\s*(은|는|을|를|도)?\s*(" + TODO_STATE.pattern + r")\S*.*$", "", p).strip()
+            body = re.sub(r"^(그|이|저)\s*", "", body).strip()
+            if len(body) >= 2 and self.todos.find(body):
+                label = {"hold": "보류", "doing": "진행 중", "open": "다시 할 일"}[state]
+                return [Step("todo.status", {"text": body, "status": state}, f"할 일 상태: {body} → {label}", "todo.write", "상태 표시")]
         if TODO_DONE.search(p) and not re.search(r"(찾아|요약|정리해)", p):
             body = re.sub(r"(할\s*일|투두|은|는|을|를|다|이제|방금|오늘)?\s*(끝냈|끝났|완료했|다\s*했|마쳤|처리했)\S*.*$", "", p).strip()
             body = re.sub(r"\s*(완료\s*(처리|체크)\S*.*)$", "", body).strip()
@@ -549,7 +571,9 @@ class WorkManager:
         m = re.search(r"(.+?)\s*(이랑|랑|와|과|하고|vs)\s+(.+?)\s*(을|를)?\s*(비교|차이)", p)
         if m and (DOCWORD.search(p) or re.search(r"(비교해|차이\s*(점|가)?\s*(뭐|알려|정리))", p)):
             qa, qb = _strip_query(m.group(1)), _strip_query(m.group(3))
-            if qa and qb and not re.search(r"(기체|드론|x500|탠덤|헬기)", (qa + qb).lower()):
+            # v0.12: 두 대상이 문서처럼 보일 때만 문서 비교 ("카본 프롭이랑 플라스틱 프롭 차이"는 지식 질문 — 실측 오분류)
+            doclike = lambda x: bool(DOCWORD.search(x) or re.search(r"(\d|결과|보고|로그|데이터|자료|시험|정산|계획|회의|\.\w{2,4}$)", x))  # noqa: E731
+            if qa and qb and doclike(qa) and doclike(qb) and not re.search(r"(기체|드론|x500|탠덤|헬기)", (qa + qb).lower()):
                 ext = self.doc_route_external()
                 return [Step("doc.compare", {"a": qa, "b": qb, "focus": ""}, f"'{qa}'와 '{qb}' 문서 비교" + (" (외부 AI 사용)" if ext else ""),
                              "cloud.documents" if ext else "file.read", "두 문서를 찾아 읽고 공통점·차이점·숫자 차이 정리")]
@@ -630,7 +654,7 @@ class WorkManager:
         if j and j.status in ("running", "awaiting") and CANCEL.search(q):
             self.cancel(j.id)
             return "작업을 취소할게요." if j.status == "running" else "알겠어요, 그 작업은 하지 않을게요."
-        if STATUS.search(q):
+        if STATUS.search(q) and not DRAFT.search(q):
             return self.status_text()
         un = sorted(self.store.unfinished(), key=lambda x: -x.created)
         if un and DISMISS.search(q):

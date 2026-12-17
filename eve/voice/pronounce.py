@@ -27,7 +27,19 @@ ACRONYMS = {
     "RTL": "알티엘", "LLM": "엘엘엠", "STT": "에스티티", "TTS": "티티에스", "API": "에이피아이",
     "AI": "에이아이", "SIM": "심", "LIVE": "라이브", "RC": "알씨", "FC": "에프씨",
     "SITL": "시틀", "3D": "쓰리디", "2D": "투디", "DGPS": "디지피에스", "Float": "플로트", "Fixed": "픽스드", "QGC": "큐지씨", "TRX": "티알엑스", "OK": "오케이", "ID": "아이디",
+    # v0.12 항공·드론 용어
+    "EKF": "이케이에프", "IMU": "아이엠유", "ESC": "이에스씨", "RSSI": "알에스에스아이", "LiPo": "리포", "LIPO": "리포",
+    "FCC": "에프씨씨", "VTOL": "브이톨", "BVLOS": "비브이로스", "NOTAM": "노탐", "ULog": "유로그", "SBUS": "에스버스",
+    "PWM": "피더블유엠", "UART": "유아트", "CAN": "캔", "GNSS": "지엔에스에스", "AGL": "에이지엘", "MSL": "엠에스엘",
+    "Gemma": "젬마", "Qwen": "큐웬", "X500": "엑스 오백", "TRX-600": "티알엑스 육백", "RVC": "알브이씨", "Winter": "윈터",
+    "OpenVINO": "오픈비노", "NPU": "엔피유", "GPU": "지피유", "CPU": "씨피유", "VRAM": "브이램", "RAM": "램",
 }
+_PARAM_WORD = {"BAT": "배트", "BATT": "배트", "LOW": "로우", "HIGH": "하이", "VOLT": "볼트", "ACT": "액트", "CRIT": "크리트",
+               "THR": "스레시", "ALT": "알트", "EMERGEN": "이머전", "NAV": "내브", "COM": "컴", "MPC": "엠피씨", "MAH": "밀리암페어시",
+               "FS": "에프에스", "RTL": "알티엘", "DLL": "디엘엘", "RCL": "알씨엘", "MIN": "민", "MAX": "맥스", "SPD": "스피드"}
+_LETTER = {"A": "에이", "B": "비", "C": "씨", "D": "디", "E": "이", "F": "에프", "G": "지", "H": "에이치", "I": "아이",
+           "J": "제이", "K": "케이", "L": "엘", "M": "엠", "N": "엔", "O": "오", "P": "피", "Q": "큐", "R": "알", "S": "에스",
+           "T": "티", "U": "유", "V": "브이", "W": "더블유", "X": "엑스", "Y": "와이", "Z": "지"}
 
 UNITS = [  # (정규식, 앞말, 뒷말)  숫자 뒤에 붙는 단위
     (r"m/s", "초속 ", " 미터"), (r"km/h", "시속 ", " 킬로미터"),
@@ -140,8 +152,16 @@ def normalize(text: str) -> str:
     t = re.sub(rf"(\d+(?:\.\d+)?)\s*[~∼]\s*(\d+(?:\.\d+)?)\s*({_RANGE_UNITS})",
                lambda m: f"{m.group(1)}{m.group(3)}에서 {m.group(2)}{m.group(3)}", t)
     t = re.sub(r"(\d+(?:\.\d+)?)\s*[~∼]\s*(\d+(?:\.\d+)?)", r"\1에서 \2", t)
+    # v0.12 날짜 '12/22(화)' → 12월 22일 화요일
+    t = re.sub(r"(?<![\d/])(\d{1,2})/(\d{1,2})\s*\(([월화수목금토일])\)", lambda m: f"{int(m.group(1))}월 {int(m.group(2))}일 {m.group(3)}요일", t)
+    t = t.replace("요일예요", "요일이에요")
+    t = re.sub(r"(?<![\d/.])(\d{1,2})/(\d{1,2})(?![\d/])(?=\s*(에|까지|부터|\b))", lambda m: f"{int(m.group(1))}월 {int(m.group(2))}일", t)
+    # 파라미터 이름 BAT_LOW_THR → 비에이티 엘오더블유 티에이치알 (밑줄은 띄어 읽기)
+    t = re.sub(r"(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![A-Za-z0-9_])",
+               lambda m: " ".join(_PARAM_WORD.get(w, w) for w in m.group(0).split("_")), t)
     for k in sorted(ACRONYMS, key=len, reverse=True):
         t = re.sub(rf"(?<![A-Za-z]){re.escape(k)}(?![A-Za-z])", ACRONYMS[k], t)
+    t = re.sub(r"(?<![A-Za-z])([A-Z]{2,5})(?![A-Za-z])", lambda m: "".join(_LETTER[c] for c in m.group(1)), t)   # 모르는 약어는 철자로
     t = t.replace("↔", " 그리고 ").replace("—", ", ").replace("·", ", ")
 
     # 시각 '14:05' → 열네 시 오 분 (시는 고유어, 분은 한자어, 0분은 생략)

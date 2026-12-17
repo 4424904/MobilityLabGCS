@@ -33,7 +33,9 @@ class Todos:
     def list(self, status: str | None = "open", project: str | None = None) -> list[dict]:
         q, a = "SELECT * FROM todos", []
         cond = []
-        if status:
+        if status == "open":                  # v0.12: '남은 일' = 할 일(open) + 진행 중(doing). 보류(hold)는 따로
+            cond.append("status IN ('open','doing')")
+        elif status:
             cond.append("status=?"); a.append(status)
         if project:
             cond.append("project=?"); a.append(project)
@@ -60,7 +62,7 @@ class Todos:
 
     def find(self, text: str) -> dict | None:
         best, sc = None, 0.0
-        for t in self.list("open"):
+        for t in self.list("open") + self.list("hold"):
             s = similarity(t["text"], text)
             if s > sc:
                 best, sc = t, s

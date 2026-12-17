@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 import asyncio
+import logging
 
 import json
 import os
@@ -21,6 +22,8 @@ import httpx
 
 THINK = re.compile(r"<think>.*?</think>", re.S)
 
+
+log = logging.getLogger("eve.llm")
 
 class LLMError(RuntimeError):
     """code: auth | permission | billing | model | rate_limit | overloaded | timeout | network | bad_request |
@@ -212,6 +215,10 @@ async def _openai_stream(vendor, base, body, headers, timeout, stats):
                 if tm and stats is not None:
                     stats["tok_s"] = round(tm.get("predicted_per_second") or 0, 1) or None
                     stats["prompt_tok_s"] = round(tm.get("prompt_per_second") or 0, 1) or None
+                    if tm.get("prompt_n") is not None:            # v0.12: 새로 읽은 문맥 토큰 / 캐시에서 재사용한 토큰
+                        stats["prompt_n"] = tm.get("prompt_n")
+                        stats["cache_n"] = tm.get("cache_n")
+                        stats["prompt_ms"] = round(tm.get("prompt_ms") or 0)
         rest = tf.flush()
         if rest:
             yield rest
@@ -549,11 +556,11 @@ class LocalProvider(LLMProvider):
                 "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
                 "messages": [{"role": "system", "content": system}] + messages}
 
-    async def prime(self, system: str) -> float | None:
-        """시스템 문맥을 미리 계산해 캐시에 넣어 둠 (첫 질문의 첫 응답 시간 단축). 걸린 초 반환"""
+    async def prime(self, system: str, history: list | None = None) -> float | None:
+        """시스템 문맥(+지난 대화)을 미리 계산해 캐시에 넣어 둠 (첫 응답 시간 단축). 걸린 초 반환"""
         if not self.engine.ready() or self.engine.busy:
             return None
-        body = self._body(system, [{"role": "user", "content": "준비"}], False)
+        body = self._body(system, list(history or []) + [{"role": "user", "content": "준비"}], False)
         body["max_tokens"] = 1
         t0 = time.time()
         self._priming = asyncio.get_running_loop().create_future()
@@ -594,6 +601,20 @@ class LocalProvider(LLMProvider):
             async for p in _openai_stream("내장 AI", self.engine.url + "/v1", self._body(system, messages, True), {},
                                           self.effective_timeout(), st):
                 yield p
+            self._fails = 0
+        except LLMError as e:
+            # v0.12 복구: 프로세스는 살아 있는데 연속으로 응답이 없거나 연결이 끊기면(멈춤) 엔진을 다시 띄움.
+            # 이번 질문은 이브의 대체 답(규칙·다음 경로)으로 넘어가고, 다음 질문부터 새 엔진이 받음
+            self._fails = getattr(self, "_fails", 0) + 1
+            if self._fails >= 2 and e.code in ("timeout", "network", "server") and \
+                    (getattr(self.engine, "cfg", {}) or {}).get("auto_restart", True):
+                self._fails = 0
+                log.warning("내장 AI 가 연속으로 응답하지 않아 다시 시작합니다: %s", e)
+                try:
+                    await asyncio.to_thread(self.engine.restart)
+                except Exception:  # noqa: BLE001
+                    pass
+            raise
         finally:
             self.engine.busy -= 1
             self.engine.record(st.get("first_ms"), st.get("tok_s"), round((time.time() - t0) * 1000),

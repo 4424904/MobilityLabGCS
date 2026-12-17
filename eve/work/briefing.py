@@ -34,6 +34,9 @@ def briefing(eve, work, morning: bool = False) -> str:
         parts.append("알림 예정: " + ", ".join(f"{kt('%H시 %M분', r['due'])} {r['text']}" for r in rem[:3]))
     if td["undated"] and not (td["overdue"] or td["today"]):
         parts.append(f"마감 없는 할 일이 {len(td['undated'])}개 있어요. 먼저 '{td['undated'][0]['text']}'부터 보시면 어떨까요")
+    mat = related_material(eve, work, (td["overdue"] + td["today"] + td["undated"])[:1])
+    if mat:
+        parts.append(mat)
     un = work.store.unfinished()
     if un:
         j = sorted(un, key=lambda x: -x.created)[0]
@@ -137,3 +140,21 @@ def recent_threads(eve, days: int = 7) -> list[str]:
         body = re.sub(r"^(그리고|그럼|아|참)\s*,?\s*", "", body)
         out.append(f"({time.strftime('%m/%d', time.localtime(m['created']))} {tag}) {body[:70]}")
     return out
+
+
+
+def related_material(eve, work, todos: list) -> str:
+    """v0.12 업무 시작 전 자료 제안: 가장 먼저 할 일과 이름이 닿는 문서(허용 폴더 안)를 한두 개 알려 줌. 못 찾으면 말하지 않음"""
+    if not todos or not getattr(work, "files", None):
+        return ""
+    try:
+        if eve.perms.policy("file.read") == "deny":
+            return ""
+        words = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", todos[0]["text"]) if w not in ("검토", "작성", "확인", "정리", "준비")]
+        if not words:
+            return ""
+        hits = work.files.search(max(words, key=len), None, None, 2, False)
+        names = [h["name"] for h in hits][:2]
+        return f"'{todos[0]['text']}'에 쓸 만한 문서로 {', '.join(names)}이 있어요" if names else ""
+    except Exception:  # noqa: BLE001
+        return ""

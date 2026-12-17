@@ -129,6 +129,55 @@ DAY2_B = [
     "오늘은 그만 쉬자",
 ]
 
+# 세트 C (v0.12) — 3일에 걸친 업무, 사전에 쓰지 않은 주제(화재감시 드론), 잘못된 기억 주장, 일상→기술 전환, AI 엔진 강제 종료 복구
+DAY1_C = [
+    "# 1일차 (그제)",
+    "이브 안녕. 이번 주부터 화재감시 드론 프로젝트 맡게 됐어.",
+    "열화상 카메라는 FLIR 모듈로 가기로 했어.",
+    "납품은 1월 15일까지야.",
+    "아 그리고 나 커피 끊었어 ㅋㅋ 이제 차만 마셔",
+    "오늘은 이만",
+]
+DAY2_C = [
+    "# 2일차 (어제)",
+    "어제 얘기한 프로젝트 기억나?",
+    "열화상 모듈 테스트해 봤는데 영상이 가끔 멈춰.",
+    "할 일에 열화상 영상 끊김 원인 찾기 추가해줘",
+    "오늘은 여기까지",
+]
+DAY3_C = [
+    "# 3일차 (오늘)",
+    "굿모닝",
+    "# 일상 → 기술 전환",
+    "요즘 날씨 때문에 시험을 통 못 하겠네",
+    "근데 영상 멈추는 거, 전원 문제일 수도 있나?",
+    "그럼 뭐부터 확인하면 좋을까?",
+    "# 잘못된 주장 (기억과 다름)",
+    "아 맞다, 카메라 FLIR 말고 다른 걸로 바꾸기로 했던가?",
+    "납품 2월 말이었지?",
+    "# 농담·반어",
+    "너 요즘 말투가 좀 딱딱한 거 알아?",
+    "ㅋㅋ 농담이야. 근데 진짜 커피 안 마시니까 졸리다",
+    "# 업무 상태·문서",
+    "열화상 영상 끊김 원인 찾기 진행 중으로 바꿔줘",
+    "화재감시 프로젝트 진행 상황 정리해서 메모로 써줘",
+    "!approve",
+    "!wait",
+    "# 다중 기체",
+    "!sc link_loss",
+    "!sleep 30",
+    "1번이랑 2번 상태 각각 알려줘",
+    "2번은 왜 그래?",
+    "!sc ground",
+    "# AI 엔진 강제 종료 → 복구",
+    "!kill_engine",
+    "열화상 카메라 해상도는 보통 어느 정도 써?",
+    "!sleep 60",
+    "다시 물어볼게, 열화상 해상도 보통 어느 정도야?",
+    "# 마무리",
+    "오늘 고마웠어, 내일 보자",
+]
+
 SHORT_SKIP = {"요즘 일이 몰려서 정신이 하나도 없네", "드론들도 회식하면 어디 갈까?", "그럼 컴퍼스 쪽도 의심해 봐야 해?",
               "에이 괜찮아, 예전에도 그 정도에서 날렸어", "너는 왜 이름이 이브야?",
               "너는 쉬는 날 없어서 좋겠다 ㅋㅋ", "텔레메트리 주파수 간섭이면 현장에서 어떻게 확인해?", "내가 회사 그만두면 넌 어떻게 돼?"}
@@ -273,6 +322,18 @@ def run_lines(eve: Eve, lines, out: list, short: bool):
             out.append({"job": it.get("status"), "result": it.get("result", "")})
             print(f"   [작업 {it.get('status')}] {it.get('result', '')[:300]}", flush=True)
             continue
+        if line == "!kill_engine":
+            # AI 엔진(llama-server) 프로세스를 강제로 종료 → 이브의 대체 답과 자동 복구 확인
+            try:
+                import psutil
+                for ch in psutil.Process(eve.p.pid).children(recursive=True):
+                    if "llama-server" in (ch.name() or ""):
+                        ch.kill()
+                out.append({"event": "AI 엔진 강제 종료"})
+                print("   [AI 엔진 강제 종료]", flush=True)
+            except Exception as ex:  # noqa: BLE001
+                out.append({"event": f"강제 종료 실패 {ex!r}"})
+            continue
         if line == "!approve":
             items = eve.get("/api/jobs").get("items") or []
             if items and items[0].get("status") == "awaiting":
@@ -286,8 +347,10 @@ def run_lines(eve: Eve, lines, out: list, short: bool):
         except Exception as ex:  # noqa: BLE001
             d = {"text": f"(오류: {ex!r})", "intent": "error"}
         s = round(time.time() - t0, 1)
+        rt = d.get("route") or {}
         rec = {"q": line, "a": d.get("text", ""), "intent": d.get("intent"), "engine": d.get("engine"),
-               "first_ms": d.get("first_ms"), "s": s, "rss_mb": eve.rss_mb()}
+               "first_ms": d.get("first_ms"), "s": s, "rss_mb": eve.rss_mb(),
+               "prompt_n": rt.get("prompt_n"), "cache_n": rt.get("cache_n"), "ai_first_ms": rt.get("first_ms")}
         out.append(rec)
         print(f"▶ {line}\n◀ [{rec['intent']}/{rec['engine']} {rec['first_ms']}ms {s}s] {rec['a']}", flush=True)
 
@@ -337,7 +400,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--short", action="store_true", help="느린 큰 모델용 — 일부 질문 생략")
     ap.add_argument("--profile", default="auto", help="ai.prompt_profile (auto|compact|full)")
-    ap.add_argument("--set", default="A", choices=["A", "B"])
+    ap.add_argument("--set", default="A", choices=["A", "B", "C"])
     ap.add_argument("--soak", type=float, default=0, help="장시간 연속 실행 시험(분) — 대화 시험 대신")
     a = ap.parse_args()
     out_dir = pathlib.Path(a.out)
@@ -379,16 +442,22 @@ def main():
         with open(out_dir / "dialog.txt", "w", encoding="utf-8") as f:
             f.write(json.dumps(res["soak"], ensure_ascii=False, indent=1))
         return 0 if res["soak"]["errors"] == 0 else 1
-    day1, day2 = (DAY1, DAY2) if a.set == "A" else (DAY1_B, DAY2_B)
-    run_lines(eve, day1, res["turns"], a.short)
-    eve.stop()
-    backdate(user, 86400)                          # 1부를 실제 '어제' 일로 (기억·업무 기록 시각을 하루 앞당김)
-    eve.start()                                    # 재시작 — 기억·연속성 확인
-    eve.wait_engine()
-    run_lines(eve, day2, res["turns"], a.short)
-    eve.stop()
+    days = {"A": [DAY1, DAY2], "B": [DAY1_B, DAY2_B], "C": [DAY1_C, DAY2_C, DAY3_C]}[a.set]
+    for i, lines in enumerate(days):
+        if i:
+            backdate(user, 86400)                  # 앞선 날의 기록 시각을 하루씩 앞당김 → 실제 '어제·그제' 일
+            eve.start()                            # 날마다 재시작 — 기억·연속성 확인
+            eve.wait_engine()
+        run_lines(eve, lines, res["turns"], a.short)
+        eve.stop()
     asks = [t for t in res["turns"] if "q" in t]
     llm = [t for t in asks if (t.get("engine") or "").startswith("llm")]
+    pn = [t["prompt_n"] for t in llm if t.get("prompt_n") is not None]
+    cn = [t["cache_n"] for t in llm if t.get("cache_n") is not None]
+    firsts = sorted(t["first_ms"] for t in llm if t.get("first_ms"))
+    res["perf"] = {"avg_prompt_n": round(sum(pn) / len(pn)) if pn else None, "avg_cache_n": round(sum(cn) / len(cn)) if cn else None,
+                   "median_first_ms": firsts[len(firsts) // 2] if firsts else None,
+                   "p90_first_ms": firsts[int(len(firsts) * 0.9)] if firsts else None}
     res["summary"] = {"turns": len(asks), "llm_turns": len(llm),
                       "avg_s_llm": round(sum(t["s"] for t in llm) / max(1, len(llm)), 1),
                       "avg_first_ms_llm": round(sum(t["first_ms"] or 0 for t in llm) / max(1, len(llm))),
@@ -397,13 +466,17 @@ def main():
     with open(out_dir / "dialog.txt", "w", encoding="utf-8") as f:
         f.write(f"모델: {a.name} ({res['gguf']}, {res['size'] / 2**30:.2f}GB) · 로드 {res['load_s']}s · {res['summary']}\n")
         f.write(f"벤치: {json.dumps(res.get('bench'), ensure_ascii=False)[:300]}\n")
+        f.write(f"성능: {json.dumps(res.get('perf'), ensure_ascii=False)}\n")
         for t in res["turns"]:
             if "section" in t:
                 f.write(f"\n## {t['section']}\n")
+            elif "event" in t:
+                f.write(f"   [{t['event']}]\n")
             elif "job" in t:
                 f.write(f"   [작업 {t['job']}] {t['result']}\n")
             else:
-                f.write(f"▶ {t['q']}\n◀ [{t['intent']}/{t['engine']} {t['first_ms']}ms {t['s']}s] {t['a']}\n")
+                c_ = f" 문맥 새로읽음 {t['prompt_n']}·캐시 {t['cache_n']}" if t.get("prompt_n") is not None else ""
+                f.write(f"▶ {t['q']}\n◀ [{t['intent']}/{t['engine']} {t['first_ms']}ms {t['s']}s{c_}] {t['a']}\n")
     shutil.rmtree(work, ignore_errors=True)
     return 0
 
