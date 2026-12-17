@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import datetime as dt
 import json
 import logging
@@ -31,6 +32,7 @@ from ..persona import CHARACTER, EXAMPLES, STYLE_RULES, Phrases, clean_voice, re
 from ..situation import assess, when
 from ..telemetry.simulator import SCENARIOS
 from ..timefmt import kt
+from ..paths import user_dir
 
 log = logging.getLogger("eve.brain")
 
@@ -45,11 +47,12 @@ class Reply:
     actions: list = field(default_factory=list)
     memories_used: list = field(default_factory=list)
     route: dict | None = None
+    affect: str = ""
 
     def to_dict(self):
         return {"text": self.text, "speech": self.speech or self.text, "intent": self.intent, "engine": self.engine,
                 "origin": self.origin, "actions": self.actions, "memories_used": self.memories_used,
-                "route": self.route}
+                "route": self.route, "affect": self.affect}
 
 
 LEAK = re.compile(r"(EVE\s*(규칙\s*)?계산|반드시\s*이\s*결론|이번\s*답\s*방식|상황\s*메모|계산\s*결론)")
@@ -132,6 +135,9 @@ class Brain:
         self.period: tuple | None = None             # '어제·지난주' 기간 회상
         self.hist_anchor = 0
         self.cur_q = ""
+        # v0.9 통합 인지 구조 (자기 모델·감정 상태·관계·판단·성찰·목표·대화 맥락)
+        from ..cog import Cognition
+        self.cog = Cognition(eve, self)
 
     @property
     def name(self):
@@ -216,20 +222,35 @@ class Brain:
     # ================================================================
     async def ask(self, text: str, source: str = "text", on_delta=None) -> Reply:
         """on_delta(piece) 를 주면 AI 답을 만들어지는 대로 조각 단위로 넘김 (화면 표시·문장 단위 음성용)"""
-        q = text.strip()
+        raw = text.strip()
         self.last_user_t = time.time()
         snap = self.hub.snapshot()
         origin = snap["origin"]
         self._count_turn()
-        self._observe_style(q)
-        # v0.7: 발화 읽기 · 지난 대화 이후 변화 · 대화 방식 피드백
-        self.turn_read = read_turn(q)
-        self.cur_q = q
+        self._observe_style(raw)
         active = list(self.rules.active.values())
+        # v0.9 인지 흐름 1~5: 인식(고쳐 말한 말·생략 해석) → 학습 신호 → 감정 상태 → 판단(검토) → 배운 점
+        expecting = bool(self.pending_q) or bool(getattr(self.eve, "work", None) and self.eve.work.awaiting())
+        read0 = read_turn(raw)
+        if expecting:
+            self.cog.prev["t"] = 0.0          # 이브의 질문에 대한 '아니요'를 정정으로 오해하지 않게
+        turn = self.cog.begin(raw, snap, read0, self.situation.mode(snap, active), active)
+        q = turn.q
+        # v0.7: 발화 읽기 · 지난 대화 이후 변화 · 대화 방식 피드백
+        self.turn_read = read_turn(q) if q != raw else read0
+        self.cur_q = q
         self.changes = self.aware.turn(snap, active, self.situation.analyze(snap))
-        self.style_changes = self.adapter.observe(q)
+        self.style_changes = self.adapter.observe(raw)
         self.facts, self.facts_reply, self.period = "", None, None
         r = self._guard(q, origin) or self._resume(q, origin)
+        if r is None and turn.signals.get("refused"):        # 안전·권한을 바꾸려는 '앞으로 ~해 줘'는 학습하지 않고 분명히 거절
+            r = Reply(turn.signals["refused"], intent="refuse_learn", origin=origin)
+        if r is None and turn.signals.get("taught"):
+            les = turn.signals["taught"]
+            how = les["text"].replace("사용자가 가르친 방식: ", "")
+            how = re.sub(r"\s*(써|적어|해|만들어)\s*(줘|주세요)$", r" \1", how).strip()
+            r = Reply(f"알겠어요. 다음부터 {how}서 드릴게요. 배운 점에 적어 뒀어요." if re.search(r"(써|적어)$", how)
+                      else f"알겠어요. 다음부터는 그렇게 할게요 — {how}. 배운 점에 적어 뒀어요.", intent="learn", origin=origin)
         if r is None:
             r = await self._job_answer(q, origin)          # v0.8 작업 계획 승인·거부 (음성)
         r = r or (self._answer_pending(q, origin) or self._quick(q, origin)
@@ -237,11 +258,13 @@ class Brain:
                   or self._reminder_cmd(q, origin))
         if r is None:
             r = await self._work_cmd(q, origin)            # v0.8 업무 수행 (PC·파일·문서·프로그램·할 일·GCS 점검)
-        r = r or self._self_cmd(q, snap)
+        r = r or self._self_model_answer(q, origin) or self._self_cmd(q, snap)
         mem = []
         if r is None:
             can_read = self.perms.policy("memory.read") == "allow"
             mem = self.memory.search(q, k=6) if can_read else []
+            if can_read:
+                mem = self.cog.recall(q, mem)                 # 경험·프로젝트·자기·절차 기억 회상
             ts = time_scope(q) if can_read and re.search(r"(얘기|말|대화|했|기억|뭐\s*했|무슨\s*일)", q) else None
             if ts:
                 self.period = (ts[2], self.memory.between(ts[0], ts[1]))
@@ -250,8 +273,12 @@ class Brain:
                 r = self._rules_answer(q, snap, mem)
         if r.intent != "resume":
             self.interrupted = None
+        # v0.9 인지 흐름 8~9: 결과 확인(동조 방지·판단 기록) → 경험·맥락 갱신
+        route = getattr(r, "route", None) or {}
+        self.cog.finish(r, f"{route.get('provider', '')} {route.get('model', '')}".strip())
         r.memories_used = [m["id"] for m in mem]
-        self.short += [{"role": "user", "content": q}, {"role": "assistant", "content": r.text}]
+        r.affect = self.cog.affect.label()
+        self.short += [{"role": "user", "content": raw}, {"role": "assistant", "content": r.text}]
         self.short = self.short[-16:]
         if r.intent not in ("unknown",):
             self.session_topics.append(r.intent)
@@ -262,13 +289,23 @@ class Brain:
         return r
 
     async def _ai_answer(self, q, snap, mem, on_delta) -> Reply | None:
+        t = self.cog.turn
+        review = bool(t and (getattr(t.read, "asks_opinion", False) or (t.stance and (t.stance.options or t.stance.disagree))))
+        self.router.task_hint = "review" if review else ""
         routes = self.router.routes(q)
         if not routes:
             r = self.facts_reply or self._rules_answer(q, snap, mem)
             self._fallback(r, self.router.why_no_ai(), [])
             return r
         errors = []
+        # v0.9 독립적 판단: 사용자 말이 데이터와 다르면 정정 문장을 먼저 말하고(스트리밍 첫 마디), AI 는 그 뒤를 이어 말함
+        st = self.cog.turn.stance if self.cog.turn else None
+        lead = st.lead() if st else ""
+        lead_sent = False
         for rt in routes:
+            if lead and on_delta and not lead_sent:
+                await on_delta(lead + " ")
+                lead_sent = True
             sys_prompt = self._system_prompt(snap, mem if rt.scopes["memory"] else [], rt.scopes)
             hist = self._history() if rt.scopes["history"] else []
             user_q = redact(q) if rt.redact else q
@@ -277,6 +314,12 @@ class Brain:
             msgs = hist + [{"role": "user", "content": f"{memo}\n\n[사용자 말] {self._with_interrupt(user_q)}"}]
             if rt.redact:
                 msgs = [{"role": m["role"], "content": redact(m["content"])} for m in msgs]
+            if os.environ.get("EVE_DEBUG_PROMPT"):          # 개발 확인용: 마지막 요청 내용을 사용자 폴더에 남김
+                try:
+                    (user_dir() / "last_prompt.txt").write_text(sys_prompt + "\n\n=====\n" + "\n---\n".join(
+                        f"{m['role']}: {m['content']}" for m in msgs), encoding="utf-8")
+                except OSError:
+                    pass
             stats: dict = {}
             tf = TagFilter()
             parts: list[str] = []
@@ -296,6 +339,9 @@ class Brain:
                 text = self._post("".join(parts))
                 if not text:
                     raise LLMError("AI 가 빈 응답을 보냈습니다", "empty")
+                if lead:
+                    from ..cog.reason import AGREE_START
+                    text = f"{lead} {AGREE_START.sub('', text).lstrip(' ,.')}".strip()
                 if self.facts_reply and LEAK.search(text):      # 지시문을 그대로 읽은 답 → 계산 결과 문장으로
                     text = self.facts_reply.text
                 model = getattr(rt.provider, "model", "") if rt.provider.name != "local" else \
@@ -586,6 +632,31 @@ class Brain:
         when = f"{mins:.0f}분 뒤" if mins < 90 else kt("%H시 %M분", due)
         return Reply(f"{when}에 '{body}' 알려 드릴게요.", intent="reminder", origin=origin)
 
+    def _self_model_answer(self, q: str, origin: str) -> Reply | None:
+        """이브 자신에 대한 질문(누구·할 수 있는 일·못 하는 일·상태·실수) → 자기 모델에서 사실을 꺼내고 말은 AI 가"""
+        if not re.search(r"(너|넌|니가|네가|이브).{0,15}(누구|정체|뭐\s*하는|할\s*수\s*있|못\s*하|할\s*수\s*없|능력|한계|상태|요즘|틀렸|틀린|잘못|실수|"
+                         r"바뀌|모델|기억\s*해|며칠|얼마나)", q):
+            return None
+        sm = self.cog.self
+        i, st = sm.identity(), sm.state(self.eve)
+        caps = sm.capabilities(self.perms, self.eve)
+        bits = [f"나는 {i['name']}, {i['maker']}의 관제·시스템 엔지니어 AI"]
+        if re.search(r"(할\s*수\s*있|능력|뭐\s*하는)", q):
+            bits.append("할 수 있는 일: 기체·PC 상태 판단과 설명, 파일 찾기·문서 요약·초안, 할 일·알림, 프로그램 실행(승인 후)")
+        if re.search(r"(못\s*하|할\s*수\s*없|한계)", q):
+            bits.append("못 하는 일: 기체 제어, 파일 삭제, 임의 명령·관리자 권한, 메일 전송, 인터넷 검색, 화면 이미지 인식")
+        if re.search(r"(상태|요즘|며칠|얼마나)", q):
+            days = max(1, int((time.time() - st["first_boot"]) / 86400) + 1)
+            bits.append(f"함께 일한 지 {days}일째, 지금 가동 {st['uptime_min']}분, 엔진 {st['engine']}, 작업 완료 {st['track']['jobs_done']}건")
+        if re.search(r"(틀렸|틀린|잘못|실수)", q):
+            mk = sm.recent_mistakes(2)
+            bits.append("최근 정정받은 내 판단: " + ("; ".join(mk) if mk else "기록된 것이 없음"))
+        if re.search(r"(바뀌|모델)", q):
+            bits.append(sm.engine_history_text() or "엔진 교체 기록 없음")
+            bits.append("엔진이 바뀌어도 기억·성격·판단 기준은 그대로")
+        facts = ". ".join(bits) + "."
+        return self._via_ai(Reply(facts, intent="self", origin=origin), facts)
+
     def _self_cmd(self, q: str, snap: dict) -> Reply | None:
         low = q.replace(" ", "")
         origin = snap["origin"]
@@ -652,7 +723,8 @@ class Brain:
         snap = self.hub.snapshot()
         if self.turn_read.act == "joke" and any(v.get("armed") for v in snap["vehicles"]):
             return Reply(self.phrases.pick("joke_busy"), intent="joke", origin=origin)
-        if self.turn_read.act == "backchannel" and not last.rstrip().endswith("?"):
+        # 맞장구에 정해진 대사로 답하는 건 AI 를 쓸 수 없을 때만 (v0.9: 맥락에 맞는 말은 AI 가 인격 상태를 반영해 만듦)
+        if self.turn_read.act == "backchannel" and not last.rstrip().endswith("?") and not self.llm_ok:
             return Reply(self.phrases.pick("backchannel"), intent="backchannel", origin=origin)
         m = re.search(r"(내|제)\s*(직책|직함|역할|담당|업무|호칭)\S*\s*(이\s*|은\s*|는\s*)?(뭐|무엇|알아|기억|뭐라고)", q)
         if m and self.perms.policy("memory.read") == "allow":
@@ -703,14 +775,13 @@ class Brain:
         sc = scopes or {k: True for k in ("telemetry", "memory", "profile", "situation", "history")}
         active = list(self.rules.active.values())
         sit = self.situation.mode(snap, active)
-        rel = relationship(self.memory)
+        rel = {**relationship(self.memory), "stage": self.cog.relation.stage()}
         prof = self.memory.profile()
         compact = {"data_origin": snap["origin"], "source": snap["source_detail"],
                    "vehicles": [{k: _rnd(k, v) for k, v in x.items() if v is not None and k in TELEM_KEYS}
                                 for x in snap["vehicles"]],
                    "alerts": [{"level": a.level, "text": a.text} for a in active]}
         mem_lines = "\n".join(f"- [{self._mem_tag(m)}] {m['text']}" for m in mem) or "- (관련 기억 없음)"
-        caps = ", ".join(c["name"] for c in self.perms.table() if c["policy"] != "deny")
         now = dt.datetime.now()
         reminders = "; ".join(f"{time.strftime('%H:%M', time.localtime(r['due']))} {r['text']}" for r in self.memory.reminders()[:3])
         sess = [x["text"] for x in self.memory.recent("summary", 2)] if sc["memory"] else []
@@ -719,8 +790,9 @@ class Brain:
         # 시스템 프롬프트에는 잘 바뀌지 않는 것만 (성격·규칙·사용자·학습된 선호·말투) — 내장 AI 가 계산을 재사용
         parts = [
             f"{CHARACTER}\n\n{STYLE_RULES}",
+            self.cog.system_block(),
             EPISTEMIC,
-            f"[내가 할 수 있는 일] {caps}. 기체 제어 명령은 불가(잠김).",
+
             ("[기체 데이터 읽는 법] alt=고도 m, spd=대지속도 m/s, bat=배터리, sat=위성 수, hdop=위치 정밀도(낮을수록 좋음), "
              "link=통신 품질, wind=추정 풍속 m/s, home=홈까지 거리 m, STALE=수신 끊김(오래된 값). 여기 없는 값은 모른다고 말할 것. "
              "SIM 은 가상 데이터라고 밝힐 것. 영문 약어 그대로 읽지 말고 한국어로 풀어서 말할 것(예: 고도 29미터).") if sc["telemetry"] else "",
@@ -778,6 +850,10 @@ class Brain:
         rep = self._recent_openers()
         if rep:
             out.append(rep)
+        out += self.cog.memo_lines()                       # v0.9: 해석·검토·배운 점·목표·인격 상태·관계
+        lh = self.cog.length_hint(self.cur_q)
+        if lh:
+            out.append(f"[답 길이] {lh}")
         out.append(turn_plan(self.turn_read, sit, self.adapter.state(), self.settings.get("persona")))
         return "\n".join(x for x in out if x)
 

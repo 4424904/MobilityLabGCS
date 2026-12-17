@@ -179,6 +179,16 @@ class VoiceManager:
         sf.write(tmp, a, sr, subtype="PCM_16")
         tmp.replace(path)
 
+    def _rate_cached(self, speech: str, rate: int):
+        d = self.rvc_cache_dir()
+        if not d:
+            return None
+        for n in self.order():
+            hit = self._get(d / f"{self._key(speech, n)}_r{rate:+d}.wav")
+            if hit:
+                return hit[0], hit[1], n
+        return self.rvc_cached(speech) if abs(rate) <= 4 else None     # 아주 작은 차이면 이미 있는 음성 재사용 (지연 없이)
+
     def rvc_cached(self, speech: str):
         d = self.rvc_cache_dir()
         if not d:
@@ -245,19 +255,20 @@ class VoiceManager:
                 "prewarm": {**self.prewarm, "cached": self.cache_count()}}
 
     # ---------- 기본 음성 ----------
-    async def _base(self, speech: str, pitch: int, timeout: float) -> tuple[np.ndarray, int, str] | None:
+    async def _base(self, speech: str, pitch: int, timeout: float, rate: int = 0) -> tuple[np.ndarray, int, str] | None:
         for n in self.order():
             e = self.tts[n]
             if n == "browser":
                 continue
-            path = cache_dir() / "base" / f"{self._key(speech, n)}.wav"
+            key = self._key(speech, n) + (f"_r{rate:+d}" if rate else "")
+            path = cache_dir() / "base" / f"{key}.wav"
             hit = self._get(path) if pitch == 0 else None
             if hit:
                 return hit[0], hit[1], n
             if not e.available()[0]:
                 continue
             try:
-                data, mime = await e.synth(speech, pitch=pitch, timeout=timeout)
+                data, mime = await e.synth(speech, pitch=pitch, timeout=timeout, rate=rate)
                 a, sr = decode_audio(data, mime)
                 a = fade(trim_silence(a, sr), sr)
                 if pitch == 0:
@@ -273,23 +284,26 @@ class VoiceManager:
                 e.mark_down(msg, 30)
         return None
 
-    async def _convert(self, speech: str, a, sr, eng, prio: int = 1):
+    async def _convert(self, speech: str, a, sr, eng, prio: int = 1, rate: int = 0):
         ca, csr = await asyncio.to_thread(self.rvc.convert, a, sr, 90, prio)
         ca = fade(trim_silence(ca, csr), csr)
         d = self.rvc_cache_dir()
         if d:
-            self._put(d / f"{self._key(speech, eng)}.wav", ca, csr)
+            self._put(d / f"{self._key(speech, eng)}{f'_r{rate:+d}' if rate else ''}.wav", ca, csr)
         self.stats["rvc"] += 1
         return ca, csr
 
     # ---------- 한 문장 ----------
-    async def synth_sentence(self, sentence: str, urgent: bool = False, level: str = "info", prio: int = 1) -> dict:
+    async def synth_sentence(self, sentence: str, urgent: bool = False, level: str = "info", prio: int = 1,
+                             rate: int = 0) -> dict:
+        """rate: 인격 상태에 따른 말 속도 보정(%, ±6 이내). 0 이면 기존 캐시·사전 생성 음성을 그대로 씀"""
+        rate = max(-8, min(8, int(rate or 0)))
         """반환: pcm, sr, voice('winter'|'base'|'beep'|'window'|None), why, error"""
         speech = normalize(speech_text(sentence))
         r = {"speech": speech, "text": sentence, "pcm": None, "sr": None, "voice": None, "why": "", "error": None,
              "engine": None}
         if not self.strict():
-            base = await self._base(speech, int(self.vcfg.get("pitch") or 0), 8)
+            base = await self._base(speech, int(self.vcfg.get("pitch") or 0), 8, 0 if urgent else rate)
             if base:
                 self.stats["base"] += 1
                 return {**r, "pcm": base[0], "sr": base[1], "voice": "base", "engine": base[2],
@@ -301,7 +315,7 @@ class VoiceManager:
             return {**r, "voice": "window", "why": "기본 음성 엔진 없음 → 창 음성"}
 
         # ---- 엄격 모드: 항상 변환 음성 ----
-        hit = self.rvc_cached(speech)
+        hit = self.rvc_cached(speech) if not rate else self._rate_cached(speech, rate)
         if hit:
             self.stats["winter_cached"] += 1
             self.stats["cache_hit"] += 1
@@ -346,13 +360,13 @@ class VoiceManager:
         if not self.rvc.ready:
             self.stats["error"] += 1
             return {**r, "error": f"음색 변환 사용 불가 — {self.rvc.detail}"}
-        base = await self._base(speech, 0, 8)
+        base = await self._base(speech, 0, 8, rate)
         if not base:
             self.stats["error"] += 1
             return {**r, "error": f"기본 음성 생성 실패 — {self.last_error or '사용 가능한 한국어 음성 엔진 없음'}"}
         a, sr, eng = base
         try:
-            ca, csr = await self._convert(speech, a, sr, eng, prio=prio)
+            ca, csr = await self._convert(speech, a, sr, eng, prio=prio, rate=rate)
         except Exception as ex:  # noqa: BLE001
             self.stats["rvc_fail"] += 1
             self.stats["error"] += 1

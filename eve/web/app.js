@@ -1046,3 +1046,47 @@ document.addEventListener("click", (e) => {
   if (t.dataset.tab === "jobs") loadJobs();
   if (t.dataset.tab === "memory") loadMemExtra();
 });
+
+/* ---------------- v0.9 인격 상태 · 배운 점 ---------------- */
+const LK = { correction: "정정", failure: "실패에서", repeat: "다시 물음", procedure: "알려 주신 방식", sequence: "작업 순서" };
+async function loadMind() {
+  const box = $("#mindBox"); if (!box) return;
+  try {
+    const d = await api("/api/mind");
+    const a = d.affect, r = d.relation, s = d.self;
+    const top = Object.entries(a.values).filter(([k]) => k !== "warmth").map(([k, v]) => [k, v - a.base[k]]).sort((x, y) => y[1] - x[1]).slice(0, 3)
+      .filter(([, dv]) => dv > 0.05).map(([k]) => a.names[k]).join(" · ") || "평온";
+    const stage = { new: "알아 가는 중", familiar: "익숙한 동료", close: "오래 함께 일한 동료" }[r.stage];
+    const eng = (s.engines || []).map((e) => e.model).slice(-3).join(" → ");
+    box.innerHTML = `상태: <b>${esc(top)}</b> · 관계: ${esc(stage)} (친밀도 ${Math.round(r.familiarity * 100)}, ${r.days}일 대화) · 가동 ${s.state.boots}번째` +
+      `<br>실적: 작업 완료 ${s.state.track.jobs_done} · 실패 ${s.state.track.jobs_failed} · 판단 ${s.state.track.judgments} · 정정받음 ${s.state.track.corrected}` +
+      (eng ? `<br>거쳐 온 AI 엔진: ${esc(eng)} (엔진이 바뀌어도 기억·성격은 그대로)` : "") +
+      (d.goals.length ? `<br>기억 중인 목표: ${d.goals.map(esc).join(" / ")}` : "");
+    const L = await api("/api/mind/lessons");
+    $("#lessonList").innerHTML = L.items.length ? L.items.map((x) => `<div class="mem ${x.active ? "" : "off"}" data-lid="${x.id}">
+      <span class="k">${esc(LK[x.kind] || x.kind)}${x.count > 1 ? `<br>${x.count}번` : ""}</span><span class="t">${esc(x.text)}</span>
+      <span class="a"><button data-la="toggle" title="${x.active ? "끄기" : "켜기"}">${x.active ? "⏸" : "▶"}</button><button data-la="del" title="삭제">✕</button></span></div>`).join("")
+      : `<div class="empty">아직 배운 점이 없습니다. 이브의 답을 "틀렸어, …"처럼 바로잡거나 "앞으로 ○○할 때는 △△해 줘"라고 알려 주면 여기에 쌓입니다.</div>`;
+  } catch (e) { box.textContent = "불러오지 못했습니다"; }
+}
+document.addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.dataset && t.dataset.la) {
+    const row = t.closest(".mem"), id = row.dataset.lid;
+    if (t.dataset.la === "del") await fetch(`/api/mind/lessons/${id}`, { method: "DELETE" });
+    else await fetch(`/api/mind/lessons/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: row.classList.contains("off") }) });
+    loadMind();
+  }
+  if (t.dataset && t.dataset.mreset) {
+    const label = { lessons: "배운 점을 모두 지울까요?", relation: "관계·대화 방식 학습을 초기화할까요?", affect: "인격 상태를 기준값으로 되돌릴까요?" }[t.dataset.mreset];
+    if (!confirm(label)) return;
+    await api("/api/mind/reset", { part: t.dataset.mreset }); toast("초기화했습니다"); loadMind(); if (typeof loadLearned === "function") loadLearned();
+  }
+  const tab = t.closest && t.closest("[data-tab]");
+  if (tab && tab.dataset.tab === "persona") loadMind();
+});
+const _origHandle3 = handle;
+handle = function (m) {
+  _origHandle3(m);
+  if (m.type === "mind" && typeof AV !== "undefined" && AV && AV.setMood) AV.setMood(m.core);
+};

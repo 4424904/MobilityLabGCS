@@ -213,6 +213,9 @@ class WorkManager:
             src += "\n" + self._today_work()
         sys_p = ("너는 모빌리티랩 업무 보조 AI 이브다. 회사 문서 초안을 한국어로 쓴다. 주어진 자료에 없는 사실·수치는 만들지 말고, "
                  "모르는 부분은 '(확인 필요)'로 남긴다. 형식: 짧은 제목줄 없이 '## 소제목' 2~4개와 '- ' 항목. 이모지 금지.")
+        taught = self._taught(f"{kind} {topic} 문서 작성 쓸")
+        if taught:
+            sys_p += " 사용자가 알려 준 작성 방식(반드시 따를 것): " + " / ".join(taught)
         body, where = await self.llm(sys_p, src or "(참고 자료 없음)",
                                      f"문서 종류: {kind}\n주제: {topic}\n요청: {a.get('request', '')}",
                                      any(s.cap == "cloud.documents" for s in (job.steps if job else [])), limit_local=1400)
@@ -227,6 +230,14 @@ class WorkManager:
         ctx["saved"] = str(p)
         self._link_memory("work", f"{kind} 초안 작성: {p.name} ({topic})", str(p), job)
         return f"{p.name} 저장 ({where})"
+
+    def _taught(self, q: str) -> list[str]:
+        """v0.9: 사용자가 가르친 업무 방식(절차 기억) 중 이번 작업과 관련된 것"""
+        try:
+            ls = self.eve.brain.cog.reflect.relevant(q, 3)
+        except Exception:  # noqa: BLE001
+            return []
+        return [x["text"].replace("사용자가 가르친 방식: ", "") for x in ls if x["kind"] == "procedure"]
 
     def _template(self, kind, topic, ctx, src):
         if kind == "업무일지":

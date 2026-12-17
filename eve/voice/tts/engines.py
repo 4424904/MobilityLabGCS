@@ -32,7 +32,7 @@ class TTSEngine:
     def available(self) -> tuple[bool, str]:
         return False, "미구현"
 
-    async def synth(self, text: str, pitch: int = 0, timeout: float = 8) -> tuple[bytes, str]:  # pragma: no cover
+    async def synth(self, text: str, pitch: int = 0, timeout: float = 8, rate: int = 0) -> tuple[bytes, str]:  # pragma: no cover
         raise NotImplementedError
 
     def speed(self) -> float:
@@ -58,10 +58,10 @@ class EdgeTTS(TTSEngine):
             return False, f"최근 연결 실패 — 잠시 후 재시도 ({self.last_error[:60]})"
         return True, self.cfg.get("edge_voice", "ko-KR-SunHiNeural")
 
-    async def synth(self, text, pitch=0, timeout=8):
+    async def synth(self, text, pitch=0, timeout=8, rate=0):
         import edge_tts
-        rate = f"{int(round((self.speed() - 1) * 100)):+d}%"
-        com = edge_tts.Communicate(text, self.cfg.get("edge_voice", "ko-KR-SunHiNeural"), rate=rate,
+        rate_s = f"{int(round((self.speed() - 1) * 100 + rate)):+d}%"
+        com = edge_tts.Communicate(text, self.cfg.get("edge_voice", "ko-KR-SunHiNeural"), rate=rate_s,
                                    pitch=f"{int(round(pitch * 12)):+d}Hz")
         buf = bytearray()
 
@@ -95,14 +95,14 @@ class MeloTTS(TTSEngine):
                 MeloTTS._model = TTS(language="KR", device=self.cfg.get("melo_device", "cpu"))
         return MeloTTS._model
 
-    async def synth(self, text, pitch=0, timeout=30):
+    async def synth(self, text, pitch=0, timeout=30, rate=0):
         def run():
             m = self._load()
             spk = m.hps.data.spk2id["KR"]
             with tempfile.TemporaryDirectory() as d:
                 out = Path(d) / "o.wav"
                 with self._lock:
-                    m.tts_to_file(text, spk, str(out), speed=1.05 * self.speed(), quiet=True)
+                    m.tts_to_file(text, spk, str(out), speed=1.05 * self.speed() * (1 + rate / 100), quiet=True)
                 return out.read_bytes()
         return await asyncio.to_thread(run), "audio/wav"
 
@@ -137,13 +137,13 @@ class OSTTS(TTSEngine):
             return False, "OS에 한국어 음성이 없음 (Windows 설정 > 시간 및 언어 > 음성에서 한국어 추가)"
         return True, OSTTS._voice_id.split("\\")[-1]
 
-    async def synth(self, text, pitch=0, timeout=10):
+    async def synth(self, text, pitch=0, timeout=10, rate=0):
         def run():
             import pyttsx3
             with self._lock:
                 eng = pyttsx3.init()
                 eng.setProperty("voice", OSTTS._voice_id)
-                eng.setProperty("rate", int(185 * self.speed()))
+                eng.setProperty("rate", int(185 * self.speed() * (1 + rate / 100)))
                 fd, p = tempfile.mkstemp(suffix=".wav")
                 os.close(fd)
                 try:

@@ -284,7 +284,7 @@ def test_voice_consistency_rules(tmp_path, monkeypatch):
         def available(self):
             return (True, "stub") if state["up"] else (False, "down")
 
-        async def synth(self, text, pitch=0, timeout=8):
+        async def synth(self, text, pitch=0, timeout=8, rate=0):
             return buf.getvalue(), "audio/wav"
     monkeypatch.setitem(E.TTS_ENGINES, "edge", Stub)
     vm = VoiceManager(Settings(tmp_path / "s.json"))

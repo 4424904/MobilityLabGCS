@@ -111,6 +111,7 @@ export class EveCore {
     this.onFail = opts.onFail || (() => {});
     this.S = [0, 0, 0, 0]; this.tgt = [0, 0, 0, 0]; this.state = "idle"; this.alert = 0;
     this.lv = 0; this.mic = 0; this.micRaw = 0; this.levelOut = 0; this.bands = new Float32Array(8); this.utt = null;
+    this.mood = { energy: 0.5, tension: 0 }; this.moodS = { energy: 0.5, tension: 0 };   // v0.9 인격 상태 (아주 작은 폭)
     this.reveal = 0; this.revealTarget = 0; this.t = 0; this.now = opts.clock || (() => Date.now() / 1000); this.fps = 0; this.fpsLog = []; this.running = false;
     this.setSettings(opts, true);
   }
@@ -201,11 +202,16 @@ export class EveCore {
   utteranceEnd(m) { if (this.utt && (!m.id || m.id === this.utt.id)) this.utt.ended = true; }
   stopSpeaking() { if (this.utt) this.utt.ended = true; this.bands.fill(0); }
   setLevel(out) { this.levelOut = out || 0; }
+  /** v0.9 인격 상태 → 흐름 속도·빛 세기를 ±10% 안에서만 (경고 색·상태 애니메이션은 그대로) */
+  setMood(m) { if (!m) return; this.mood = { energy: Math.max(0.3, Math.min(1, +m.energy || 0.5)), tension: Math.max(0, Math.min(1, +m.tension || 0)) }; this.kick && this.kick(); }
   setMic(v) { this.micRaw = v || 0; if (this.state === "listening") this.kick(); }
   form() { this.revealTarget = 1; this.kick(); }
   dissolve() { this.revealTarget = 0; this.kick(); return new Promise((r) => setTimeout(r, 900)); }
   tick(dt, nowS) {
-    this.t += dt * (0.6 + 0.4 * this.cfg2.motion);
+    const km = 1 - Math.exp(-dt / 2.5);       // 인격 상태 변화는 2.5초에 걸쳐 천천히
+    this.moodS.energy += (this.mood.energy - this.moodS.energy) * km; this.moodS.tension += (this.mood.tension - this.moodS.tension) * km;
+    const moodSpeed = 0.9 + 0.2 * this.moodS.energy + 0.08 * this.moodS.tension;
+    this.t += dt * (0.6 + 0.4 * this.cfg2.motion) * moodSpeed;
     const k = 1 - Math.exp(-dt / 0.32);
     const talking = this.utt && !this.utt.ended;
     const st = talking ? "speaking" : this.state;   // 실제 소리가 나는 동안은 응답 상태로
@@ -239,11 +245,12 @@ export class EveCore {
     gl.enable(gl.BLEND);
     if (this.dark) gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const aspect = W / H, R = 0.64 * c.size * Math.min(1, aspect * 0.92);
+    const glow = c.glow * (0.94 + 0.12 * this.moodS.energy);
     const off = [c.x * 0.6, c.y * 0.5];
     const fw = Math.min(1, this.reveal * 1.4);
     // 배경 빛
     gl.useProgram(this.pB);
-    gl.uniform1f(l.BuAspect, aspect); gl.uniform1f(l.BuLv, this.lv); gl.uniform1f(l.BuDark, this.dark ? 1 : 0); gl.uniform1f(l.BuGlow, c.glow);
+    gl.uniform1f(l.BuAspect, aspect); gl.uniform1f(l.BuLv, this.lv); gl.uniform1f(l.BuDark, this.dark ? 1 : 0); gl.uniform1f(l.BuGlow, glow);
     gl.uniform1f(l.BuR, R); gl.uniform1f(l.BuT, this.t); gl.uniform1f(l.BuFw, fw); gl.uniform4fv(l.BuS, this.S);
     gl.uniform2fv(l.BuOff, off); gl.uniform2f(l.BuBox, Math.min(1, R * 1.5 / aspect), Math.min(1, R * 1.1)); gl.uniform3fv(l.BuC2, this.c2); gl.uniform3fv(l.BuRed, this.red);
     const aP = gl.getAttribLocation(this.pB, "aP"); gl.bindBuffer(gl.ARRAY_BUFFER, this.bQ); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0);
@@ -254,7 +261,7 @@ export class EveCore {
     gl.uniform1f(l.LuN, this.cfg.fil); gl.uniform1f(l.LuMotion, c.motion); gl.uniform1f(l.LuAspect, aspect); gl.uniform1f(l.LuReveal, this.reveal);
     gl.uniform1f(l.LuPx, (this.dark ? 1.6 : 1.25) * this.dpr / H * 2 * (H > 700 ? 1.25 : 1));
     gl.uniform4fv(l.LuS, this.S); gl.uniform1fv(l.LuB, this.bands); gl.uniform2fv(l.LuOff, off);
-    gl.uniform1f(l.LuDark, this.dark ? 1 : 0); gl.uniform1f(l.LuGlow, c.glow); gl.uniform1f(l.LuFw, 1);
+    gl.uniform1f(l.LuDark, this.dark ? 1 : 0); gl.uniform1f(l.LuGlow, glow); gl.uniform1f(l.LuFw, 1);
     gl.uniform3fv(l.LuC1, this.c1); gl.uniform3fv(l.LuC2, this.c2); gl.uniform3fv(l.LuRed, this.red);
     const at = (n, b) => { const a = gl.getAttribLocation(this.pL, n); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 1, gl.FLOAT, false, 0, 0); return a; };
     const a1 = at("aU", this.bU), a2 = at("aV", this.bV), a3 = at("aId", this.bI);

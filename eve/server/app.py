@@ -64,6 +64,21 @@ ACK_ONLY = re.compile(r"^(응+|어+|네+|예|그래|그렇구나|그렇군|맞�
 STOP_ONLY = re.compile(r"^(그만|잠깐|멈춰|스톱|됐어|조용|쉿|이제\s*됐어)[\s.!?~]*(해)?[\s.!?~]*$")
 
 
+def _unspoken_tail(streamed: str, full: str) -> str:
+    """스트리밍으로 나간 글자 뒤에 덧붙은 부분 (공백 무시 비교). 앞부분이 다르면 빈 문자열"""
+    st = re.sub(r"\s+", "", streamed)
+    k = 0
+    for i, ch in enumerate(full):
+        if k >= len(st):
+            return full[i:].strip()
+        if ch.isspace():
+            continue
+        if ch != st[k]:
+            return ""
+        k += 1
+    return ""
+
+
 class SentenceSplitter:
     """스트리밍 글자 → 완성된 문장. 첫 문장은 쉼표에서도 끊어 첫 소리를 빨리 냅니다."""
     END = re.compile(r"(?<!\d)([.!?…。]+|다\.|요\.)(?=\s)|[\n]+")
@@ -234,6 +249,7 @@ class EVE:
                         asyncio.create_task(self._preload_stt())]
         self.mic.set_mode(self.settings.get("mic", "mode"))
         self.work.start()
+        self._migrate_v09()
         await asyncio.sleep(0)
         self.voice.schedule_prewarm(self.prewarm_phrases())
         self.settings.listeners.append(self._on_settings)
@@ -301,6 +317,8 @@ class EVE:
                 for a in new:
                     for vid in a.vids or []:
                         self.flights.note_alert(vid, a.text)
+                    if a.level in ("warning", "caution"):
+                        self.brain.cog.on_alert(a.level)
                 if tick % 2 == 0:
                     try:
                         self.proactive.tick(snap, active, self.situation.analyze(snap))
@@ -360,14 +378,65 @@ class EVE:
     def flight_summary_text(self) -> str:
         return self.last_flight_brief
 
+    def _migrate_v09(self):
+        """v0.8 이하 사용자 데이터 → v0.9: 표만 추가(lessons)하고 기존 기억은 그대로. 첫 실행 때 자동 백업을 먼저 만듦"""
+        try:
+            ver = int(self.memory.meta_get("schema", 0) or 0)
+        except ValueError:
+            ver = 0
+        if ver >= 9:
+            return
+        try:
+            from ..work.backup import backup
+            if self.memory.count() > 0 or ver:
+                p = backup(self, user_dir() / "backups", "v0.9 업그레이드 직전 자동 백업")
+                log.info("v0.9 업그레이드 전 백업: %s", p.name)
+            self.memory.meta_set("schema", 9)
+        except Exception as e:  # noqa: BLE001
+            log.warning("업그레이드 전 백업 실패 (기억은 그대로 유지): %s", e)
+
+    def prosody(self, kind: str = "reply") -> dict:
+        try:
+            if not self.settings.get("voice", "expressive"):
+                return {"rate": 0, "pause": 1.0}
+            snap = self.hub.snapshot()
+            ex = self.brain.cog.affect.expression(self.situation.mode(snap, list(self.rules.active.values())))
+            return {"rate": ex["rate"], "pause": ex["pause"]}
+        except Exception:  # noqa: BLE001
+            return {"rate": 0, "pause": 1.0}
+
+    async def broadcast_mind(self):
+        """에너지 코어의 미세한 움직임용 (인격 상태) — 화면에 패널을 추가하지 않음"""
+        try:
+            snap = self.hub.snapshot()
+            ex = self.brain.cog.affect.expression(self.situation.mode(snap, list(self.rules.active.values())))
+            await self.broadcast({"type": "mind", "core": ex["core"], "label": ex["label"]})
+        except Exception:  # noqa: BLE001
+            pass
+
     async def job_report(self, job, text: str, level: str = "info"):
         """작업 결과 보고 — 화면·대화 기록·음성 (회의·집중 중이면 화면만)"""
         self.history_add("eve", text, engine="job", origin=self.hub.origin(), intent="job", job=job.id)
         await self.broadcast({"type": "reply", "question": None, "data": {
             "text": text, "engine": "job", "origin": self.hub.origin(), "intent": "job", "job": job.id}})
         quiet = self.proactive.focus_reason() if hasattr(self.proactive, "focus_reason") else ""
+        # v0.9: 작업 결과 → 감정 상태·자기 실적·배운 점·후속 제안 (제안만 — 실행은 '응' 이후 같은 권한 절차)
+        follow = None
+        try:
+            follow = self.brain.cog.on_job(job)
+        except Exception as e:  # noqa: BLE001
+            log.debug("인지 갱신 실패: %s", e)
+        if follow and not quiet:
+            say, action = follow
+            if action:
+                def yes(a=action):
+                    self.proactive._work_later(a)
+                    return "그렇게 할게요."
+                self.brain.ask_user(say, yes)
+            text = f"{text} {say}"
         if not quiet:
             asyncio.ensure_future(self.speak(text, kind="system", level=level))
+        asyncio.ensure_future(self.broadcast_mind())
 
     def on_permission_decided(self, r: dict):
         asyncio.ensure_future(self.broadcast({"type": "approval_result", "data": {k: v for k, v in r.items() if k != "run"}}))
@@ -477,6 +546,7 @@ class EVE:
         prio = 0 if urgent else (1 if kind == "reply" else 2)
         t_req = time.time()
         tasks: asyncio.Queue = asyncio.Queue()
+        prosody = self.prosody(kind)       # v0.9: 인격 상태 → 말 속도(±6% 이내)·문장 사이 쉼 (피치는 바꾸지 않음)
 
         async def producer():
             while True:
@@ -488,7 +558,8 @@ class EVE:
                 chunks = speech_chunks(sent) if not urgent else [sent]
                 for i, ch in enumerate(chunks):
                     await tasks.put((ch, i == len(chunks) - 1, asyncio.ensure_future(
-                        self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio))))
+                        self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio,
+                                                  rate=0 if urgent else prosody["rate"]))))
 
         prod = asyncio.ensure_future(producer())
         pending = []
@@ -525,7 +596,7 @@ class EVE:
                         # 이벤트 루프를 막지 않도록 별도 스레드에서 계산 (8대역 포함 수 ms)
                         meta["avatar"] = await asyncio.to_thread(avatar_utterance, r.get("speech") or sent, r["pcm"], r["sr"],
                                                                  akind, level, meta["uid"], rid)
-                    gap = pause_after(sent, last)    # 문장 끝·질문·쉼표에 따라 다른 쉼
+                    gap = pause_after(sent, last) * (1.0 if urgent else prosody["pause"])   # 문장 끝·질문·쉼표 + 인격 상태
                     r["pcm"] = np.concatenate([r["pcm"], np.zeros(int(r["sr"] * gap), dtype=np.float32)])
                 if r["pcm"] is not None and self.out.available:
                     self.out.play(r["pcm"], r["sr"], akind, meta)
@@ -641,6 +712,7 @@ class EVE:
         self.history_add("eve", reply.text, engine=reply.engine, origin=reply.origin, intent=reply.intent,
                          route=(d.get("route") or {}).get("provider"))
         await self.broadcast({"type": "reply", "question": text, "data": d})
+        asyncio.ensure_future(self.broadcast_mind())
         if not speak:
             self._cur = None
             await self.set_state("idle")
@@ -649,6 +721,12 @@ class EVE:
             for sent in splitter.flush():
                 if re.sub(r"\W", "", sent) not in spoken_keys:
                     sq.put_nowait(sent)
+            # 인지 계층이 답 끝에 덧붙인 문장(예: 의존 방지 한 마디)도 말함
+            extra = _unspoken_tail("".join(cur["parts"]), reply.text)
+            if extra:
+                for sent in split_sentences(extra):
+                    if re.sub(r"\W", "", sent) not in spoken_keys:
+                        sq.put_nowait(sent)
             sq.put_nowait(None)
             self._reply_task = self._speech_task
         else:
@@ -1294,6 +1372,43 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
     @app.get("/api/resources")
     async def resources():
         return await asyncio.to_thread(eve.resources)
+
+    # ---- v0.9 인격·인지 ----
+    @app.get("/api/mind")
+    async def mind():
+        return eve.brain.cog.snapshot()
+
+    @app.get("/api/mind/lessons")
+    async def mind_lessons():
+        return {"items": eve.brain.cog.reflect.list(), "kinds": {"correction": "정정받은 것", "failure": "작업 실패에서",
+                "repeat": "다시 물어본 것", "procedure": "알려 주신 업무 방식", "sequence": "연달아 하는 작업"}}
+
+    @app.patch("/api/mind/lessons/{lid}")
+    async def mind_lesson_edit(lid: int, req: Request):
+        b = await req.json()
+        eve.brain.cog.reflect.set_active(lid, bool(b.get("active", True)))
+        return {"ok": True}
+
+    @app.delete("/api/mind/lessons/{lid}")
+    async def mind_lesson_del(lid: int):
+        eve.brain.cog.reflect.delete(lid)
+        return {"ok": True}
+
+    @app.post("/api/mind/reset")
+    async def mind_reset(req: Request):
+        part = (await req.json()).get("part")
+        c = eve.brain.cog
+        if part == "lessons":
+            c.reflect.reset()
+        elif part == "affect":
+            c.affect.reset()
+        elif part == "relation":
+            c.relation.reset()
+            eve.brain.adapter.reset()
+        else:
+            raise HTTPException(400, "lessons | affect | relation")
+        eve.perms.log("executed", "settings.change", {"reset": part}, "사용자가 학습 데이터 초기화", "user")
+        return {"ok": True}
 
     # ---- v0.8 업무 ----
     @app.get("/api/pc")

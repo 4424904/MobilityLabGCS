@@ -51,6 +51,7 @@ DEFAULTS = {
         "alert_wait_s": 3.0,        # 경고 음성이 변환을 기다리는 최대 시간 (넘으면 기본 음성 즉시)
         "announce": True,           # 능동 안내
         "backchannel": True,        # 생각이 길어지면 '잠시만요' 같은 짧은 맞장구
+        "expressive": True,         # v0.9 인격 상태에 따라 말 속도(±6%)·문장 사이 쉼을 조금 바꿈 (피치는 그대로)
     },
     "persona": {"formality": "balanced",   # casual | balanced | formal
                 "humor": 1,                  # 0 없음 | 1 가끔 | 2 자주

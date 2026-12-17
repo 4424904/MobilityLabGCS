@@ -224,6 +224,12 @@ class Proactive:
                 if self._once(f"sys:{a['key']}", every):
                     self._say(f"sys:{a['key']}", a["text"] + ".", "caution" if a["level"] == "caution" else "info")
                     return
+        # 놓친 일 (승인 대기 작업이 오래 남음 · 마감 있는 목표가 할 일 목록에 없음) — 하루 한 번
+        if sc.get("todo", True) and now - b.last_user_t > 30:
+            miss = b.cog.goals.missed(w)
+            if miss and self._once(f"miss:{miss[:40]}:{time.strftime('%Y%m%d')}", 86400):
+                self._say("miss", miss, "info")
+                return
         # 패턴 기반 제안
         if sc.get("suggest", True) and self.level >= 2 and now - b.last_user_t > 60:
             self._suggest(now, w)

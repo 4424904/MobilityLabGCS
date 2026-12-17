@@ -24,7 +24,17 @@ MODES = {"local": "LOCAL — 내장 AI 만", "cloud": "CLOUD — 외부 AI 우�
 SCOPES = {"telemetry": "기체·텔레메트리 데이터", "memory": "EVE 의 장기 기억", "profile": "사용자 이름·호칭·프로필",
           "situation": "상황 분석·경고 요약", "history": "최근 대화 맥락(이전 질문·답)",
           "documents": "업무 문서 내용 (요약·초안 작성 시, 매번 승인)"}
-COMPLEX = re.compile(r"(분석|요약|정리해|작성|써\s*줘|만들어\s*줘|계획|비교해|설명해\s*줘|자세히|보고서|번역|코드|왜\s|이유)")
+COMPLEX = re.compile(r"(분석|요약|정리해|작성|써\s*줘|만들어\s*줘|계획|비교해|설명해\s*줘|자세히|보고서|번역|코드|왜\s|이유|"
+                     r"검토|추천|원인|판단해|설계|어느\s*(게|쪽)|뭐가\s*(나아|좋아|낫))")
+
+
+def task_kind(q: str, hint: str = "") -> str:
+    """작업 난이도 분류 (v0.9): quick(짧은 대화) · chat(일반) · review(기술 검토·의견·비교·원인 분석)"""
+    if hint in ("review", "quick"):
+        return hint
+    if len(q) >= 60 or COMPLEX.search(q):
+        return "review"
+    return "quick" if len(q) <= 10 else "chat"
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 PHONE = re.compile(r"\b0\d{1,2}[- ]?\d{3,4}[- ]?\d{4}\b")
@@ -48,6 +58,7 @@ class Route:
 
 class AIRouter:
     def __init__(self, eve, engine):
+        self.task_hint = ""          # v0.9: 인지 계층이 정한 이번 턴의 작업 성격 (review | quick | "")
         self.eve = eve
         self.engine = engine
         self.local = LocalProvider(engine, timeout=float((eve.settings.get("ai") or {}).get("timeout_s", 60)))
@@ -151,7 +162,7 @@ class AIRouter:
             if local_ok:
                 out.append(self._local_route("CLOUD 사용 불가 → 내장 AI" if not ext_ok else "외부 AI 실패 시 대비"))
         elif mode == "hybrid":
-            complex_q = len(q) >= 60 or bool(COMPLEX.search(q))
+            complex_q = task_kind(q, self.task_hint) == "review"
             if complex_q and ext_ok:
                 out.append(self._cloud_route("복잡한 요청 → 외부 AI"))
             if local_ok:
@@ -159,11 +170,22 @@ class AIRouter:
             if not complex_q and ext_ok:
                 out.append(self._cloud_route("내장 AI 실패 → 외부 AI"))
         else:  # auto
+            # 하드웨어·모델 크기 고려: 작은 내장 모델(2B 이하)이거나 PC 메모리가 빠듯하면, 기술 검토는 허용된 외부 AI 를 먼저
+            small = bool(re.search(r"(0\.[5-9]|1\.[0-9]|2)\s*b", (self.engine.status().get("model_name") or "").lower()))
+            if ext_ok and local_ok and task_kind(q, self.task_hint) == "review" and (small or self.low_memory()):
+                out.append(self._cloud_route("AUTO · 기술 검토 → 외부 AI (내장 모델이 작거나 메모리 부족)"))
             if local_ok:
                 out.append(self._local_route("AUTO · 내장 AI 준비됨"))
-            if ext_ok:
+            if ext_ok and not any(r.where == "cloud" for r in out):
                 out.append(self._cloud_route("AUTO · 내장 AI 준비 안 됨" if not local_ok else "AUTO · 내장 AI 실패 대비"))
         return out
+
+    def low_memory(self) -> bool:
+        try:
+            import psutil
+            return psutil.virtual_memory().available < 1.5 * 2**30
+        except Exception:  # noqa: BLE001
+            return False
 
     def why_no_ai(self) -> str:
         """AI 경로가 하나도 없을 때의 정확한 사유"""
