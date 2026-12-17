@@ -574,6 +574,11 @@ class LocalProvider(LLMProvider):
             out.append(p)
         return "".join(out).strip()
 
+    def effective_timeout(self) -> float:
+        """v0.11: 느린 PC 에서는 첫 글자까지 시간이 설정값(기본 60초)을 넘는 일이 잦아(실측), 이 PC 에서 잰 평균에 맞춰 늘림 (최대 240초)"""
+        avg = (getattr(self.engine, "stats", {}) or {}).get("avg_first_ms") or 0
+        return float(min(240.0, max(self.timeout, avg / 1000 * 2.5 + 20)))
+
     async def stream(self, system, messages, stats=None):
         if not self.engine.ready():
             raise LLMError("내장 AI 가 준비되지 않았습니다")
@@ -587,7 +592,7 @@ class LocalProvider(LLMProvider):
         t0, st = time.time(), stats if stats is not None else {}
         try:
             async for p in _openai_stream("내장 AI", self.engine.url + "/v1", self._body(system, messages, True), {},
-                                          self.timeout, st):
+                                          self.effective_timeout(), st):
                 yield p
         finally:
             self.engine.busy -= 1

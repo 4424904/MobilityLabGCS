@@ -303,3 +303,14 @@ def test_v011_set_b_paths(tmp_path, monkeypatch):
         assert w["intent"] == "self" and "근거" in w["text"]
     e = extract("결선도는 다음 주 화요일까지 엔젤럭스에 넘기기로 했어.")
     assert "기한:" in e[0]["text"]
+
+
+def test_v011_memo_topic_from_reference(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    app = _app(tmp_path, monkeypatch)
+    with TestClient(app):
+        w = app.state.eve.work
+        w.last_topic = "2차_비행시험_결과 요약"
+        p = w.plan("그걸로 메모 하나 써줘")
+        st = [s for s in p["job"].steps if s.tool == "draft.write"][0]
+        assert st is not None and st.args["topic"] == "2차_비행시험_결과 요약" and st.args["use_doc"]

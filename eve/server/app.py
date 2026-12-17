@@ -745,6 +745,10 @@ class EVE:
                     asyncio.ensure_future(self.speak(filler, kind="system"))
         try:
             limit = max(float(self.settings.get("ai", "timeout_s") or 60), float(self.settings.get("llm", "timeout_s") or 45))
+            try:
+                limit = max(limit, self.ai.local.effective_timeout())     # v0.11: 느린 PC 의 내장 AI 에 맞춘 대기 시간
+            except Exception:  # noqa: BLE001
+                pass
             reply = await asyncio.wait_for(asyncio.shield(task), timeout=limit * 2 + 15)   # 경로 2개 시도 여유
         except asyncio.CancelledError:
             # 끼어들기·새 질문으로 생성이 중단됨

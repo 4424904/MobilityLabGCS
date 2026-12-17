@@ -1,5 +1,6 @@
 # EVE 검증 현황
 
+v0.11.0 검증 내용은 [VERIFICATION_v0.11.md](VERIFICATION_v0.11.md), 모델 비교 시험은 [MODEL_EVALUATION_v0.11.md](MODEL_EVALUATION_v0.11.md).
 v0.10.0 검증 내용은 [VERIFICATION_v0.10.md](VERIFICATION_v0.10.md), 모델 한계·권장 구성은 [MODEL_LIMITS.md](MODEL_LIMITS.md), 실제 대화 기록은 [DIALOG_LOG_v0.10.txt](DIALOG_LOG_v0.10.txt).
 v0.9.0 검증 내용은 [VERIFICATION_v0.9.md](VERIFICATION_v0.9.md), v0.8.0 은 [VERIFICATION_v0.8.md](VERIFICATION_v0.8.md) 를 보세요.
 

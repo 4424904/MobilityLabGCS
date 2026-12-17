@@ -125,11 +125,12 @@ def _brain(scenario="normal", t=30, engine=None):
     from eve.ai.router import AIRouter
     hub = TelemetryHub()
     sim = SimulatedSource(hub, scenario, 2, seed=1)
-    sim.step(t)
     rules = RuleEngine.from_file(RULES)
-    rules.evaluate(hub.snapshot())
     e = _fake_eve(hub, rules, sim)
-    return Brain(e, AIRouter(e, engine or FakeEngine())), hub
+    b = Brain(e, AIRouter(e, engine or FakeEngine()))
+    sim.step(t)                       # 두뇌를 만든 뒤 데이터를 넣음 (느린 PC 에서 만드는 동안 데이터가 '끊김'으로 바뀌지 않게)
+    rules.evaluate(hub.snapshot())
+    return b, hub
 
 
 @pytest.mark.parametrize("q", ["이륙시켜", "1번 기체 착륙해줘", "고도 올려", "복귀시켜 줘", "모드 바꿔", "시동 걸어"])

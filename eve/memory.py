@@ -207,11 +207,12 @@ class MemoryStore:
             out.append(dict(r)); cur = r["id"]
         return out
 
-    def between(self, t0: float, t1: float, kinds: tuple = ("summary", "task", "fact", "flight", "note")) -> list[dict]:
-        """기간 회상: 그 기간에 만들어진 기억 (대화 요약 우선)"""
+    def between(self, t0: float, t1: float, kinds: tuple = ("summary", "task", "fact", "flight", "note", "episode", "goal")) -> list[dict]:
+        """기간 회상: 그 기간에 만들어진 기억 — v0.11: 사용자가 말한 결정·기술 문제(episode)와 목표를 먼저, 그다음 대화 요약"""
         q = ",".join("?" * len(kinds))
         rows = self.db.execute(f"SELECT * FROM memories WHERE status='active' AND kind IN ({q}) AND created BETWEEN ? AND ? "
-                               "ORDER BY (kind='summary') DESC, created DESC LIMIT 8", (*kinds, t0, t1)).fetchall()
+                               "ORDER BY (kind='episode' AND text LIKE '[%') DESC, (kind='goal') DESC, (kind='summary') DESC, created DESC LIMIT 8",
+                               (*kinds, t0, t1)).fetchall()
         return [dict(r) for r in rows]
 
     def update(self, mid: int, **f) -> dict | None:

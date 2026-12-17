@@ -111,7 +111,7 @@ def review_draft(text: str, src: str, request: str, topic: str) -> dict:
     bits = []
     if src.strip():
         bits.append("참고 자료의 주요 수치는 모두 들어갔어요" if not res["missing_numbers"] else
-                    f"참고 자료의 수치 중 {', '.join(res['missing_numbers'][:3])}은(는) 초안에 없어요")
+                    "초안에 빠진 참고 자료 수치: " + ", ".join(f"'{x}'" for x in res["missing_numbers"][:3]))
     if res["unsupported"]:
         bits.append(f"자료에 없는 수치가 든 줄 {res['unsupported']}곳은 '(확인 필요)'로 표시해 뒀어요")
     if res["missing_terms"]:
@@ -557,10 +557,10 @@ class WorkManager:
             kind = next((k for k in ("업무일지", "회의록", "보고서", "메모") if k in p.replace(" ", "")), "메모")
             if "일지" in p and kind == "메모":
                 kind = "업무일지"
-            topic = re.sub(r"(보고서|메모|업무\s*일지|일지|회의록|요약본|정리본)\S*\s*(을|를)?\s*(초안\s*)?(작성|써|만들어|저장)\S*.*$", "", p)
-            refer = re.search(r"(그|이|방금|아까|위)\s*(\S+\s*)?(내용|결과|거|것)|그걸|이걸|요약한", p)
+            topic = re.sub(r"(보고서|메모|업무\s*일지|일지|회의록|요약본|정리본)\S*\s*(을|를)?\s*(하나|한\s*장|한\s*개|좀|간단히|짧게)?\s*(초안\s*)?(작성|써|만들어|저장)\S*.*$", "", p)
+            refer = re.search(r"(그|이|방금|아까|위)\s*(\S+\s*)?(내용|결과|거|것)|그걸|이걸|그거|이거|요약한", p)
             topic = re.sub(r"^(그|이|방금|아까|위)\s*(\S+\s*)?(내용|결과|거|것)\S*\s*", " ", topic)
-            topic = re.sub(r"(그\s*내용|이걸|그걸|그거|요약한\s*걸|으로|로|를|을|좀|오늘)\s*", " ", topic).strip(" ,.") or kind
+            topic = re.sub(r"(그\s*내용|이걸로|그걸로|이걸|그걸|그거로|그거|요약한\s*걸|으로|로|를|을|좀|오늘)\s*", " ", topic).strip(" ,.") or kind
             if refer and self.last_topic and topic in (kind, ""):
                 topic = self.last_topic                     # 직전 비교·요약을 가리키는 말 → 그 주제
             use_doc = bool(prev and any(s.tool in ("doc.summarize", "doc.read") for s in prev)) or bool(refer)

@@ -578,7 +578,7 @@ class Brain:
     def _statement_ack(self, q: str, origin: str) -> Reply | None:
         """'2차 시험은 화성에서 하기로 했어', '1번 GPS가 튀어서 안테나 옮겨 보기로 했어' 같은 말은 질문이 아니라 알림 —
         기체 데이터를 읊지 않고, 기록한 뒤 짧게 받음(큰 모델은 관련 한마디를 덧붙일 수 있음)"""
-        if is_question(q) or self.pending_q or re.search(r"(해\s*줘|해\s*주세요|추가|알려\s*줘|기억해)", q):
+        if is_question(q) or (self.pending_q and len(q) <= 12) or re.search(r"(해\s*줘|해\s*주세요|추가|알려\s*줘|기억해)", q):
             return None
         if parse_correction(q):
             return None
@@ -1620,7 +1620,11 @@ class Brain:
             text += " 복귀 결정은 GCS에서 해 주세요."
         if intent == "status":
             n_act = len(self.rules.active)
-            text += f" 활성 경고 {n_act}건입니다." if n_act else " 활성 경고는 없어요."
+            if n_act:
+                top = sorted(self.rules.active.values(), key=lambda a: {"warning": 0, "caution": 1}.get(a.level, 2))[0]
+                text += f" 활성 경고 {n_act}건이에요. 가장 중요한 건 {top.text}."
+            else:
+                text += " 활성 경고는 없어요."
             self.situation.compare(snap)   # 다음 비교 기준점
         return Reply(text, intent=intent, origin=origin)
 
