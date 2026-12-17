@@ -60,8 +60,8 @@ def test_stale_detection():
 
 
 def test_all_scenarios_known():
-    assert set(SCENARIOS) == {"normal", "low_battery", "gps_degraded", "link_loss", "high_wind", "multi",
-                              "flight_cycle"}
+    assert set(SCENARIOS) == {"ground", "normal", "low_battery", "gps_degraded", "link_loss", "high_wind", "multi",
+                              "flight_cycle", "off"}
 
 
 @pytest.mark.parametrize("src,dst", [

@@ -217,3 +217,32 @@ def test_voice_prosody_rate_passes_and_alerts_unchanged(tmp_path, monkeypatch):
     asyncio.run(vm.synth_sentence("경고 문장입니다.", urgent=True, level="warning", rate=6))
     asyncio.run(vm.synth_sentence("너무 빠른 값도 제한됩니다.", rate=50))
     assert seen == [-4, 0, 8]
+
+
+def test_sim_ground_and_off_and_persist(tmp_path, monkeypatch):
+    """시험 모드 기본은 지상 대기(비행 안 함), '가상 데이터 꺼줘'로 기체 없음, 고른 시나리오는 다음 실행에도 유지"""
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    from fastapi.testclient import TestClient
+
+    from eve.config import load_config
+    from eve.server.app import create_app
+    from eve.telemetry.hub import TelemetryHub
+    from eve.telemetry.simulator import SimulatedSource
+    hub = TelemetryHub()
+    sim = SimulatedSource(hub, "ground", 2, seed=1)
+    sim.step(60)
+    vs = hub.snapshot()["vehicles"]
+    assert vs and not any(v["armed"] for v in vs) and all(v["alt_m"] == 0 for v in vs)
+    sim.set_scenario("off")
+    sim.step(60)
+    assert hub.snapshot()["vehicles"] == []
+
+    st = Settings(tmp_path / "settings.json")
+    st.update({"voice": {"tts_order": ["browser"], "rvc_enabled": False}, "mic": {"mode": "off"}, "ai": {"local_enabled": False}})
+    app = create_app(load_config(), st, greet=False)
+    with TestClient(app) as c:
+        assert c.get("/api/status").json()["telemetry"]["scenario"] == "ground"
+        r = c.post("/api/ask", json={"text": "가상 데이터 꺼줘", "speak": False}).json()
+        assert r["intent"] == "scenario" and "껐어요" in r["text"]
+    st2 = Settings(tmp_path / "settings.json")
+    assert st2.get("sim")["scenario"] == "off"

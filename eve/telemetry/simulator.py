@@ -14,6 +14,7 @@ from .hub import TelemetryHub
 from .model import SIM
 
 SCENARIOS = {
+    "ground": "지상 대기 (비행 안 함)",
     "normal": "정상 비행",
     "low_battery": "배터리 부족",
     "gps_degraded": "GPS 품질 저하",
@@ -21,6 +22,7 @@ SCENARIOS = {
     "high_wind": "강풍",
     "multi": "기체 간 근접",
     "flight_cycle": "비행 전 과정 (이륙~착륙)",
+    "off": "기체 없음 (가상 데이터 끄기)",
 }
 
 M_PER_DEG_LAT = 111_320.0
@@ -48,7 +50,8 @@ class SimulatedSource:
         self.hub.clear()
         self.hub.scenario = scenario
         self.hub.source_kind = "sim"
-        self.hub.source_detail = f"가상 텔레메트리 · {SCENARIOS[scenario]}"
+        self.hub.source_detail = ("시험 모드 · 가상 기체 데이터 꺼짐" if scenario == "off"
+                                  else f"가상 텔레메트리 · {SCENARIOS[scenario]}")
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._run())
@@ -64,6 +67,8 @@ class SimulatedSource:
 
     # ---- 한 시점의 가상 상태 계산 ----
     def step(self, t: float) -> None:
+        if self.scenario == "off":          # 가상 기체 데이터 끔 — 기체 이야기 없이 대화·업무 시험
+            return
         for i in range(self.n):
             vid = i + 1
             if self.scenario == "link_loss" and vid == min(2, self.n) and 25 <= t < 40:
@@ -77,8 +82,8 @@ class SimulatedSource:
         # 기체별 이륙 지점 (동쪽으로 15 m 간격)
         h_e, h_n = (vid - 1) * 25.0, 0.0
         tt = t - (vid - 1) * 2.0
-        armed = tt >= 4
-        if tt < 4:
+        armed = tt >= 4 and sc != "ground"
+        if tt < 4 or sc == "ground":
             mode, alt, e, n, gs, climb, hdg = "대기", 0.0, h_e, h_n, 0.0, 0.0, 0.0
         elif tt < 10:
             mode, alt, e, n, gs, climb, hdg = "이륙", min(30.0, (tt - 4) * 5.0), h_e, h_n, 0.3, 5.0, 0.0
@@ -116,7 +121,7 @@ class SimulatedSource:
         if sc == "low_battery" and vid == 1:
             batt = max(5.0, 34.0 - max(0.0, tt) * 0.45)
         else:
-            batt = max(5.0, 98.0 - max(0.0, tt - 4) * 0.08 * (1 + 0.2 * vid))
+            batt = 98.0 if sc == "ground" else max(5.0, 98.0 - max(0.0, tt - 4) * 0.08 * (1 + 0.2 * vid))
         volt = 3.3 * 6 + (4.2 - 3.3) * 6 * batt / 100.0
         # GPS
         sats, hdop, fix, ekf = 17 + vid, 0.7, 3, True

@@ -129,7 +129,10 @@ class EVE:
         kind = tcfg.get("source", "sim")
         if kind == "sim":
             s = tcfg.get("sim", {})
-            self.sim = self.source = SimulatedSource(self.hub, s.get("scenario", "normal"), s.get("vehicles", 2),
+            sc0 = (self.settings.get("sim") or {}).get("scenario") or s.get("scenario", "ground")
+            if sc0 not in SCENARIOS:
+                sc0 = "ground"
+            self.sim = self.source = SimulatedSource(self.hub, sc0, s.get("vehicles", 2),
                                                      tuple(s.get("home", (37.2005, 126.8210))))
         elif kind == "mavlink":
             from ..telemetry.mavlink_source import MavlinkSource
@@ -375,6 +378,7 @@ class EVE:
 
     def set_scenario(self, sc: str) -> str:
         self.sim.set_scenario(sc)
+        self.settings.update({"sim": {"scenario": sc}})        # 다음 실행에도 같은 시나리오로
         self.rules.active.clear()
         self.events.reset()
         self.situation.reset()

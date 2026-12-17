@@ -62,7 +62,8 @@ CONTROL_VERBS = (r"((이륙|착륙|복귀|귀환|정지|호버링|회피|시동|
                  r"(해|시켜|하라|하세요|해라|걸어|꺼|켜|진행|실행|명령|시작|하자)"
                  r"|멈춰|띄워|날려|착륙시|이륙시|돌려보내|모드\s*(를|을)?\s*(바꿔|변경|전환)"
                  r"|(고도|속도).{0,4}(올려|내려|높여|낮춰)|미션\s*(을|를)?\s*(시작|업로드|전송|올려))")
-SC_WORDS = [("배터리", "low_battery"), ("gps", "gps_degraded"), ("지피에스", "gps_degraded"),
+SC_WORDS = [("꺼", "off"), ("끄", "off"), ("없애", "off"), ("지상", "ground"), ("대기", "ground"), ("멈춰", "ground"),
+            ("세워", "ground"), ("배터리", "low_battery"), ("gps", "gps_degraded"), ("지피에스", "gps_degraded"),
             ("위성", "gps_degraded"), ("통신", "link_loss"), ("두절", "link_loss"), ("링크", "link_loss"),
             ("강풍", "high_wind"), ("바람", "high_wind"), ("근접", "multi"), ("충돌", "multi"),
             ("다중", "multi"), ("전과정", "flight_cycle"), ("전 과정", "flight_cycle"), ("착륙까지", "flight_cycle"),
@@ -521,8 +522,8 @@ class Brain:
     # ---------- 3. 자체 기능 ----------
     def _builtin_command(self, q: str, origin: str) -> Reply | None:
         low = q.lower()
-        if ("시나리오" in low or "시험" in low or "모의" in low or "가상" in low) and \
-                any(k in low for k in ("바꿔", "변경", "전환", "시작", "틀어", "보여", "해줘")):
+        if ("시나리오" in low or "시험" in low or "모의" in low or "가상" in low or "시뮬" in low) and \
+                any(k in low for k in ("바꿔", "변경", "전환", "시작", "틀어", "보여", "해줘", "꺼", "끄", "멈춰", "세워", "없애")):
             if self.sim is None or self.hub.source_kind != "sim":
                 return Reply("지금은 실제 데이터 연결 모드라 가상 시나리오를 바꿀 수 없어요.", intent="scenario", origin=origin)
             for w, sc in SC_WORDS:
@@ -530,6 +531,11 @@ class Brain:
                     res = self.perms.request("sim.scenario", {"scenario": sc}, f"시험 시나리오 → {SCENARIOS[sc]}",
                                              lambda sc=sc: self.eve.set_scenario(sc))
                     if res["status"] == "done":
+                        if sc in ("off", "ground"):
+                            msg = ("가상 기체 데이터를 껐어요. 이제 기체 이야기 없이 대화·업무를 시험할 수 있어요."
+                                   if sc == "off" else "가상 기체를 지상 대기로 바꿨어요. 비행하지 않는 상태예요.")
+                            return Reply(msg + " 다시 켜려면 화면 왼쪽 시험 모드 버튼을 누르세요.", intent="scenario",
+                                         origin="SIM", actions=[{"scenario": sc}])
                         return Reply(f"시험 시나리오를 '{SCENARIOS[sc]}'(으)로 바꿨어요. 가상 데이터입니다.",
                                      intent="scenario", origin="SIM", actions=[{"scenario": sc}])
                     return Reply(self._perm_msg(res), intent="scenario", origin=origin)
