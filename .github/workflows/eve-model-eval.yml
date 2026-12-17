@@ -25,15 +25,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.12 최종 시험(2차) — 릴리스 코드, 질문 사이 3초(말하는 시간), 세트 A·B(기존)·C(새 3일 시나리오: 미리 준비하지 않은 주제, 잘못된 기억 주장, 엔진 강제 종료 복구)
+          # v0.12 최종 시험(3차) — 릴리스 코드, 질문 사이 3초(말하는 시간), 세트 A·B(기존)·C(새 3일 시나리오: 미리 준비하지 않은 주제, 잘못된 기억 주장, 엔진 강제 종료 복구)
           - { key: q17-A,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set A --pause 3" }
           - { key: q17-B,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set B --pause 3" }
           - { key: q17-C,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set C --pause 3" }
           - { key: e4b-A,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set A --pause 3" }
           - { key: e4b-B,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set B --pause 3" }
           - { key: e4b-C,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set C --pause 3" }
-          - { key: g12-C,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set C --pause 3" }
-          - { key: q17-soak, repo: "unsloth/Qwen3-1.7B-GGUF",    name: "Qwen3 1.7B",  opt: "--soak 30" }
+          # (Gemma 4 12B 세트 C·30분 연속 실행은 직전 커밋 96088c6 에서 실행 — 이후 변경은 엔진 준비 중 안내 문구뿐)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

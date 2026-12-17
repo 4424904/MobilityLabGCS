@@ -534,10 +534,12 @@ class Brain:
         if r.intent not in ("unknown", "memory_recall", "no_data") or RECALL_Q.search(q):
             return r
         codes = {x.get("code") for x in errors}
-        if codes & {"timeout", "network", "server", "unavailable", "unknown"}:
-            say = "지금 AI 엔진이 응답하지 않아요. 자동으로 다시 띄우는 중이니 잠시 뒤에 다시 물어봐 주세요." \
-                if getattr(self.router.engine, "state", "") == "starting" else \
-                "지금 AI 엔진이 응답하지 않아요. 잠시 뒤에 다시 물어봐 주세요 — 계속되면 설정 > AI 엔진에서 상태를 확인해 주세요."
+        state = getattr(self.router.engine, "state", "")
+        if "unavailable" in codes and state == "starting":
+            # 켜지는 중(처음 시작·자동 재시작 모두) — '응답 없음'이 아니라 준비 중
+            say = "AI 엔진이 아직 준비 중이에요(켜지거나 다시 시작하는 중). 잠시 뒤에 다시 물어봐 주세요."
+        elif codes & {"timeout", "network", "server", "unavailable", "unknown"}:
+            say = "지금 AI 엔진이 응답하지 않아요. 잠시 뒤에 다시 물어봐 주세요 — 계속되면 설정 > AI 엔진에서 상태를 확인해 주세요."
         else:
             say = "이 질문엔 지금 확실한 답을 만들지 못했어요. 조금 다르게 물어봐 주시면 다시 생각해 볼게요."
         if self.kb:
