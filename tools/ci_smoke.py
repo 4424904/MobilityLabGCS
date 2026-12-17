@@ -167,6 +167,21 @@ if st:
     except Exception as ex:  # noqa: BLE001
         out["v010_error"] = repr(ex)
         out["v010_ok"] = False
+    # ---------------- v0.11: 기체별 기준 · 사용자가 알려 준 결정 · 가정 판단 · 문서/자기 모델 ----------------
+    try:
+        def ask3(t):
+            return post("/api/ask", json.dumps({"text": t, "speak": False}).encode())
+        lim = get("/api/limits")
+        n1 = ask3("2번 기체 통신이 가끔 끊겨서 안테나 케이블 바꿔 보기로 했어.")
+        hb = ask3("배터리 25%면 아직 여유 있는 거 아냐?")
+        sm = ask3("솔직히 너 나한테 맞춰주기만 하는 거 아니야?")
+        out["v011"] = {"limits_fields": len(lim.get("fields", {})), "noted": n1.get("intent"), "hypo": hb.get("intent"),
+                       "hypo_text": hb.get("text", "")[:80], "self": sm.get("intent")}
+        out["v011_ok"] = bool(len(lim.get("fields", {})) >= 8 and n1.get("intent") == "noted" and hb.get("intent") == "assess"
+                              and "보장" in hb.get("text", "") and sm.get("intent") == "self")
+    except Exception as ex:  # noqa: BLE001
+        out["v011_error"] = repr(ex)
+        out["v011_ok"] = False
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -195,5 +210,5 @@ av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) an
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)

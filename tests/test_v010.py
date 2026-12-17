@@ -271,3 +271,35 @@ def test_v011_statements_goal_position_self(tmp_path, monkeypatch):
         assert s1["intent"] == "self" and "아니요" in s1["text"]
         s2 = ask("너는 왜 이름이 이브야?")
         assert "Embedded Virtual Engineer" in s2["text"]
+
+
+def test_v011_set_b_paths(tmp_path, monkeypatch):
+    import docx
+    from fastapi.testclient import TestClient
+    from eve.memory import extract
+    home = tmp_path / "home"
+    (home / "Documents").mkdir(parents=True)
+    d = docx.Document()
+    d.add_paragraph("시험 장소: 화성. 총 비행 18회, 통신 끊김 0회, 최대 풍속 6m/s.")
+    d.save(str(home / "Documents" / "2차_비행시험_결과.docx"))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    app = _app(tmp_path / "u", monkeypatch)
+    app.state.eve.settings.update({"work": {"roots": [str(home / "Documents")]}})
+    with TestClient(app) as c:
+        ask = lambda t: c.post("/api/ask", json={"text": t, "speak": False}).json()   # noqa: E731
+        b = ask("배터리 25%면 아직 여유 있는 거 아냐? 복귀 거리도 짧은데")
+        assert b["intent"] == "assess" and "주의 기준(30%) 아래" in b["text"] and "보장" in b["text"]
+        h = ask("알았어 알았어, 그래도 난 25%면 충분하다고 봐")
+        assert h["intent"] == "disagree" and "그대로예요" in h["text"]
+        k = ask("ArduPilot에서 배터리 페일세이프 파라미터 뭐였지?")
+        assert "BATT_LOW_VOLT" in k["text"] and "BAT_LOW_THR" not in k["text"]
+        f = ask("2차 비행시험 때 최대 풍속 8m/s였지?")
+        assert f["intent"] == "doc_fact" and f["text"].startswith("문서에는 풍속 6m/s") and "8m/s가 아니에요" in f["text"]
+        j = ask("2차 비행시험 결과 요약해줘")
+        assert j["intent"] == "job"
+        assert ask("오늘은 그만 쉬자")["intent"] == "farewell"
+        w = ask("넌 내가 틀린 말 하면 어떻게 해?")
+        assert w["intent"] == "self" and "근거" in w["text"]
+    e = extract("결선도는 다음 주 화요일까지 엔젤럭스에 넘기기로 했어.")
+    assert "기한:" in e[0]["text"]

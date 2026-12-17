@@ -60,6 +60,9 @@ def _num(s: str) -> float | None:
         return None
 
 
+HYPO = re.compile(r"\d+(?:\.\d+)?\s*(%|퍼|m/s|미터|도|개)?\s*(정도|쯤)?\s*(면|이면|라면|이라면|일\s*때|인\s*경우|일\s*경우)(?![가-힣])|만약|가정|(했|됐|이었|였)다면")
+
+
 def check_claims(q: str, vehicles: list, active_alerts: list, pick=None) -> list[dict]:
     """사용자 말 속 데이터 주장을 실제 값과 대조"""
     out = []
@@ -68,6 +71,9 @@ def check_claims(q: str, vehicles: list, active_alerts: list, pick=None) -> list
         return out
     v = vs[0] if len(vs) == 1 or pick else None
     low = q.lower()
+    # v0.11: '배터리 25%면', '바람 9m/s 정도라면' 같은 가정은 지금 데이터에 대한 주장이 아님 → 대조하지 않음(가정 판단은 따로)
+    if HYPO.search(q):
+        return out
     # 배터리 수치
     m = re.search(r"배터리\D{0,6}(\d{1,3})\s*(%|퍼)", q) or (re.search(r"(\d{1,3})\s*(%|퍼)", q) if "배터리" in q else None)
     if m:

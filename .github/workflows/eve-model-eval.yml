@@ -14,16 +14,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.11 2차 시험 — v0.11 코드, 세트 A(1차와 같은 질문) + 세트 B(새로 만든 다른 질문), 장시간 실행
-          - { key: q17-A,    repo: "unsloth/Qwen3-1.7B-GGUF",             name: "Qwen3 1.7B",    opt: "--set A" }
-          - { key: q17-B,    repo: "unsloth/Qwen3-1.7B-GGUF",             name: "Qwen3 1.7B",    opt: "--set B" }
-          - { key: e4b-A,    repo: "unsloth/gemma-4-E4B-it-GGUF",         name: "Gemma 4 E4B",   opt: "--set A" }
-          - { key: e4b-B,    repo: "unsloth/gemma-4-E4B-it-GGUF",         name: "Gemma 4 E4B",   opt: "--set B" }
-          - { key: q3-4b-B,  repo: "unsloth/Qwen3-4B-Instruct-2507-GGUF", name: "Qwen3 4B 2507", opt: "--set B" }
-          - { key: g12-B,    repo: "unsloth/gemma-4-12b-it-GGUF",         name: "Gemma 4 12B",   opt: "--set B --short" }
-          - { key: q35-9b-B, repo: "unsloth/Qwen3.5-9B-GGUF",             name: "Qwen3.5 9B",    opt: "--set B --short" }
-          - { key: soak-q17, repo: "unsloth/Qwen3-1.7B-GGUF",             name: "Qwen3 1.7B",    opt: "--soak 90" }
-          - { key: soak-e4b, repo: "unsloth/gemma-4-E4B-it-GGUF",         name: "Gemma 4 E4B",   opt: "--soak 60" }
+          # v0.11 3차(최종) 시험 — 릴리스 직전 코드, 세트 A·B
+          - { key: q17-A,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set A" }
+          - { key: q17-B,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set B" }
+          - { key: e4b-A,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set A" }
+          - { key: e4b-B,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set B" }
+          - { key: g12-A,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set A --short" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

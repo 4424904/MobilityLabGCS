@@ -36,7 +36,7 @@ class Goals:
         if not m:
             return None
         body = (m.group(3) or m.group(4) or "").strip(" ,.")
-        if len(body) < 2 or re.search(r"(뭐|무엇|어떻게)", body):
+        if len(body) < 2 or re.search(r"(뭐|무엇|어떻게|기억|였지|이었지|맞지|알아|\?)", body) or q.strip().endswith("?"):
             return None
         when = (m.group(1) or "").strip()
         verb = m.group(5) or ""

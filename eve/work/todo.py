@@ -95,11 +95,16 @@ def parse_due(text: str, now: float | None = None) -> float | None:
                 day = day.replace(year=base.year + 1)
         except ValueError:
             day = None
-    wk = re.search(r"(다음\s*주\s*)?([월화수목금토일])요일", text)
+    wk = re.search(r"(다음\s*주\s*|이번\s*주\s*|담주\s*)?([월화수목금토일])요일", text)
     if wk and day is None:
         target = "월화수목금토일".index(wk.group(2))
-        delta = (target - base.weekday()) % 7 + (7 if wk.group(1) else 0)
-        day = base + dt.timedelta(days=delta or (7 if wk.group(1) else 0))
+        monday = base - dt.timedelta(days=base.weekday())
+        if wk.group(1) and re.match(r"(다음|담)", wk.group(1)):
+            day = monday + dt.timedelta(days=7 + target)          # v0.11: '다음 주 화요일' = 다음 주(월~일)의 화요일
+        elif wk.group(1):
+            day = monday + dt.timedelta(days=target)              # '이번 주 금요일'
+        else:
+            day = base + dt.timedelta(days=(target - base.weekday()) % 7)   # '금요일까지' = 다가오는 금요일(오늘이면 오늘)
     if day is None:
         return None
     hm = re.search(r"(오전|오후)?\s*(\d{1,2})\s*시\s*(?:(\d{1,2})\s*분|반)?", text)

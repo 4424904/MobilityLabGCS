@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+import re
+
 from ..memory import grams
 
 KB = [
@@ -43,6 +45,9 @@ KB = [
      "자동 복귀 고도는 PX4 RTL_RETURN_ALT, ArduPilot RTL_ALT 로 정하고 주변 장애물·나무보다 충분히 높게 두세요."),
     ("비행 로그 파일 종류 ulg bin tlog",
      "PX4 는 기체에 .ulg 로그를, ArduPilot 은 기체에 .bin(데이터플래시) 로그를 남기고, GCS 는 .tlog(텔레메트리 로그)를 남겨요. 기체 로그가 더 자세해요."),
+    ("텔레메트리 통신 끊김 끊기는 끊겨 원인 케이블 커넥터 전원 간섭 주파수 채널 확인 현장 rssi 노이즈",
+     "텔레메트리가 가끔 끊길 때 흔한 원인은 안테나·케이블·커넥터 접촉 불량, 모듈 전원 불안정, 같은 대역 장비의 간섭, 거리와 가림이에요. "
+     "현장에서는 지상국의 RSSI·노이즈 값을 기록해 두고, 주변 장비를 끄거나 채널을 바꿨을 때 끊김이 달라지는지 비교하면 간섭인지 가늠할 수 있어요."),
     ("통신 링크 품질 안테나 거리 간섭 와이파이",
      "통신 품질은 안테나 방향(편파 정렬)·가림·거리·주변 2.4GHz 혼잡에 영향을 받아요. 지상 안테나를 높이고 방향을 맞추고, 기체 고도를 올리면 나아지는 경우가 많아요."),
     ("비행 승인 공역 드론원스톱 허가 비행금지구역 관제권",
@@ -69,4 +74,13 @@ def lookup(q: str, k: int = 2, min_score: float = 0.12) -> list[str]:
         if s >= min_score:
             scored.append((s, text))
     scored.sort(key=lambda x: -x[0])
+    ql = q.lower()
+    # v0.11: 펌웨어를 짚어 물으면 다른 펌웨어 항목은 빼기 ("ArduPilot 파라미터 뭐였지?"에 PX4 를 섞지 않음)
+    if re.search(r"(ardupilot|아두파일럿|아르두)", ql) and not re.search(r"px4", ql):
+        scored = [x for x in scored if "ArduPilot" in x[1] or "PX4" not in x[1]]
+    elif re.search(r"(px4|피엑스포)", ql) and not re.search(r"(ardupilot|아두파일럿)", ql):
+        scored = [x for x in scored if "PX4" in x[1] or "ArduPilot" not in x[1]]
+    if scored:
+        top = scored[0][0]
+        scored = [x for x in scored if x[0] >= 0.6 * top]       # 1등보다 한참 약한 항목은 섞지 않음
     return [t for _, t in scored[:k]]

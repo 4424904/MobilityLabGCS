@@ -39,8 +39,11 @@ def briefing(eve, work, morning: bool = False) -> str:
         j = sorted(un, key=lambda x: -x.created)[0]
         why = {"interrupted": "EVE 가 꺼지면서 멈춘", "awaiting": "승인을 기다리던", "failed": "도중에 실패한"}[j.status]
         parts.append(f"{why} 작업 '{j.title}'이 있어요. 다시 할지 말씀해 주세요")
+    th = recent_threads(eve, 3)
+    if th:
+        parts.append("최근에 정하거나 겪은 일은 " + "; ".join(th[:3]) + "예요")
     last = eve.memory.recent("summary", 1)
-    if last and time.time() - (last[0].get("created") or 0) < 4 * 86400:
+    if last and time.time() - (last[0].get("created") or 0) < 4 * 86400 and not th:
         parts.append(f"지난번에는 {last[0]['text'].rstrip('.')}")
     an = work.sys.anomalies()
     if an:
@@ -129,7 +132,8 @@ def recent_threads(eve, days: int = 7) -> list[str]:
     out = []
     for m in rows:
         tag = re.match(r"\[([^\]]+)\]", m["text"]).group(1)
-        body = re.sub(r"^\[[^\]]+\]\s*|\s*\(말한 날: [\d-]+\)$", "", m["text"])
+        due = re.search(r"기한: ([^)]+)\)$", m["text"])
+        body = re.sub(r"^\[[^\]]+\]\s*|\s*\(말한 날: [^)]*\)$", "", m["text"]) + (f" (기한 {due.group(1)})" if due else "")
         body = re.sub(r"^(그리고|그럼|아|참)\s*,?\s*", "", body)
         out.append(f"({time.strftime('%m/%d', time.localtime(m['created']))} {tag}) {body[:70]}")
     return out

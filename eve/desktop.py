@@ -61,16 +61,28 @@ def run(cfg, no_window: bool = False) -> int:
         log.error("엔진 시작 실패 (포트 %s 사용 중일 수 있음)", port)
         _fatal(f"EVE 엔진을 시작하지 못했습니다.\n포트 {port} 를 다른 프로그램이 쓰고 있는지 확인하세요.\n로그: {log_dir()}")
         return 1
+    # v0.11: 엔진이 별도 스레드라 uvicorn 이 종료 신호를 못 받음 → 주 스레드에서 받아 정상 종료 절차(대화 요약·실행 표시 정리)를 거치게 함
+    import signal
+    stop = threading.Event()
+
+    def _sig(*_):
+        stop.set()
+    for sg in (getattr(signal, "SIGTERM", None), getattr(signal, "SIGINT", None), getattr(signal, "SIGBREAK", None)):
+        if sg is not None:
+            try:
+                signal.signal(sg, _sig)
+            except (ValueError, OSError):
+                pass
     if no_window:
         try:
-            while th.is_alive():
+            while th.is_alive() and not stop.is_set():
                 time.sleep(0.5)
         except KeyboardInterrupt:
             pass
     else:
         _window(url, server)
     server.should_exit = True
-    th.join(timeout=12)
+    th.join(timeout=20)                     # 종료 때 대화 요약(최대 10초)을 기다림
     return 0
 
 

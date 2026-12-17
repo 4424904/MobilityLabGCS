@@ -456,7 +456,18 @@ def extract(text: str) -> list[dict]:
         re.search(r"(튀|끊기|끊겨|끊김|안\s*(돼|되|잡)|고장|불량|이상해|이상이|흔들|떨려|떨림|문제|에러|오류|안\s*켜|안\s*붙)", t)
     if dec or iss:
         tag = "기술 문제·결정" if dec and iss else ("결정" if dec else "기술 문제")
-        out.append({"kind": "episode", "text": f"[{tag}] {t.rstrip('.!')} (말한 날: {day})", "importance": 0.8, "source": "user"})
+        due = ""
+        if re.search(r"(까지|마감|기한|에\s*(넘기|제출|보내)|날짜)", t):
+            # '다음 주 화요일까지' 같은 상대 날짜는 말한 그날 기준으로 바로 날짜로 바꿔 둠 (다음 날 물어도 같은 날짜)
+            try:
+                from .work.todo import parse_due
+                ts = parse_due(t)
+                if ts:
+                    lt = time.localtime(ts)
+                    due = f", 기한: {lt.tm_mon}/{lt.tm_mday}({'월화수목금토일'[lt.tm_wday]})"
+            except Exception:  # noqa: BLE001
+                pass
+        out.append({"kind": "episode", "text": f"[{tag}] {t.rstrip('.!')} (말한 날: {day}{due})", "importance": 0.8, "source": "user"})
     m = re.search(r"(?:나를|날|저를|절)\s*['\"]?([가-힣A-Za-z ]{1,12}?)['\"]?\s*(?:이)?라고\s*불러", t)
     if m:
         out.append({"kind": "profile", "key": "profile:address", "text": f"호칭: '{m.group(1).strip()}'(으)로 불러 주길 원함",

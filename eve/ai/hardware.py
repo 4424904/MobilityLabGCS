@@ -110,23 +110,46 @@ def detect(force: bool = False) -> dict:
 
 
 def recommend(hw: dict, catalog: list[dict]) -> dict:
-    """사양 → 추천 모델·실행 방식. 원칙: 모델 + 여유 메모리가 RAM(또는 VRAM) 안에 들어갈 것"""
+    """사양 → 추천 모델·실행 방식 (v0.11: 실제 대화 시험 결과 반영 — docs/MODEL_EVALUATION_v0.11.md).
+
+    원칙: 품질은 모델 크기에 비례하지만, CPU 만 있는 PC 에서는 큰 모델의 '첫 마디까지 시간'이 음성 대화에 너무 길어짐.
+      - NVIDIA VRAM 10GB↑ → Gemma 4 12B (GPU)       · 6GB↑ → Gemma 4 E4B (GPU)
+      - 다른 GPU(Vulkan) VRAM 6GB↑ → Gemma 4 E4B
+      - CPU 만: RAM 16GB↑ 그리고 물리 코어 6개↑ → Gemma 4 E4B, 아니면 Qwen3 1.7B
+    모델 + 여유 메모리가 RAM(또는 VRAM) 안에 들어가지 않으면 더 작은 모델로 내려감."""
+    by = {m["id"]: m for m in catalog}
     ram = hw["ram"].get("total_gb") or 8
+    cores = (hw.get("cpu") or {}).get("physical") or 4
     vram = max([g.get("vram_total_gb") or 0 for g in hw.get("nvidia", [])] + [0])
-    any_gpu = bool(hw.get("nvidia")) or any(g.get("vram_total_gb") and g["vram_total_gb"] >= 3 for g in hw.get("gpus", []))
-    # EVE 자체(음성 인식·음색 변환)에 약 4.5 GB 필요
-    budget_ram = ram - 4.5
-    best = None
-    for m in sorted(catalog, key=lambda x: x["size_gb"]):
-        need = m["size_gb"] * 1.25 + 0.6
-        fits_gpu = vram >= need
-        if need <= budget_ram or fits_gpu:
-            best = m
-    if best is None:
-        best = min(catalog, key=lambda x: x["size_gb"])
-    backend = "cuda" if vram >= best["size_gb"] * 1.2 else ("vulkan" if any_gpu else "cpu")
-    reason = (f"RAM {ram:.0f}GB" + (f", NVIDIA VRAM {vram:.0f}GB" if vram else "") +
-              f" 기준으로 '{best['name']}' 모델이 가장 알맞습니다.")
+    other = max([g.get("vram_total_gb") or 0 for g in hw.get("gpus", [])] + [0])
+    any_gpu = bool(hw.get("nvidia")) or other >= 3
+    budget_ram = ram - 4.5                          # EVE 자체(음성 인식·음색 변환) 약 4.5GB
+
+    def fits_ram(m):
+        return m["size_gb"] * 1.25 + 0.6 <= budget_ram
+
+    pick, backend, speed = None, "cpu", ""
+    if vram >= 10 and "gemma4-12b-q4km" in by:
+        pick, backend, speed = by["gemma4-12b-q4km"], "cuda", "GPU 가속 사용(GPU 응답 속도는 아직 실측하지 않음)"
+    elif vram >= 6 and "gemma4-e4b-q4km" in by:
+        pick, backend, speed = by["gemma4-e4b-q4km"], "cuda", "GPU 가속 사용(GPU 응답 속도는 아직 실측하지 않음)"
+    elif other >= 6 and "gemma4-e4b-q4km" in by:
+        pick, backend, speed = by["gemma4-e4b-q4km"], "vulkan", "Vulkan GPU 가속 사용(실측하지 않음)"
+    elif ram >= 16 and cores >= 6 and "gemma4-e4b-q4km" in by and fits_ram(by["gemma4-e4b-q4km"]):
+        pick, speed = by["gemma4-e4b-q4km"], "CPU 만으로는 첫 마디까지 수십 초 걸릴 수 있음(짧은 문맥 자동 사용)"
+    if pick is None:
+        light = by.get("qwen3-1.7b-q4km") or min(catalog, key=lambda x: x["size_gb"])
+        pick, speed = light, "빠르지만 대화 품질은 제한적"
+        backend = "vulkan" if any_gpu else "cpu"
+    if pick["id"] != "qwen3-1.7b-q4km" and backend == "cpu" and not fits_ram(pick):
+        pick = by.get("qwen3-1.7b-q4km") or pick
+    reason = (f"RAM {ram:.0f}GB, CPU {cores}코어" + (f", NVIDIA VRAM {vram:.0f}GB" if vram else "") +
+              (f", 그래픽 메모리 {other:.0f}GB" if other and not vram else "") +
+              f" 기준으로 '{pick['name']}' 모델이 가장 알맞습니다 — {speed}.")
+    if pick["id"] == "qwen3-1.7b-q4km":
+        reason += " 더 자연스러운 대화가 필요하면 RAM 16GB·6코어 이상 PC 나 GPU 에서 Gemma 4 E4B 를 쓰세요."
     if ram < 8:
         reason += " RAM 이 8GB 미만이라 음색 변환과 AI 를 함께 쓰면 느릴 수 있어요."
-    return {"model_id": best["id"], "backend": backend, "reason": reason, "vram_gb": vram, "ram_gb": ram}
+    alts = [m["id"] for m in catalog if m["id"] != pick["id"]]
+    return {"model_id": pick["id"], "backend": backend, "reason": reason, "vram_gb": vram, "ram_gb": ram,
+            "cores": cores, "speed": speed, "alternatives": alts}
