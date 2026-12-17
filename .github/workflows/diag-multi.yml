@@ -1,0 +1,52 @@
+# Fast iteration on the multi-vehicle field test (tools/ci_multifield.sh) against the latest dev AppImage
+# (ci-appimage branch). The release gate is the "SITL multi" case in build.yml; this only shortens the loop.
+name: Diag multi
+on:
+  push:
+    branches: [dev-1.3.15]
+    paths: [tools/ci_multifield.sh, tools/multifield_check.py, tools/rc_toggle.py, .github/workflows/diag-multi.yml]
+permissions:
+  contents: write
+env:
+  PX4_REF: v1.16.2
+jobs:
+  multi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: AppImage (ci-appimage branch)
+        run: |
+          git clone -q --depth 1 -b ci-appimage "https://github.com/${GITHUB_REPOSITORY}.git" "${RUNNER_TEMP}/cia"
+          cat "${RUNNER_TEMP}"/cia/app.part.* > "${RUNNER_TEMP}/app.AppImage"; echo "AppImage of $(cat "${RUNNER_TEMP}/cia/COMMIT")"
+      - name: Restore PX4 SITL binary
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/px4sitl
+          key: px4-sitl-bin-${{ env.PX4_REF }}-v1
+          fail-on-cache-miss: true
+      - name: Runtime packages
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq || true
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends \
+            xvfb xauth xdotool libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxkbcommon-x11-0 libxcb-cursor0 \
+            libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 libfontconfig1 \
+            libpulse0 libspeechd2 libasound2t64 iptables socat conntrack
+      - name: Multi-vehicle field test
+        timeout-minutes: 40
+        run: bash tools/ci_multifield.sh "${RUNNER_TEMP}/app.AppImage" "${RUNNER_TEMP}/screens" "${RUNNER_TEMP}/px4sitl"
+      - name: Results → ci-multi branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "${RUNNER_TEMP}/screens" || exit 0
+          git init -q -b ci-multi; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "${GITHUB_SHA}" > COMMIT
+          git add -A && git commit -q -m "multi-vehicle diag ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-multi

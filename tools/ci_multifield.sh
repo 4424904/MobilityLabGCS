@@ -24,27 +24,35 @@ fi
 sudo usermod -a -G dialout "$USER" || true
 python3 -m pip install --quiet pymavlink pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages pymavlink pillow
 shot () { python3 -c "from PIL import ImageGrab; ImageGrab.grab(xdisplay='$1').save('$2')" || true; }
+# (serial links: PX4's UDP output bridged onto pseudo-terminals with socat, see serbridge)
 # PX4 SITL forces MAV_SYS_ID = instance + 1 in its start script: PX4_SYSID overrides it (same-ID phases)
 sed -i 's/^param set MAV_SYS_ID \$((px4_instance+1))$/param set MAV_SYS_ID ${PX4_SYSID:-$((px4_instance+1))}/' "$PX4/etc/init.d-posix/rcS"
 grep -q 'PX4_SYSID' "$PX4/etc/init.d-posix/rcS" || echo "::warning::rcS MAV_SYS_ID line not patched"
 
-seed () {   # seed "<udp port>..." "<serial path>..."
+seed () {   # seed "<udp port>..." "<serial path>..."   (real newlines: printf must not see "\name" as an escape)
     rm -rf "$HOME/.config/MobilityLab"; mkdir -p "$HOME/.config/MobilityLab"
-    local n=0 body=""
+    local n=0 lines=()
     for p in $1; do
-        body+="Link$n\\name=Radio UDP $p\nLink$n\\type=1\nLink$n\\auto=true\nLink$n\\high_latency=false\nLink$n\\port=$p\nLink$n\\hostCount=0\n"; n=$((n+1)); done
+        lines+=("Link$n\\name=Radio UDP $p" "Link$n\\type=1" "Link$n\\auto=true" "Link$n\\high_latency=false" "Link$n\\port=$p" "Link$n\\hostCount=0"); n=$((n+1)); done
     for s in $2; do
-        body+="Link$n\\name=Radio $(basename "$s")\nLink$n\\type=0\nLink$n\\auto=true\nLink$n\\high_latency=false\nLink$n\\portName=$s\nLink$n\\baud=57600\nLink$n\\dataBits=8\nLink$n\\flowControl=0\nLink$n\\stopBits=1\nLink$n\\parity=0\n"; n=$((n+1)); done
+        lines+=("Link$n\\name=Radio $(basename "$s")" "Link$n\\type=0" "Link$n\\auto=true" "Link$n\\high_latency=false" "Link$n\\portName=$s"
+                "Link$n\\baud=57600" "Link$n\\dataBits=8" "Link$n\\flowControl=0" "Link$n\\stopBits=1" "Link$n\\parity=0"); n=$((n+1)); done
     for f in MobilityLabGCS.ini MobilityLabGCS.conf; do
-        printf '[FlightMap]\nmapProvider=Esri\nmapType=World Satellite\n' > "$HOME/.config/MobilityLab/$f"
-        [[ $n -gt 0 ]] && printf "[LinkConfigurations]\ncount=$n\n$body" >> "$HOME/.config/MobilityLab/$f"
+        printf '%s\n' "[FlightMap]" "mapProvider=Esri" "mapType=World Satellite" > "$HOME/.config/MobilityLab/$f"
+        [[ $n -gt 0 ]] && printf '%s\n' "[LinkConfigurations]" "count=$n" "${lines[@]}" >> "$HOME/.config/MobilityLab/$f"
     done
+    echo "--- seeded links"; sed -n '/LinkConfigurations/,$p' "$HOME/.config/MobilityLab/MobilityLabGCS.ini" | grep -E "count|name|port"
 }
 ipt () { sudo iptables "$@" 2>/dev/null; sudo conntrack -D -p udp > /dev/null 2>&1 || true; }
 redirect () { ipt -t nat -"$1" OUTPUT -o lo -p udp --sport $((18570 + $2)) --dport 14550 -j DNAT --to-destination "127.0.0.1:$3"; }
 blockudp () { ipt -"$1" INPUT -i lo -p udp --sport $((18570 + $2)) -j DROP; ipt -"$1" INPUT -i lo -p udp --dport $((18570 + $2)) -j DROP; }
-pty () {    # pty <name>: /tmp/ttyML<name>a (PX4 side) ↔ /tmp/ttyML<name>b (GCS side)
-    socat -d -d "pty,raw,echo=0,link=/tmp/ttyML$1a" "pty,raw,echo=0,link=/tmp/ttyML$1b" > "$OUT/socat-$1.log" 2>&1 &
+serbridge () {   # serbridge <instance> <name>: PX4 instance's GCS MAVLink (udp) → a serial port /tmp/ttyML<name>b
+    # PX4 SITL sends its GCS MAVLink from udp 18570+i to 14550; that is redirected to 14560+i, where socat relays
+    # it to a pseudo-terminal the GCS opens as a serial port (57600) — a serial byte stream like a USB radio
+    local i="$1" port=$((14560 + $1))
+    redirect A "$i" "$port"
+    # the pty first: it exists at once (the GCS opens it at start-up), socat then waits for PX4's first packet
+    socat -d -d "pty,raw,echo=0,link=/tmp/ttyML$2b" "UDP4-LISTEN:$port,reuseaddr" > "$OUT/socat-$2.log" 2>&1 &
     echo $!
 }
 start_px4 () {  # start_px4 <instance> <sysid> <lon> <tag>
@@ -53,10 +61,6 @@ start_px4 () {  # start_px4 <instance> <sysid> <lon> <tag>
     (cd "$PX4/rootfs$i" && env PX4_SIM_MODEL=sihsim_quadx PX4_SYSID="$id" PX4_PARAM_COM_RC_IN_MODE=1 PX4_PARAM_COM_RC_LOSS_T=0.5 \
         PX4_PARAM_NAV_RCL_ACT=0 PX4_PARAM_NAV_DLL_ACT=0 PX4_PARAM_SIH_LOC_LAT0=37.2100856 PX4_PARAM_SIH_LOC_LON0="$lon" \
         ../bin/px4 -i "$i" -d ../etc) > "$OUT/$tag-px4-$i.log" 2>&1 &
-}
-serial_mav () { # serial_mav <instance> <pty name>: PX4 MAVLink on the serial port (a telemetry radio port)
-    "$PX4/bin/px4-mavlink" --instance "$1" start -d "/tmp/ttyML$2a" -b 57600 -m normal -r 5000 >> "$OUT/serial-mav.log" 2>&1 \
-        || echo "px4-mavlink start on /tmp/ttyML$2a failed (instance $1)" >> "$OUT/serial-mav.log"
 }
 gcs_start () {  # gcs_start <tag>
     DISP=":$((80 + RANDOM % 9))"
@@ -77,12 +81,11 @@ for ph in $PHASES; do
     echo "=================== $ph"
     case "$ph" in
     field4)
-        p3=$(pty 3); p4=$(pty 4); sleep 1
+        p3=$(serbridge 2 3); p4=$(serbridge 3 4); sleep 1
         seed "14551" "/tmp/ttyML3b /tmp/ttyML4b"
-        redirect A 1 14551; blockudp A 2; blockudp A 3          # UAV 2 → its own UDP link; UAV 3/4 only by serial
+        redirect A 1 14551                                      # UAV 2 → its own UDP link; UAV 3/4 → serial ports
         gcs_start "$ph"; T0=$(date +%s)
         start_px4 0 1 126.8307462 "$ph"; start_px4 1 2 126.8309154 "$ph"; start_px4 2 3 126.8310846 "$ph"; start_px4 3 4 126.8312538 "$ph"
-        sleep 8; serial_mav 2 3; serial_mav 3 4
         echo "T+$(( $(date +%s) - T0 )) PX4 x4 started" >> "$OUT/$ph-timeline.txt"
         # transmitters (MAVLink manual control): UAV 2 OFF→ON three times, others on all the time
         at 20
@@ -114,7 +117,7 @@ for ph in $PHASES; do
         at 240; echo "T+240 UAV3 (command target) serial link removed" >> "$OUT/$ph-timeline.txt"; kill "$p3"
         at 255; shot "$DISP" "$OUT/$ph-255-target-removed.png"
         gcs_stop
-        redirect D 1 14551; blockudp D 2; blockudp D 3
+        redirect D 1 14551; redirect D 2 14562; redirect D 3 14563
         ;;
     dup2)
         seed "14551" ""; redirect A 1 14551
@@ -124,12 +127,12 @@ for ph in $PHASES; do
         gcs_stop; redirect D 1 14551
         ;;
     dupser)
-        p3=$(pty 3); sleep 1
-        seed "" "/tmp/ttyML3b"; blockudp A 2
+        p3=$(serbridge 2 3); sleep 1
+        seed "" "/tmp/ttyML3b"
         gcs_start "$ph"; T0=$(date +%s)
-        start_px4 0 1 126.8307462 "$ph"; sleep 7; start_px4 2 1 126.8310846 "$ph"; sleep 8; serial_mav 2 3
+        start_px4 0 1 126.8307462 "$ph"; sleep 7; start_px4 2 1 126.8310846 "$ph"
         at 75; shot "$DISP" "$OUT/$ph-075.png"; at 100; shot "$DISP" "$OUT/$ph-100.png"
-        gcs_stop; blockudp D 2
+        gcs_stop; redirect D 2 14562
         ;;
     dup1)
         seed "" ""
@@ -143,6 +146,7 @@ for ph in $PHASES; do
     echo "--- $ph: timeline"; cat "$OUT/$ph-timeline.txt" 2>/dev/null
     echo "--- $ph: GCS link / target / voice log"
     grep -haE "MLLINK|MLDUP|MLTARGET|MLVOICE (queue|play|say|hold|interrupt|stale|drop)" "$OUT/$ph-app.log" | grep -vE "gps_ok|sys_start|mode_" | sed -E 's/ - MobilityLab\.[A-Za-z]+ - .*//' | cut -c1-160 | head -n 120
-    echo "--- $ph: serial / RC emulator"; cat "$OUT/serial-mav.log" 2>/dev/null | tail -n 5; tail -n 8 "$OUT/$ph-rc-2.log" 2>/dev/null
+    echo "--- $ph: serial bridges / RC emulator"; tail -n 4 "$OUT"/socat-*.log 2>/dev/null; tail -n 8 "$OUT/$ph-rc-2.log" 2>/dev/null
+    grep -haE "Opening port|Could not open|SerialLink" "$OUT/$ph-app.log" | cut -c1-160 | head -n 6
 done
 exit $rc

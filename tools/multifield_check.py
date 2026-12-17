@@ -58,11 +58,20 @@ if ph == "field4":
     cut = idx(r"MLVOICE queue link_lost@1\b")
     res(cut > 0, "UAV 1 telemetry cut detected (link_lost@1)")
     end = cut if cut > 0 else None
-    n_lost, n_back = queued("rc_lost", 2, 0, end), queued("rc_back", 2, 0, end)
+    # UAV 2: from its transmitter's first ON (before that PX4 rightly reports the RC missing)
+    on2 = idx(r"MLVOICE queue rc_back@2\b")
+    res(on2 > 0, "UAV 2: RC present once its transmitter is on")
+    a2 = on2 + 1 if on2 > 0 else 0
+    n_lost, n_back = queued("rc_lost", 2, a2, end), queued("rc_back", 2, a2, end)
     res(n_lost == 3, f"UAV 2 transmitter OFF x3 -> RC-lost alert raised each time (got {n_lost})")
-    res(spoken("rc_lost", 2, 0, end) == n_lost and n_lost > 0, f"... and each one spoken (spoken {spoken('rc_lost', 2, 0, end)})")
+    res(spoken("rc_lost", 2, a2, end) == n_lost and n_lost > 0, f"... and each one spoken (spoken {spoken('rc_lost', 2, a2, end)})")
     res(n_back == 3, f"UAV 2 transmitter ON x3 -> RC-restored announced each time (got {n_back})")
-    others = sum(queued("rc_lost", s, 0, end) for s in (1, 3, 4))
+    # UAV 1/3/4: PX4 reports "RC missing" until its transmitter stand-in starts (that alert is right); after their
+    # RC came on, no RC alert while only UAV 2's transmitter switched
+    on_at = {s: idx(rf"MLVOICE queue rc_back@{s}\b") for s in (1, 3, 4)}
+    for s in (1, 3, 4):
+        res(on_at[s] > 0, f"UAV {s}: RC reported present once its transmitter is on (rc_back@{s})")
+    others = sum(queued("rc_lost", s, on_at[s], end) for s in (1, 3, 4) if on_at[s] > 0)
     res(others == 0, f"no RC alert for UAV 1/3/4 while UAV 2's transmitter switched (got {others})")
     res(count(r"MLVOICE queue link_lost@[234]\b", 0, end) == 0, "no telemetry alert for any vehicle while only RC switched")
     if cut > 0:
