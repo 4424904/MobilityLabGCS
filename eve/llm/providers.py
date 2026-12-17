@@ -10,6 +10,7 @@
 새 공급자는 LLMProvider 를 상속하고 PROVIDERS 에 등록하면 됩니다.
 """
 from __future__ import annotations
+import asyncio
 
 import json
 import os
@@ -535,6 +536,7 @@ class LocalProvider(LLMProvider):
     def __init__(self, engine, timeout: float = 60):
         super().__init__({}, timeout)
         self.engine = engine
+        self._priming = None          # 예열(시스템 문맥 미리 계산) 진행 중이면 그 Future
 
     async def available(self):
         if self.engine.ready():
@@ -554,6 +556,7 @@ class LocalProvider(LLMProvider):
         body = self._body(system, [{"role": "user", "content": "준비"}], False)
         body["max_tokens"] = 1
         t0 = time.time()
+        self._priming = asyncio.get_running_loop().create_future()
         try:
             async with _client(self.engine.url, httpx.Timeout(120.0)) as c:
                 r = await c.post(self.engine.url + "/v1/chat/completions", json=body)
@@ -561,6 +564,9 @@ class LocalProvider(LLMProvider):
             return round(time.time() - t0, 2)
         except Exception:  # noqa: BLE001
             return None
+        finally:
+            if not self._priming.done():
+                self._priming.set_result(True)
 
     async def chat(self, system, messages):
         out = []
@@ -571,6 +577,12 @@ class LocalProvider(LLMProvider):
     async def stream(self, system, messages, stats=None):
         if not self.engine.ready():
             raise LLMError("내장 AI 가 준비되지 않았습니다")
+        if self._priming is not None and not self._priming.done():
+            # 엔진이 막 켜져 문맥을 예열하는 중 → 끝날 때까지 기다린 뒤 시작 (예열 시간을 응답 제한 시간에 넣지 않음, 이후 계산 재사용)
+            try:
+                await asyncio.wait_for(asyncio.shield(self._priming), 150)
+            except asyncio.TimeoutError:
+                pass
         self.engine.busy += 1
         t0, st = time.time(), stats if stats is not None else {}
         try:
