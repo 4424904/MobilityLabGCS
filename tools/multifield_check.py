@@ -92,8 +92,10 @@ if ph == "field4":
     gone4 = idx(r"MLVOICE queue disconnected@4\b") if kept < 0 else kept
     res(gone4 > 0, "UAV 4 link closed (radio unplugged) -> UAV 4 removed")
     if gone4 > 0 and sel > 0:
-        last = [line for line in log[gone4:idx(r"MLLINK command target 3 removed") if idx(r"MLLINK command target 3 removed") > 0 else None] if "MLTARGET" in line]
-        res(not last or last[-1].strip().endswith("MLTARGET 3"), "command target stayed on UAV 3 after UAV 4 went away" + (f" ({last[-1].strip()[-12:]})" if last else ""))
+        stop = idx(r"MLLINK command target 3 removed")
+        tg = [int(m.group(1)) for line in log[gone4:stop if stop > 0 else None] for m in [re.search(r"MLTARGET (\d+)", line)] if m]
+        res(bool(tg) and tg[-1] == 3, f"command target stayed on UAV 3 after UAV 4 went away (target changes {tg})")
+        res(idx(r"MLLINK vehicle 4 removed - command target kept on 3") > 0 or (tg and all(t == 3 for t in tg)), "... restored by the GCS where QGC had moved it")
     lost_t = idx(r"MLLINK command target 3 removed")
     res(lost_t > 0, "UAV 3 (the target) removed -> target change detected")
     if lost_t > 0:
