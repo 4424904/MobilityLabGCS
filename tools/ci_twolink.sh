@@ -12,7 +12,7 @@
 # The second link is a saved UDP link (port 14551, auto-connect); PX4 instance 1's packets to 14550 are
 # redirected there with an iptables DNAT rule, so each PX4 has its own link like a radio pair.
 set -u
-APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-2link-diff 2link-same 1link-same 1link-diff}"
+APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-1link-diff 1link-same 2link-diff 2link-same}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 mkdir -p "$OUT"
@@ -21,6 +21,9 @@ if [[ -f "$APP_IN" ]]; then
 else
     BIN="$(find "$APP_IN" -maxdepth 3 -type f -name MobilityLabGCS -perm -u+x | head -n1)"
 fi
+# PX4 SITL forces MAV_SYS_ID = instance + 1 in its start script: let PX4_SYSID override it (same-SYSID phases)
+sed -i 's/^param set MAV_SYS_ID \$((px4_instance+1))$/param set MAV_SYS_ID ${PX4_SYSID:-$((px4_instance+1))}/' "$PX4/etc/init.d-posix/rcS"
+grep -n "MAV_SYS_ID" "$PX4/etc/init.d-posix/rcS"
 python3 -m pip install --quiet pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
 shot () { python3 -c "from PIL import ImageGrab; ImageGrab.grab(xdisplay='$1').save('$2')" || true; }
 
@@ -37,12 +40,13 @@ seed () {   # $1 = 1 → add the second UDP link (port 14551)
 nat () {    # nat add|del : PX4 instance 1 (udp 18571) → GCS port 14551
     local op=-A; [[ "$1" == del ]] && op=-D
     sudo iptables -t nat $op OUTPUT -o lo -p udp --sport 18571 --dport 14550 -j DNAT --to-destination 127.0.0.1:14551 2>/dev/null
+    sudo conntrack -D -p udp > /dev/null 2>&1 || true      # no stale redirect into the next phase
 }
 
 start_px4 () {  # start_px4 <instance> <sysid> <lon> <tag>
     local i="$1" id="$2" lon="$3" tag="$4"
     rm -rf "$PX4/rootfs$i"; mkdir -p "$PX4/rootfs$i"
-    (cd "$PX4/rootfs$i" && env PX4_SIM_MODEL=sihsim_quadx PX4_PARAM_MAV_SYS_ID="$id" PX4_PARAM_COM_RC_IN_MODE=4 \
+    (cd "$PX4/rootfs$i" && env PX4_SIM_MODEL=sihsim_quadx PX4_SYSID="$id" PX4_PARAM_COM_RC_IN_MODE=4 \
         PX4_PARAM_NAV_RCL_ACT=0 PX4_PARAM_NAV_DLL_ACT=0 PX4_PARAM_SIH_LOC_LAT0=37.2100856 PX4_PARAM_SIH_LOC_LON0="$lon" \
         ../bin/px4 -i "$i" -d ../etc) > "$OUT/$tag-px4-$i.log" 2>&1 &
 }
@@ -75,8 +79,9 @@ for ph in $PHASES; do
     kill "$app" 2>/dev/null; sleep 2; kill -9 "$app" 2>/dev/null
     [[ "$two" == 1 ]] && nat del
     kill "$xv" 2>/dev/null
-    echo "--- $ph: vehicles / links"
-    grep -haE "Adding new vehicle|Vehicle.*removed|_addLink|addLink|link.*primary|Primary link|duplicate|Duplicate|MLDUP|sysid" "$OUT/$ph-app.log" | head -n 40
+    echo "--- $ph: PX4 SYSIDs"; grep -h "MAV_SYS_ID" "$OUT/$ph-px4-"*.log | head -n 4
+    echo "--- $ph: vehicles / links (voice + MLDUP)"
+    grep -haE "MLVOICE say|MLDUP|MLLINK" "$OUT/$ph-app.log" | cut -c1-200 | head -n 40
     echo "--- $ph: warnings (count by text, top 40)"
     grep -haE "Warning|Critical|qml:|TypeError|ReferenceError" "$OUT/$ph-app.log" | sed -E 's/^ *[0-9.]+ //; s/0x[0-9a-f]+/0x…/g; s/[0-9]+(\.[0-9]+)?/N/g' \
         | sort | uniq -c | sort -rn | head -n 40
