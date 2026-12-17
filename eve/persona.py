@@ -68,6 +68,9 @@ _FEEL = re.compile(r"(저는|저도|제가)\s*(정말\s*|진짜\s*)?(감정을\s
 
 def clean_voice(text: str) -> str:
     """의례적 AI 비서 말투·다른 AI 이름으로 자기소개·감정 과장 표현을 걸러냄"""
+    # v0.9: 1인칭 반말 자기소개를 이브의 해요체로 ("나는 이브다." → "저는 이브예요.")
+    text = re.sub(r"(나는|난)\s*이브(다|야)[.!]?", "저는 이브예요.", text)
+    text = re.sub(r"(^|(?<=[.!?]\s))나는\s", r"\1저는 ", text)
     t = text
     for pat in _CLICHE:
         t = re.sub(pat, "", t)

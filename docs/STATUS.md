@@ -1,6 +1,6 @@
 # EVE 검증 현황
 
-v0.8.0 검증 내용(검증함 / 추가 확인 필요)은 [VERIFICATION_v0.8.md](VERIFICATION_v0.8.md) 를 보세요.
+v0.9.0 검증 내용은 [VERIFICATION_v0.9.md](VERIFICATION_v0.9.md), v0.8.0 은 [VERIFICATION_v0.8.md](VERIFICATION_v0.8.md) 를 보세요.
 
 ## v0.4.0 (2026-12-16)
 

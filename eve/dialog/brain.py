@@ -885,6 +885,14 @@ class Brain:
             keep = [x for x in sents if re.sub(r"\W", "", x) not in prev]
             if keep and len(keep) < len(sents):
                 ans = " ".join(keep)
+        # v0.9: 최근 답의 맺음말과 '비슷한' 문장(예: '편안하게 쉬시길 바랍니다'를 매번)도 빼기 — 첫 문장(본론)은 유지
+        prev_s = [x for m in self.short[-6:] if m["role"] == "assistant"
+                  for x in re.split(r"(?<=[.!?])\s+", m["content"]) if len(x) >= 8]
+        if prev_s:
+            sents = re.split(r"(?<=[.!?])\s+", ans)
+            keep = sents[:1] + [x for x in sents[1:] if max((similarity(x, y) for y in prev_s), default=0) < 0.5]
+            if keep and len(keep) < len(sents):
+                ans = " ".join(keep)
         ans = _dedupe_sentences(ans)
         for kind, body in TAG.findall(ans):
             if kind == "기억":

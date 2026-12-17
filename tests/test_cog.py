@@ -186,3 +186,34 @@ def test_adapter_ignores_task_requests(tmp_path):
     assert a.observe("전체 기체 요약해줘") == []
     assert a.observe("문서 요약해줘") == []
     assert a.observe("너무 길어, 짧게 말해") == ["답을 더 짧게"]
+
+
+def test_voice_prosody_rate_passes_and_alerts_unchanged(tmp_path, monkeypatch):
+    import asyncio
+    import io as _io
+
+    import numpy as np
+    import soundfile as sf
+
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    from eve.voice.manager import VoiceManager
+    from eve.voice.tts import engines as E
+    buf = _io.BytesIO()
+    sf.write(buf, (0.2 * np.sin(np.arange(16000) / 5)).astype("float32"), 16000, format="WAV")
+    seen = []
+
+    class Stub(E.EdgeTTS):
+        def available(self):
+            return True, "stub"
+
+        async def synth(self, text, pitch=0, timeout=8, rate=0):
+            seen.append(rate)
+            return buf.getvalue(), "audio/wav"
+    monkeypatch.setitem(E.TTS_ENGINES, "edge", Stub)
+    st = Settings(tmp_path / "s.json")
+    st.update({"voice": {"rvc_enabled": False, "tts_order": ["edge"]}})
+    vm = VoiceManager(st)
+    asyncio.run(vm.synth_sentence("천천히 말하는 문장입니다.", rate=-4))
+    asyncio.run(vm.synth_sentence("경고 문장입니다.", urgent=True, level="warning", rate=6))
+    asyncio.run(vm.synth_sentence("너무 빠른 값도 제한됩니다.", rate=50))
+    assert seen == [-4, 0, 8]
