@@ -385,6 +385,9 @@ Item {
     MLCrashNotice { }
     // v1.3.14: after landing — confirm and save the flight to 비행로그기록부 (.xlsx)
     MLLedgerDialog { id: ledgerDlg }
+    // v1.3.16: guided transmitter check · fleet safety-parameter comparison
+    MLRcCheck { }
+    MLParamCompare { }
     // v1.3.15: the command target went away (its link closed) — QGC moved the target to another vehicle: say so
     Connections {
         target: typeof mlLinkWatch !== "undefined" ? mlLinkWatch : null
@@ -806,10 +809,12 @@ Item {
             function onRaised(a) {
                 if (String(a.key).indexOf("dup") === 0) { alertBanner.push(qsTr("%1 — %2").arg(a.title).arg(a.action)); return }   // v1.3.15
                 if (String(a.key).indexOf("rc") !== 0) return
+                if (MLState.rcCheckVid > 0 && a.key === "rc" + MLState.rcCheckVid) return   // v1.3.16: the transmitter check switched it off
                 alertBanner.push(qsTr("기체 %1: 조종기 신호가 끊겼습니다 — %2").arg(a.vid).arg(a.action))
             }
             function onCleared(key, o) {
                 if (String(key).indexOf("rc") !== 0) return
+                if (MLState.rcCheckVid > 0 && key === "rc" + MLState.rcCheckVid) return   // v1.3.16: during the transmitter check
                 // v1.3.15: cleared because the telemetry dropped (RC state unknown) or the vehicle went away — not a recovery
                 var veh = QGroundControl.multiVehicleManager.getVehicleById(o.vid)
                 if (!veh || veh.vehicleLinkManager.communicationLost) {

@@ -54,7 +54,8 @@ QString phraseForAlert(const QString &key, int level)
     if (key.startsWith(QLatin1String("bat"))) return level >= 3 ? QStringLiteral("batt_crit") : QStringLiteral("batt_low");
     if (key.startsWith(QLatin1String("gps"))) return QStringLiteral("gps_bad");
     if (key.startsWith(QLatin1String("sens"))) return QStringLiteral("check_vehicle");
-    if (key.startsWith(QLatin1String("dup"))) return QStringLiteral("check_vehicle");   // v1.3.15 same vehicle ID
+    if (key.startsWith(QLatin1String("dup"))) return QStringLiteral("dup_id");          // v1.3.16 (v1.3.15: check_vehicle)
+    if (key.startsWith(QLatin1String("tgt"))) return QStringLiteral("target_changed");  // v1.3.16 command target moved
     if (key.startsWith(QLatin1String("avoid"))) return QStringLiteral("acact_avoid");
     if (key.startsWith(QLatin1String("lock"))) return QStringLiteral("operator_ctrl");
     if (key.startsWith(QLatin1String("pair"))) return level >= 4 ? QStringLiteral("collision_emerg") : QStringLiteral("acact_risk");
@@ -168,6 +169,8 @@ MLVoice::MLVoice(QObject *parent)
     : QObject(parent)
 {
     _clock.start();
+    // v1.3.16: check the PC's speech engine once at start-up (status shown in the alert center)
+    QTimer::singleShot(4000, this, [this]() { _ttsEngine(); });
     QSettings s;
     s.beginGroup(QLatin1String(kGroup));
     _enabled = s.value(QStringLiteral("enabled"), true).toBool();
@@ -636,6 +639,7 @@ void MLVoice::alert(const QString &key, int level, const QString &text, int sysi
     if (!_packPath.isEmpty() && !id.isEmpty() && _clip(id, sysid).isEmpty()) {
         static const QHash<QString, QString> fallback = {
             {QStringLiteral("rc_lost"), QStringLiteral("check_vehicle")},
+            {QStringLiteral("dup_id"), QStringLiteral("check_vehicle")},      // packs before v4.3
         };
         const QString alt = fallback.value(id);
         if (!alt.isEmpty() && !_clip(alt, sysid).isEmpty()) {
@@ -802,17 +806,22 @@ QTextToSpeech *MLVoice::_ttsEngine()
             _tts->deleteLater();
             _tts = nullptr;
             _ttsFailed = true;
+            _setTtsStatus(QStringLiteral("noEngine"));
             return nullptr;
         }
         // a Korean voice for a Korean UI when the PC has one (otherwise the default voice reads what it can)
         const bool english = QSettings().value(QStringLiteral("MobilityLab/uiLanguage")).toString() == QLatin1String("en");
         const QLocale want = english ? QLocale(QLocale::English) : QLocale(QLocale::Korean);
+        bool found = false;
         for (const QLocale &l : _tts->availableLocales()) {
             if (l.language() == want.language()) {
                 _tts->setLocale(l);
+                found = true;
                 break;
             }
         }
+        // v1.3.16: tell the operator when this PC cannot read Korean warnings aloud (recorded pack clips still play)
+        _setTtsStatus(found ? QStringLiteral("ok") : QStringLiteral("noKorean"));
         connect(_tts, &QTextToSpeech::stateChanged, this, [this](QTextToSpeech::State st) {
             if (st == QTextToSpeech::Ready && _ttsBusy) {
                 _ttsBusy = false;
@@ -977,4 +986,12 @@ QString MLVoice::registerPack(const QString &folder)
     rescan();
     setPack(id);
     return QString();
+}
+
+void MLVoice::_setTtsStatus(const QString &st)
+{
+    if (st == _ttsStatus) return;
+    _ttsStatus = st;
+    qCWarning(MLVoiceLog).noquote() << "MLVOICE tts status" << st;
+    emit ttsStatusChanged();
 }

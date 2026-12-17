@@ -166,6 +166,11 @@ QtObject {
 
     // map requests from panels (handled by the fly view map)
     signal fitAllRequested()
+    // v1.3.16 guided transmitter check (MLRcCheck) and the fleet parameter comparison (MLParamCompare)
+    signal rcCheckRequested(int vid)
+    property int  rcCheckVid: 0          // vehicle whose transmitter check is running (its RC alert is expected, not spoken)
+    property var  rcChecks: ({})         // sysid → { ok, offSec, onSec, at (Date ms), reason }
+    property bool paramCompareOpen: false
     signal centerRequested(var coordinate)
     signal measureRequested(string kind)        // "distance" · "area" · ""
 

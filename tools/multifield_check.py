@@ -86,6 +86,26 @@ if ph == "field4":
             res(count(r"MLVOICE queue (link_lost|rc_lost)@[134]\b", rst, idx(r"MLVOICE queue (link_back|connected)@2\b", rst)) == 0,
                 "UAV 2 restart: no alert for UAV 1/3/4")
             res(idx(r"MLVOICE queue (link_back|connected)@2\b", rst) > 0, "UAV 2 back after its restart")
+    # v1.3.16 guided transmitter check on UAV 4 (transmitter OFF 65-75 s by the stand-in)
+    ck0, ck1 = idx(r"MLRCCHECK 4 off-request"), idx(r"MLRCCHECK 4 (pass|fail)")
+    res(ck1 > 0 and "pass" in log[ck1], "transmitter check UAV 4: passed" + (f" ({log[ck1].split('MLRCCHECK', 1)[1].split(' - ')[0].strip()})" if ck1 > 0 else ""))
+    for pid in ("rc_check_off", "rc_check_on", "rc_check_ok"):
+        res(queued(pid, 4) >= 1, f"transmitter check voice {pid}@4")
+    if ck0 > 0 and ck1 > 0:
+        res(queued("rc_lost", 4, ck0, ck1) == 0, "no RC-lost alarm voice for UAV 4 during its own check")
+    pl = [line for line in log if "MLPARAMS " in line]
+    if pl:
+        try:
+            tab = json.loads(pl[-1].split("MLPARAMS ", 1)[1].split(" - ")[0].strip().rstrip("'\""))
+            ids = next((r for r in tab["rows"] if r["name"] == "MAV_SYS_ID"), None)
+            print("INFO parameter table: vehicles", [v["sysid"] for v in tab["vehicles"]], "diffCount", tab["diffCount"],
+                  "MAV_SYS_ID", ids["values"] if ids else None)
+            res(ids is not None and sorted(ids["values"]) == ["1", "2", "3", "4"] and not ids["differs"], "parameter table: four different vehicle IDs read from the FCs")
+            res(tab["diffCount"] == 0, f"parameter table: identical SITL settings show no difference ({tab['diffCount']})")
+        except Exception as e:  # noqa: BLE001
+            res(False, f"parameter table JSON readable ({e})")
+    else:
+        res(False, "parameter table logged")
     sel = idx(r"MLTARGET 3\b")
     res(sel > 0, "operator moved the command target to UAV 3")
     kept = idx(r"MLLINK vehicle 4 removed")
@@ -103,7 +123,7 @@ if ph == "field4":
     res(lost_t > 0, "UAV 3 (the target) removed -> target change detected")
     if lost_t > 0:
         res(idx(r"MLVOICE queue (tgt3|alert:tgt3)", lost_t) > 0 or idx(r"MLVOICE queue alert:tgt3", lost_t) > 0, "target change announced by voice")
-elif ph in ("dup2", "dupser", "dup1"):
+elif ph in ("dup2", "dupser", "dup1", "dupsync"):
     kind = "oneLink" if ph == "dup1" else "twoLinks"
     d = idx(r"MLDUP sysid 1 " + kind)
     res(d > 0, f"same ID 1 from two FCs reported ({kind})")

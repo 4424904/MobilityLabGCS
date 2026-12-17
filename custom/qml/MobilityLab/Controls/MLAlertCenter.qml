@@ -94,6 +94,17 @@ Item {
             if (!mlGuard.active && flying >= 2) add("guardoff", 2, 0, qsTr("다기체 비행 중 ACACT 꺼짐"), qsTr("%1기 비행 중, 충돌 회피 감시 없음").arg(flying), qsTr("ACACT 콘솔에서 가드 시작 또는 고도 분리 확인"))
             if (mlGuard.opModeProblem !== "") add("opmode", 2, 0, qsTr("기체 종류 확인 필요"), mlGuard.opModeProblem, qsTr("실기체와 시뮬레이션 기체를 함께 연결하지 마세요 · 종류 확인 전이면 잠시 기다리세요"))
         }
+        // v1.3.16: this PC cannot read Korean warnings aloud (recorded voice-pack clips still play)
+        if (typeof mlVoice !== "undefined" && mlVoice && mlVoice.enabled && !(typeof mlUi !== "undefined" && mlUi.language === "en")) {
+            if (mlVoice.ttsStatus === "noKorean")
+                add("ttsko", 1, 0, qsTr("PC에 한국어 음성이 없습니다"),
+                    qsTr("음성팩에 녹음이 없는 안내(예: 명령 대상 변경 문장 일부)는 영어 음성으로 읽히거나 들리지 않을 수 있음"),
+                    qsTr("Windows 설정 › 시간 및 언어 › 음성 › 음성 추가 › 한국어 설치 후 GCS 재시작 (또는 음성팩 사용)"))
+            else if (mlVoice.ttsStatus === "noEngine")
+                add("ttsko", 1, 0, qsTr("PC 음성 엔진을 쓸 수 없습니다"),
+                    qsTr("음성팩에 녹음이 없는 안내는 소리가 나지 않을 수 있음 — 화면 경고는 그대로 표시됨"),
+                    qsTr("Windows: 설정 › 시간 및 언어 › 음성 확인 · Ubuntu: speech-dispatcher 설치 (또는 음성팩 사용)"))
+        }
         // v1.3.15: two flight controllers with the same vehicle ID; radio pairs on one NETID (MLLinkWatch)
         if (typeof mlLinkWatch !== "undefined" && mlLinkWatch) {
             var dd = mlLinkWatch.duplicates
@@ -130,6 +141,7 @@ Item {
         var t = Date.now()
         // the same alert at most every 30 s (conditions that flicker around a limit); v1.3.15: RC / link lost are
         // events — a new loss after a recovery is announced again (only a 3 s guard against bit flicker)
+        if (MLState.rcCheckVid > 0 && a.key === "rc" + MLState.rcCheckVid) return   // v1.3.16: expected during the transmitter check
         var ev = /^(rc|link)/.test(a.key)
         if (_spoken[a.key] && t - _spoken[a.key] < (ev ? 3000 : 30000)) return
         _spoken[a.key] = t

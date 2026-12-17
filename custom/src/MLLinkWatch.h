@@ -2,6 +2,7 @@
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QHash>
+#include <QtCore/QSet>
 #include <QtCore/QObject>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
@@ -29,6 +30,8 @@ class MLLinkWatch : public QObject
     Q_PROPERTY(QVariantList links      READ links      NOTIFY changed)
     // links that carry the same ≥2 vehicles (radios on one NETID): "COM5, COM7" or ""
     Q_PROPERTY(QString      crosstalk  READ crosstalk  NOTIFY changed)
+    // v1.3.16: links that carried a different vehicle in an earlier session: [{link, was, now}]
+    Q_PROPERTY(QVariantList swaps      READ swaps      NOTIFY changed)
 
 public:
     explicit MLLinkWatch(QObject *parent = nullptr);
@@ -36,6 +39,7 @@ public:
     QVariantList duplicates() const { return _dupList; }
     QVariantList links() const { return _linkList; }
     QString crosstalk() const { return _crosstalk; }
+    QVariantList swaps() const { return _swaps; }
 
     // Field fix for a duplicate ID, done by the operator with ONE aircraft connected (never automatic):
     // writes the vehicle ID parameter (PX4 MAV_SYS_ID / ArduPilot SYSID_THISMAV) of a disarmed vehicle.
@@ -44,6 +48,13 @@ public:
     // FC restart (disarmed only) so the new ID takes effect
     Q_INVOKABLE QString rebootVehicle(int vehicleId);
     Q_INVOKABLE QString idParamName(int vehicleId) const;
+    // v1.3.16: the next ID to give a vehicle: not used by a connected vehicle, nor remembered for another link
+    Q_INVOKABLE int suggestId(int currentId) const;
+    // v1.3.16: safety parameters of every connected vehicle side by side (read-only):
+    //   {vehicles: [{sysid, firmware, ready}], rows: [{name, label, values: ["…"], differs, note}], diffCount}
+    Q_INVOKABLE QVariantMap paramTable() const;
+    // v1.3.16: forget the "this link carried another vehicle last time" notices
+    Q_INVOKABLE void clearSwaps();
 
 signals:
     void changed();
@@ -66,6 +77,13 @@ private:
         qint64 lastRx = 0;              // GCS ms
         QList<qint64> back;             // GCS ms of backward jumps of the boot clock
         QList<QPair<qint64, qint64>> epochs;  // (GCS ms, GCS ms − time_boot_ms) — boot moment estimates
+        // v1.3.16: position (GLOBAL_POSITION_INT) — two FCs booted within 2 s of each other have similar boot
+        // moments, but not the same position: on one link the position flips A→B→A, on two links they differ
+        double lat[3] = {0, 0, 0}, lon[3] = {0, 0, 0};
+        qint64 posRx[3] = {0, 0, 0};
+        int nPos = 0;
+        double speed = 0;               // m/s, horizontal (vx, vy)
+        QList<qint64> flips;            // GCS ms of A→B→A position flips
     };
     struct LinkInfo {
         QString name;
@@ -81,4 +99,6 @@ private:
     QVariantList _dupList, _linkList;
     QString _crosstalk;
     QString _linkDesc;
+    QVariantList _swaps;
+    QSet<QString> _swapSeen;            // link names already checked against the remembered map this session
 };

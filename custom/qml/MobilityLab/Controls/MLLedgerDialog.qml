@@ -35,6 +35,16 @@ Item {
             return
         }
         rows = js(d.rows); common = js(d.common); kind = d.kind; stamp = st
+        // v1.3.16: the transmitter check done today for that vehicle goes into 비고 (only what was checked)
+        for (var i = 0; i < rows.length; i++) {
+            var c = MLState.rcChecks[rows[i].sysid]
+            if (!c || new Date(c.at).toDateString() !== new Date().toDateString()) continue
+            var n = rows[i].note || ""
+            if (n.indexOf("조종기 점검") >= 0) continue
+            var t = c.ok ? "조종기 점검 통과 " + Qt.formatTime(new Date(c.at), "HH:mm") + " (끊김 감지 " + c.offSec.toFixed(1) + "초)"
+                         : "조종기 점검 실패 " + Qt.formatTime(new Date(c.at), "HH:mm")
+            rows[i].note = n === "" ? t : n + " · " + t
+        }
         done = false
         status = d.saved > 0 ? qsTr("이 기록의 비행 %1건이 이미 기록부에 있습니다. 저장하면 같은 줄을 갱신합니다.").arg(d.saved)
                              : (d.exists ? "" : qsTr("기록부 파일이 아직 없습니다. 저장하면 새로 만듭니다."))

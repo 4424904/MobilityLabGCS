@@ -36,6 +36,8 @@ class MLVoice : public QObject
     Q_PROPERTY(QString      packDir     READ packDir                        CONSTANT)
     Q_PROPERTY(bool         demo        READ demo       WRITE setDemo       NOTIFY demoChanged)
     Q_PROPERTY(QString      speaking    READ speaking                       NOTIFY speakingChanged)
+    // v1.3.16: "" (not checked yet) / "ok" / "noKorean" (no Korean voice on this PC) / "noEngine" (no speech engine)
+    Q_PROPERTY(QString      ttsStatus   READ ttsStatus                      NOTIFY ttsStatusChanged)
     Q_PROPERTY(QVariantList phrases     READ phrases                        CONSTANT)
     /// while a voice pack is in use: silence QGC's own English announcements (flight mode, armed, …)
     Q_PROPERTY(bool         muteQgc     READ muteQgc    WRITE setMuteQgc    NOTIFY settingsChanged)
@@ -90,6 +92,7 @@ signals:
     void packsChanged();
     void demoChanged();
     void speakingChanged();
+    void ttsStatusChanged();
 
 private:
     struct Item {
@@ -170,4 +173,9 @@ private:
     bool _ttsBusy = false;
     bool _ttsFailed = false;
     QTextToSpeech *_ttsEngine();
+    QString _ttsStatus;
+    void _setTtsStatus(const QString &st);
+public:
+    QString ttsStatus() const { return _ttsStatus; }
+private:
 };

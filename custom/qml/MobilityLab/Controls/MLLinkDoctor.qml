@@ -16,14 +16,19 @@ Rectangle {
     readonly property var dups: _has ? mlLinkWatch.duplicates : []
     readonly property var links: _has ? mlLinkWatch.links : []
     readonly property string cross: _has ? mlLinkWatch.crosstalk : ""
+    readonly property var swaps: _has ? mlLinkWatch.swaps : []
     readonly property bool problem: dups.length > 0 || cross !== ""
+    property int diffCount: 0           // v1.3.16 differing safety parameters between vehicles
+    property bool rcOpen: false
+    Timer { interval: 5000; repeat: true; running: doc.visible && doc._vs.count > 1; triggeredOnStart: true
+            onTriggered: doc.diffCount = mlLinkWatch.paramTable().diffCount }
     property bool idOpen: false
     property int newId: 2
     property string note: ""
     property color noteTone: MLTheme.dim
     property bool rebootReady: false
     readonly property var one: _vs.count === 1 ? _vs.get(0) : null
-    visible: _has && _vs.count > 0 && (problem || links.length > 0 || idOpen)
+    visible: _has && _vs.count > 0
     height: dcol.implicitHeight + 20 * u
     radius: 8 * u
     color: problem ? MLTheme.alpha(MLTheme.warning, 0.10) : MLTheme.tile
@@ -49,15 +54,58 @@ Rectangle {
                 color: doc.problem ? MLTheme.warning : MLTheme.label
                 font.weight: Font.DemiBold; font.pixelSize: MLTheme.fsSmall
             }
-            MLIconButton {
+            MLChip {
+                visible: doc.diffCount > 0
                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("설정 차이 %1").arg(doc.diffCount); tone: MLTheme.caution
+            }
+        }
+        // v1.3.16 tools
+        Flow {
+            width: parent.width; spacing: 6 * doc.u
+            MLIconButton { size: 22 * doc.u; label: qsTr("설정 비교"); tip: qsTr("연결된 기체들의 페일세이프·ID·배터리 파라미터를 나란히 보기 (읽기 전용)"); onClicked: MLState.paramCompareOpen = true }
+            MLIconButton {
+                size: 22 * doc.u; label: doc.rcOpen ? qsTr("닫기") : qsTr("조종기 점검")
+                tip: qsTr("조종기를 껐다 켜서 FC가 끊김을 감지하는지 확인 (비행 전, 시동 꺼짐)")
+                onClicked: { if (doc._vs.count === 1) MLState.rcCheckRequested(doc._vs.get(0).id); else doc.rcOpen = !doc.rcOpen }
+            }
+            MLIconButton {
                 size: 22 * doc.u; label: doc.idOpen ? qsTr("닫기") : qsTr("기체 ID 바꾸기")
                 onClicked: {
                     doc.idOpen = !doc.idOpen; doc.note = ""; doc.rebootReady = false
-                    if (doc.one) doc.newId = doc.one.id === 1 ? 2 : 1
+                    if (doc.one) doc.newId = mlLinkWatch.suggestId(doc.one.id)
                 }
             }
         }
+        Flow {
+            visible: doc.rcOpen
+            width: parent.width; spacing: 6 * doc.u
+            MLText { text: qsTr("점검할 기체:"); font.pixelSize: MLTheme.fsLabel; color: MLTheme.dim; height: 22 * doc.u; verticalAlignment: Text.AlignVCenter }
+            Repeater {
+                model: doc._vs
+                MLIconButton { size: 22 * doc.u; label: MLTheme.uavName(object.id); onClicked: { doc.rcOpen = false; MLState.rcCheckRequested(object.id) } }
+            }
+        }
+        // results of the transmitter checks this session
+        MLText {
+            readonly property var r: MLState.rcChecks
+            visible: Object.keys(r).length > 0
+            width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsLabel; color: MLTheme.label
+            text: {
+                var a = []
+                for (var k in r) a.push(MLTheme.uavName(Number(k)) + (r[k].ok ? " ✓ " : " ✗ ") + Qt.formatTime(new Date(r[k].at), "HH:mm"))
+                return qsTr("조종기 점검: ") + a.join("  ·  ")
+            }
+        }
+        // links that carried another vehicle last time
+        Repeater {
+            model: doc.swaps
+            MLText {
+                width: dcol.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsLabel; color: MLTheme.caution
+                text: qsTr("%1: 지난번엔 %2, 지금은 %3 — 무선모뎀 위치가 바뀌었는지 확인").arg(modelData.link).arg(MLTheme.uavName(modelData.was)).arg(MLTheme.uavName(modelData.now))
+            }
+        }
+        MLIconButton { visible: doc.swaps.length > 0; size: 20 * doc.u; label: qsTr("확인"); onClicked: mlLinkWatch.clearSwaps() }
 
         Repeater {
             model: doc.links
@@ -81,7 +129,9 @@ Rectangle {
                 MLText {
                     width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; color: MLTheme.label; font.pixelSize: MLTheme.fsSmall
                     text: (modelData.kind === "twoLinks"
-                           ? qsTr("링크 %1에 서로 다른 비행제어기가 같은 ID로 들어옵니다 (부팅 시각 %2초 차이).").arg(modelData.links).arg(Number(modelData.offsetSec).toFixed(1))
+                           ? (modelData.by === "position"
+                              ? qsTr("링크 %1에 같은 ID의 기체가 서로 다른 위치(약 %2 m 차이)로 들어옵니다.").arg(modelData.links).arg(modelData.distM)
+                              : qsTr("링크 %1에 서로 다른 비행제어기가 같은 ID로 들어옵니다 (부팅 시각 %2초 차이).").arg(modelData.links).arg(Number(modelData.offsetSec).toFixed(1)))
                            : qsTr("링크 %1 하나에 같은 ID의 비행제어기 2대가 섞여 들어옵니다.").arg(modelData.links))
                           + " " + qsTr("GCS는 ID로 기체를 구분하므로 두 대를 한 기체로 합쳐 보여 주고, 위치·파라미터가 섞이며 명령이 두 대 모두에 갑니다.")
                 }

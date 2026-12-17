@@ -11,10 +11,12 @@
 #            removed (target must stay on UAV 3); UAV 3's serial link removed (target change announced)
 #   dup2     UAV A on UDP 14550 and UAV B on UDP 14551, both SYSID 1
 #   dupser   (not in the default list) UAV A on UDP, UAV B on a pseudo-terminal serial port, both SYSID 1
+#   dupsync  as dup2, both PX4 started within a second (similar boot clocks: found by position, v1.3.16)
 #   dup1     both SYSID 1 on ONE link (two air radios on one NETID)
+#   (field4 also runs the guided transmitter check on UAV 4 and reads the parameter comparison, v1.3.16)
 # Pass/fail per phase from the GCS log (tools/multifield_check.py). Screens and logs in <output-dir>.
 set -u
-APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 dup2 dup1}"
+APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 dup2 dupsync dup1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 mkdir -p "$OUT"
@@ -91,11 +93,16 @@ for ph in $PHASES; do
         echo "T+$(( $(date +%s) - T0 )) PX4 x4 started" >> "$OUT/$ph-timeline.txt"
         # transmitters (MAVLink manual control): UAV 2 OFF→ON three times, others on all the time
         at 20
-        for i in 0 2 3; do python3 "$HERE/rc_toggle.py" $i $((i + 1)) "on:1" > "$OUT/$ph-rc-$((i + 1)).log" 2>&1 & done
+        for i in 0 2; do python3 "$HERE/rc_toggle.py" $i $((i + 1)) "on:1" > "$OUT/$ph-rc-$((i + 1)).log" 2>&1 & done
+        # UAV 4: on, then OFF 65-75 s and on again — the operator follows the guided transmitter check (started at 58 s)
+        python3 "$HERE/rc_toggle.py" 3 4 "on:45,off:10,on:1" > "$OUT/$ph-rc-4.log" 2>&1 &
         python3 "$HERE/rc_toggle.py" 1 2 "on:25,off:15,on:15,off:15,on:15,off:15,on:1" > "$OUT/$ph-rc-2.log" 2>&1 &
         shot "$DISP" "$OUT/$ph-030.png"
         at 50; shot "$DISP" "$OUT/$ph-050-uav2-rc-off.png"
+        at 58; echo "T+58 guided transmitter check UAV 4" >> "$OUT/$ph-timeline.txt"; echo "1 rccheck 4" >> "$CMDF"
+        at 70; shot "$DISP" "$OUT/$ph-070-rccheck-uav4.png"
         at 112; shot "$DISP" "$OUT/$ph-112-uav2-rc-off3.png"
+        at 120; echo "2 params 1" >> "$CMDF"
         # UAV 1 telemetry cut 20 s (radio out of range); the other three must not be affected
         at 130; echo "T+130 UAV1 telemetry cut" >> "$OUT/$ph-timeline.txt"; blockudp A 0
         at 145; shot "$DISP" "$OUT/$ph-145-uav1-cut.png"
@@ -106,12 +113,12 @@ for ph in $PHASES; do
         sleep 6; python3 "$HERE/rc_toggle.py" 1 2 "on:1" > "$OUT/$ph-rc-2b.log" 2>&1 &
         # operator selects UAV 3 as the command target (Ctrl+Tab steps through the vehicles)
         at 200; echo "T+200 operator: command target -> UAV 3" >> "$OUT/$ph-timeline.txt"
-        echo "1 select 3" >> "$CMDF"
+        echo "3 select 3" >> "$CMDF"
         # UAV 4's radio unplugged (its link closes, the vehicle is removed): the target must stay on UAV 3
-        at 215; echo "T+215 UAV4 link closed (radio unplugged)" >> "$OUT/$ph-timeline.txt"; echo "2 close 4" >> "$CMDF"
+        at 215; echo "T+215 UAV4 link closed (radio unplugged)" >> "$OUT/$ph-timeline.txt"; echo "4 close 4" >> "$CMDF"
         at 230; shot "$DISP" "$OUT/$ph-230-uav4-removed.png"
         # UAV 3's radio unplugged: the command target itself goes away — the change must be announced
-        at 240; echo "T+240 UAV3 (command target) link closed" >> "$OUT/$ph-timeline.txt"; echo "3 close 3" >> "$CMDF"
+        at 240; echo "T+240 UAV3 (command target) link closed" >> "$OUT/$ph-timeline.txt"; echo "5 close 3" >> "$CMDF"
         at 255; shot "$DISP" "$OUT/$ph-255-target-removed.png"
         gcs_stop
         redirect D 1 14551; redirect D 2 14553; redirect D 3 14554
@@ -120,6 +127,13 @@ for ph in $PHASES; do
         seed "14551" ""; redirect A 1 14551
         gcs_start "$ph"; T0=$(date +%s)
         start_px4 0 1 126.8307462 "$ph"; sleep 7; start_px4 1 1 126.8309154 "$ph"      # booted 7 s apart
+        at 70; shot "$DISP" "$OUT/$ph-070.png"; at 95; shot "$DISP" "$OUT/$ph-095.png"
+        gcs_stop; redirect D 1 14551
+        ;;
+    dupsync)
+        seed "14551" ""; redirect A 1 14551
+        gcs_start "$ph"; T0=$(date +%s)
+        start_px4 0 1 126.8307462 "$ph"; start_px4 1 1 126.8309154 "$ph"     # same moment: boot clocks alike
         at 70; shot "$DISP" "$OUT/$ph-070.png"; at 95; shot "$DISP" "$OUT/$ph-095.png"
         gcs_stop; redirect D 1 14551
         ;;

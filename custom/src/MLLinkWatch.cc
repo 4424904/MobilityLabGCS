@@ -3,12 +3,16 @@
 #include "LinkInterface.h"
 #include "MAVLinkProtocol.h"
 #include "MultiVehicleManager.h"
+#include "QmlObjectListModel.h"
 #include "ParameterManager.h"
 #include "Fact.h"
 #include "Vehicle.h"
 #include "QGCLoggingCategory.h"
 
+#include <QtCore/QSettings>
+
 #include <algorithm>
+#include <cmath>
 
 QGC_LOGGING_CATEGORY(MLLinkWatchLog, "MobilityLab.LinkWatch")
 
@@ -18,6 +22,24 @@ constexpr qint64 kEpochSplitMs = 2000;      // two FCs: boot moments further apa
 constexpr qint64 kBackJumpMs = 300;         // boot clock went back by more than this: another FC (or a reboot)
 constexpr int kBackJumpsOneLink = 4;        // … this often in 15 s on one link: two FCs interleaved
 constexpr int kHitsToReport = 3;            // consecutive 2 s evaluations before reporting (no flicker)
+
+QList<Vehicle *> allVehicles()
+{
+    QList<Vehicle *> r;
+    QmlObjectListModel *m = MultiVehicleManager::instance()->vehicles();
+    for (int i = 0; m && i < m->count(); i++) {
+        if (Vehicle *v = m->value<Vehicle *>(i)) {
+            r << v;
+        }
+    }
+    return r;
+}
+
+double geoDist(double la1, double lo1, double la2, double lo2)
+{
+    const double k = 0.017453292519943295, dy = (la2 - la1) * 111320.0, dx = (lo2 - lo1) * 111320.0 * std::cos(la1 * k);
+    return std::hypot(dx, dy);
+}
 }
 
 MLLinkWatch::MLLinkWatch(QObject *parent)
@@ -82,6 +104,35 @@ void MLLinkWatch::_message(LinkInterface *link, const mavlink_message_t &msg)
         }
         break;
     }
+    case MAVLINK_MSG_ID_GLOBAL_POSITION_INT: {
+        if (msg.compid != MAV_COMP_ID_AUTOPILOT1) {
+            break;
+        }
+        mavlink_global_position_int_t gp;
+        mavlink_msg_global_position_int_decode(&msg, &gp);
+        if (gp.lat == 0 && gp.lon == 0) {
+            break;      // no position estimate
+        }
+        Clock &c = _clock[qMakePair(int(msg.sysid), lk)];
+        for (int k = 2; k > 0; k--) {
+            c.lat[k] = c.lat[k - 1]; c.lon[k] = c.lon[k - 1]; c.posRx[k] = c.posRx[k - 1];
+        }
+        c.lat[0] = gp.lat * 1e-7; c.lon[0] = gp.lon * 1e-7; c.posRx[0] = now;
+        c.nPos = std::min(3, c.nPos + 1);
+        c.speed = std::hypot(gp.vx, gp.vy) / 100.0;
+        c.lastRx = std::max(c.lastRx, now);
+        if (c.nPos == 3 && now - c.posRx[2] < 3000) {
+            const double ab = geoDist(c.lat[0], c.lon[0], c.lat[1], c.lon[1]);
+            const double aa = geoDist(c.lat[0], c.lon[0], c.lat[2], c.lon[2]);
+            if (ab > 4.0 + c.speed && aa < 1.5) {
+                c.flips << now;     // A → B → A: two positions interleaved
+            }
+        }
+        while (!c.flips.isEmpty() && now - c.flips.first() > 10000) {
+            c.flips.removeFirst();
+        }
+        break;
+    }
     case MAVLINK_MSG_ID_RADIO_STATUS: {
         mavlink_radio_status_t rs;
         mavlink_msg_radio_status_decode(&msg, &rs);
@@ -137,7 +188,8 @@ void MLLinkWatch::_evaluate()
         for (quintptr lk : it.value()) {
             if (_clock[qMakePair(sysid, lk)].back.size() >= kBackJumpsOneLink) {
                 found[sysid] = QVariantMap{{QStringLiteral("sysid"), sysid}, {QStringLiteral("kind"), QStringLiteral("oneLink")},
-                                           {QStringLiteral("links"), _link.value(lk).name}, {QStringLiteral("offsetSec"), 0}};
+                                           {QStringLiteral("by"), QStringLiteral("boot")}, {QStringLiteral("links"), _link.value(lk).name},
+                                           {QStringLiteral("offsetSec"), 0}};
             }
         }
         // b) two links, two different boot moments: a different FC on each link
@@ -147,8 +199,41 @@ void MLLinkWatch::_evaluate()
                 const qint64 d = std::llabs(epoch(lks[i]) - epoch(lks[j]));
                 if (d > kEpochSplitMs) {
                     found[sysid] = QVariantMap{{QStringLiteral("sysid"), sysid}, {QStringLiteral("kind"), QStringLiteral("twoLinks")},
+                                               {QStringLiteral("by"), QStringLiteral("boot")},
                                                {QStringLiteral("links"), QStringLiteral("%1, %2").arg(_link.value(lks[i]).name, _link.value(lks[j]).name)},
                                                {QStringLiteral("offsetSec"), double(d) / 1000.0}};
+                    break;
+                }
+            }
+        }
+    }
+    // c) v1.3.16 position: A→B→A flips on one link, or two links far apart (FCs booted within 2 s of each other)
+    for (auto it = bySys.cbegin(); it != bySys.cend(); ++it) {
+        const int sysid = it.key();
+        if (found.contains(sysid)) {
+            continue;
+        }
+        const QList<quintptr> lks = it.value();
+        for (quintptr lk : lks) {
+            if (_clock[qMakePair(sysid, lk)].flips.size() >= 6) {
+                found[sysid] = QVariantMap{{QStringLiteral("sysid"), sysid}, {QStringLiteral("kind"), QStringLiteral("oneLink")},
+                                           {QStringLiteral("by"), QStringLiteral("position")}, {QStringLiteral("links"), _link.value(lk).name},
+                                           {QStringLiteral("offsetSec"), 0}};
+            }
+        }
+        for (int i = 0; i < lks.size() && !found.contains(sysid); i++) {
+            for (int j = i + 1; j < lks.size(); j++) {
+                const Clock &a = _clock[qMakePair(sysid, lks[i])], &b = _clock[qMakePair(sysid, lks[j])];
+                if (a.nPos == 0 || b.nPos == 0 || now - a.posRx[0] > 2000 || now - b.posRx[0] > 2000) {
+                    continue;
+                }
+                // one FC over two links lags by at most ~1 s: allow the distance it moves in that time
+                const double d = geoDist(a.lat[0], a.lon[0], b.lat[0], b.lon[0]);
+                if (d > 6.0 + std::max(a.speed, b.speed) * 1.5) {
+                    found[sysid] = QVariantMap{{QStringLiteral("sysid"), sysid}, {QStringLiteral("kind"), QStringLiteral("twoLinks")},
+                                               {QStringLiteral("by"), QStringLiteral("position")},
+                                               {QStringLiteral("links"), QStringLiteral("%1, %2").arg(_link.value(lks[i]).name, _link.value(lks[j]).name)},
+                                               {QStringLiteral("offsetSec"), 0}, {QStringLiteral("distM"), qRound(d)}};
                     break;
                 }
             }
@@ -205,12 +290,40 @@ void MLLinkWatch::_evaluate()
         links << m;
     }
 
-    const bool dupChanged = dups != _dupList, other = links != _linkList || cross != _crosstalk;
+    // v1.3.16: remember which vehicle each link (radio port) carried; tell when that changed since last time
+    bool swapChanged = false;
+    {
+        QSettings st;
+        st.beginGroup(QStringLiteral("MLLinkWatch/linkMap"));
+        for (auto it = _link.cbegin(); it != _link.cend(); ++it) {
+            if (it->name.isEmpty() || it->sysSeen.size() != 1 || !dups.isEmpty()) {
+                continue;
+            }
+            const int now1 = it->sysSeen.constBegin().key();
+            const QString key = QString::fromLatin1(it->name.toUtf8().toBase64(QByteArray::Base64UrlEncoding));
+            const int was = st.value(key, 0).toInt();
+            if (!_swapSeen.contains(it->name)) {
+                _swapSeen.insert(it->name);
+                if (was > 0 && was != now1) {
+                    _swaps << QVariantMap{{QStringLiteral("link"), it->name}, {QStringLiteral("was"), was}, {QStringLiteral("now"), now1}};
+                    swapChanged = true;
+                    qCWarning(MLLinkWatchLog).noquote() << "MLLINK port" << it->name << "carried vehicle" << was << "last time, now" << now1;
+                }
+            }
+            if (was != now1) {
+                st.setValue(key, now1);
+            }
+        }
+        st.endGroup();
+    }
+
+    const bool dupChanged = dups != _dupList, other = links != _linkList || cross != _crosstalk || swapChanged;
     if (dupChanged) {
         for (const QVariant &d : dups) {
             const QVariantMap m = d.toMap();
             qCWarning(MLLinkWatchLog).noquote() << "MLDUP sysid" << m.value(QStringLiteral("sysid")).toInt() << m.value(QStringLiteral("kind")).toString()
-                                                << m.value(QStringLiteral("links")).toString() << "offset" << m.value(QStringLiteral("offsetSec")).toDouble();
+                                                << m.value(QStringLiteral("links")).toString() << "offset" << m.value(QStringLiteral("offsetSec")).toDouble()
+                                                << "by" << m.value(QStringLiteral("by")).toString() << "dist" << m.value(QStringLiteral("distM")).toInt();
         }
         if (dups.isEmpty()) {
             qCWarning(MLLinkWatchLog).noquote() << "MLDUP none";
@@ -325,4 +438,140 @@ void MLLinkWatch::_vehicleRemoved(int id)
         _chosen = mvm->activeVehicle() ? mvm->activeVehicle()->id() : 0;
         _removing = false;
     });
+}
+
+void MLLinkWatch::clearSwaps()
+{
+    if (_swaps.isEmpty()) {
+        return;
+    }
+    _swaps.clear();
+    emit changed();
+}
+
+int MLLinkWatch::suggestId(int currentId) const
+{
+    QSet<int> used;
+    for (Vehicle *v : allVehicles()) {
+        used.insert(v->id());
+    }
+    // IDs this PC's other links carried before (another aircraft probably still has it)
+    QSettings st;
+    st.beginGroup(QStringLiteral("MLLinkWatch/linkMap"));
+    QSet<int> remembered;
+    for (const QString &k : st.childKeys()) {
+        remembered.insert(st.value(k).toInt());
+    }
+    st.endGroup();
+    for (int n = 1; n <= 250; n++) {
+        if (n != currentId && !used.contains(n) && !remembered.contains(n)) {
+            return n;
+        }
+    }
+    for (int n = 1; n <= 250; n++) {
+        if (n != currentId && !used.contains(n)) {
+            return n;
+        }
+    }
+    return currentId == 1 ? 2 : 1;
+}
+
+QVariantMap MLLinkWatch::paramTable() const
+{
+    struct P { const char *name; const char *label; bool unique; };
+    static const P px4[] = {
+        {"MAV_SYS_ID", "기체 ID", true},
+        {"COM_RC_IN_MODE", "조종 입력", false},
+        {"NAV_RCL_ACT", "조종기 끊김 시 동작", false},
+        {"COM_RC_LOSS_T", "조종기 끊김 판정 시간", false},
+        {"NAV_DLL_ACT", "GCS 두절 시 동작", false},
+        {"COM_DL_LOSS_T", "GCS 두절 판정 시간", false},
+        {"COM_LOW_BAT_ACT", "배터리 부족 시 동작", false},
+        {"BAT_LOW_THR", "배터리 경고", false},
+        {"BAT_CRIT_THR", "배터리 위험", false},
+        {"BAT_EMERGEN_THR", "배터리 비상", false},
+        {"RTL_RETURN_ALT", "복귀(RTL) 고도", false},
+        {"GF_ACTION", "지오펜스 위반 시", false},
+        {"SDLOG_MODE", "FC 로그 기록 시작", false},
+    };
+    static const P apm[] = {
+        {"SYSID_THISMAV", "기체 ID", true},
+        {"FS_THR_ENABLE", "조종기 끊김 시 동작", false},
+        {"FS_THR_VALUE", "조종기 끊김 판정 PWM", false},
+        {"FS_GCS_ENABLE", "GCS 두절 시 동작", false},
+        {"FS_GCS_TIMEOUT", "GCS 두절 판정 시간", false},
+        {"BATT_FS_LOW_ACT", "배터리 부족 시 동작", false},
+        {"BATT_FS_CRT_ACT", "배터리 위험 시 동작", false},
+        {"BATT_LOW_VOLT", "배터리 경고 전압", false},
+        {"BATT_CRT_VOLT", "배터리 위험 전압", false},
+        {"RTL_ALT", "복귀(RTL) 고도", false},
+        {"FENCE_ACTION", "지오펜스 위반 시", false},
+        {"LOG_DISARMED", "시동 전 로그 기록", false},
+    };
+    QList<Vehicle *> vs = allVehicles();
+    std::sort(vs.begin(), vs.end(), [](Vehicle *a, Vehicle *b) { return a->id() < b->id(); });
+    QVariantList vehicles;
+    for (Vehicle *v : vs) {
+        ParameterManager *pm = v->parameterManager();
+        vehicles << QVariantMap{{QStringLiteral("sysid"), v->id()}, {QStringLiteral("firmware"), v->apmFirmware() ? QStringLiteral("ArduPilot") : QStringLiteral("PX4")},
+                                {QStringLiteral("ready"), pm && pm->parametersReady()}};
+    }
+    QVariantList rows;
+    int diffs = 0;
+    auto addRows = [&](const P *list, int n, bool apmRows) {
+        bool any = false;
+        for (Vehicle *v : vs) {
+            any = any || (v->apmFirmware() == apmRows);
+        }
+        if (!any) {
+            return;
+        }
+        for (int i = 0; i < n; i++) {
+            const QString name = QString::fromLatin1(list[i].name);
+            QVariantList vals;
+            QStringList seen;
+            QMap<QString, int> count;
+            for (Vehicle *v : vs) {
+                QString t;
+                ParameterManager *pm = v->parameterManager();
+                if (v->apmFirmware() != apmRows) {
+                    t = QString();                                  // other firmware: not applicable
+                } else if (!pm || !pm->parametersReady()) {
+                    t = QStringLiteral("…");                        // still loading
+                } else if (!pm->parameterExists(ParameterManager::defaultComponentId, name)) {
+                    t = QStringLiteral("없음");
+                } else if (Fact *f = pm->getParameter(ParameterManager::defaultComponentId, name)) {
+                    t = f->enumOrValueString();
+                    const QString u = f->cookedUnits();
+                    if (!u.isEmpty() && !f->enumStrings().contains(t)) {
+                        t += QLatin1Char(' ') + u;
+                    }
+                    seen << t;
+                    count[t]++;
+                }
+                vals << t;
+            }
+            const bool unique = list[i].unique;
+            bool differs = false;
+            QString note;
+            if (unique) {
+                for (auto c = count.cbegin(); c != count.cend(); ++c) {
+                    if (c.value() > 1) {
+                        differs = true;
+                        note = QStringLiteral("같은 ID — 다르게 바꿔야 함");
+                    }
+                }
+            } else if (count.size() > 1) {
+                differs = true;
+                note = QStringLiteral("기체마다 다름 — 의도한 것인지 확인");
+            }
+            diffs += differs ? 1 : 0;
+            rows << QVariantMap{{QStringLiteral("name"), name}, {QStringLiteral("label"), QString::fromUtf8(list[i].label)},
+                                {QStringLiteral("values"), vals}, {QStringLiteral("differs"), differs}, {QStringLiteral("note"), note},
+                                {QStringLiteral("firmware"), apmRows ? QStringLiteral("ArduPilot") : QStringLiteral("PX4")}};
+        }
+    };
+    addRows(px4, int(sizeof(px4) / sizeof(px4[0])), false);
+    addRows(apm, int(sizeof(apm) / sizeof(apm[0])), true);
+    return QVariantMap{{QStringLiteral("vehicles"), vehicles}, {QStringLiteral("rows"), rows}, {QStringLiteral("diffCount"), diffs}};
 }
