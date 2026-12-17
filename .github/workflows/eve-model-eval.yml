@@ -1,0 +1,61 @@
+name: eve-model-eval
+# v0.11: 여러 내장 AI 모델로 EVE 실제 대화 시험 (GitHub 실행기 — CPU 4코어, RAM 16GB, GPU 없음)
+on:
+  workflow_dispatch:
+  push:
+    branches: [eve-model-eval]
+permissions:
+  contents: read
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { key: qwen3-1.7b,   repo: "unsloth/Qwen3-1.7B-GGUF",                 name: "Qwen3 1.7B",        short: "" }
+          - { key: exaone4-1.2b, repo: "LGAI-EXAONE/EXAONE-4.0-1.2B-GGUF",        name: "EXAONE 4.0 1.2B",   short: "" }
+          - { key: qwen3-4b,     repo: "unsloth/Qwen3-4B-Instruct-2507-GGUF",     name: "Qwen3 4B 2507",     short: "" }
+          - { key: qwen35-4b,    repo: "unsloth/Qwen3.5-4B-GGUF",                 name: "Qwen3.5 4B",        short: "" }
+          - { key: gemma4-e4b,   repo: "search:gemma-4-E4B-it GGUF",              name: "Gemma 4 E4B",       short: "" }
+          - { key: kanana2-3b,   repo: "search:kanana-2-3b-instruct GGUF",        name: "Kanana-2 3B",       short: "" }
+          - { key: kanana15-8b,  repo: "mradermacher/kanana-1.5-8b-instruct-2505-GGUF", name: "Kanana 1.5 8B", short: "--short" }
+          - { key: qwen35-9b,    repo: "unsloth/Qwen3.5-9B-GGUF",                 name: "Qwen3.5 9B",        short: "--short" }
+          - { key: gemma4-12b,   repo: "search:gemma-4-12b-it GGUF",              name: "Gemma 4 12B",       short: "--short" }
+          - { key: qwen3-14b,    repo: "Qwen/Qwen3-14B-GGUF",                     name: "Qwen3 14B",         short: "--short" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - name: deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libportaudio2 > /dev/null
+          python -m pip install -q --upgrade pip
+          grep -v -E "PyQt6|qtpy|pywebview" requirements.txt > req-eval.txt
+          pip install -q -r req-eval.txt
+      - name: llama.cpp runtime
+        run: python tools/fetch_llama.py evalrt && ls evalrt/runtime/llama/cpu | head
+      - name: model
+        run: |
+          python tools/hf_pick.py "${{ matrix.repo }}" Q4_K_M models-eval > model_path.txt
+          cat models-eval/pick.json
+      - name: dialog eval
+        env: { EVE_LLAMA_DIR: "${{ github.workspace }}/evalrt/runtime/llama", PYTHONUTF8: "1" }
+        run: python tools/model_eval.py --gguf "$(cat model_path.txt)" --name "${{ matrix.name }}" --out "eval-out/${{ matrix.key }}" ${{ matrix.short }}
+      - name: show
+        if: always()
+        run: |
+          cat models-eval/pick.json || true
+          echo "=====DIALOG-BEGIN====="
+          cat eval-out/${{ matrix.key }}/dialog.txt || tail -80 eval-out/${{ matrix.key }}/eve.log || true
+          echo "=====DIALOG-END====="
+          nproc; free -g
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-${{ matrix.key }}
+          path: |
+            eval-out/${{ matrix.key }}/result.json
+            eval-out/${{ matrix.key }}/dialog.txt
+            models-eval/pick.json
