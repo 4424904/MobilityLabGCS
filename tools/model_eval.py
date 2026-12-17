@@ -300,6 +300,9 @@ def make_docs(home: pathlib.Path):
         doc.save(str(d / f"{name}.docx"))
 
 
+PAUSE = 0.0     # 사람 말하는 시간 흉내(초) — 질문 사이 간격 (--pause)
+
+
 def run_lines(eve: Eve, lines, out: list, short: bool):
     for line in lines:
         if line.startswith("#"):
@@ -341,6 +344,7 @@ def run_lines(eve: Eve, lines, out: list, short: bool):
             continue
         if short and line in SHORT_SKIP:
             continue
+        time.sleep(PAUSE)
         t0 = time.time()
         try:
             d = eve.post("/api/ask", {"text": line, "speak": False})
@@ -401,8 +405,12 @@ def main():
     ap.add_argument("--short", action="store_true", help="느린 큰 모델용 — 일부 질문 생략")
     ap.add_argument("--profile", default="auto", help="ai.prompt_profile (auto|compact|full)")
     ap.add_argument("--set", default="A", choices=["A", "B", "C"])
+    ap.add_argument("--pause", type=float, default=0, help="질문 사이 간격(초) — 실제로 말하는 시간 흉내")
+    ap.add_argument("--no-warm", action="store_true", help="비교 측정용: 답한 뒤 다음 질문 대비 문맥 미리 읽기 끔")
     ap.add_argument("--soak", type=float, default=0, help="장시간 연속 실행 시험(분) — 대화 시험 대신")
     a = ap.parse_args()
+    global PAUSE
+    PAUSE = a.pause
     out_dir = pathlib.Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     work = pathlib.Path(tempfile.mkdtemp(prefix="eve-eval-"))
@@ -412,7 +420,8 @@ def main():
     make_docs(home)
     (user / "settings.json").write_text(json.dumps({
         "voice": {"tts_order": ["browser"], "rvc_enabled": False}, "mic": {"mode": "off"},
-        "ai": {"mode": "local", "local_enabled": True, "prompt_profile": a.profile, "first_run_done": True},
+        "ai": {"mode": "local", "local_enabled": True, "prompt_profile": a.profile, "first_run_done": True,
+               "warm_next": not a.no_warm},
         "sim": {"scenario": "ground"}, "work": {"roots": [str(home / "Documents")]},
         "proactive": {"level": "off"}}, ensure_ascii=False), encoding="utf-8")
     eve = Eve(home, user, out_dir / "eve.log")

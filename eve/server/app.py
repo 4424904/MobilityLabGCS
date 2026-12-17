@@ -485,6 +485,10 @@ class EVE:
         if not quiet:
             asyncio.ensure_future(self.speak(text, kind="system", level=level))
         asyncio.ensure_future(self.broadcast_mind())
+        # v0.12: 작업(문서 요약·비교·초안)이 내장 AI 를 쓰면 대화 문맥 캐시가 밀려남(실측: 다음 질문에 문맥 1,000토큰을 다시 읽음) → 다시 예열
+        if (self.settings.get("ai") or {}).get("warm_next", True) and self._cur is None:
+            self._cancel_warm()
+            self._warm_task = asyncio.ensure_future(self.brain.warm_next())
 
     def on_permission_decided(self, r: dict):
         asyncio.ensure_future(self.broadcast({"type": "approval_result", "data": {k: v for k, v in r.items() if k != "run"}}))
@@ -696,7 +700,14 @@ class EVE:
             asyncio.ensure_future(self.broadcast({"type": "interrupted", "said": said, "full": full}))
 
     # ---------------- 대화 ----------------
+    def _cancel_warm(self):
+        """다음 턴 예열 중이면 바로 양보 — 사용자가 말하기 시작했거나 새 질문이 왔을 때 (v0.12)"""
+        t = getattr(self, "_warm_task", None)
+        if t and not t.done():
+            t.cancel()
+
     async def ask(self, text: str, speak: bool = True, source: str = "text") -> dict:
+        self._cancel_warm()
         self.stop_speaking()
         self.history_add("user", text, source=source)
         await self.broadcast({"type": "user", "text": text, "source": source})
@@ -749,7 +760,9 @@ class EVE:
                 limit = max(limit, self.ai.local.effective_timeout())     # v0.11: 느린 PC 의 내장 AI 에 맞춘 대기 시간
             except Exception:  # noqa: BLE001
                 pass
-            reply = await asyncio.wait_for(asyncio.shield(task), timeout=limit * 2 + 15)   # 경로 2개 시도 여유
+            pr = getattr(self.ai.local, "_priming", None)
+            extra = 150 if (pr is not None and not pr.done()) else 0      # v0.12: 엔진이 막 켜져 문맥 예열 중이면 그 시간은 따로
+            reply = await asyncio.wait_for(asyncio.shield(task), timeout=limit * 2 + 15 + extra)   # 경로 2개 시도 여유
         except asyncio.CancelledError:
             # 끼어들기·새 질문으로 생성이 중단됨
             if sq is not None:
@@ -759,7 +772,9 @@ class EVE:
         except Exception as e:  # noqa: BLE001
             task.cancel()
             self._error("대화", str(e))
-            reply = Reply("죄송합니다. 답변을 만드는 중 문제가 생겼습니다. 다시 말씀해 주세요.", intent="error")
+            reply = Reply("답을 만드는 데 너무 오래 걸려서 멈췄어요. AI 엔진이 바쁜 것 같아요 — 다시 말씀해 주세요."
+                          if isinstance(e, asyncio.TimeoutError) else
+                          "죄송합니다. 답변을 만드는 중 문제가 생겼습니다. 다시 말씀해 주세요.", intent="error")
         if self._cur is not cur:          # 이미 다른 질문·끼어들기로 대체됨
             return reply.to_dict()
         cur["done"], cur["text"] = True, reply.text
@@ -772,7 +787,7 @@ class EVE:
         await self.broadcast({"type": "reply", "question": text, "data": d})
         asyncio.ensure_future(self.broadcast_mind())
         if (self.settings.get("ai") or {}).get("warm_next", True):
-            asyncio.ensure_future(self.brain.warm_next())        # v0.12: 다음 질문을 위해 지난 대화를 미리 계산
+            self._warm_task = asyncio.ensure_future(self.brain.warm_next())   # v0.12: 다음 질문을 위해 지난 대화를 미리 계산
         if not speak:
             self._cur = None
             await self.set_state("idle")
@@ -800,6 +815,7 @@ class EVE:
         self._threadsafe(self._on_speech_start)
 
     async def _on_speech_start(self):
+        self._cancel_warm()
         self.partial_len = 0
         await self.set_state("listening")
         await self.broadcast({"type": "mic", "speech": True})

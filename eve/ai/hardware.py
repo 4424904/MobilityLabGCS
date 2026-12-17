@@ -113,7 +113,7 @@ def recommend(hw: dict, catalog: list[dict]) -> dict:
     """사양 → 추천 모델·실행 방식 (v0.11: 실제 대화 시험 결과 반영 — docs/MODEL_EVALUATION_v0.11.md).
 
     원칙: 품질은 모델 크기에 비례하지만, CPU 만 있는 PC 에서는 큰 모델의 '첫 마디까지 시간'이 음성 대화에 너무 길어짐.
-      - NVIDIA VRAM 10GB↑ → Gemma 4 12B (GPU)       · 6GB↑ → Gemma 4 E4B (GPU)
+      - NVIDIA VRAM 16GB↑ → 12B Q8 · 12GB↑ → 12B Q5 · 10GB↑ → 12B Q4 · 8GB↑ → E4B Q5 · 6GB↑ → E4B Q4 (v0.12, GPU 실측 미검증)
       - 다른 GPU(Vulkan) VRAM 6GB↑ → Gemma 4 E4B
       - CPU 만: RAM 16GB↑ 그리고 물리 코어 6개↑ → Gemma 4 E4B, 아니면 Qwen3 1.7B
     모델 + 여유 메모리가 RAM(또는 VRAM) 안에 들어가지 않으면 더 작은 모델로 내려감."""
@@ -129,8 +129,15 @@ def recommend(hw: dict, catalog: list[dict]) -> dict:
         return m["size_gb"] * 1.25 + 0.6 <= budget_ram
 
     pick, backend, speed = None, "cpu", ""
-    if vram >= 10 and "gemma4-12b-q4km" in by:
-        pick, backend, speed = by["gemma4-12b-q4km"], "cuda", "GPU 가속 사용(GPU 응답 속도는 아직 실측하지 않음)"
+    gpu_note = "GPU 가속 사용(GPU 응답 속도는 아직 실측하지 않음)"
+    if vram >= 16 and "gemma4-12b-q8" in by:
+        pick, backend, speed = by["gemma4-12b-q8"], "cuda", gpu_note
+    elif vram >= 12 and "gemma4-12b-q5km" in by:
+        pick, backend, speed = by["gemma4-12b-q5km"], "cuda", gpu_note
+    elif vram >= 10 and "gemma4-12b-q4km" in by:
+        pick, backend, speed = by["gemma4-12b-q4km"], "cuda", gpu_note
+    elif vram >= 8 and "gemma4-e4b-q5km" in by:
+        pick, backend, speed = by["gemma4-e4b-q5km"], "cuda", gpu_note
     elif vram >= 6 and "gemma4-e4b-q4km" in by:
         pick, backend, speed = by["gemma4-e4b-q4km"], "cuda", "GPU 가속 사용(GPU 응답 속도는 아직 실측하지 않음)"
     elif other >= 6 and "gemma4-e4b-q4km" in by:

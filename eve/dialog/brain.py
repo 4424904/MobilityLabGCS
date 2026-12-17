@@ -320,6 +320,10 @@ class Brain:
             r = await self._ai_answer(q, snap, mem, on_delta)
             if r is None:
                 r = self._rules_answer(q, snap, mem)
+                eng = self.router.engine
+                # v0.12: 내장 AI 를 쓰도록 설정됐는데 엔진이 재시작·복구 중이면 관계없는 기억 대신 상태를 솔직히
+                if (self.settings.get("ai") or {}).get("local_enabled") and eng is not None and not eng.ready():
+                    r = self._engine_down(q, r, mem, snap["origin"], [{"code": "unavailable"}])
         if r.intent != "resume":
             self.interrupted = None
         # v0.9 인지 흐름 8~9: 결과 확인(동조 방지·판단 기록) → 경험·맥락 갱신
@@ -365,6 +369,12 @@ class Brain:
             r = Reply(to_haeyo(self.facts_reply.text), intent=self.facts_reply.intent, engine="rules", origin=snap["origin"])
             self._fallback(r, "작은 내장 모델 — 계산된 판단·정리는 그대로 전달", [])
             return r
+        if self.facts_reply is not None and self.facts_reply.intent in ("diagnose", "assess") and self.rules.active and not (st and st.disagree):
+            # v0.12: 경고 중 원인 분석은 모델 크기와 상관없이 이브가 계산한 문장 그대로 — 실측: 중간 모델이 '2번 통신 끊김' 분석에
+            # '특이 사항 없이 임무 지속'이라고 바꿔 말함. 비행 안전 판단을 AI 의 자유 생성에만 맡기지 않음
+            r = Reply(self.facts_reply.text, intent="diagnose", engine="rules", origin=snap["origin"])
+            self._fallback(r, "경고 중 원인 분석 — 계산 결과 그대로 전달(안전 판단은 AI 자유 생성에 맡기지 않음)", [])
+            return r
         if self.kb and routes and self._compact_for(routes[0]) and not (st and st.disagree):
             # 작은 모델은 기준 수치를 근거로 줘도 반대로 말하는 경우가 있어(실측: 'LiPo 는 완충 보관이 좋다'), 기술 기준은 그대로 전함
             txt = " ".join(self.kb[:2]) + " 다만 기체·제조사 설명서와 회사 기준이 있으면 그쪽이 우선이에요."
@@ -382,6 +392,7 @@ class Brain:
         if routes and self._compact_for(routes[0]) and mem and re.search(r"(라고\s*했|였지|이었지|했었지|뭐였|언제였|언제라고|했던가|였던가|기로\s*했나|기로\s*했었나)", q):
             top = sorted(mem, key=lambda m: m.get("kind") == "summary")[0]
             txt = f"기록에는 '{_mem_plain(top['text'])}'라고 남아 있어요."
+            self._note_rejected(q, top["text"])
             r = Reply(to_haeyo(txt), intent="memory_recall", engine="rules", origin=snap["origin"])
             self._fallback(r, "작은 내장 모델 — 기억 확인은 기록 그대로", [])
             return r
@@ -399,6 +410,8 @@ class Brain:
             r = Reply(f"{lead} {tail}", intent="disagree", engine="rules", origin=snap["origin"])
             self._fallback(r, "작은 내장 모델 — 데이터와 다른 주장은 이브가 직접 정정", [])
             return r
+        if mem and re.search(r"(라고\s*했|였지|이었지|했었지|했던가|였던가|아니었나|맞지\s*\??$)", q):
+            self._note_rejected(q, sorted(mem, key=lambda m: m.get("kind") == "summary")[0]["text"])
         routes = list(routes)
         retried = False
         for rt in routes:
@@ -1398,7 +1411,7 @@ class Brain:
         now = dt.datetime.now()
         # 시각은 시간·일정 질문일 때만 (작은 모델이 "지금 12/17 17:24에 맞춰서"처럼 끼워 넣는 문제 — 실측)
         out = [f"(참고 — 옮겨 적지 말 것) 지금 {now:%m/%d %H:%M}."] if re.search(
-            r"(몇\s*시|시간|내일|모레|마감|일정|언제|요일|날짜|며칠)", self.cur_q) else ["(참고 — 옮겨 적지 말 것)"]
+            r"(몇\s*시|시간|내일|모레|마감|일정|언제|요일|날짜|며칠|굿모닝|좋은\s*(아침|저녁)|안녕)", self.cur_q) else ["(참고 — 옮겨 적지 말 것)"]
         veh = self._vehicles_relevant(snap, active)
         if sc["telemetry"] and veh:
             out.append(("가상 데이터. " if snap.get("origin") == "SIM" else "") +
@@ -1471,6 +1484,35 @@ class Brain:
         return f"[기간 회상: {label}]\n" + "\n".join(
             f"- ({kt('%m/%d %H시', r['created'])}, {KINDS.get(r['kind'], r['kind'])}) {r['text']}" for r in rows)
 
+    _NUMTOK = re.compile(r"\d+(?:\.\d+)?\s*(?:월\s*(?:말|초|중순)?|일|%|m|km|시|분|개|번|차|만\s*원|원)?")
+
+    def _note_rejected(self, q: str, record: str):
+        """기록과 다른 사용자 주장의 수치('납품 2월 말이었지?' → '2월 말')를 기억해 두고, 이후 AI 답이 그걸 사실처럼 쓰지 않게 함 (v0.12 실측)"""
+        rec = re.sub(r"\s", "", record)
+        words = [w for w in re.findall(r"[가-힣A-Za-z]{2,}", re.sub(r"\d+", " ", q)) if w not in ("이었지", "였지", "맞지", "했던가", "아니었나")]
+        if not any(w[:2] in rec for w in words):       # 같은 주제의 기록일 때만
+            return
+        bad = [t.strip() for t in self._NUMTOK.findall(q) if t.strip() and re.sub(r"\s", "", t) not in rec]
+        if bad:
+            self._rejected = (list(getattr(self, "_rejected", [])) + bad)[-8:]
+
+    def _drop_rejected(self, text: str) -> str:
+        bad = getattr(self, "_rejected", [])
+        if not bad:
+            return text
+        keys = [re.sub(r"\s", "", b) for b in bad]
+        keep = [x for x in re.split(r"(?<=[.!?])\s+", text.strip()) if not any(k in re.sub(r"\s", "", x) for k in keys)]
+        return " ".join(keep).strip()
+
+    def _said_before(self) -> set:
+        """최근 이브 답의 문장들(8글자 이상) — 같은 문장을 다시 말하지 않도록. 사용자가 같은 걸 다시 물으면 빈 집합"""
+        uq = self.cur_q or ""
+        if re.search(r"(다시|한\s*번\s*더|또\s*물어)", uq) or any(
+                m["role"] == "user" and similarity(uq, m["content"][-len(uq) - 20:]) >= 0.5 for m in self.short[-8:]):
+            return set()
+        return {re.sub(r"\W", "", x) for m in self.short[-8:] if m["role"] == "assistant"
+                for x in re.split(r"(?<=[.!?])\s+", m["content"]) if len(re.sub(r"\W", "", x)) >= 8}
+
     def clean_spoken(self, sent: str) -> str:
         """스트리밍 음성용 문장 정리 (_post 의 문장 단위 부분): 메모 머리말·해라체·상투어"""
         sent = re.sub(r"\s*[ㅋㅎ]{2,}|\s*\((예요|이에요|해요|요|입니다)\)", "", SPECIAL_TOK.sub("", sent))
@@ -1484,6 +1526,13 @@ class Brain:
         if len(uq) >= 8 and similarity(t, uq) >= 0.6:
             return ""
         if not drop_body_claims(t):
+            return ""
+        # v0.12: 화면 답과 같은 정리 — 묻지 않은 제어 권한 문장, 앞선 답과 같은 문장, 한국어 질문에 영어 문장
+        if not re.search(r"(제어|조종|명령|권한|이륙|착륙|복귀|움직|띄워|멈춰|모드)", uq) and _drop_unasked_control(t) != t:
+            return ""
+        if re.sub(r"\W", "", t) in self._said_before() or not self._drop_rejected(t):
+            return ""
+        if re.search(r"[가-힣]", uq) and not re.search(r"[가-힣]", t) and re.search(r"[A-Za-z]{3,}\s+[A-Za-z]{3,}", t):
             return ""
         if getattr(self, "guard_corpus", ""):
             t, _ = claim_check(t, self.guard_corpus, uq)
@@ -1499,15 +1548,15 @@ class Brain:
         ans = re.sub(r"\s*[ㅋㅎ]{2,}", "", ans).strip()                   # 이브는 'ㅋㅋ'를 쓰지 않음 (사용자 말투를 따라 함 — 실측)
         ans = re.sub(r"^[^.!?\n]{0,40}(답변|응답|대답)(입니다|이에요|해\s*드릴게요)?\s*[:：]\s*", "", ans)   # "다음은 …답변입니다:" (실측)
         ans = re.sub(r"^\s*\d{1,2}:\d{2},?\s*(비행\s*중|대기|지상)?\.?\s*", "", ans)                   # 메모의 시각·상태를 앞에 옮겨 적음 (실측)
-        ans = drop_body_claims(ans)
+        ans = self._drop_rejected(drop_body_claims(ans))
         # v0.12: 한국어로 물었는데 영어로만 답함(작은 모델 실측) → 쓸 수 없는 답 (다시 생성)
         if re.search(r"[가-힣]", self.cur_q or "") and not re.search(r"[가-힣]", ans) and re.search(r"[A-Za-z]{3,}\s+[A-Za-z]{3,}", ans):
             return ""
         # v0.12: 앞선 답에서 이미 한 문장을 또 말하는 것(작은 모델의 입버릇) 제거
-        said = {re.sub(r"\W", "", x) for m in self.short[-8:] if m["role"] == "assistant"
-                for x in re.split(r"(?<=[.!?])\s+", m["content"]) if len(re.sub(r"\W", "", x)) >= 8}
+        said = self._said_before()
         if said:
-            ans = " ".join(x for x in re.split(r"(?<=[.!?])\s+", ans.strip()) if re.sub(r"\W", "", x) not in said)
+            rest = " ".join(x for x in re.split(r"(?<=[.!?])\s+", ans.strip()) if re.sub(r"\W", "", x) not in said)
+            ans = rest                     # 전부 반복이면 빈 답 → 한 번 다시 생성 (다시 묻는 경우는 위에서 제외)
         if not re.search(r"(제어|조종|명령|권한|이륙|착륙|복귀|움직|띄워|멈춰|모드)", self.cur_q or ""):
             ans = _drop_unasked_control(ans)
         ans = clean_voice(re.sub(r"[*#`>]+", "", ans).strip())
@@ -1679,7 +1728,7 @@ class Brain:
                          intent="engines", origin=origin)
         if not vs:
             if mem:
-                return Reply("관련해서 기억하는 건 이거예요. " + " / ".join(m["text"] for m in mem[:3]) + ".",
+                return Reply("관련해서 기억하는 건 이거예요. " + "; ".join(_mem_plain(m["text"]) for m in mem[:3]) + ".",
                              intent="memory_recall", origin=origin)
             return Reply("지금은 수신 중인 기체가 없어요. GCS 연결이나 시험 모드를 확인해 주세요.", intent="no_data", origin=origin)
         if has("경고", "주의", "문제", "이상", "위험"):
@@ -1746,7 +1795,7 @@ class Brain:
                 break
         if intent == "unknown" or not items:
             if mem:
-                return Reply("이 질문과 관련해 기억하는 건 이거예요. " + " / ".join(m["text"] for m in mem[:3]) + ".",
+                return Reply("이 질문과 관련해 기억하는 건 이거예요. " + "; ".join(_mem_plain(m["text"]) for m in mem[:3]) + ".",
                              intent="memory_recall", origin=origin)
             return Reply(self.phrases.pick("unknown"), intent="unknown", origin=origin)
         text = pre + ". ".join(items) + "."
@@ -1843,7 +1892,8 @@ SAFE_CLAIM = re.compile(r"(안전합니다|안전해요|문제\s*없(어요|습�
 
 
 BODY_CLAIM = re.compile(r"(^|\s)(저(는|도)?\s*)?[^.!?]{0,20}(먹을게요|먹었어요|먹었습니다|마실게요|마셨어요|마셨습니다|잘게요|잤어요|"
-                        r"배고파요|배불러요|졸려요|추워요|추웠어요|더워요|피곤해요|손이\s*시려요)")
+                        r"배고파요|배불러요|졸려요|추워요|추웠어요|더워요|피곤해요|손이\s*시려요|"
+                        r"제가\s*(졸려|졸리|피곤해|배고파|추워|먹|마셔|마시)\S*)")
 
 
 def drop_body_claims(text: str) -> str:

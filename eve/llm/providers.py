@@ -560,15 +560,21 @@ class LocalProvider(LLMProvider):
         """시스템 문맥(+지난 대화)을 미리 계산해 캐시에 넣어 둠 (첫 응답 시간 단축). 걸린 초 반환"""
         if not self.engine.ready() or self.engine.busy:
             return None
-        body = self._body(system, list(history or []) + [{"role": "user", "content": "준비"}], False)
+        # 스트리밍 요청으로 보냄 → 취소(연결 끊김)하면 내장 AI 가 계산을 멈추고 바로 다음 질문을 받음
+        body = self._body(system, list(history or []) + [{"role": "user", "content": "준비"}], True)
         body["max_tokens"] = 1
         t0 = time.time()
         self._priming = asyncio.get_running_loop().create_future()
         try:
             async with _client(self.engine.url, httpx.Timeout(120.0)) as c:
-                r = await c.post(self.engine.url + "/v1/chat/completions", json=body)
-                r.raise_for_status()
+                async with c.stream("POST", self.engine.url + "/v1/chat/completions", json=body) as r:
+                    r.raise_for_status()
+                    async for _ in r.aiter_lines():
+                        pass
             return round(time.time() - t0, 2)
+        except asyncio.CancelledError:
+            log.debug("다음 턴 예열 취소(새 질문)")
+            raise
         except Exception:  # noqa: BLE001
             return None
         finally:

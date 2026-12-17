@@ -384,3 +384,24 @@ def test_v012_routing_and_memory_regressions():
     assert not (STATUS.search(q) and not DRAFT.search(q))
     import re
     assert re.search(CONTROL_VERBS, "멈춰")
+
+
+def test_v012_vram_tiers():
+    from eve.ai.catalog import CATALOG
+    from eve.ai.hardware import recommend
+    want = {6: "gemma4-e4b-q4km", 8: "gemma4-e4b-q5km", 10: "gemma4-12b-q4km", 12: "gemma4-12b-q5km", 16: "gemma4-12b-q8"}
+    for v, mid in want.items():
+        hw = {"ram": {"total_gb": 32}, "cpu": {"physical": 8}, "nvidia": [{"vram_total_gb": v}], "gpus": []}
+        assert recommend(hw, CATALOG)["model_id"] == mid
+    for m in CATALOG:
+        assert len(m["sha256"]) == 64 and m["size"] > 10**9
+
+
+def test_v012_rejected_claim_not_reused():
+    from eve.dialog.brain import Brain
+    b = Brain.__new__(Brain)
+    b._note_rejected("납품 2월 말이었지?", "[일정] 납품은 1월 15일까지야 (말한 날: 2026-12-17)")
+    assert b._drop_rejected("2월 말 납품이니 서두르세요. 오늘은 쉬세요.") == "오늘은 쉬세요."
+    b2 = Brain.__new__(Brain)
+    b2._note_rejected("배터리 30%였지?", "[결정] 열화상 카메라는 FLIR 모듈로 가기로 했어")   # 다른 주제 → 기록 안 함
+    assert not getattr(b2, "_rejected", [])

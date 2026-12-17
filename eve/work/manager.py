@@ -228,7 +228,7 @@ class WorkManager:
             raise ValueError(d.get("note") or "문서에서 글자를 찾지 못했어요")
         q = a.get("question") or ""
         allow_ext = any(s.cap == "cloud.documents" for s in (job.steps if job else []))
-        sys_p = ("너는 모빌리티랩의 업무 보조 AI 이브다. 주어진 문서 발췌만 근거로 한국어로 답한다. 문서에 없는 내용은 만들지 않는다. "
+        sys_p = ("역할: 모빌리티랩 업무 보조 AI(이브). 인사·자기소개 없이 바로 답한다. 주어진 문서 발췌만 근거로 한국어로 답한다. 문서에 없는 내용은 만들지 않는다. "
                  "숫자·날짜·이름은 문서 그대로 쓴다. 3~5문장, 말하듯 자연스럽게. 목록 기호·제목·이모지 없이.")
         task = f"질문: {q}\n" if q else "할 일: 이 문서의 핵심을 자연스러운 문장 3~5개로 요약하라. 무엇에 관한 문서인지, 중요한 수치, 결정되거나 해야 할 일 순서로.\n"
         out, where = await self.llm(sys_p, d["text"], task + f"[문서: {d['name']} / {d['kind']}]", allow_ext)
@@ -281,7 +281,7 @@ class WorkManager:
                 src = f"{summ}\n\n[문서: {pa['name']}]\n{pa['text'][:900]}\n\n[문서: {pb['name']}]\n{pb['text'][:900]}"
         if kind == "업무일지":
             src += "\n" + self._today_work()
-        sys_p = ("너는 모빌리티랩 업무 보조 AI 이브다. 회사 문서 초안을 한국어로 쓴다. 주어진 자료에 없는 사실·수치는 만들지 말고, "
+        sys_p = ("역할: 모빌리티랩 업무 보조 AI(이브). 인사·자기소개 없이 회사 문서 초안을 한국어로 쓴다. 주어진 자료에 없는 사실·수치는 만들지 말고, "
                  "모르는 부분은 '(확인 필요)'로 남긴다. 형식: 짧은 제목줄 없이 '## 소제목' 2~4개와 '- ' 항목. 이모지 금지.")
         taught = self._taught(f"{kind} {topic} 문서 작성 쓸")
         if taught:
@@ -360,7 +360,7 @@ class WorkManager:
         da, db = docs
         diffs = _number_diffs(da["text"], db["text"])
         q = a.get("focus") or ""
-        sys_p = ("너는 모빌리티랩 엔지니어 AI 이브다. 두 문서 발췌만 근거로 공통점과 차이점을 한국어로 3~5문장으로 말한다. "
+        sys_p = ("두 문서 발췌만 근거로 공통점과 차이점을 한국어 해요체 3~5문장으로 쓴다. 인사·자기소개·'비교해 드리겠습니다' 같은 머리말 없이 바로 내용부터. "
                  "문서에 없는 내용은 만들지 않는다. 숫자는 문서 그대로. 목록·이모지 없이.")
         src = f"[문서 A: {da['name']}]\n{da['text'][:1500]}\n\n[문서 B: {db['name']}]\n{db['text'][:1500]}"
         if diffs:
@@ -373,6 +373,7 @@ class WorkManager:
         from ..dialog.brain import drop_garbled, to_haeyo
         out = to_haeyo(drop_garbled(" ".join(x.strip() for x in out.splitlines() if x.strip())))
         out = re.sub(r"[^.!?]*(저는|나는)[^.!?]{0,20}이브[^.!?]*[.!?]\s*", "", out)       # 지시문 '너는 … 이브다'를 따라 한 자기소개 제거(실측)
+        out = re.sub(r"[^.!?]*(안녕하세요|이브다?입니다|(비교|정리|설명)해\s*드리겠습니다|(비교|정리)해\s*드릴게요)[^.!?]*[.!?]\s*", "", out)   # 인사·머리말(v0.12 실측)
         out = re.sub(r"[#*]+\s*", "", out)
         out = out.replace("문서 A", da["name"].rsplit(".", 1)[0]).replace("문서 B", db["name"].rsplit(".", 1)[0])
         if diffs and where != "규칙 비교":
