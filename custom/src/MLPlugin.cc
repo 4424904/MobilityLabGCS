@@ -285,6 +285,7 @@ QQmlApplicationEngine *MLPlugin::createQmlApplicationEngine(QObject *parent)
     // v1.3.1 field-style CI test: mission editing + view switching while real SITL vehicles connect / drop
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlTestField"), qEnvironmentVariable("ML_TEST_FIELD") == QStringLiteral("1"));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlTestFieldDisconnect"), qEnvironmentVariable("ML_TEST_FIELD_DISCONNECT"));
+    _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlTestCmdFile"), qEnvironmentVariable("ML_TEST_CMDFILE"));   // v1.3.15 CI
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlDemoAuto"), qEnvironmentVariable("MLGCS_DEMO_AUTO") == QStringLiteral("1"));
     // Korean / English for the MobilityLab UI (custom/i18n/en.json)
     auto *ui = new MLUi(this);

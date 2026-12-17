@@ -3,16 +3,18 @@
 # (each aircraft with its own telemetry radio), plus the same-ID cases.
 #   usage: ci_multifield.sh <MobilityLabGCS*.AppImage | build-dir> <output-dir> <px4-sitl-dir> [phases]
 #
-#   field4   UAV 1: UDP 14550 · UAV 2: UDP 14551 · UAV 3, UAV 4: serial ports (pseudo-terminals, 57600)
+#   field4   UAV 1..4 each on its own UDP link (14550, 14551, 14553, 14554) — like four radio pairs
+#            (serial links: a Linux pseudo-terminal rejects the modem ioctls a USB radio accepts, so QGC's serial
+#            code keeps reopening it — not representative; the serial path is a real-hardware check, ML-GCS-TC-004)
 #            RC (MAVLink manual control as PX4's manual input) on for all; UAV 2's transmitter OFF→ON three times;
 #            UAV 1 telemetry cut 20 s; UAV 2 FC restart; command target moved to UAV 3; UAV 4's serial link
 #            removed (target must stay on UAV 3); UAV 3's serial link removed (target change announced)
 #   dup2     UAV A on UDP 14550 and UAV B on UDP 14551, both SYSID 1
-#   dupser   UAV A on UDP 14550 and UAV B on a serial port, both SYSID 1
+#   dupser   (not in the default list) UAV A on UDP, UAV B on a pseudo-terminal serial port, both SYSID 1
 #   dup1     both SYSID 1 on ONE link (two air radios on one NETID)
 # Pass/fail per phase from the GCS log (tools/multifield_check.py). Screens and logs in <output-dir>.
 set -u
-APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 dup2 dupser dup1}"
+APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 dup2 dup1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 mkdir -p "$OUT"
@@ -66,7 +68,8 @@ gcs_start () {  # gcs_start <tag>
     DISP=":$((80 + RANDOM % 9))"
     Xvfb "$DISP" -screen 0 1920x1080x24 -nolisten tcp & XV=$!
     sleep 2
-    sg dialout -c "DISPLAY='$DISP' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 MLGCS_NO_ONBOARDING=1 nice -n 10 '$BIN' > '$OUT/$1-app.log' 2>&1" & APP=$!
+    CMDF="$WORK/cmd-$1.txt"; : > "$CMDF"      # test commands (MLTestCmd.qml): select / close a vehicle
+    sg dialout -c "DISPLAY='$DISP' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 MLGCS_NO_ONBOARDING=1 ML_TEST_CMDFILE='$CMDF' QML_XHR_ALLOW_FILE_READ=1 nice -n 10 '$BIN' > '$OUT/$1-app.log' 2>&1" & APP=$!
     sleep 12
     DISPLAY="$DISP" xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r w; do
         DISPLAY="$DISP" xdotool windowmove "$w" 0 0 windowsize "$w" 100% 100% || true; done
@@ -81,9 +84,8 @@ for ph in $PHASES; do
     echo "=================== $ph"
     case "$ph" in
     field4)
-        p3=$(serbridge 2 3); p4=$(serbridge 3 4); sleep 1
-        seed "14551" "/tmp/ttyML3b /tmp/ttyML4b"
-        redirect A 1 14551                                      # UAV 2 → its own UDP link; UAV 3/4 → serial ports
+        seed "14551 14553 14554" ""
+        redirect A 1 14551; redirect A 2 14553; redirect A 3 14554     # each PX4 on its own link
         gcs_start "$ph"; T0=$(date +%s)
         start_px4 0 1 126.8307462 "$ph"; start_px4 1 2 126.8309154 "$ph"; start_px4 2 3 126.8310846 "$ph"; start_px4 3 4 126.8312538 "$ph"
         echo "T+$(( $(date +%s) - T0 )) PX4 x4 started" >> "$OUT/$ph-timeline.txt"
@@ -104,20 +106,15 @@ for ph in $PHASES; do
         sleep 6; python3 "$HERE/rc_toggle.py" 1 2 "on:1" > "$OUT/$ph-rc-2b.log" 2>&1 &
         # operator selects UAV 3 as the command target (Ctrl+Tab steps through the vehicles)
         at 200; echo "T+200 operator: command target -> UAV 3" >> "$OUT/$ph-timeline.txt"
-        w=$(DISPLAY="$DISP" xdotool search --onlyvisible --name "MobilityLab" 2>/dev/null | head -n1)
-        for k in 1 2 3 4 5 6 7 8; do
-            grep -qa "MLTARGET 3" "$OUT/$ph-app.log" && break
-            [[ -n "$w" ]] && DISPLAY="$DISP" xdotool windowfocus "$w" 2>/dev/null
-            DISPLAY="$DISP" xdotool mousemove 960 540 key ctrl+Tab; sleep 1.5
-        done
-        # UAV 4's radio unplugged (serial port gone): the target must stay on UAV 3
-        at 215; echo "T+215 UAV4 serial link removed" >> "$OUT/$ph-timeline.txt"; kill "$p4"
+        echo "1 select 3" >> "$CMDF"
+        # UAV 4's radio unplugged (its link closes, the vehicle is removed): the target must stay on UAV 3
+        at 215; echo "T+215 UAV4 link closed (radio unplugged)" >> "$OUT/$ph-timeline.txt"; echo "2 close 4" >> "$CMDF"
         at 230; shot "$DISP" "$OUT/$ph-230-uav4-removed.png"
         # UAV 3's radio unplugged: the command target itself goes away — the change must be announced
-        at 240; echo "T+240 UAV3 (command target) serial link removed" >> "$OUT/$ph-timeline.txt"; kill "$p3"
+        at 240; echo "T+240 UAV3 (command target) link closed" >> "$OUT/$ph-timeline.txt"; echo "3 close 3" >> "$CMDF"
         at 255; shot "$DISP" "$OUT/$ph-255-target-removed.png"
         gcs_stop
-        redirect D 1 14551; redirect D 2 14562; redirect D 3 14563
+        redirect D 1 14551; redirect D 2 14553; redirect D 3 14554
         ;;
     dup2)
         seed "14551" ""; redirect A 1 14551

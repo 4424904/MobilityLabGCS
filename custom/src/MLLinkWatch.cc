@@ -105,7 +105,7 @@ void MLLinkWatch::_evaluate()
         for (auto s = it->sysSeen.begin(); s != it->sysSeen.end();) {
             s = now - s.value() > 8000 ? it->sysSeen.erase(s) : std::next(s);
         }
-        const bool idle = it->sysSeen.isEmpty() && now - it->radioRx > 20000;
+        const bool idle = it->sysSeen.isEmpty() && now - it->radioRx > 6000;   // a closed link drops out of the list
         it = idle ? _link.erase(it) : std::next(it);
     }
     for (auto it = _clock.begin(); it != _clock.end();) {

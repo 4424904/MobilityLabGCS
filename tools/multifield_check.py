@@ -90,7 +90,7 @@ if ph == "field4":
     res(sel > 0, "operator moved the command target to UAV 3")
     kept = idx(r"MLLINK vehicle 4 removed")
     gone4 = idx(r"MLVOICE queue disconnected@4\b") if kept < 0 else kept
-    res(gone4 > 0, "UAV 4 serial link removed -> UAV 4 removed")
+    res(gone4 > 0, "UAV 4 link closed (radio unplugged) -> UAV 4 removed")
     if gone4 > 0 and sel > 0:
         last = [line for line in log[gone4:idx(r"MLLINK command target 3 removed") if idx(r"MLLINK command target 3 removed") > 0 else None] if "MLTARGET" in line]
         res(not last or last[-1].strip().endswith("MLTARGET 3"), "command target stayed on UAV 3 after UAV 4 went away" + (f" ({last[-1].strip()[-12:]})" if last else ""))

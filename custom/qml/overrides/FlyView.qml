@@ -459,6 +459,11 @@ Item {
         active: typeof mlTestField !== "undefined" && mlTestField
         sourceComponent: Component { MLFieldTestDriver { } }
     }
+    // v1.3.15 CI multi-vehicle test commands (only with ML_TEST_CMDFILE)
+    Loader {
+        active:          typeof mlTestCmdFile !== "undefined" && mlTestCmdFile !== ""
+        sourceComponent: Component { MLTestCmd { } }
+    }
 
     // SITL tests (ML_TEST_ACACT=1): operator-workflow driver, see MLAcactTestDriver.qml
     Loader {
