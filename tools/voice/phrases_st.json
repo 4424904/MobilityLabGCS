@@ -1018,6 +1018,276 @@
    "group": "safety"
   },
   {
+   "id": "dup_id",
+   "file": "dup_id.wav",
+   "text": "주의. 기체 아이디 중복.",
+   "speak": "주의. 기체 아이디 중복.",
+   "en": "Caution. Vehicle ID used twice.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "dup_id@1",
+   "file": "dup_id@1.wav",
+   "text": "주의. 1번 기체, 아이디 중복.",
+   "speak": "주의. 일번 기체, 아이디 중복.",
+   "en": "Caution. Vehicle 1 ID used twice.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "dup_id@2",
+   "file": "dup_id@2.wav",
+   "text": "주의. 2번 기체, 아이디 중복.",
+   "speak": "주의. 이번 기체, 아이디 중복.",
+   "en": "Caution. Vehicle 2 ID used twice.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "dup_id@3",
+   "file": "dup_id@3.wav",
+   "text": "주의. 3번 기체, 아이디 중복.",
+   "speak": "주의. 삼번 기체, 아이디 중복.",
+   "en": "Caution. Vehicle 3 ID used twice.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "dup_id@4",
+   "file": "dup_id@4.wav",
+   "text": "주의. 4번 기체, 아이디 중복.",
+   "speak": "주의. 사번 기체, 아이디 중복.",
+   "en": "Caution. Vehicle 4 ID used twice.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "target_changed",
+   "file": "target_changed.wav",
+   "text": "명령 대상이 바뀌었습니다.",
+   "speak": "명령 대상이 바뀌었습니다.",
+   "en": "Command target changed to vehicle.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "target_changed@1",
+   "file": "target_changed@1.wav",
+   "text": "명령 대상, 1번 기체로 변경.",
+   "speak": "명령 대상, 일번 기체로 변경.",
+   "en": "Command target changed to vehicle 1.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "target_changed@2",
+   "file": "target_changed@2.wav",
+   "text": "명령 대상, 2번 기체로 변경.",
+   "speak": "명령 대상, 이번 기체로 변경.",
+   "en": "Command target changed to vehicle 2.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "target_changed@3",
+   "file": "target_changed@3.wav",
+   "text": "명령 대상, 3번 기체로 변경.",
+   "speak": "명령 대상, 삼번 기체로 변경.",
+   "en": "Command target changed to vehicle 3.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "target_changed@4",
+   "file": "target_changed@4.wav",
+   "text": "명령 대상, 4번 기체로 변경.",
+   "speak": "명령 대상, 사번 기체로 변경.",
+   "en": "Command target changed to vehicle 4.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "rc_check_off",
+   "file": "rc_check_off.wav",
+   "text": "조종기를 끄세요.",
+   "speak": "조종기를 끄세요.",
+   "en": "Vehicle, switch the transmitter off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_off@1",
+   "file": "rc_check_off@1.wav",
+   "text": "1번 기체, 조종기를 끄세요.",
+   "speak": "일번 기체, 조종기를 끄세요.",
+   "en": "Vehicle 1, switch the transmitter off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_off@2",
+   "file": "rc_check_off@2.wav",
+   "text": "2번 기체, 조종기를 끄세요.",
+   "speak": "이번 기체, 조종기를 끄세요.",
+   "en": "Vehicle 2, switch the transmitter off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_off@3",
+   "file": "rc_check_off@3.wav",
+   "text": "3번 기체, 조종기를 끄세요.",
+   "speak": "삼번 기체, 조종기를 끄세요.",
+   "en": "Vehicle 3, switch the transmitter off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_off@4",
+   "file": "rc_check_off@4.wav",
+   "text": "4번 기체, 조종기를 끄세요.",
+   "speak": "사번 기체, 조종기를 끄세요.",
+   "en": "Vehicle 4, switch the transmitter off.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_on",
+   "file": "rc_check_on.wav",
+   "text": "끊김 확인. 조종기를 켜세요.",
+   "speak": "끊김 확인. 조종기를 켜세요.",
+   "en": "Vehicle, loss detected. Switch the transmitter on.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_on@1",
+   "file": "rc_check_on@1.wav",
+   "text": "1번 기체, 끊김 확인. 조종기를 켜세요.",
+   "speak": "일번 기체, 끊김 확인. 조종기를 켜세요.",
+   "en": "Vehicle 1, loss detected. Switch the transmitter on.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_on@2",
+   "file": "rc_check_on@2.wav",
+   "text": "2번 기체, 끊김 확인. 조종기를 켜세요.",
+   "speak": "이번 기체, 끊김 확인. 조종기를 켜세요.",
+   "en": "Vehicle 2, loss detected. Switch the transmitter on.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_on@3",
+   "file": "rc_check_on@3.wav",
+   "text": "3번 기체, 끊김 확인. 조종기를 켜세요.",
+   "speak": "삼번 기체, 끊김 확인. 조종기를 켜세요.",
+   "en": "Vehicle 3, loss detected. Switch the transmitter on.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_on@4",
+   "file": "rc_check_on@4.wav",
+   "text": "4번 기체, 끊김 확인. 조종기를 켜세요.",
+   "speak": "사번 기체, 끊김 확인. 조종기를 켜세요.",
+   "en": "Vehicle 4, loss detected. Switch the transmitter on.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_ok",
+   "file": "rc_check_ok.wav",
+   "text": "조종기 점검 완료.",
+   "speak": "조종기 점검 완료.",
+   "en": "Vehicle transmitter check complete.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_ok@1",
+   "file": "rc_check_ok@1.wav",
+   "text": "1번 기체, 조종기 점검 완료.",
+   "speak": "일번 기체, 조종기 점검 완료.",
+   "en": "Vehicle 1 transmitter check complete.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_ok@2",
+   "file": "rc_check_ok@2.wav",
+   "text": "2번 기체, 조종기 점검 완료.",
+   "speak": "이번 기체, 조종기 점검 완료.",
+   "en": "Vehicle 2 transmitter check complete.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_ok@3",
+   "file": "rc_check_ok@3.wav",
+   "text": "3번 기체, 조종기 점검 완료.",
+   "speak": "삼번 기체, 조종기 점검 완료.",
+   "en": "Vehicle 3 transmitter check complete.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_ok@4",
+   "file": "rc_check_ok@4.wav",
+   "text": "4번 기체, 조종기 점검 완료.",
+   "speak": "사번 기체, 조종기 점검 완료.",
+   "en": "Vehicle 4 transmitter check complete.",
+   "level": 1,
+   "group": "general"
+  },
+  {
+   "id": "rc_check_fail",
+   "file": "rc_check_fail.wav",
+   "text": "주의. 조종기 끊김 미감지.",
+   "speak": "주의. 조종기 끊김 미감지.",
+   "en": "Caution. Vehicle RC loss not detected.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_check_fail@1",
+   "file": "rc_check_fail@1.wav",
+   "text": "주의. 1번 기체, 조종기 끊김 미감지.",
+   "speak": "주의. 일번 기체, 조종기 끊김 미감지.",
+   "en": "Caution. Vehicle 1 RC loss not detected.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_check_fail@2",
+   "file": "rc_check_fail@2.wav",
+   "text": "주의. 2번 기체, 조종기 끊김 미감지.",
+   "speak": "주의. 이번 기체, 조종기 끊김 미감지.",
+   "en": "Caution. Vehicle 2 RC loss not detected.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_check_fail@3",
+   "file": "rc_check_fail@3.wav",
+   "text": "주의. 3번 기체, 조종기 끊김 미감지.",
+   "speak": "주의. 삼번 기체, 조종기 끊김 미감지.",
+   "en": "Caution. Vehicle 3 RC loss not detected.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_check_fail@4",
+   "file": "rc_check_fail@4.wav",
+   "text": "주의. 4번 기체, 조종기 끊김 미감지.",
+   "speak": "주의. 사번 기체, 조종기 끊김 미감지.",
+   "en": "Caution. Vehicle 4 RC loss not detected.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
    "id": "anomaly",
    "file": "anomaly.wav",
    "text": "위험. 비행 중 이상 감지.",
