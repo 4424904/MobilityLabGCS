@@ -1513,9 +1513,12 @@ void MLDemo::_sendTelemetry(MLDemoVehicle &v, bool fast, bool slow)
                                  | MAV_SYS_STATUS_SENSOR_ANGULAR_RATE_CONTROL | MAV_SYS_STATUS_SENSOR_ATTITUDE_STABILIZATION
                                  | MAV_SYS_STATUS_SENSOR_XY_POSITION_CONTROL | MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS | MAV_SYS_STATUS_AHRS
                                  | MAV_SYS_STATUS_SENSOR_BATTERY;
-        s.onboard_control_sensors_present = sensors;
-        s.onboard_control_sensors_enabled = sensors;
-        s.onboard_control_sensors_health = v.rcLost ? (sensors & ~static_cast<uint32_t>(MAV_SYS_STATUS_SENSOR_RC_RECEIVER)) : sensors;
+        // v1.3.15: RC loss as PX4 encodes it — not present; on the ground (RC required) also enabled + unhealthy
+        // ("required but missing"), in the air (not required during the mission) just gone
+        const uint32_t rc = MAV_SYS_STATUS_SENSOR_RC_RECEIVER;
+        s.onboard_control_sensors_present = v.rcLost ? (sensors & ~rc) : sensors;
+        s.onboard_control_sensors_enabled = v.rcLost && v.inAir ? (sensors & ~rc) : sensors;
+        s.onboard_control_sensors_health = v.rcLost && !v.inAir ? (sensors & ~rc) : sensors;
         s.load = 320;
         s.voltage_battery = static_cast<uint16_t>(std::lround(volt * 1000));
         s.current_battery = static_cast<int16_t>(std::lround(amp * 100));

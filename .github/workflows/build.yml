@@ -141,7 +141,7 @@ jobs:
           retention-days: 30
 
       - name: Development AppImage → ci-appimage branch (interactive checks; not a release)
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/dev-1.1' || github.ref == 'refs/heads/dev-1.2' || github.ref == 'refs/heads/dev-1.3' || github.ref == 'refs/heads/dev-1.3.1' || github.ref == 'refs/heads/dev-1.3.2' || github.ref == 'refs/heads/dev-1.3.3' || github.ref == 'refs/heads/dev-1.3.4' || github.ref == 'refs/heads/dev-1.3.5' || github.ref == 'refs/heads/dev-1.3.6' || github.ref == 'refs/heads/dev-1.3.7' || github.ref == 'refs/heads/dev-1.3.8' || github.ref == 'refs/heads/dev-1.3.9' || github.ref == 'refs/heads/dev-1.3.10' || github.ref == 'refs/heads/dev-1.3.11' || github.ref == 'refs/heads/dev-1.3.12' || github.ref == 'refs/heads/dev-1.3.13' || github.ref == 'refs/heads/dev-1.3.14'
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/dev-1.1' || github.ref == 'refs/heads/dev-1.2' || github.ref == 'refs/heads/dev-1.3' || github.ref == 'refs/heads/dev-1.3.1' || github.ref == 'refs/heads/dev-1.3.2' || github.ref == 'refs/heads/dev-1.3.3' || github.ref == 'refs/heads/dev-1.3.4' || github.ref == 'refs/heads/dev-1.3.5' || github.ref == 'refs/heads/dev-1.3.6' || github.ref == 'refs/heads/dev-1.3.7' || github.ref == 'refs/heads/dev-1.3.8' || github.ref == 'refs/heads/dev-1.3.9' || github.ref == 'refs/heads/dev-1.3.10' || github.ref == 'refs/heads/dev-1.3.11' || github.ref == 'refs/heads/dev-1.3.12' || github.ref == 'refs/heads/dev-1.3.13' || github.ref == 'refs/heads/dev-1.3.14' || github.ref == 'refs/heads/dev-1.3.15'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -288,7 +288,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [targets, s7duo, preflight, user, gcskill, linkloss, operator, modes, demo, field, loop]
+        case: [targets, s7duo, preflight, user, gcskill, linkloss, operator, modes, demo, field, loop, multi]
     defaults:
       run:
         shell: bash
@@ -317,13 +317,16 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends \
             xvfb xauth xdotool libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxkbcommon-x11-0 libxcb-cursor0 \
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 libfontconfig1 \
-            libpulse0 libspeechd2 libasound2t64 iptables
+            libpulse0 libspeechd2 libasound2t64 iptables socat conntrack
 
       - name: Run ${{ matrix.case }}
         timeout-minutes: 45
         run: |
           if [ "${{ matrix.case }}" = "demo" ]; then
             bash tools/ci_demo.sh "${RUNNER_TEMP}/dist/MobilityLabGCS-x86_64.AppImage" "${RUNNER_TEMP}/screens"
+          elif [ "${{ matrix.case }}" = "multi" ]; then
+            # v1.3.15: four vehicles on independent UDP + serial links, RC off/on x3, link cut, restart, removal, same ID
+            bash tools/ci_multifield.sh "${RUNNER_TEMP}/dist/MobilityLabGCS-x86_64.AppImage" "${RUNNER_TEMP}/screens" "${RUNNER_TEMP}/px4sitl"
           elif [ "${{ matrix.case }}" = "loop" ]; then
             bash tools/ci_loop.sh "${RUNNER_TEMP}/dist/MobilityLabGCS-x86_64.AppImage" "${RUNNER_TEMP}/screens"
           else

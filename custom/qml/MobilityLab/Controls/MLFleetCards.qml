@@ -122,6 +122,8 @@ Item {
         clip:           true
         model:          root._vehicles
         boundsBehavior: Flickable.StopAtBounds
+        // v1.3.15: link / same-ID diagnosis under the cards
+        footer: Item { width: list.width; height: ld.visible ? ld.height + 8 * u : 0; MLLinkDoctor { id: ld; y: 8 * u; width: parent.width } }
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         delegate: Rectangle {

@@ -385,6 +385,16 @@ Item {
     MLCrashNotice { }
     // v1.3.14: after landing — confirm and save the flight to 비행로그기록부 (.xlsx)
     MLLedgerDialog { id: ledgerDlg }
+    // v1.3.15: the command target went away (its link closed) — QGC moved the target to another vehicle: say so
+    Connections {
+        target: typeof mlLinkWatch !== "undefined" ? mlLinkWatch : null
+        function onTargetLost(lostId, newId) {
+            var t = newId > 0 ? qsTr("명령 대상 %1 연결 해제 — 명령 대상이 %2(으)로 바뀌었습니다. 확인 후 명령하세요").arg(MLTheme.uavName(lostId)).arg(MLTheme.uavName(newId))
+                              : qsTr("명령 대상 %1 연결 해제 — 연결된 기체가 없습니다").arg(MLTheme.uavName(lostId))
+            alertBanner.push(t)
+            if (MLState.voiceAlerts && typeof mlVoice !== "undefined") mlVoice.alert("tgt" + lostId, 3, t, lostId)
+        }
+    }
     Connections {
         target: typeof mlRecords !== "undefined" ? mlRecords : null
         function onFlightEnded(stamp, kind, flights) {
@@ -788,11 +798,18 @@ Item {
         Connections {
             target: alertModel
             function onRaised(a) {
+                if (String(a.key).indexOf("dup") === 0) { alertBanner.push(qsTr("%1 — %2").arg(a.title).arg(a.action)); return }   // v1.3.15
                 if (String(a.key).indexOf("rc") !== 0) return
                 alertBanner.push(qsTr("기체 %1: 조종기 신호가 끊겼습니다 — %2").arg(a.vid).arg(a.action))
             }
             function onCleared(key, o) {
                 if (String(key).indexOf("rc") !== 0) return
+                // v1.3.15: cleared because the telemetry dropped (RC state unknown) or the vehicle went away — not a recovery
+                var veh = QGroundControl.multiVehicleManager.getVehicleById(o.vid)
+                if (!veh || veh.vehicleLinkManager.communicationLost) {
+                    MLState.log(qsTr("%1 조종기 상태 알 수 없음 (텔레메트리 두절)").arg(MLTheme.uavName(o.vid)), 2, o.vid, "RC")
+                    return
+                }
                 var t = qsTr("%1 조종기 신호 복구").arg(MLTheme.uavName(o.vid))
                 MLState.log(t, 1, o.vid, "RC")
                 if (MLState.voiceAlerts && typeof mlVoice !== "undefined") mlVoice.alert("rcok" + o.vid, 2, t, o.vid)

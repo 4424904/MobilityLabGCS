@@ -57,6 +57,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFlightRecords.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFcLog.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLLedger.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLLinkWatch.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLLinkWatch.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFcLog.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLDemo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLDemo.h

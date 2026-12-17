@@ -22,6 +22,8 @@ class QBuffer;
 class QMediaDevices;
 class Vehicle;
 
+class QTextToSpeech;
+
 class MLVoice : public QObject
 {
     Q_OBJECT
@@ -162,4 +164,10 @@ private:
     void _stopSink();
     bool _startClip(const QString &file);
     QTimer _guard;                              // a clip that never reports its end is skipped
+    bool _eventAlert = false;   // v1.3.15: the next _enqueue is an RC/link event (short hold)
+    // v1.3.15 own speech engine for text announcements
+    QTextToSpeech *_tts = nullptr;
+    bool _ttsBusy = false;
+    bool _ttsFailed = false;
+    QTextToSpeech *_ttsEngine();
 };

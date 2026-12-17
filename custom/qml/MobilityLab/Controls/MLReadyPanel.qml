@@ -119,7 +119,7 @@ Item {
                         Row {
                             spacing: 14 * u
                             Repeater {
-                                model: card.s.checks.slice(0, 3)
+                                model: card.s.checks.slice(0, 4)   // telemetry · RC · GNSS · battery
                                 Row {
                                     spacing: 5 * u
                                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7 * u; height: width; radius: width / 2; color: modelData.s === 2 ? MLTheme.active : (modelData.s === 0 ? MLTheme.warning : (modelData.s === 1 ? MLTheme.caution : MLTheme.faint)) }
@@ -160,7 +160,8 @@ Item {
                                     MLText { text: modelData.l; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                                     Row {
                                         spacing: 3 * u
-                                        Text { id: num; text: MLTheme.formatValue(modelData.v, modelData.d); color: MLTheme.bright; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBig; font.weight: Font.Medium }
+                                        Text { id: num; text: MLTheme.formatValue(modelData.v, modelData.d); color: card.lost ? MLTheme.faint : MLTheme.bright;   // v1.3.15: last values while the link is lost
+                                        font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBig; font.weight: Font.Medium }
                                         MLText { anchors.baseline: num.baseline; text: modelData.u; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                                     }
                                 }
@@ -171,6 +172,9 @@ Item {
             }
 
             // ---- 3. next steps -------------------------------------------------------------------
+            // v1.3.15: which link carries which vehicle · same-ID / radio crosstalk diagnosis · vehicle ID change
+            MLLinkDoctor { width: parent.width }
+
             MLSectionTitle { text: qsTr("2  비행 준비"); width: parent.width; visible: root._vs.count > 0 }
             Column {
                 visible: root._vs.count > 0

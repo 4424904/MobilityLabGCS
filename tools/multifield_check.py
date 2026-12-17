@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Pass/fail of one ci_multifield.sh phase, from the GCS log only (what the GCS decided, said and showed).
+
+    multifield_check.py <phase> <out-dir>
+Prints one line per check (PASS / FAIL / INFO) and exits 1 when a check failed.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+ph, out = sys.argv[1], Path(sys.argv[2])
+log = (out / f"{ph}-app.log").read_text(errors="replace").splitlines()
+fails = 0
+checks = {}
+
+
+def res(ok, text):
+    global fails
+    print(("PASS " if ok else "FAIL ") + text)
+    checks[text[:60]] = bool(ok)
+    if not ok:
+        fails += 1
+
+
+def idx(pattern, start=0):
+    rx = re.compile(pattern)
+    for i in range(start, len(log)):
+        if rx.search(log[i]):
+            return i
+    return -1
+
+
+def count(pattern, a=0, b=None):
+    rx = re.compile(pattern)
+    return sum(1 for line in log[a:b] if rx.search(line))
+
+
+# voice: "MLVOICE queue <id>@<sysid>" = announced (not held back), "MLVOICE say|play <id>@<sysid>" = spoken
+def queued(pid, s, a=0, b=None):
+    return count(rf"MLVOICE queue {pid}@{s}\b", a, b)
+
+
+def spoken(pid, s, a=0, b=None):
+    return count(rf"MLVOICE (say|play) {pid}@{s}\b", a, b)
+
+
+qml_err = [line for line in log if re.search(r"(TypeError|ReferenceError|qml:.*[Ee]rror|Unable to assign)", line) and "MobilityLab" in line]
+for line in qml_err[:10]:
+    print("     " + line.strip()[:220])
+
+if ph == "field4":
+    for s in (1, 2, 3, 4):
+        res(queued("connected", s) >= 1, f"UAV {s} connected (its own link)")
+    links = [line for line in log if "MLLINK links" in line]
+    print("INFO links: " + (links[-1].split("MLLINK links", 1)[1].split(" - ")[0].strip() if links else "(none)"))
+    res(count(r"MLDUP sysid") == 0, "no same-ID report for four different IDs")
+    cut = idx(r"MLVOICE queue link_lost@1\b")
+    res(cut > 0, "UAV 1 telemetry cut detected (link_lost@1)")
+    end = cut if cut > 0 else None
+    n_lost, n_back = queued("rc_lost", 2, 0, end), queued("rc_back", 2, 0, end)
+    res(n_lost == 3, f"UAV 2 transmitter OFF x3 -> RC-lost alert raised each time (got {n_lost})")
+    res(spoken("rc_lost", 2, 0, end) == n_lost and n_lost > 0, f"... and each one spoken (spoken {spoken('rc_lost', 2, 0, end)})")
+    res(n_back == 3, f"UAV 2 transmitter ON x3 -> RC-restored announced each time (got {n_back})")
+    others = sum(queued("rc_lost", s, 0, end) for s in (1, 3, 4))
+    res(others == 0, f"no RC alert for UAV 1/3/4 while UAV 2's transmitter switched (got {others})")
+    res(count(r"MLVOICE queue link_lost@[234]\b", 0, end) == 0, "no telemetry alert for any vehicle while only RC switched")
+    if cut > 0:
+        back = idx(r"MLVOICE queue link_back@1\b", cut)
+        res(back > 0, "UAV 1 telemetry restored announced (link_back@1)")
+        b = back if back > 0 else None
+        res(count(r"MLVOICE queue (link_lost|rc_lost)@[234]\b", cut, b) == 0, "UAV 1 telemetry cut: no alert for UAV 2/3/4")
+        res(count(r"MLVOICE queue rc_lost@1\b", cut, b) == 0, "UAV 1 telemetry cut is not reported as an RC loss")
+        rst = idx(r"MLVOICE queue link_lost@2\b", b or cut)
+        res(rst > 0, "UAV 2 FC restart seen as UAV 2 telemetry loss")
+        if rst > 0:
+            res(count(r"MLVOICE queue (link_lost|rc_lost)@[134]\b", rst, idx(r"MLVOICE queue (link_back|connected)@2\b", rst)) == 0,
+                "UAV 2 restart: no alert for UAV 1/3/4")
+            res(idx(r"MLVOICE queue (link_back|connected)@2\b", rst) > 0, "UAV 2 back after its restart")
+    sel = idx(r"MLTARGET 3\b")
+    res(sel > 0, "operator moved the command target to UAV 3")
+    kept = idx(r"MLLINK vehicle 4 removed")
+    gone4 = idx(r"MLVOICE queue disconnected@4\b") if kept < 0 else kept
+    res(gone4 > 0, "UAV 4 serial link removed -> UAV 4 removed")
+    if gone4 > 0 and sel > 0:
+        last = [line for line in log[gone4:idx(r"MLLINK command target 3 removed") if idx(r"MLLINK command target 3 removed") > 0 else None] if "MLTARGET" in line]
+        res(not last or last[-1].strip().endswith("MLTARGET 3"), "command target stayed on UAV 3 after UAV 4 went away" + (f" ({last[-1].strip()[-12:]})" if last else ""))
+    lost_t = idx(r"MLLINK command target 3 removed")
+    res(lost_t > 0, "UAV 3 (the target) removed -> target change detected")
+    if lost_t > 0:
+        res(idx(r"MLVOICE queue (tgt3|alert:tgt3)", lost_t) > 0 or idx(r"MLVOICE queue alert:tgt3", lost_t) > 0, "target change announced by voice")
+elif ph in ("dup2", "dupser", "dup1"):
+    kind = "oneLink" if ph == "dup1" else "twoLinks"
+    d = idx(r"MLDUP sysid 1 " + kind)
+    res(d > 0, f"same ID 1 from two FCs reported ({kind})")
+    if d > 0:
+        print("INFO " + log[d].strip()[:200])
+        res(idx(r"MLVOICE queue check_vehicle@1\b", d) > 0 or idx(r"MLVOICE queue alert:dup1", d) > 0, "same-ID alert spoken for vehicle 1")
+    any_d = [line for line in log if "MLDUP sysid" in line]
+    res(all(("sysid 1 " in line) for line in any_d), "no same-ID report for another ID")
+
+res(len(qml_err) == 0, f"no QML errors from MobilityLab files ({len(qml_err)})")
+print(f"== {ph}: {'PASS' if fails == 0 else str(fails) + ' FAIL'}")
+(out / f"sitl-multi-{ph}.json").write_text(json.dumps({"case": f"multi-{ph}", "ok": fails == 0, "checks": checks, "metrics": {}}, ensure_ascii=False))
+sys.exit(1 if fails else 0)

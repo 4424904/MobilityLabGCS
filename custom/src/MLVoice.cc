@@ -28,6 +28,7 @@
 #include <QtCore/QStandardPaths>
 #include <QtCore/QUrl>
 #include <QtCore/QBuffer>
+#include <QtTextToSpeech/QTextToSpeech>
 #include <QtCore/QtEndian>
 #include <QtMultimedia/QAudioDevice>
 #include <QtMultimedia/QAudioFormat>
@@ -53,6 +54,7 @@ QString phraseForAlert(const QString &key, int level)
     if (key.startsWith(QLatin1String("bat"))) return level >= 3 ? QStringLiteral("batt_crit") : QStringLiteral("batt_low");
     if (key.startsWith(QLatin1String("gps"))) return QStringLiteral("gps_bad");
     if (key.startsWith(QLatin1String("sens"))) return QStringLiteral("check_vehicle");
+    if (key.startsWith(QLatin1String("dup"))) return QStringLiteral("check_vehicle");   // v1.3.15 same vehicle ID
     if (key.startsWith(QLatin1String("avoid"))) return QStringLiteral("acact_avoid");
     if (key.startsWith(QLatin1String("lock"))) return QStringLiteral("operator_ctrl");
     if (key.startsWith(QLatin1String("pair"))) return level >= 4 ? QStringLiteral("collision_emerg") : QStringLiteral("acact_risk");
@@ -232,6 +234,11 @@ MLVoice::MLVoice(QObject *parent)
     _guard.setSingleShot(true);
     connect(&_guard, &QTimer::timeout, this, [this]() {
         qCWarning(MLVoiceLog).noquote() << "MLVOICE timeout" << _speakingId;
+        if (_fileIdx == 0x7fff) {           // speech item: the engine never reported the end
+            if (_tts && _ttsBusy) { _ttsBusy = false; _tts->stop(QTextToSpeech::BoundaryHint::Immediate); }
+            _finishItem();
+            return;
+        }
         _playFile();
     });
 }
@@ -641,6 +648,7 @@ void MLVoice::alert(const QString &key, int level, const QString &text, int sysi
         return;
     }
     // system voice: the alert's own words, as before; pack: the matching recorded phrase if there is one
+    _eventAlert = key.startsWith(QLatin1String("rc")) || key.startsWith(QLatin1String("link"));
     _enqueue(id.isEmpty() ? QStringLiteral("alert:") + key : id, sysid, level, text, false);
 }
 
@@ -654,7 +662,11 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
     // hold-off: the same announcement for the same vehicle is not repeated within a while
     const QString key = id + QLatin1Char('@') + QString::number(sysid);
     const qint64 now = _clock.elapsed();
-    const qint64 hold = level >= 4 ? 15000 : (level >= 2 ? 20000 : (id == QLatin1String("wp_reached") ? 3000 : 8000));
+    // v1.3.15: RC / link lost and restored are events, not lasting conditions: each new occurrence is spoken
+    // (the alert center already raises them once per occurrence); a 3 s guard only against bit flicker
+    const bool event = _eventAlert || id == QLatin1String("rc_lost") || id == QLatin1String("rc_back") || id == QLatin1String("link_lost");
+    _eventAlert = false;
+    const qint64 hold = event ? 3000 : (level >= 4 ? 15000 : (level >= 2 ? 20000 : (id == QLatin1String("wp_reached") ? 3000 : 8000)));
     const bool modeItem = id.startsWith(QLatin1String("mode_"));
     if (!force && !modeItem && _lastSaid.contains(key) && now - _lastSaid.value(key) < hold) {
         qCWarning(MLVoiceLog).noquote() << "MLVOICE hold" << key;
@@ -675,7 +687,14 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
     it.queuedAt = now;
     if (modeItem && sysid > 0) it.slot = QStringLiteral("mode@") + QString::number(sysid);
     if (!_packPath.isEmpty()) {
-        const QString clip = id.startsWith(QLatin1String("alert:")) ? QString() : _clip(id, sysid);
+        QString clip = id.startsWith(QLatin1String("alert:")) ? QString() : _clip(id, sysid);
+        // v1.3.15: a warning about one vehicle must say which one. Without that vehicle's numbered clip (packs
+        // have 1-4) the system voice reads the numbered text instead of the generic clip.
+        const bool numbered = sysid > 0 && _packFiles.contains(id + QLatin1Char('@') + QString::number(sysid));
+        if (!clip.isEmpty() && sysid > 0 && level >= 2 && !numbered && _phrases.contains(id + QStringLiteral("@1"))) {
+            qCWarning(MLVoiceLog).noquote() << "MLVOICE no numbered clip" << id << sysid << "- system voice with the number";
+            clip.clear();
+        }
         if (!clip.isEmpty()) {
             if (demoPrefix && !_packFiles.value(QStringLiteral("pre_demo")).isEmpty()) it.files << _packFiles.value(QStringLiteral("pre_demo"));
             // a vehicle event without its numbered clip: the generic clip (the number is lost, not invented)
@@ -750,8 +769,18 @@ void MLVoice::_next()
     _speakingId = _cur.id;
     emit speakingChanged();
     if (_cur.files.isEmpty()) {
-        // system voice (QGC text-to-speech; it queues and plays by itself)
         qCWarning(MLVoiceLog).noquote() << "MLVOICE say" << _cur.id << _cur.text;
+        // v1.3.15: our own speech engine, one item at a time — the priority order of this queue holds, an
+        // emergency can stop it, and QGC's mute (set while a voice pack is used) does not silence an alert that
+        // has no recorded clip. QGC's speech only when no engine is available on this PC.
+        if (QTextToSpeech *tts = _ttsEngine()) {
+            _ttsBusy = true;
+            tts->setVolume(std::clamp(_volume, 0.0, 1.0));
+            tts->say(_cur.text);
+            _fileIdx = 0x7fff;          // no clip: a guard timeout ends the item
+            _guard.start(4000 + 160 * int(_cur.text.size()));
+            return;
+        }
         AudioOutput::instance()->say(_cur.text);
         QTimer::singleShot(0, this, &MLVoice::_finishItem);
         return;
@@ -761,8 +790,50 @@ void MLVoice::_next()
     _playFile();
 }
 
+QTextToSpeech *MLVoice::_ttsEngine()
+{
+    if (_ttsFailed) {
+        return nullptr;
+    }
+    if (!_tts) {
+        _tts = new QTextToSpeech(this);
+        if (_tts->state() == QTextToSpeech::Error) {
+            qCWarning(MLVoiceLog).noquote() << "MLVOICE tts engine unavailable:" << _tts->errorString() << "- QGC speech is used";
+            _tts->deleteLater();
+            _tts = nullptr;
+            _ttsFailed = true;
+            return nullptr;
+        }
+        // a Korean voice for a Korean UI when the PC has one (otherwise the default voice reads what it can)
+        const bool english = QSettings().value(QStringLiteral("MobilityLab/uiLanguage")).toString() == QLatin1String("en");
+        const QLocale want = english ? QLocale(QLocale::English) : QLocale(QLocale::Korean);
+        for (const QLocale &l : _tts->availableLocales()) {
+            if (l.language() == want.language()) {
+                _tts->setLocale(l);
+                break;
+            }
+        }
+        connect(_tts, &QTextToSpeech::stateChanged, this, [this](QTextToSpeech::State st) {
+            if (st == QTextToSpeech::Ready && _ttsBusy) {
+                _ttsBusy = false;
+                QTimer::singleShot(150, this, [this]() { if (_fileIdx == 0x7fff) _finishItem(); });
+            } else if (st == QTextToSpeech::Error && _ttsBusy) {
+                qCWarning(MLVoiceLog).noquote() << "MLVOICE tts error" << _tts->errorString();
+                _ttsBusy = false;
+                if (_fileIdx == 0x7fff) _finishItem();
+            }
+        });
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE tts engine" << _tts->engine() << _tts->locale().name();
+    }
+    return _tts;
+}
+
 void MLVoice::_stopSink()
 {
+    if (_tts && _ttsBusy) {
+        _ttsBusy = false;
+        _tts->stop(QTextToSpeech::BoundaryHint::Immediate);
+    }
     ++_clipGen;
     if (_sink) {
         QAudioSink *s = _sink;
@@ -855,6 +926,7 @@ void MLVoice::_finishItem()
 {
     _guard.stop();
     _fileIdx = -1;
+    _ttsBusy = false;
     qCWarning(MLVoiceLog).noquote() << "MLVOICE done" << _cur.id;
     _speakingId.clear();
     _next();
