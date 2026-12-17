@@ -250,6 +250,11 @@ class EVE:
         self.mic.set_mode(self.settings.get("mic", "mode"))
         self.work.start()
         self._migrate_v09()
+        try:                                       # 하드웨어 조회(Windows PowerShell 은 처음에 수 초)를 미리 해 둠
+            from ..ai import hardware as _hw
+            asyncio.get_running_loop().run_in_executor(None, _hw.detect)
+        except Exception:  # noqa: BLE001
+            pass
         await asyncio.sleep(0)
         self.voice.schedule_prewarm(self.prewarm_phrases())
         self.settings.listeners.append(self._on_settings)

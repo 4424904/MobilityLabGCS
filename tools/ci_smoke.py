@@ -10,8 +10,8 @@ env = dict(os.environ, EVE_USER_DIR=kdir)
 # v0.4: 가속(Vulkan)을 강제로 골라 GPU 없는 CI 에서 'GPU 실패 → CPU 자동 전환'까지 확인
 pathlib.Path(kdir, "settings.json").write_text(json.dumps({"ai": {"accel": "vulkan", "first_run_done": True, "_v": 4}}), encoding="utf-8")
 p = subprocess.Popen([exe, "--no-window", "--port", "8899"], env=env)
-def get(path):
-    with urllib.request.urlopen("http://127.0.0.1:8899" + path, timeout=10) as r:
+def get(path, timeout=10):
+    with urllib.request.urlopen("http://127.0.0.1:8899" + path, timeout=timeout) as r:
         return json.loads(r.read())
 def post(path, data, ctype="application/json"):
     req = urllib.request.Request("http://127.0.0.1:8899" + path, data=data, headers={"Content-Type": ctype})
@@ -52,7 +52,7 @@ if st:
     try:
         ai0 = get("/api/ai")
         out["ai_runtimes"] = ai0["engine"]["runtimes"]
-        out["ai_hw"] = get("/api/ai/hardware")["recommend"]
+        out["ai_hw"] = get("/api/ai/hardware", 60)["recommend"]       # Windows PowerShell 하드웨어 조회는 처음에 느릴 수 있음
         out["no_ai_reason_before"] = ai0.get("no_ai_reason")
         out["ai_rules_route"] = post("/api/ask", json.dumps({"text": "오늘 기분 어때?", "speak": False}).encode()).get("route")
         post("/api/ai/models/qwen3-1.7b-q4km/download", b"{}")
