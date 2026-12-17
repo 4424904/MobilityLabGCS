@@ -747,6 +747,13 @@ class Brain:
                             " 실시간 기체 데이터가 아니라 문서 기록이라는 점을 분명히.")
 
     # ---------- v0.10 대화 흐름 ----------
+    def _cleared_note(self) -> str:
+        """최근 5분 안에 해제된 경고 — AI 가 지난 대화만 보고 '지금도 끊겨 있다'고 말하지 않게 (v0.12 실측)"""
+        rc = [(a, t) for a, t in getattr(self.rules, "recent_cleared", []) if time.time() - t < 300 and a.key not in self.rules.active]
+        if not rc:
+            return ""
+        return "최근 해제된 경고(지금은 해당 없음): " + "; ".join(f"{a.text} — {int(time.time() - t)}초 전 해제" for a, t in rc[-3:])
+
     def _why_alert(self, q: str, origin: str, snap: dict) -> Reply | None:
         """원인 분석 (엔지니어) — v0.12: 다른 명령·상태 답보다 먼저 확인 (실측: '2번은 왜 그래?'가 상태 질문으로 잡혀 AI 가 자유롭게 답함)"""
         s = q.strip()
@@ -759,6 +766,16 @@ class Brain:
         follow_why = bool(self.rules.active) and len(s) <= 16 and (
             re.search(r"(경고|위험|복귀|착륙|불량|낮|부족|끊|수신|통신|확인)", last_a) or (pv and pv.get("vid") in alert_vids)
             or not pv)
+        if not self.rules.active and len(s) <= 16 and re.search(r"(왜|원인|이유|뭐\s*때문)", s):
+            rc = [(a, t) for a, t in getattr(self.rules, "recent_cleared", []) if time.time() - t < 300
+                  and (not pv or pv.get("vid") in (a.vids or []))]
+            if rc:                                 # v0.12: 물어보는 사이 경고가 해제됨 → 지금 데이터 기준임을 먼저 밝힘
+                from ..cog.diagnose import diagnose
+                a, t = rc[-1]
+                d = diagnose(s, snap, [a], pv, getattr(self.eve, "limits", None))
+                head = f"'{a.text}' 경고는 {int(time.time() - t)}초 전에 해제됐어요 — 아래 관측값은 지금 값이에요. "
+                return Reply(head + (d or "지금 데이터로는 원인을 확인할 수 없어요. 반복되면 로그부터 확인해 보세요."),
+                             intent="diagnose", origin=origin)
         if re.search(r"(왜|원인|이유|뭐\s*때문)", s) and (follow_why or re.search(
                 r"(경고|문제|이상|떨어|불안정|끊|약해|흔들|배터리|gps|위성|통신|바람|자세)", s, re.I)):
             from ..cog.diagnose import diagnose
@@ -1388,6 +1405,7 @@ class Brain:
             out.append(f"[지금] {dt.datetime.now():%Y-%m-%d %H:%M}")
         if sc["telemetry"] and veh:
             out.append("[기체 데이터]\n" + telemetry_lines(snap, active, pos=bool(re.search(r"(위치|좌표|어디)", self.cur_q))))
+            out.append(self._cleared_note())
         elif sc["telemetry"]:
             n = len(snap.get("vehicles", []))
             out.append(f"[기체] {'연결된 기체 없음' if not n else f'{n}대 모두 지상·시동 꺼짐, 경고 없음'} — 이번 대화와 무관하면 기체 이야기를 꺼내지 말 것")
@@ -1434,6 +1452,7 @@ class Brain:
         if sc["telemetry"] and veh:
             out.append(("가상 데이터. " if snap.get("origin") == "SIM" else "") +
                        telemetry_lines(snap, active, pos=bool(re.search(r"(위치|좌표|어디)", self.cur_q))))
+            out.append(self._cleared_note())
         if sc["memory"] and mem:
             top = max((m.get("score") or 0) for m in mem) or 1
             strong = [m for m in mem if (m.get("score") or 0) >= 0.6 * top][:3]       # 작은 모델은 약한 기억을 섞어 말함 → 강한 것만

@@ -420,3 +420,15 @@ def test_v012_why_follow_up_and_not_control():
     assert r3.engine != "guard"
     r4 = asyncio.run(b.ask("멈춰!"))
     assert r4.engine == "guard"
+
+
+def test_v012_recently_cleared_alert():
+    import asyncio, time
+    from tests.test_eve import _brain
+    b, hub = _brain("low_battery", t=70)
+    a = next(iter(b.rules.active.values()))
+    b.rules.active.clear()
+    b.rules.recent_cleared = [(a, time.time() - 20)]
+    assert "해제" in b._cleared_note()
+    r = asyncio.run(b.ask("왜 그랬어?"))
+    assert r.intent == "diagnose" and "해제됐어요" in r.text and "지금 값" in r.text

@@ -151,6 +151,8 @@ class RuleEngine:
                 rule = next((r for r in self.rules if r["id"] == self.active[k].rule_id), {})
                 if now - self.active[k].last_true >= rule.get("clear_after_s", 2.0):
                     cleared.append(self.active.pop(k))
+        if cleared:                                # v0.12: 최근 해제된 경고 (10분) — '아까 왜 그랬어?'와 데이터 최신성 안내용
+            self.recent_cleared = [(a, t) for a, t in getattr(self, "recent_cleared", []) if now - t < 600] + [(a, now) for a in cleared]
         active = sorted(self.active.values(), key=lambda a: (-LEVEL_RANK[a.level], a.since))
         return active, new, cleared
 

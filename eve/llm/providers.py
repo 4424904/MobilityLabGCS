@@ -615,11 +615,20 @@ class LocalProvider(LLMProvider):
             if self._fails >= 2 and e.code in ("timeout", "network", "server") and \
                     (getattr(self.engine, "cfg", {}) or {}).get("auto_restart", True):
                 self._fails = 0
-                log.warning("내장 AI 가 연속으로 응답하지 않아 다시 시작합니다: %s", e)
-                try:
-                    await asyncio.to_thread(self.engine.restart)
+                alive = False
+                try:                                    # 느린 것(살아 있음)과 멈춘 것을 구분 — 느린 PC 에서 큰 모델을 재시작하면 더 느려짐(v0.12 실측)
+                    async with _client(self.engine.url, httpx.Timeout(5.0)) as c:
+                        alive = (await c.get(self.engine.url + "/health")).status_code == 200
                 except Exception:  # noqa: BLE001
-                    pass
+                    alive = False
+                if alive and e.code == "timeout":
+                    log.warning("내장 AI 가 느리지만 응답은 살아 있어 재시작하지 않습니다: %s", e)
+                else:
+                    log.warning("내장 AI 가 연속으로 응답하지 않아 다시 시작합니다: %s", e)
+                    try:
+                        await asyncio.to_thread(self.engine.restart)
+                    except Exception:  # noqa: BLE001
+                        pass
             raise
         finally:
             self.engine.busy -= 1
