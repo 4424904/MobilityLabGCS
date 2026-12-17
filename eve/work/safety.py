@@ -23,15 +23,20 @@ def check_memory_db(path: Path, backups: Path) -> dict:
     path = Path(path)
     if not path.exists():
         return {"ok": True, "restored": None, "moved": None}
+    con = None
     try:
         con = sqlite3.connect(str(path))
         r = con.execute("PRAGMA quick_check").fetchone()
         con.close()
+        con = None
         if r and r[0] == "ok":
             return {"ok": True, "restored": None, "moved": None}
         reason = str(r[0] if r else "알 수 없음")
     except sqlite3.DatabaseError as e:
         reason = str(e)
+    finally:
+        if con is not None:          # Windows: 열린 연결이 남아 있으면 파일을 옮길 수 없음
+            con.close()
     bad = path.with_name(f"memory.corrupt-{time.strftime('%Y%m%d-%H%M%S')}.db")
     shutil.move(str(path), str(bad))
     for ext in ("-wal", "-shm"):
@@ -44,8 +49,10 @@ def check_memory_db(path: Path, backups: Path) -> dict:
             with zipfile.ZipFile(z) as zf, tempfile.TemporaryDirectory() as td:
                 zf.extract("memory.db", td)
                 con = sqlite3.connect(str(Path(td) / "memory.db"))
-                ok = con.execute("PRAGMA quick_check").fetchone()[0] == "ok"
-                con.close()
+                try:
+                    ok = con.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+                finally:
+                    con.close()
                 if ok:
                     shutil.copy(Path(td) / "memory.db", path)
                     return {"ok": False, "restored": z.name, "moved": str(bad), "reason": reason}
