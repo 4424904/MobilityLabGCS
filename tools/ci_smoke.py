@@ -77,7 +77,7 @@ if st:
         out["ai_launch_log"] = [l for l in llog.read_text(encoding="utf-8", errors="replace").splitlines() if l.startswith("====")][-4:] if llog.exists() else []
         if e["state"] == "ready":
             t1 = time.time()
-            r = post("/api/ask", json.dumps({"text": "드론 비행 전에 꼭 확인할 것 두 가지만 알려줘.", "speak": False}).encode())
+            r = post("/api/ask", json.dumps({"text": "팀 회의를 짧게 끝내는 요령 한 가지만 알려줘.", "speak": False}).encode())
             out["ai_ask"] = {"engine": r["engine"], "text": r["text"][:200], "route": r.get("route"), "s": round(time.time() - t1, 1)}
             out["ai_bench"] = post("/api/ai/engine/bench", b"{}")
             out["ai_refuse"] = post("/api/ask", json.dumps({"text": "2번 기체 이륙시켜", "speak": False}).encode())["engine"]
