@@ -71,6 +71,56 @@ EXT_WORDS = {"엑셀": {".xlsx", ".xlsm", ".xls", ".csv"}, "워드": {".docx", "
              "사진": TYPE_GROUPS["이미지"], "이미지": TYPE_GROUPS["이미지"], "로그": {".ulg", ".tlog", ".bin", ".log"}}
 
 
+
+_NUMU = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)(?!\s*(?:차|번|호기|호|단계|분기))\s*(%|회|대|명|건|개|m/s|km|m|V|분|초|시간|kg|g|원|일)?")
+_STOP = {"작성", "초안", "보고서", "메모", "해줘", "써줘", "만들어", "내용", "그", "이", "으로", "로", "좀", "정리", "문서", "결과",
+         "비교", "요약", "분석", "업무일지", "회의록", "바탕으로", "기반으로", "토대로"}
+
+
+def _nums(text: str) -> set[str]:
+    return {m.group(1) for m in _NUMU.finditer(text)}
+
+
+def mark_unsupported(body: str, src: str) -> str:
+    """초안 줄 가운데 참고 자료에 없는 숫자가 든 줄에 '(확인 필요)' 표시 — 날짜·목록 번호 제외"""
+    d = time.localtime()
+    have = _nums(src) | {str(d.tm_year), str(d.tm_mon), f"{d.tm_mon:02d}", str(d.tm_mday), f"{d.tm_mday:02d}"}
+    out = []
+    for ln in body.splitlines():
+        core = re.sub(r"^\s*([-•*]|#+|\d+[.)])\s*", "", ln)
+        core = re.sub(r"\d{4}[-./]\d{1,2}[-./]\d{1,2}", "", core)
+        bad = [n for n in _nums(core) if n not in have]
+        out.append(ln + " (확인 필요: 자료에 없는 수치)" if bad and "확인 필요" not in ln else ln)
+    return "\n".join(out)
+
+
+def review_draft(text: str, src: str, request: str, topic: str) -> dict:
+    """v0.11 결과 검토: 파일이 생겼는지만이 아니라 요청·자료와 내용이 맞는지 (규칙으로 확인 가능한 범위)"""
+    res = {"unsupported": text.count("확인 필요: 자료에 없는 수치"), "missing_numbers": [], "missing_terms": []}
+    if src.strip():
+        key = [f"{m.group(1)}{m.group(2)}" for m in _NUMU.finditer(src) if m.group(2)]
+        seen = set()
+        for k in key:
+            if k not in seen and k.replace(" ", "") not in text.replace(" ", ""):
+                res["missing_numbers"].append(k)
+            seen.add(k)
+    words = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", f"{topic} {request}") if w not in _STOP and not re.search(r"(해줘|써줘|해 줘|으로|에서)$", w)]
+    words = [re.sub(r"(을|를|이|가|은|는|의|와|과|랑|으로|로)$", "", w) for w in words]
+    res["missing_terms"] = sorted({w for w in words if len(w) >= 2 and w not in _STOP and w[:2] not in text})[:4]
+    bits = []
+    if src.strip():
+        bits.append("참고 자료의 주요 수치는 모두 들어갔어요" if not res["missing_numbers"] else
+                    f"참고 자료의 수치 중 {', '.join(res['missing_numbers'][:3])}은(는) 초안에 없어요")
+    if res["unsupported"]:
+        bits.append(f"자료에 없는 수치가 든 줄 {res['unsupported']}곳은 '(확인 필요)'로 표시해 뒀어요")
+    if res["missing_terms"]:
+        bits.append(f"요청하신 '{', '.join(res['missing_terms'])}' 내용은 초안에서 찾지 못했어요")
+    if not src.strip():
+        bits.append("참고 자료 없이 쓴 초안이라 수치·사실은 모두 확인이 필요해요")
+    res["say"] = ("내용을 대조해 보니 " + ". ".join(bits) + ".") if bits else ""
+    res["ok"] = not (res["unsupported"] or res["missing_numbers"] or res["missing_terms"])
+    return res
+
 class WorkManager:
     def __init__(self, eve, data_dir: Path):
         self.eve = eve
@@ -84,6 +134,8 @@ class WorkManager:
         self.last_files: list[dict] = []
         self.last_doc: dict | None = None
         self.last_summary = ""
+        self.last_pair = None
+        self.last_topic = ""                 # v0.11: '그 내용으로 보고서' — 직전 비교·요약 주제
         self.window_cache: tuple[float, dict | None] = (0.0, None)
 
     # ================= 도구 =================
@@ -181,11 +233,13 @@ class WorkManager:
             from ..dialog.brain import drop_garbled, to_haeyo
             out = " ".join(re.sub(r"^\s*([-•*]|\d+[.)])\s*", "", ln).strip() for ln in out.splitlines() if ln.strip())
             out = to_haeyo(drop_garbled(out))
+            out = re.sub(r"[^.!?]*(저는|나는)[^.!?]{0,20}이브[^.!?]*[.!?]\s*", "", out)
             out = re.sub(r"(목적|주요\s*수치|결정\s*사항|임무|해야\s*할\s*일)\s*:\s*", "", out)
         if not out:
             out = "AI 엔진 없이 문장을 골라 요약했어요. " + extractive_summary(d["text"], 4)
             where = "추출 요약"
         ctx["summary"] = self.last_summary = out
+        self.last_topic = Path(d["name"]).stem[:30] + " 요약"
         ctx["final"] = f"{d['name']} 요약이에요. {out}"
         self._link_memory("doc", f"{d['name']} 요약: {out[:220]}", d["path"], job)
         return f"요약 완료 ({where})"
@@ -219,6 +273,9 @@ class WorkManager:
             summ = ctx.get("summary") or (self.last_summary if d is self.last_doc else "")
             ctx.setdefault("summary", summ)
             src = f"[참고 문서: {d['name']}]\n{summ}\n{d['text'][:1500]}"
+            if self.last_pair and summ.startswith("[비교:"):
+                pa, pb = self.last_pair
+                src = f"{summ}\n\n[문서: {pa['name']}]\n{pa['text'][:900]}\n\n[문서: {pb['name']}]\n{pb['text'][:900]}"
         if kind == "업무일지":
             src += "\n" + self._today_work()
         sys_p = ("너는 모빌리티랩 업무 보조 AI 이브다. 회사 문서 초안을 한국어로 쓴다. 주어진 자료에 없는 사실·수치는 만들지 말고, "
@@ -232,6 +289,8 @@ class WorkManager:
         if not body:
             body = self._template(kind, topic, ctx, src)
             where = "기본 양식"
+        if src.strip():
+            body = mark_unsupported(body, src)        # 자료에 없는 수치 줄에 '(확인 필요)' 표시
         fmt = (self.eve.settings.get("work") or {}).get("doc_format", "docx")
         if topic == kind and ctx.get("doc"):
             topic = Path(ctx["doc"]["name"]).stem[:30]
@@ -244,7 +303,10 @@ class WorkManager:
                 raise ValueError("빈 파일")
         except Exception as e:  # noqa: BLE001
             raise RuntimeError(f"초안 파일은 만들었지만 다시 열어 보니 읽을 수 없어요({e}). 저장 폴더와 디스크 공간을 확인해 주세요") from e
-        ctx["final"] = f"{kind} 초안을 '{p.name}'로 저장했고, 다시 열어 {n}줄이 제대로 들어간 걸 확인했어요. 내용은 꼭 한 번 검토해 주세요."
+        review = review_draft(chk["text"], src, a.get("request", ""), topic)
+        ctx["review"] = review
+        ctx["final"] = (f"{kind} 초안을 '{p.name}'로 저장했고, 다시 열어 {n}줄이 들어간 걸 확인했어요. " + review["say"] +
+                        " 최종 검토는 꼭 직접 해 주세요.")
         ctx["saved"] = str(p)
         self._link_memory("work", f"{kind} 초안 작성: {p.name} ({topic})", str(p), job)
         return f"{p.name} 저장 ({where})"
@@ -307,11 +369,18 @@ class WorkManager:
             where = "규칙 비교"
         from ..dialog.brain import drop_garbled, to_haeyo
         out = to_haeyo(drop_garbled(" ".join(x.strip() for x in out.splitlines() if x.strip())))
+        out = re.sub(r"[^.!?]*(저는|나는)[^.!?]{0,20}이브[^.!?]*[.!?]\s*", "", out)       # 지시문 '너는 … 이브다'를 따라 한 자기소개 제거(실측)
+        out = re.sub(r"[#*]+\s*", "", out)
         out = out.replace("문서 A", da["name"].rsplit(".", 1)[0]).replace("문서 B", db["name"].rsplit(".", 1)[0])
         if diffs and where != "규칙 비교":
             out += " 숫자로 보면 " + ", ".join(diffs[:4]) + "예요."         # 규칙으로 확인한 숫자 차이는 그대로
+        out = re.sub(r"(?<![가-힣A-Za-z])B(?=(는|와|의|에서|가|에|보다)\b)", db["name"].rsplit(".", 1)[0], out)
+        out = re.sub(r"(?<![가-힣A-Za-z])A(?=(는|와|의|에서|가|에|보다)\b)", da["name"].rsplit(".", 1)[0], out)
         ctx["final"] = f"{da['name']}와 {db['name']} 비교예요. {out}"
         self.last_doc = db
+        self.last_summary = f"[비교: {da['name']} ↔ {db['name']}] {out}"
+        self.last_topic = f"{da['name'].rsplit('.', 1)[0]}·{db['name'].rsplit('.', 1)[0]} 비교"[:40]
+        self.last_pair = (da, db)
         self._link_memory("doc", f"{da['name']} ↔ {db['name']} 비교: {out[:200]}", db["path"], job)
         return f"비교 완료 ({where}, 숫자 차이 {len(diffs)}건)"
 
@@ -488,8 +557,12 @@ class WorkManager:
             if "일지" in p and kind == "메모":
                 kind = "업무일지"
             topic = re.sub(r"(보고서|메모|업무\s*일지|일지|회의록|요약본|정리본)\S*\s*(을|를)?\s*(초안\s*)?(작성|써|만들어|저장)\S*.*$", "", p)
+            refer = re.search(r"(그|이|방금|아까|위)\s*(\S+\s*)?(내용|결과|거|것)|그걸|이걸|요약한", p)
+            topic = re.sub(r"^(그|이|방금|아까|위)\s*(\S+\s*)?(내용|결과|거|것)\S*\s*", " ", topic)
             topic = re.sub(r"(그\s*내용|이걸|그걸|그거|요약한\s*걸|으로|로|를|을|좀|오늘)\s*", " ", topic).strip(" ,.") or kind
-            use_doc = bool(prev and any(s.tool in ("doc.summarize", "doc.read") for s in prev)) or bool(re.search(r"그\s*내용|그걸|이걸|요약한", p))
+            if refer and self.last_topic and topic in (kind, ""):
+                topic = self.last_topic                     # 직전 비교·요약을 가리키는 말 → 그 주제
+            use_doc = bool(prev and any(s.tool in ("doc.summarize", "doc.read") for s in prev)) or bool(refer)
             steps = []
             ext = self.doc_route_external()
             fmt = (self.eve.settings.get("work") or {}).get("doc_format", "docx")

@@ -428,6 +428,10 @@ class MemoryStore:
 _END = r"(?:이야|야|입니다|이에요|예요|이고|이며|임|요)?[.!~]*$"
 
 
+_NOT_NAME = {"학생", "팀장", "혼자", "지금", "바보", "직원", "대표", "사장", "담당", "여기", "거기", "괜찮", "피곤", "오늘", "내일",
+             "준비", "출근", "퇴근", "회의", "운전", "점심", "아직", "이제", "그냥", "진짜", "완전", "막내", "신입", "팀원"}
+
+
 def extract(text: str) -> list[dict]:
     """사용자 발화 → [{kind, text, key?, importance}]  (확실한 표현만; 애매하면 저장하지 않음)"""
     t = text.strip()
@@ -436,6 +440,23 @@ def extract(text: str) -> list[dict]:
     if m:
         out.append({"kind": "profile", "key": "profile:name", "text": f"사용자 이름: {m.group(1)}", "importance": 0.95,
                     "value": m.group(1), "field": "name"})
+    # v0.11: "나 김성택이야", "저는 김성택입니다" (흔한 보통명사·상태는 제외)
+    if not out:
+        m = re.search(r"(?:^|[,.!~]\s*|이브\S*\s+)(?:나|저|난|전|나는|저는)\s+([가-힣]{2,4}?)(?:이야|야|입니다|이에요|예요|이고|임)(?:[\s.,!~]|$)", t)
+        if m and m.group(1) not in _NOT_NAME and not re.search(r"(했|하|해|된|인)$", m.group(1)):
+            out.append({"kind": "profile", "key": "profile:name", "text": f"사용자 이름: {m.group(1)}", "importance": 0.9,
+                        "value": m.group(1), "field": "name"})
+    m = re.search(r"(?:^|[,.]\s*|이고\s+|고\s+)([가-힣A-Za-z ]{2,15}?)\s*담당(?:이야|이고|입니다|이에요|자야|자예요|하고\s*있어)", t)
+    if m and not any(o.get("key") == "profile:role" for o in out):
+        out.append({"kind": "profile", "key": "profile:role", "text": f"사용자 직책·역할: {m.group(1).strip()} 담당", "importance": 0.85})
+    day = time.strftime("%Y-%m-%d")
+    # v0.11 업무 연속성: 결정·기술 문제·계획을 그날 날짜와 함께 경험 기억으로
+    dec = re.search(r"(기로\s*(했|결정했|정했|합의했)|(결정|확정)\s*했|(으로|로)\s*정했)", t)
+    iss = re.search(r"(기체|gps|GPS|통신|배터리|모터|컴퍼스|프롭|프로펠러|카메라|GCS|ESC|짐벌|센서|링크|위성)", t) and \
+        re.search(r"(튀|끊기|끊겨|끊김|안\s*(돼|되|잡)|고장|불량|이상해|이상이|흔들|떨려|떨림|문제|에러|오류|안\s*켜|안\s*붙)", t)
+    if dec or iss:
+        tag = "기술 문제·결정" if dec and iss else ("결정" if dec else "기술 문제")
+        out.append({"kind": "episode", "text": f"[{tag}] {t.rstrip('.!')} (말한 날: {day})", "importance": 0.8, "source": "user"})
     m = re.search(r"(?:나를|날|저를|절)\s*['\"]?([가-힣A-Za-z ]{1,12}?)['\"]?\s*(?:이)?라고\s*불러", t)
     if m:
         out.append({"kind": "profile", "key": "profile:address", "text": f"호칭: '{m.group(1).strip()}'(으)로 불러 주길 원함",

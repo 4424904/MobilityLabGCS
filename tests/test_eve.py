@@ -335,7 +335,7 @@ def test_assessment_disagrees_when_unsafe():
     assert r.intent == "assess" and "권하지 않습니다" in r.text
     b2, _ = _brain("normal", 30)
     r2 = asyncio.run(b2.ask("지금 비행해도 될까?"))
-    assert r2.intent == "assess" and "괜찮아 보여요" in r2.text
+    assert r2.intent == "assess" and "기준을 넘는 항목이 없어요" in r2.text
 
 
 def test_situation_prediction_and_compare():

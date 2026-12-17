@@ -8,61 +8,178 @@ from __future__ import annotations
 import re
 import time
 
-# 경고 규칙 → (원인 후보, 점검 방법)
+# v0.11 원인 후보 표 — 후보마다 '근거 함수'와 '필요한 데이터'를 함께 둠.
+# 근거 함수는 실제 관측값이 있고 기준을 넘을 때만 근거 문장을 돌려줌(None = 뒷받침 안 됨).
+# 필요한 데이터가 지금 텔레메트리에 없으면 그 후보는 '일반적인 후보(데이터로 확인 불가)'로만 표시 — 참으로 처리하지 않음.
+def _f(v, k):
+    x = v.get(k)
+    return None if x is None else x
+
+
+def _wind(v, L):
+    w = _f(v, "wind_ms")
+    return f"추정 풍속 {w:.1f}m/s, 주의 기준 {L['wind_caution_ms']:g}m/s 이상" if w is not None and w >= L["wind_caution_ms"] else None
+
+
+def _gps_weak(v, L):
+    sats, hd = _f(v, "satellites"), _f(v, "hdop")
+    if sats is not None and sats < L["gps_min_sats"]:
+        return f"위성 {sats}개, 기준 {L['gps_min_sats']:g}개 미만"
+    if hd is not None and hd > L["hdop_max"]:
+        return f"HDOP {hd:.1f}, 기준 {L['hdop_max']:g} 초과"
+    return None
+
+
+def _att(v, L):
+    r, p = _f(v, "roll"), _f(v, "pitch")
+    m = max(abs(r or 0), abs(p or 0)) if (r is not None or p is not None) else None
+    return f"자세각 최대 {m:.0f}°, 15° 초과" if m is not None and m > 15 else None
+
+
+def _far(v, L):
+    d = _f(v, "home_dist_m")
+    return f"이륙 지점에서 {d:.0f}m, 300m 초과" if d is not None and d > 300 else None
+
+
+def _alt(v, L):
+    a = _f(v, "alt_m")
+    return f"고도 {a:.0f}m, 50m 초과" if a is not None and a > 50 else None
+
+
+def _link_low(v, L):
+    k = _f(v, "link_pct")
+    return f"통신 품질 {k:.0f}%, 기준 {L['link_min_pct']:g}% 미만" if k is not None and k < L["link_min_pct"] else None
+
+
+# 후보: (이름, 근거 함수 | None, 필요한 데이터(없으면 확인 불가) )
 CAUSES = {
-    "battery_critical": ([("비행 시간이 계획보다 길어짐", lambda v: True), ("강풍·고하중으로 소모 증가", lambda v: (v.get("wind_ms") or 0) >= 6),
-                          ("배터리 노화·셀 불균형", lambda v: True)],
-                         "즉시 복귀·착륙 판단, 착륙 후 셀 전압 편차와 충전 사이클 확인"),
-    "battery_low": ([("임무 시간 대비 용량 부족", lambda v: True), ("바람에 맞서 비행하며 소모 증가", lambda v: (v.get("wind_ms") or 0) >= 6),
-                     ("저온으로 용량 감소", lambda v: False)],
-                    "남은 임무 거리와 복귀 거리 비교, 복귀 여유(보통 30%) 확인"),
-    "gps_poor": ([("건물·나무 등 하늘 가림", lambda v: True), ("주변 전파 간섭(통신 장비·고압선)", lambda v: True),
-                  ("GPS 안테나 위치·케이블 문제", lambda v: False)],
-                 "개활지에서 위성 수 회복 여부 확인, 안테나 주변 전자기기 배치 점검"),
-    "gps_hdop": ([("위성 배치가 한쪽으로 몰림(일시적)", lambda v: True), ("하늘 가림", lambda v: True)],
-                 "몇 분 대기 후 HDOP 재확인, 이륙 전이면 개활지로 이동"),
-    "ekf_bad": ([("GPS 품질 저하와 겹침", lambda v: (v.get("satellites") or 99) < 8 or (v.get("hdop") or 0) > 2),
-                 ("컴퍼스 간섭·자기장 이상", lambda v: True), ("진동으로 IMU 값 흔들림", lambda v: abs(v.get("roll") or 0) > 15)],
-                "위치 유지 모드 전환 검토, 착륙 후 컴퍼스 보정·진동 로그(IMU) 확인"),
-    "link_weak": ([("거리가 멀어짐", lambda v: (v.get("home_dist_m") or 0) > 300), ("안테나 방향·가림", lambda v: True),
-                   ("주변 전파 간섭", lambda v: True)],
-                  "기체를 가까이·높이 이동, 지상 안테나 방향 조정, 링크 손실 시 페일세이프(RTL) 설정 확인"),
-    "wind_high": ([("돌풍·기상 변화", lambda v: True), ("고도가 높아 바람이 강함", lambda v: (v.get("alt_m") or 0) > 50)],
-                  "고도를 낮추거나 임무 중단 검토, 기상 정보로 돌풍 예보 확인"),
-    "attitude_large": ([("강풍 보상", lambda v: (v.get("wind_ms") or 0) >= 8), ("기체 불균형·모터 이상", lambda v: True),
-                        ("공격적인 조종 입력", lambda v: True)],
-                       "자세가 계속 크면 즉시 착륙 검토, 착륙 후 모터·프로펠러·무게중심 점검"),
-    "data_stale": ([("통신 두절", lambda v: True), ("GCS 연결 끊김", lambda v: True), ("기체 전원 이상", lambda v: False)],
-                   "GCS 연결 상태부터 확인, 링크가 살아 있으면 텔레메트리 스트림 설정 확인"),
-    "home_far": ([("임무 경로가 길게 설정됨", lambda v: True), ("바람에 밀림", lambda v: (v.get("wind_ms") or 0) >= 6)],
-                 "복귀에 필요한 배터리 여유 계산, 통신 범위 확인"),
-    "separation": ([("두 기체 경로 교차", lambda v: True), ("위치 오차(GPS) 누적", lambda v: (v.get("hdop") or 0) > 1.5)],
-                   "한 기체 고도 분리 또는 대기, 임무 경로 간격 재설정"),
-    "alt_ceiling": ([("고도 설정 오류", lambda v: True), ("상승 기류", lambda v: True)],
-                    "임무 고도와 운용 한계 비교, 지오펜스 설정 확인"),
+    "battery_critical": ([("강풍·고하중으로 소모 증가", _wind, ["wind_ms"]),
+                          ("비행 시간이 계획보다 길어짐", None, ["임무 계획 시간"]),
+                          ("배터리 노화·셀 불균형", None, ["셀별 전압", "충전 사이클"])],
+                         ["즉시 복귀·착륙 판단", "착륙 후 셀 전압 편차와 충전 사이클 확인"]),
+    "battery_low": ([("바람에 맞서 비행하며 소모 증가", _wind, ["wind_ms"]),
+                     ("임무 시간 대비 용량 부족", None, ["임무 계획 시간", "배터리 용량"]),
+                     ("저온으로 용량 감소", None, ["배터리 온도"])],
+                    [f"남은 임무 거리와 복귀 거리 비교", "복귀 여유 배터리 확인"]),
+    "gps_poor": ([("건물·나무 등 하늘 가림", None, ["주변 지형·장애물"]),
+                  ("주변 전파 간섭(통신 장비·고압선)", None, ["주변 전파 환경"]),
+                  ("GPS 안테나 위치·케이블 문제", None, ["안테나 장착 상태"])],
+                 ["개활지에서 위성 수 회복 여부 확인", "안테나 주변 전자기기 배치 점검"]),
+    "gps_hdop": ([("위성 배치가 한쪽으로 몰림·하늘 가림", None, ["위성 배치(스카이 플롯)", "주변 지형·장애물"]),
+                  ("주변 전파 간섭", None, ["주변 전파 환경"])],
+                 ["몇 분 대기 후 HDOP 재확인", "이륙 전이면 개활지로 이동"]),
+    "ekf_bad": ([("GPS 품질 저하와 겹침", _gps_weak, ["satellites", "hdop"]),
+                 ("진동·기동으로 IMU 값 흔들림", _att, ["roll", "pitch"]),
+                 ("컴퍼스 간섭·자기장 이상", None, ["자력계 값(EKF 혁신값)"])],
+                ["위치 유지 모드 전환 검토", "착륙 후 컴퍼스 보정·진동 로그(IMU) 확인"]),
+    "link_weak": ([("거리가 멀어짐", _far, ["home_dist_m"]),
+                   ("안테나 방향·가림", None, ["지상 안테나 방향"]),
+                   ("주변 전파 간섭", None, ["주변 전파 환경"])],
+                  ["기체를 가까이·높이 이동", "지상 안테나 방향 조정", "링크 손실 페일세이프 설정 확인"]),
+    "wind_high": ([("고도가 높아 바람이 강함", _alt, ["alt_m"]),
+                   ("돌풍·기상 변화", None, ["기상 정보"])],
+                  ["고도를 낮추거나 임무 중단 검토", "기상 정보로 돌풍 예보 확인"]),
+    "attitude_large": ([("강풍 보상", _wind, ["wind_ms"]),
+                        ("기체 불균형·모터 이상", None, ["모터 출력·진동 로그"]),
+                        ("공격적인 조종 입력", None, ["조종 입력 로그"])],
+                       ["자세가 계속 크면 즉시 착륙 검토", "착륙 후 모터·프로펠러·무게중심 점검"]),
+    "data_stale": ([("통신 두절", _link_low, ["link_pct"]),
+                    ("GCS 연결 끊김", None, ["GCS 연결 상태"]),
+                    ("기체 전원 이상", None, ["기체 전원 상태"])],
+                   ["GCS 연결 상태부터 확인", "링크가 살아 있으면 텔레메트리 스트림 설정 확인"]),
+    "home_far": ([("바람에 밀림", _wind, ["wind_ms"]),
+                  ("임무 경로가 길게 설정됨", None, ["임무 경로"])],
+                 ["복귀에 필요한 배터리 여유 계산", "통신 범위 확인"]),
+    "separation": ([("위치 오차(GPS) 누적", _gps_weak, ["satellites", "hdop"]),
+                    ("두 기체 경로 교차", None, ["임무 경로"])],
+                   ["한 기체 고도 분리 또는 대기", "임무 경로 간격 재설정"]),
+    "alt_ceiling": ([("고도 설정 오류", None, ["임무 고도 설정"]),
+                     ("상승 기류", None, ["기상 정보"])],
+                    ["임무 고도와 허가 고도 비교", "지오펜스 설정 확인"]),
 }
 RISK = {"warning": "높음", "caution": "보통", "info": "낮음"}
+OBS = [("battery_pct", "배터리 {:.0f}%"), ("battery_v", "전압 {:.1f}V"), ("wind_ms", "추정 풍속 {:.1f}m/s"),
+       ("satellites", "위성 {}개"), ("hdop", "HDOP {:.1f}"), ("link_pct", "통신 품질 {:.0f}%"), ("alt_m", "고도 {:.0f}m"),
+       ("home_dist_m", "이륙 지점 거리 {:.0f}m")]
+RELEVANT = {"battery_critical": ["battery_pct", "battery_v", "wind_ms", "alt_m", "home_dist_m"],
+            "battery_low": ["battery_pct", "battery_v", "wind_ms", "home_dist_m"],
+            "gps_poor": ["satellites", "hdop"], "gps_hdop": ["satellites", "hdop"],
+            "ekf_bad": ["satellites", "hdop"], "link_weak": ["link_pct", "home_dist_m", "alt_m"],
+            "wind_high": ["wind_ms", "alt_m"], "attitude_large": ["wind_ms"], "data_stale": ["link_pct"],
+            "home_far": ["home_dist_m", "battery_pct", "wind_ms"], "separation": ["hdop"], "alt_ceiling": ["alt_m"]}
 
 
-def diagnose(q: str, snap: dict, active: list, pick=None) -> str | None:
-    """'왜 경고야?', '원인이 뭐야?' → 활성 경고별 원인 후보(데이터 근거 있는 것 먼저)·점검 순서·위험도. 경고가 없으면 None"""
-    if not active:
+def analyze(a, v: dict, L: dict) -> dict | None:
+    """경고 하나 → {관측 데이터, 뒷받침되는 후보(근거), 일반 후보(확인 불가·해당 안 됨), 추가 확인 항목}"""
+    c = CAUSES.get(a.rule_id)
+    if not c:
         return None
+    cands, checks = c
+    observed = []
+    for k, f in OBS:
+        if k in RELEVANT.get(a.rule_id, []) and v.get(k) is not None:
+            try:
+                observed.append(f.format(v[k]))
+            except (TypeError, ValueError):
+                pass
+    supported, general, need = [], [], []
+    for name, fn, needs in cands:
+        tele = [n for n in needs if n in v or n in ("wind_ms", "satellites", "hdop", "roll", "pitch", "alt_m", "home_dist_m", "link_pct")]
+        have = [n for n in tele if v.get(n) is not None]
+        ev = fn(v, L) if fn and have else None
+        if ev:
+            supported.append({"cause": name, "evidence": ev})
+        elif fn and have:
+            general.append({"cause": name, "why": "지금 데이터로는 해당하지 않음"})
+        else:
+            missing = [n for n in needs if v.get(n) is None]
+            general.append({"cause": name, "why": "지금 데이터로는 확인할 수 없음"})
+            need += [m for m in missing if not m.isascii()]
+    return {"alert": a.text, "level": a.level, "risk": RISK.get(a.level, "보통"), "observed": observed,
+            "supported": supported, "general": general, "checks": checks + [f"{n} 확인" for n in dict.fromkeys(need)]}
+
+
+def diagnose_struct(snap: dict, active: list, pick=None, limits=None) -> list[dict]:
     vs = {v["vid"]: v for v in snap.get("vehicles", [])}
     out = []
     for a in sorted(active, key=lambda x: {"warning": 0, "caution": 1}.get(x.level, 2))[:3]:
-        c = CAUSES.get(a.rule_id)
-        if not c:
-            continue
         v = vs.get((a.vids or [None])[0], {}) if a.vids else (pick or {})
-        cands, check = c
-        scored = sorted(cands, key=lambda x: not x[1](v))
-        names = [f"{n}{'(지금 데이터로 뒷받침됨)' if f(v) and n != scored[-1][0] else ''}" for n, f in scored]
-        out.append(f"{a.text} — 위험도는 {RISK.get(a.level, '보통')}이에요. 원인 후보는 {', '.join(names[:3])}이고, 점검은 {check} 순서로 하세요")
-    if not out:
+        if limits:
+            L = limits.for_vehicle(v.get("vid"), v.get("name") or "")
+        else:
+            from ..limits import defaults
+            L = defaults()
+        r = analyze(a, v, L)
+        if r:
+            out.append(r)
+    return out
+
+
+def diagnose(q: str, snap: dict, active: list, pick=None, limits=None) -> str | None:
+    """'왜 경고야?', '원인이 뭐야?' → 경고마다 관측값 / 데이터로 뒷받침되는 후보 / 일반 후보 / 추가 확인. 경고가 없으면 None.
+    원인을 확정하지 않고, 비행 안전을 보증하지 않음."""
+    rs = diagnose_struct(snap, active, pick, limits)
+    if not rs:
         return None
+    out = []
+    for r in rs:
+        bits = [f"{r['alert']} — 위험도 {r['risk']}"]
+        if r["observed"]:
+            bits.append("관측값: " + ", ".join(r["observed"]))
+        if r["supported"]:
+            bits.append("데이터로 뒷받침되는 후보: " + "; ".join(f"{x['cause']}({x['evidence']})" for x in r["supported"]))
+        else:
+            bits.append("지금 데이터로 뒷받침되는 원인 후보는 없음")
+        gen = [x["cause"] for x in r["general"] if x["why"] == "지금 데이터로는 확인할 수 없음"]
+        if gen:
+            bits.append("데이터로 확인할 수 없는 일반적인 후보: " + ", ".join(gen))
+        no = [x["cause"] for x in r["general"] if x["why"] == "지금 데이터로는 해당하지 않음"]
+        if no:
+            bits.append("지금 데이터로는 해당하지 않는 후보: " + ", ".join(no))
+        bits.append("추가로 확인할 것: " + ", ".join(r["checks"][:4]))
+        out.append(". ".join(bits))
     src = "가상 데이터 기준이에요. " if snap.get("origin") == "SIM" else ""
-    return src + ". ".join(out) + ". 원인은 후보일 뿐이라 로그와 현장 확인 전에는 단정할 수 없어요."
+    return src + " / ".join(out) + ". 원인은 후보일 뿐이라 로그와 현장 확인 전에는 단정할 수 없고, 이 분석이 비행 안전을 보증하지는 않아요."
 
 
 def priorities(work, goals) -> str:

@@ -108,7 +108,7 @@
         <button data-tab="persona">성격·대화</button><button data-tab="proactive">능동 대화</button>
         <button data-tab="memory">기억</button><button data-tab="perm">권한</button>
         <button data-tab="avatar">아바타</button><button data-tab="mic">마이크</button><button data-tab="ai">AI 엔진</button><button data-tab="models">모델 관리</button>
-        <button data-tab="privacy">개인정보·외부 전송</button><button data-tab="system">시스템</button>
+        <button data-tab="limits">기체별 기준</button><button data-tab="privacy">개인정보·외부 전송</button><button data-tab="system">시스템</button>
       </nav>
       <div class="tab-pages">
         <section data-page="general" class="on">
@@ -323,6 +323,16 @@
           <div id="permTable"></div>
           <div class="panel-h small" style="padding-left:0"><span>사용 기록</span><em>최근 150건</em></div>
           <div id="auditList" class="audit"></div>
+        </section>
+        <section data-page="limits">
+          <div class="group-h">기체별 운용 기준 <small>경고·비행 판단에 쓰는 기준값 · 기체 제어와는 무관</small></div>
+          <p class="hint">기본값은 이브의 시험용 초기값이며 특정 기체의 제조사 기준이 아닙니다. 기체 설명서·회사 운용 기준 값을 넣고 출처를 적어 두면,
+            경고와 판단 문장에 그 값과 출처를 함께 밝힙니다. 비워 둔 항목은 기본값을 씁니다.</p>
+          <div id="limProfiles"></div>
+          <div class="mem-tools"><input id="limNewName" placeholder="새 기준 이름 (예: X500 V2)"><button class="btn sm" id="limAdd">기준 추가</button></div>
+          <div class="group-h">기체에 기준 지정</div>
+          <div id="limAssign" class="mem-list"></div>
+          <div class="mem-tools"><button class="btn" id="limSave">저장</button><span id="limMsg" class="hint"></span></div>
         </section>
         <section data-page="system"><div id="sysInfo" class="sysinfo"></div></section>
       </div>

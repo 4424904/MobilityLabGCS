@@ -208,7 +208,7 @@ class Cognition:
             # 정서적 의존을 키우지 않기: 작은 모델이 지침을 놓쳐도 한 문장은 반드시
             reply.text = reply.text.rstrip() + " 다만 저는 곁에 있는 동료분들을 대신할 수는 없어요. 힘든 일은 주변 분들과도 나눠 주세요."
         if reply.intent == "assess":
-            v = "go" if "괜찮아 보여요" in reply.text else "no" if "권하지 않습니다" in reply.text else "caution"
+            v = "go" if ("괜찮아 보여요" in reply.text or "기준을 넘는 항목이 없어요" in reply.text) else "no" if ("권하지 않습니다" in reply.text or "권하지 않아요" in reply.text) else "caution"
             self.self.record_judgment(t.q, f"{v}: {reply.text[:160]}", kind="assess")
         elif getattr(t.read, "asks_opinion", False) and reply.engine.startswith("llm"):
             self.self.record_judgment(t.q, reply.text[:200], kind="opinion")

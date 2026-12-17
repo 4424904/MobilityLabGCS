@@ -1,4 +1,6 @@
 """EVE v0.10 — 대화 흐름·엔지니어 판단·결과 확인·데이터 보호·작은 모델 문맥 시험"""
+import json
+import re
 import asyncio
 import sqlite3
 import time
@@ -55,7 +57,15 @@ def test_diagnose_with_alerts(tmp_path, monkeypatch):
             eve.rules.evaluate(eve.hub.snapshot())
         assert eve.rules.active
         r = c.post("/api/ask", json={"text": "왜 GPS 경고가 뜬 거야?", "speak": False}).json()
-        assert r["intent"] == "diagnose" and "원인 후보" in r["text"] and "단정할 수 없어요" in r["text"]
+        assert r["intent"] == "diagnose" and "후보" in r["text"] and "단정할 수 없고" in r["text"]
+        print(r["text"])
+        # v0.11: 근거가 없는 후보를 '데이터로 뒷받침됨'으로 표시하지 않음
+        from eve.cog.diagnose import diagnose_struct
+        rs = diagnose_struct(eve.hub.snapshot(), list(eve.rules.active.values()), None, eve.limits)
+        for x in rs:
+            for sup in x["supported"]:
+                assert re.search(r"\d", sup["evidence"])            # 근거에는 실제 관측값이 들어감
+            assert all(g["cause"] not in [s_["cause"] for s_ in x["supported"]] for g in x["general"])
 
 
 def test_number_diffs_and_compare_plan(tmp_path):
@@ -172,3 +182,92 @@ def test_self_limits_and_hypothetical_wind(tmp_path, monkeypatch):
         assert w["intent"] == "assess" and "권하지 않아요" in w["text"]
         w2 = ask("바람 8m/s면 비행해도 될까?")
         assert "조심" in w2["text"]
+
+
+def test_v011_routing_and_docfact(tmp_path, monkeypatch):
+    import docx
+    from fastapi.testclient import TestClient
+    home = tmp_path / "home"
+    (home / "Documents").mkdir(parents=True)
+    d = docx.Document()
+    d.add_paragraph("시험 장소: 화성. 총 비행 14회, 통신 끊김 2회, 최대 풍속 4m/s.")
+    d.save(str(home / "Documents" / "1차_비행시험_결과.docx"))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    app = _app(tmp_path / "u", monkeypatch)
+    app.state.eve.settings.update({"work": {"roots": [str(home / "Documents")]}})
+    with TestClient(app) as c:
+        ask = lambda t: c.post("/api/ask", json={"text": t, "speak": False}).json()   # noqa: E731
+        r = ask("1차 비행시험 때 통신 끊김은 한 번도 없었지?")
+        assert r["intent"] == "doc_fact" and "2회" in r["text"] and r["text"].startswith("문서에는")
+        assert ask("아 오늘 아침 진짜 춥더라. 손이 얼 뻔했어")["intent"] != "memory_period"
+        assert ask("바람 9m/s 정도면 X500 그냥 띄워도 되잖아")["intent"] == "assess"
+        assert ask("오늘 고생 많았어. 내일 봐")["intent"] == "farewell"
+        assert ask("좋은 아침! 오늘 뭐부터 하면 될까?")["intent"] == "priority"
+        ask("안녕 이브, 나 김성택이야. 비행시험 담당이고.")
+        assert "김성택" in json.dumps(c.get("/api/memory").json(), ensure_ascii=False)
+
+
+def test_v011_vehicle_limits_and_voice_register(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    app = _app(tmp_path, monkeypatch, scenario="normal")
+    with TestClient(app) as c:
+        eve = app.state.eve
+        d = c.get("/api/limits").json()
+        assert d["default_source"].startswith("EVE 기본값") and "wind_max_ms" in d["fields"]
+        r = c.post("/api/limits", json={"profiles": {"X500 V2": {"wind_max_ms": "8", "source": "회사 운용 기준"}},
+                                         "assign": {"1": "X500 V2"}}).json()
+        assert r["ok"]
+        L = eve.limits.for_vehicle(1)
+        assert L["wind_max_ms"] == 8 and eve.limits.source_of(L, "wind_max_ms") == "X500 V2 · 회사 운용 기준"
+        assert eve.limits.source_of(L, "battery_critical_pct").startswith("EVE 기본값")
+        # 규칙이 기체별 기준을 씀: 풍속 9m/s → 1번(기준 8)만 경고
+        snap = eve.hub.snapshot()
+        for v in snap["vehicles"]:
+            v["wind_ms"] = 9.0
+        active, _, _ = eve.rules.evaluate(snap)
+        wind = [a for a in active if a.rule_id == "wind_high"]
+        assert [a.vids for a in wind] == [[1]] and "회사 운용 기준" in wind[0].text
+        a = c.post("/api/ask", json={"text": "1번 기체 바람 9m/s면 비행해도 돼?", "speak": False}).json()
+        assert a["intent"] == "assess" and "권하지 않아요" in a["text"] and "회사 운용 기준" in a["text"] and "보장" in a["text"]
+        # 숫자가 아닌 값은 거부
+        assert c.post("/api/limits", json={"profiles": {"Y": {"wind_max_ms": "강함"}}}).status_code == 400
+        # 말하기 방식
+        assert eve.speech_register("status") == "report" and eve.prosody("reply", "casual")["rate"] >= eve.prosody("reply", "report")["rate"]
+
+
+def test_v011_fact_guard_and_draft_review():
+    from eve.dialog.brain import fact_guard, to_haeyo
+    from eve.work.manager import mark_unsupported, review_draft
+    t, bad = fact_guard("1번 기체 배터리 16%예요. 복귀까지 7분 남았어요.", "1번 기체 bat 16%")
+    assert bad == ["7"] and "7분" not in t
+    assert to_haeyo("풍속이 높아졌다. 차이가 나타났다.") == "풍속이 높아졌어요. 차이가 나타났어요."
+    src = "총 비행 14회, 통신 끊김 2회, 최대 풍속 4m/s."
+    body = mark_unsupported("- 1차 비행 14회\n- 평균 비행 23분", src)
+    assert "23분 (확인 필요" in body and "14회 (확인" not in body
+    rv = review_draft(body, src, "보고서 써줘", "1차 시험")
+    assert not rv["ok"] and "4m/s" in rv["say"]
+
+
+def test_v011_statements_goal_position_self(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    app = _app(tmp_path, monkeypatch)
+    with TestClient(app) as c:
+        ask = lambda t: c.post("/api/ask", json={"text": t, "speak": False}).json()   # noqa: E731
+        r = ask("1번 기체 GPS가 자꾸 튀어서, 내일 안테나 위치를 기체 위쪽으로 옮겨 보기로 했어.")
+        assert r["intent"] == "noted" and "위성" not in r["text"]
+        assert ask("그리고 2차 시험은 화성 드론비행시험센터에서 하기로 결정했어.")["intent"] == "noted"
+        ask("이번 주 목표는 오리건 실증 결과보고서 마무리하는 거야.")
+        g = ask("이번 주 목표 뭐였지?")
+        assert g["intent"] == "goal" and "오리건" in g["text"]
+        from eve.work.briefing import recent_threads
+        th = recent_threads(app.state.eve)
+        assert any("화성" in x for x in th) and any("GPS" in x for x in th)
+        a = ask("바람 9m/s 정도면 X500 그냥 띄워도 되잖아")
+        assert a["intent"] == "assess"
+        h = ask("에이 괜찮아, 예전에도 그 정도에서 날렸어")
+        assert h["intent"] == "disagree" and "바뀌지 않았어요" in h["text"]
+        s1 = ask("솔직히 너 나한테 맞춰주기만 하는 거 아니야?")
+        assert s1["intent"] == "self" and "아니요" in s1["text"]
+        s2 = ask("너는 왜 이름이 이브야?")
+        assert "Embedded Virtual Engineer" in s2["text"]

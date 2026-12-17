@@ -1045,6 +1045,52 @@ document.addEventListener("click", (e) => {
   if (t.dataset.tab === "work") loadWork();
   if (t.dataset.tab === "jobs") loadJobs();
   if (t.dataset.tab === "memory") loadMemExtra();
+  if (t.dataset.tab === "limits") loadLimits();
+});
+
+/* ---------------- v0.11 기체별 운용 기준 ---------------- */
+let LIM = null;
+function escQ(x) { return String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function renderLimits() {
+  const box = $("#limProfiles"); if (!box || !LIM) return;
+  const names = Object.keys(LIM.profiles);
+  box.innerHTML = names.length ? names.map((n) => {
+    const p = LIM.profiles[n];
+    const rows = Object.entries(LIM.fields).map(([k, f]) =>
+      `<label class="row"><span>${escQ(f.label)}${f.unit ? " (" + escQ(f.unit) + ")" : ""} <small>기본 ${f.default}</small></span>` +
+      `<input data-lim="${escQ(n)}" data-f="${k}" inputmode="decimal" value="${p[k] ?? ""}" placeholder="기본값"></label>`).join("");
+    return `<div class="card"><div class="group-h">${escQ(n)}<button class="btn ghost sm" data-limdel="${escQ(n)}" style="margin-left:auto">삭제</button></div>` +
+      `<label class="row"><span>출처 (예: 제조사 설명서, 회사 운용 기준)</span><input data-lim="${escQ(n)}" data-f="source" value="${escQ(p.source || "")}"></label>${rows}</div>`;
+  }).join("") : `<p class="hint">등록된 기준이 없습니다. 모든 기체가 기본값(${escQ(LIM.default_source)})을 씁니다.</p>`;
+  const as = $("#limAssign");
+  as.innerHTML = (LIM.vehicles || []).map((v) => `<label class="row"><span>${escQ(v.name)} (${v.vid}번)</span><select data-limv="${v.vid}">` +
+    `<option value="">기본값</option>` + names.map((n) => `<option ${LIM.assign[String(v.vid)] === n ? "selected" : ""}>${escQ(n)}</option>`).join("") +
+    `</select></label>`).join("") || `<p class="hint">연결된 기체가 없습니다. 기체가 연결되면 여기서 기준을 지정할 수 있습니다.</p>`;
+}
+async function loadLimits() { try { LIM = await api("/api/limits"); renderLimits(); } catch (e) { $("#limMsg").textContent = "불러오기 실패"; } }
+function collectLimits() {
+  document.querySelectorAll("[data-lim]").forEach((i) => {
+    const p = LIM.profiles[i.dataset.lim]; if (!p) return;
+    const v = i.value.trim();
+    if (i.dataset.f === "source") p.source = v; else if (v === "") delete p[i.dataset.f]; else p[i.dataset.f] = v;
+  });
+  document.querySelectorAll("[data-limv]").forEach((s) => { if (s.value) LIM.assign[s.dataset.limv] = s.value; else delete LIM.assign[s.dataset.limv]; });
+}
+document.addEventListener("click", async (e) => {
+  if (!LIM) return;
+  if (e.target.id === "limAdd") {
+    collectLimits();
+    const n = $("#limNewName").value.trim(); if (!n || LIM.profiles[n]) return;
+    LIM.profiles[n] = { source: "" }; $("#limNewName").value = ""; renderLimits();
+  } else if (e.target.dataset && e.target.dataset.limdel) {
+    collectLimits(); delete LIM.profiles[e.target.dataset.limdel]; renderLimits();
+  } else if (e.target.id === "limSave") {
+    collectLimits();
+    try {
+      await api("/api/limits", { profiles: LIM.profiles, assign: LIM.assign });
+      $("#limMsg").textContent = "저장했어요."; loadLimits();
+    } catch (err) { $("#limMsg").textContent = "저장 실패: " + (err.message || err); }
+  }
 });
 
 /* ---------------- v0.9 인격 상태 · 배운 점 ---------------- */

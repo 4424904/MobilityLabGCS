@@ -2,6 +2,7 @@
 #
 # EVE는 판단 결과를 '안내'만 합니다. 기체에 명령을 보내지 않습니다.
 # 기준값은 시험용 초기값입니다. 기체·운용 절차에 맞게 반드시 조정하세요.
+# v0.11: "$키" 값은 기체별 운용 한계(설정 > 기체별 기준, eve/limits.py)에서 가져옵니다. 기본값은 이전과 같습니다.
 #
 # 음성(speech)은 숫자 없이 짧게 씁니다 → 미리 음색 변환해 캐시해 두고 지연 없이 재생. 숫자는 화면(text)에 표시.
 #
@@ -27,14 +28,14 @@ rules:
   - id: battery_critical
     level: warning
     only_armed: true
-    all: [[battery_pct, "<=", 20]]
+    all: [[battery_pct, "<=", "$battery_critical_pct"]]
     text: "{name} 배터리 {battery_pct:.0f}% — 즉시 복귀 또는 착륙 판단 필요"
     speech: "경고. {name} 배터리 위험. 복귀 또는 착륙을 판단하세요."
 
   - id: battery_low
     level: caution
     only_armed: true
-    all: [[battery_pct, "<=", 30], [battery_pct, ">", 20]]
+    all: [[battery_pct, "<=", "$battery_low_pct"], [battery_pct, ">", "$battery_critical_pct"]]
     text: "{name} 배터리 {battery_pct:.0f}% — 복귀 계획 확인"
     speech: "주의. {name} 배터리 부족. 복귀 계획을 확인하세요."
 
@@ -46,7 +47,7 @@ rules:
 
   - id: gps_hdop
     level: caution
-    all: [[gps_fix, ">=", 3], [hdop, ">", 2.0]]
+    all: [[gps_fix, ">=", 3], [hdop, ">", "$hdop_max"]]
     text: "{name} GPS 정밀도 저하 (HDOP {hdop:.1f})"
     speech: "주의. {name} GPS 정밀도가 떨어졌습니다."
 
@@ -58,14 +59,14 @@ rules:
 
   - id: link_weak
     level: caution
-    all: [[link_pct, "<", 40]]
+    all: [[link_pct, "<", "$link_min_pct"]]
     text: "{name} 통신 품질 {link_pct:.0f}%"
     speech: "주의. {name} 통신 품질이 낮습니다."
 
   - id: wind_high
     level: caution
-    all: [[wind_ms, ">=", 10]]
-    text: "{name} 위치 추정 풍속 {wind_ms:.1f} m/s — 운용 한계 확인"
+    all: [[wind_ms, ">=", "$wind_max_ms"]]
+    text: "{name} 위치 추정 풍속 {wind_ms:.1f} m/s — 운용 한계({lim_wind_max_ms:g} m/s, {lim_source}) 확인"
     speech: "주의. {name} 주변 바람이 강합니다. 운용 한계를 확인하세요."
 
   - id: attitude_large
@@ -77,13 +78,13 @@ rules:
 
   - id: alt_ceiling
     level: caution
-    all: [[alt_m, ">", 120]]
+    all: [[alt_m, ">", "$alt_max_m"]]
     text: "{name} 고도 {alt_m:.0f} m — 허가 고도 확인"
     speech: "주의. {name} 허가 고도를 확인하세요."
 
   - id: home_far
     level: info
-    all: [[home_dist_m, ">", 500]]
+    all: [[home_dist_m, ">", "$home_max_m"]]
     text: "{name} 이륙 지점에서 {home_dist_m:.0f} m"
     speech: "{name}, 이륙 지점에서 멀어졌습니다."
 

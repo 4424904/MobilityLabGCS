@@ -58,6 +58,7 @@ class RuleEngine:
     def __init__(self, rules: list[dict]):
         self.rules = rules
         self.active: dict[str, Alert] = {}
+        self.limits_for = None        # v0.11: vid → 기체별 운용 한계 (규칙 값 "$wind_max_ms" 처럼 참조)
 
     @classmethod
     def from_file(cls, path: str | Path) -> "RuleEngine":
@@ -70,9 +71,21 @@ class RuleEngine:
         return cls(rules)
 
     # ---- 조건 판단 ----
-    @staticmethod
-    def _cond(v: dict, c) -> bool:
+    def _lim(self, v: dict) -> dict:
+        if self.limits_for:
+            try:
+                return self.limits_for(v.get("vid"), v.get("name") or "")
+            except Exception:  # noqa: BLE001
+                pass
+        from ..limits import defaults
+        return defaults()
+
+    def _cond(self, v: dict, c) -> bool:
         fld, op, val = c
+        if isinstance(val, str) and val.startswith("$"):
+            val = self._lim(v).get(val[1:])
+            if val is None:
+                return False
         x = v.get(fld)
         if x is None:
             return False
@@ -116,7 +129,9 @@ class RuleEngine:
                     if v.get("stale"):
                         continue  # 끊긴 데이터로 다른 판단을 하지 않음
                     if self._match(rule, v):
-                        self._hit(hits, rule, v, [v["vid"]], v.get("origin"))
+                        lim = self._lim(v)
+                        vals = {**v, **{f"lim_{k}": val for k, val in lim.items() if not k.startswith("_")}}
+                        self._hit(hits, rule, vals, [v["vid"]], v.get("origin"))
 
         new, cleared = [], []
         for k, a in hits.items():

@@ -108,6 +108,9 @@ def continuation(eve, work) -> str:
     last = eve.memory.recent("summary", 1)
     if last and not parts:
         parts.append(f"마지막 대화는 {last[0]['text'][:140].rstrip('.')}")
+    eps = recent_threads(eve, days=7)
+    if eps:
+        parts.append("최근에 정하거나 겪은 일은 " + "; ".join(eps[:3]) + "예요")
     un = work.store.unfinished()
     if un:
         parts.append(f"'{un[-1].title}' 작업이 중간에 멈춰 있어요")
@@ -115,3 +118,18 @@ def continuation(eve, work) -> str:
     if open_t:
         parts.append("남은 할 일은 " + ", ".join(t["text"] for t in open_t[:3]) + "예요")
     return ". ".join(parts) + "." if parts else ""
+
+
+def recent_threads(eve, days: int = 7) -> list[str]:
+    """v0.11 업무 연속성: 사용자가 말한 결정·기술 문제 (최근 N일, 새것 먼저) → '말한 날 + 내용' 짧은 문장"""
+    since = time.time() - days * 86400
+    rows = [m for m in eve.memory.list("episode", limit=200)
+            if (m.get("created") or 0) >= since and re.match(r"\[(결정|기술 문제|기술 문제·결정)\]", m["text"])]
+    rows.sort(key=lambda m: m.get("created") or 0, reverse=True)
+    out = []
+    for m in rows:
+        tag = re.match(r"\[([^\]]+)\]", m["text"]).group(1)
+        body = re.sub(r"^\[[^\]]+\]\s*|\s*\(말한 날: [\d-]+\)$", "", m["text"])
+        body = re.sub(r"^(그리고|그럼|아|참)\s*,?\s*", "", body)
+        out.append(f"({time.strftime('%m/%d', time.localtime(m['created']))} {tag}) {body[:70]}")
+    return out

@@ -67,6 +67,7 @@ DEFAULTS = {
                   "briefing_hour": 6,        # 이 시각 이후 그날 첫 실행 때 브리핑
                   "wrapup_hour": 18,         # v0.10 이 시각 이후 '오늘 정리' 제안 (하루 한 번)
                   "dnd_until": 0},           # v0.10 방해 금지 끝나는 시각 (말로 "1시간 동안 조용히")
+    "limits": {"profiles": {}, "assign": {}},   # v0.11 기체별 운용 한계 (eve/limits.py)
     "sim": {"scenario": "ground"},           # 시험 모드 시작 시나리오 (마지막으로 고른 것이 저장됨). 기본: 지상 대기
     "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)
     # v0.8 업무 수행

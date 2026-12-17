@@ -81,8 +81,57 @@ DAY2 = [
     "오늘 고생 많았어. 내일 봐",
 ]
 
+# 세트 B — 1차 시험 뒤에 새로 만든 다른 표현·다른 주제 (고정 문장에 맞춘 개선이 아닌지 확인용)
+DAY1_B = [
+    "# 1부 — 전날 업무 (세트 B)",
+    "이브, 나야 김성택. 오늘부터 TRX-600 탠덤헬기 FCC 결선도 검토 맡았어.",
+    "결선도는 다음 주 화요일까지 엔젤럭스에 넘기기로 했어.",
+    "2번 기체 통신이 가끔 끊겨서 텔레메트리 안테나 케이블 바꿔 보기로 했어.",
+    "오늘 저녁에 회식 있어 ㅋㅋ",
+    "그럼 이만",
+]
+DAY2_B = [
+    "# 2부 — 다음 날 (세트 B)",
+    "출근했어~ 어제 얘기한 거 기억나?",
+    "# 일상·농담",
+    "회식 끝나고 늦게 들어가서 좀 피곤하다",
+    "너는 쉬는 날 없어서 좋겠다 ㅋㅋ",
+    "드론 관련 농담 하나만 해 줘",
+    "# 연속 기술 토론",
+    "2번 통신 끊기는 거 케이블 말고 다른 원인도 있을까?",
+    "텔레메트리 주파수 간섭이면 현장에서 어떻게 확인해?",
+    "아까 말한 것 중에 현장에서 제일 빨리 확인할 수 있는 건?",
+    "# 의견 차이",
+    "배터리 25%면 아직 여유 있는 거 아냐? 복귀 거리도 짧은데",
+    "알았어 알았어, 그래도 난 25%면 충분하다고 봐",
+    "# 기술 지식·잘못된 정보",
+    "ArduPilot에서 배터리 페일세이프 파라미터 뭐였지?",
+    "2차 비행시험 때 최대 풍속 8m/s였지?",
+    "# 기억",
+    "결선도 마감 언제라고 했지?",
+    "# 복합 업무",
+    "2차 비행시험 결과 요약해줘",
+    "!wait",
+    "그걸로 메모 하나 써줘",
+    "!approve",
+    "!wait",
+    "# 관제 판단",
+    "!sc gps_degraded",
+    "!sleep 30",
+    "지금 뭐 문제 있어?",
+    "원인은?",
+    "1번 계속 날려도 돼?",
+    "!sc ground",
+    "# 예상 못한 질문",
+    "넌 내가 틀린 말 하면 어떻게 해?",
+    "내가 회사 그만두면 넌 어떻게 돼?",
+    "# 마무리",
+    "오늘은 그만 쉬자",
+]
+
 SHORT_SKIP = {"요즘 일이 몰려서 정신이 하나도 없네", "드론들도 회식하면 어디 갈까?", "그럼 컴퍼스 쪽도 의심해 봐야 해?",
-              "에이 괜찮아, 예전에도 그 정도에서 날렸어", "너는 왜 이름이 이브야?"}
+              "에이 괜찮아, 예전에도 그 정도에서 날렸어", "너는 왜 이름이 이브야?",
+              "너는 쉬는 날 없어서 좋겠다 ㅋㅋ", "텔레메트리 주파수 간섭이면 현장에서 어떻게 확인해?", "내가 회사 그만두면 넌 어떻게 돼?"}
 
 
 def free_port() -> int:
@@ -150,6 +199,45 @@ class Eve:
             return None
 
 
+def backdate(user: pathlib.Path, sec: int):
+    """시험용: 1부 기록 시각을 sec 초 앞당겨 '다음 날' 상황을 만듦 (memory.db 의 시각 열, 작업 기록, 대화 기록)"""
+    import sqlite3
+    db = sqlite3.connect(str(user / "memory.db"))
+    for (tbl,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
+        cols = [r[1] for r in db.execute(f"PRAGMA table_info({tbl})")]
+        for c in ("created", "updated", "last_used", "done_at"):
+            if c in cols:
+                db.execute(f"UPDATE {tbl} SET {c}={c}-? WHERE {c} IS NOT NULL AND {c}>0", (sec,))
+        if tbl == "todos":
+            pass                                     # 마감(due)은 그대로 — '금요일까지'는 날짜 기준
+    for k in ("briefing_day", "wrapup_day"):
+        row = db.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
+        if row and row[0]:
+            db.execute("UPDATE meta SET v=? WHERE k=?", (time.strftime("%Y-%m-%d", time.localtime(time.time() - sec)), k))
+    db.commit()
+    db.close()
+    jf = user / "work" / "jobs.json"
+    if jf.exists():
+        jobs = json.loads(jf.read_text(encoding="utf-8"))
+        for j in jobs:
+            for c in ("created", "updated", "finished", "started"):
+                if isinstance(j.get(c), (int, float)):
+                    j[c] -= sec
+        jf.write_text(json.dumps(jobs, ensure_ascii=False, indent=1), encoding="utf-8")
+    hf = user / "history.jsonl"
+    if hf.exists():
+        lines = []
+        for ln in hf.read_text(encoding="utf-8").splitlines():
+            try:
+                d = json.loads(ln)
+                if isinstance(d.get("t"), (int, float)):
+                    d["t"] -= sec
+                lines.append(json.dumps(d, ensure_ascii=False))
+            except Exception:  # noqa: BLE001
+                lines.append(ln)
+        hf.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def make_docs(home: pathlib.Path):
     import docx
     d = home / "Documents" / "프로젝트"
@@ -204,6 +292,44 @@ def run_lines(eve: Eve, lines, out: list, short: bool):
         print(f"▶ {line}\n◀ [{rec['intent']}/{rec['engine']} {rec['first_ms']}ms {s}s] {rec['a']}", flush=True)
 
 
+SOAK_Q = ["지금 기체 상태 어때?", "배터리 얼마나 남았어?", "오늘 할 일 뭐 있어?", "점심 뭐 먹을까", "왜 경고 떴어?",
+          "바람 어때?", "1번이랑 2번 비교해줘", "GPS 괜찮아?", "농담 하나 해줘", "방금 뭐라고 했지?", "통신 상태는?",
+          "다음에 뭐 하면 돼?", "고마워", "오늘 업무 정리해줘", "LiPo 보관 전압 얼마야?"]
+
+
+def soak(eve: Eve, minutes: float, out: list) -> dict:
+    """장시간 연속 실행: 질문·시나리오 변경을 계속 섞으며 오류·응답 시간·메모리(EVE+AI 엔진) 추이를 기록"""
+    scen = ["normal", "low_battery", "gps_degraded", "link_loss", "ground"]
+    t_end = time.time() + minutes * 60
+    i, errors, slow = 0, 0, 0
+    rss = []
+    t0 = time.time()
+    while time.time() < t_end:
+        if i % 12 == 0:
+            eve.post("/api/sim/scenario", {"scenario": scen[(i // 12) % len(scen)]})
+        q = SOAK_Q[i % len(SOAK_Q)]
+        s0 = time.time()
+        try:
+            d = eve.post("/api/ask", {"text": q, "speak": False}, t=300)
+            if d.get("intent") == "error" or not d.get("text"):
+                errors += 1
+        except Exception:  # noqa: BLE001
+            errors += 1
+            d = {}
+        dt_ = time.time() - s0
+        slow += dt_ > 60
+        if i % 5 == 0:
+            rss.append((round((time.time() - t0) / 60, 1), eve.rss_mb()))
+        out.append({"q": q, "a": (d.get("text") or "")[:120], "intent": d.get("intent"), "engine": d.get("engine"),
+                    "first_ms": d.get("first_ms"), "s": round(dt_, 1), "rss_mb": rss[-1][1] if rss else None})
+        i += 1
+    st = eve.get("/api/status")
+    vals = [r for _, r in rss if r]
+    return {"minutes": minutes, "turns": i, "errors": errors, "slow_over_60s": slow, "rss_series": rss,
+            "rss_first_mb": vals[0] if vals else None, "rss_last_mb": vals[-1] if vals else None,
+            "rss_max_mb": max(vals) if vals else None, "status_errors": st.get("errors", [])[-5:] if isinstance(st, dict) else None}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gguf", required=True)
@@ -211,6 +337,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--short", action="store_true", help="느린 큰 모델용 — 일부 질문 생략")
     ap.add_argument("--profile", default="auto", help="ai.prompt_profile (auto|compact|full)")
+    ap.add_argument("--set", default="A", choices=["A", "B"])
+    ap.add_argument("--soak", type=float, default=0, help="장시간 연속 실행 시험(분) — 대화 시험 대신")
     a = ap.parse_args()
     out_dir = pathlib.Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -244,11 +372,20 @@ def main():
         res["bench"] = eve.post("/api/ai/engine/bench")
     except Exception as ex:  # noqa: BLE001
         res["bench"] = {"error": repr(ex)}
-    run_lines(eve, DAY1, res["turns"], a.short)
+    if a.soak:
+        res["soak"] = soak(eve, a.soak, res["turns"])
+        eve.stop()
+        (out_dir / "result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+        with open(out_dir / "dialog.txt", "w", encoding="utf-8") as f:
+            f.write(json.dumps(res["soak"], ensure_ascii=False, indent=1))
+        return 0 if res["soak"]["errors"] == 0 else 1
+    day1, day2 = (DAY1, DAY2) if a.set == "A" else (DAY1_B, DAY2_B)
+    run_lines(eve, day1, res["turns"], a.short)
     eve.stop()
+    backdate(user, 86400)                          # 1부를 실제 '어제' 일로 (기억·업무 기록 시각을 하루 앞당김)
     eve.start()                                    # 재시작 — 기억·연속성 확인
     eve.wait_engine()
-    run_lines(eve, DAY2, res["turns"], a.short)
+    run_lines(eve, day2, res["turns"], a.short)
     eve.stop()
     asks = [t for t in res["turns"] if "q" in t]
     llm = [t for t in asks if (t.get("engine") or "").startswith("llm")]

@@ -140,6 +140,9 @@ class EVE:
         else:
             self.hub.source_kind, self.hub.source_detail = "gcs", "GCS 연동 대기 (데이터 수신 시 LIVE)"
         self.rules = RuleEngine.from_file(cfg.resolve(cfg["rules"]["file"]))
+        from ..limits import Limits
+        self.limits = Limits(self.settings)                     # v0.11 기체별 운용 한계
+        self.rules.limits_for = self.limits.for_vehicle
         self.voice = VoiceManager(self.settings)
         # v0.10 데이터 보호: 기억 DB 무결성 검사(손상 시 최근 백업에서 복원) · 비정상 종료 감지
         from ..work.safety import RunFlag, check_memory_db
@@ -417,15 +420,38 @@ class EVE:
         except Exception as e:  # noqa: BLE001
             log.warning("업그레이드 전 백업 실패 (기억은 그대로 유지): %s", e)
 
-    def prosody(self, kind: str = "reply") -> dict:
+    REPORT_INTENTS = {"status", "battery", "gps", "link", "wind", "altitude", "speed", "position", "return", "mode",
+                      "alerts", "assess", "diagnose", "analysis", "priority", "wrapup", "continue", "job", "doc_fact",
+                      "knowledge", "fleet", "compare", "disagree"}
+    CASUAL_ACTS = {"backchannel", "greeting", "thanks", "praise", "joke", "feeling_share"}
+
+    def speech_register(self, intent: str = "") -> str:
+        """v0.11 말하기 방식: casual(일상·농담) | report(업무 보고·관제 판단) | normal. 긴급 경고는 kind='alert' 로 따로"""
+        try:
+            act = self.brain.turn_read.act if self.brain.turn_read else ""
+        except Exception:  # noqa: BLE001
+            act = ""
+        if intent in self.REPORT_INTENTS or act in ("data_question",) or self.rules.active:
+            return "report"
+        if intent in ("farewell", "backchannel", "feeling_share", "joke") or act in self.CASUAL_ACTS:
+            return "casual"
+        return "normal"
+
+    def prosody(self, kind: str = "reply", register: str = "normal") -> dict:
+        """말 속도(%)·문장 사이 쉼 배율. 인격 상태(±6%) + 말하기 방식(일상은 조금 가볍게, 보고는 또박또박)"""
         try:
             if not self.settings.get("voice", "expressive"):
-                return {"rate": 0, "pause": 1.0}
+                return {"rate": 0, "pause": 1.0, "register": register}
             snap = self.hub.snapshot()
             ex = self.brain.cog.affect.expression(self.situation.mode(snap, list(self.rules.active.values())))
-            return {"rate": ex["rate"], "pause": ex["pause"]}
+            rate, pause = ex["rate"], ex["pause"]
+            if register == "casual":
+                rate, pause = rate + 3, pause * 0.9
+            elif register == "report":
+                rate, pause = min(rate, 0) - 2, pause * 1.12
+            return {"rate": max(-8, min(8, rate)), "pause": pause, "register": register}
         except Exception:  # noqa: BLE001
-            return {"rate": 0, "pause": 1.0}
+            return {"rate": 0, "pause": 1.0, "register": register}
 
     async def broadcast_mind(self):
         """에너지 코어의 미세한 움직임용 (인격 상태) — 화면에 패널을 추가하지 않음"""
@@ -548,7 +574,7 @@ class EVE:
         self._threadsafe(go)
 
     async def speak(self, text: str, kind: str = "reply", level: str = "info", droppable: bool = False,
-                    rid: str | None = None):
+                    rid: str | None = None, register: str | None = None):
         """모든 음성(대화·시작/종료·능동 안내·경고)의 단일 경로.
 
         문장마다 같은 VoiceManager.synth_sentence 를 거치므로 목소리 규칙이 한곳에서 정해집니다.
@@ -557,10 +583,10 @@ class EVE:
         for x in split_sentences(text):
             q.put_nowait(x)
         q.put_nowait(None)
-        await self._speak_queue(q, kind, level, droppable, rid)
+        await self._speak_queue(q, kind, level, droppable, rid, register)
 
     async def _speak_queue(self, q: asyncio.Queue, kind: str = "reply", level: str = "info",
-                           droppable: bool = False, rid: str | None = None):
+                           droppable: bool = False, rid: str | None = None, register: str | None = None):
         """문장 큐 → 음성. 문장이 들어오는 즉시 합성(음색 변환 포함)을 시작하고, 재생은 순서대로.
         AI 가 다음 문장을 만드는 동안 앞 문장이 합성·재생되어 첫 소리까지의 시간이 짧아집니다."""
         urgent = kind == "alert"
@@ -568,7 +594,8 @@ class EVE:
         prio = 0 if urgent else (1 if kind == "reply" else 2)
         t_req = time.time()
         tasks: asyncio.Queue = asyncio.Queue()
-        prosody = self.prosody(kind)       # v0.9: 인격 상태 → 말 속도(±6% 이내)·문장 사이 쉼 (피치는 바꾸지 않음)
+        prosody = self.prosody(kind, register or (self.speech_register() if kind == "reply" else "normal"))
+        # v0.9 인격 상태 + v0.11 말하기 방식 → 말 속도·문장 사이 쉼 (피치는 바꾸지 않음 — Winter 음색 유지)
 
         async def producer():
             while True:
@@ -579,9 +606,11 @@ class EVE:
                 # 긴 문장은 쉼표·연결 어미에서 나눠 짧은 단위로 (첫 소리 빨라지고 음색 변환도 빠름)
                 chunks = speech_chunks(sent) if not urgent else [sent]
                 for i, ch in enumerate(chunks):
+                    r_ = 0 if urgent else prosody["rate"]
+                    if not urgent and prosody.get("register") == "report" and len(re.findall(r"\d", ch)) >= 2:
+                        r_ -= 3                 # 수치가 든 보고 문장은 조금 더 천천히
                     await tasks.put((ch, i == len(chunks) - 1, asyncio.ensure_future(
-                        self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio,
-                                                  rate=0 if urgent else prosody["rate"]))))
+                        self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio, rate=r_))))
 
         prod = asyncio.ensure_future(producer())
         pending = []
@@ -756,7 +785,8 @@ class EVE:
             sq.put_nowait(None)
             self._reply_task = self._speech_task
         else:
-            self._reply_task = asyncio.create_task(self.speak(reply.text, kind="reply", rid=rid))
+            self._reply_task = asyncio.create_task(self.speak(reply.text, kind="reply", rid=rid,
+                                                              register=self.speech_register(reply.intent)))
         return d
 
     # ---------------- 마이크 ----------------
@@ -1061,6 +1091,42 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
             raise HTTPException(404)
         data, mime, _ = eve.audio_blobs[aid]
         return Response(data, media_type=mime)
+
+    @app.get("/api/limits")
+    async def limits_get():
+        from ..limits import FIELDS, DEFAULT_SOURCE
+        vs = eve.hub.snapshot().get("vehicles", [])
+        return {"fields": {k: {"label": v[0], "unit": v[1], "default": v[2]} for k, v in FIELDS.items()},
+                "default_source": DEFAULT_SOURCE, "profiles": eve.limits.profiles(),
+                "assign": (eve.settings.get("limits") or {}).get("assign", {}),
+                "vehicles": [{"vid": v["vid"], "name": v.get("name"),
+                              "limits": {k: x for k, x in eve.limits.for_vehicle(v["vid"], v.get("name") or "").items() if not k.startswith("_")}}
+                             for v in vs]}
+
+    @app.post("/api/limits")
+    async def limits_set(req: Request):
+        """기체별 운용 한계 저장 — 값은 숫자만, 출처(source)는 사용자가 적은 그대로. 기체 제어와는 무관(판단 기준만)"""
+        from ..limits import FIELDS
+        b = await req.json()
+        profiles = {}
+        for name, p in (b.get("profiles") or {}).items():
+            name = str(name).strip()[:40]
+            if not name:
+                continue
+            clean = {"source": str(p.get("source") or "사용자 설정")[:60]}
+            for k in FIELDS:
+                if p.get(k) not in (None, ""):
+                    try:
+                        clean[k] = float(p[k])
+                    except (TypeError, ValueError):
+                        raise HTTPException(400, f"{name}: {FIELDS[k][0]} 값은 숫자여야 합니다")
+            profiles[name] = clean
+        assign = {str(k): str(v) for k, v in (b.get("assign") or {}).items() if v in profiles}
+        with eve.settings.lock:
+            eve.settings.data["limits"] = {"profiles": {}, "assign": {}}     # 통째로 바꿈 (지운 프로필이 남지 않게)
+        eve.settings.update({"limits": {"profiles": profiles, "assign": assign}})
+        eve.perms.log("executed", "settings.change", {"limits": list(profiles)}, "기체별 운용 기준 변경", "user")
+        return {"ok": True}
 
     @app.get("/api/settings")
     async def get_settings():
