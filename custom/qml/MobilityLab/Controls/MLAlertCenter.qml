@@ -74,7 +74,8 @@ Item {
             var rcPresent = (v.sensorsPresentBits & rcBit) !== 0, rcBad = (v.sensorsUnhealthyBits & rcBit) !== 0
             var rcLost = !v.vehicleLinkManager.communicationLost && (rcBad || (!rcPresent && root._rcSeen[id] === true))
             if (rcLost) add("rc" + id, v.flying ? 4 : 3, id, qsTr("%1 조종기(RC) 신호 끊김").arg(n), qsTr("FC가 조종기 수신 없음을 보고함 (GCS 텔레메트리는 정상) — 조종기 전원 꺼짐·거리·바인딩·수신기 문제"), v.flying ? qsTr("FC 페일세이프(RTL/LAND) 동작 확인, 조종기 전원·거리 확인") : qsTr("조종기 전원·바인딩·수신기 확인 — 조종기 없이 이륙하지 않음"))
-            if ((v.sensorsUnhealthyBits & ~rcBit) !== 0) add("sens" + id, v.flying ? 3 : 2, id, qsTr("%1 센서 이상").arg(n), qsTr("FC가 비정상 센서를 보고함"), qsTr("기체 설정 › 센서 확인, 비행 중이면 착륙 고려"))
+            // v1.3.15: bit 28 (MAV_SYS_STATUS_PREARM_CHECK) is "not ready to arm", not a sensor fault (PX4 sets it whenever an arming check fails)
+            if ((v.sensorsUnhealthyBits & ~rcBit & ~268435456) !== 0) add("sens" + id, v.flying ? 3 : 2, id, qsTr("%1 센서 이상").arg(n), qsTr("FC가 비정상 센서를 보고함"), qsTr("기체 설정 › 센서 확인, 비행 중이면 착륙 고려"))
         }
         if (_g) {
             var ds = mlGuard.drones

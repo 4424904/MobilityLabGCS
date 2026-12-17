@@ -47,7 +47,7 @@ QtObject {
         // v1.3.15: no readiness report from the FC is "unknown", not "ready"; no SYS_STATUS is "no data", not
         // "no sensor problem"; the RC receiver has its own line above (not a "sensor problem")
         var readyKnown = !!v.readyToFlyAvailable, ready = readyKnown ? v.readyToFly : false
-        var unhealthy = (v.sensorsUnhealthyBits !== undefined ? v.sensorsUnhealthyBits : 0) & ~rcBit
+        var unhealthy = (v.sensorsUnhealthyBits !== undefined ? v.sensorsUnhealthyBits : 0) & ~rcBit & ~268435456   // not RC, not the pre-arm flag
         var hs = unhealthy !== 0 ? 0 : (!sysStatus || lost ? -1 : (!readyKnown ? -1 : (!ready ? 1 : 2)))
         r.push({ key: "health", k: qsTr("기체 상태"), s: hs,
                  d: unhealthy !== 0 ? qsTr("센서 이상 보고됨 — 기체 설정에서 확인") : lost ? qsTr("알 수 없음 (텔레메트리 두절)") : !sysStatus ? qsTr("데이터 없음 (FC 상태 미수신)")

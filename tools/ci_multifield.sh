@@ -17,9 +17,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 mkdir -p "$OUT"
 if [[ -f "$APP_IN" ]]; then
-    chmod +x "$APP_IN"; (cd "$WORK" && "$APP_IN" --appimage-extract > /dev/null); BIN="$WORK/squashfs-root/AppRun"
+    chmod +x "$APP_IN"; (cd "$WORK" && "$APP_IN" --appimage-extract > /dev/null); BIN="$WORK/squashfs-root/AppRun"; KILLPAT="$WORK/squashfs-root"
 else
-    BIN="$(find "$APP_IN" -maxdepth 3 -type f -name MobilityLabGCS -perm -u+x | head -n1)"
+    BIN="$(find "$APP_IN" -maxdepth 3 -type f -name MobilityLabGCS -perm -u+x | head -n1)"; KILLPAT="$BIN"
 fi
 sudo usermod -a -G dialout "$USER" || true
 python3 -m pip install --quiet pymavlink pillow 2>/dev/null || python3 -m pip install --quiet --break-system-packages pymavlink pillow
@@ -68,7 +68,8 @@ gcs_start () {  # gcs_start <tag>
         DISPLAY="$DISP" xdotool windowmove "$w" 0 0 windowsize "$w" 100% 100% || true; done
     DISPLAY="$DISP" xdotool key Escape 2>/dev/null || true
 }
-gcs_stop () { pkill -f "bin/px4"; pkill -f rc_toggle.py; sleep 2; pkill -f "squashfs-root" ; pkill -f MobilityLabGCS; sleep 2; kill "$XV" 2>/dev/null; pkill socat; sleep 1; }
+# (only this run's processes: a bare "MobilityLabGCS" pattern would also match this script's own arguments)
+gcs_stop () { pkill -f "bin/px4"; pkill -f rc_toggle.py; sleep 2; pkill -f "$KILLPAT"; sleep 2; pkill -9 -f "$KILLPAT"; kill "$XV" 2>/dev/null; pkill socat; sleep 1; }
 at () { local t="$1"; local now=$(( $(date +%s) - T0 )); [[ $t -gt $now ]] && sleep $(( t - now )); }
 
 rc=0
@@ -139,5 +140,9 @@ for ph in $PHASES; do
         ;;
     esac
     python3 "$HERE/multifield_check.py" "$ph" "$OUT" || rc=1
+    echo "--- $ph: timeline"; cat "$OUT/$ph-timeline.txt" 2>/dev/null
+    echo "--- $ph: GCS link / target / voice log"
+    grep -haE "MLLINK|MLDUP|MLTARGET|MLVOICE (queue|play|say|hold|interrupt|stale|drop)" "$OUT/$ph-app.log" | grep -vE "gps_ok|sys_start|mode_" | sed -E 's/ - MobilityLab\.[A-Za-z]+ - .*//' | cut -c1-160 | head -n 120
+    echo "--- $ph: serial / RC emulator"; cat "$OUT/serial-mav.log" 2>/dev/null | tail -n 5; tail -n 8 "$OUT/$ph-rc-2.log" 2>/dev/null
 done
 exit $rc

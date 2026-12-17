@@ -283,6 +283,8 @@ jobs:
   sitl:
     name: SITL ${{ matrix.case }}
     needs: [linux, px4]
+    permissions:
+      contents: write      # the multi case pushes its screens to the ci-multi branch
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
@@ -332,6 +334,17 @@ jobs:
           else
             bash tools/ci_sitl.sh "${RUNNER_TEMP}/dist/MobilityLabGCS-x86_64.AppImage" "${RUNNER_TEMP}/screens" "${RUNNER_TEMP}/px4sitl" "${{ matrix.case }}"
           fi
+
+      - name: Multi-vehicle results → ci-multi branch (screens and logs readable without artifacts)
+        if: always() && matrix.case == 'multi'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "${RUNNER_TEMP}/screens" || exit 0
+          git init -q -b ci-multi; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "${GITHUB_SHA}" > COMMIT
+          git add -A && git commit -q -m "multi-vehicle test ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-multi
 
       - name: Upload results
         if: always()

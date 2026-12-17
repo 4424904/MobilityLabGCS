@@ -786,7 +786,8 @@ Item {
         MLAlertBanner {
             id:                         alertBanner
             anchors.top:                parent.top
-            anchors.topMargin:          _gap * 2
+            // v1.3.15: below a command confirm dropped from the top bar, never under it
+            anchors.topMargin:          _gap * 2 + (mapHolder._underDrop(x, x + width) ? Math.max(0, mapHolder._dropBottom) : 0)
             anchors.horizontalCenter:   parent.horizontalCenter
             width:                      Math.min(720 * _u, parent.width - 360 * _u)
             z:                          QGroundControl.zOrderTopMost
