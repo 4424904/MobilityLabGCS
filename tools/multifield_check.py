@@ -122,14 +122,14 @@ if ph == "field4":
     lost_t = idx(r"MLLINK command target 3 removed")
     res(lost_t > 0, "UAV 3 (the target) removed -> target change detected")
     if lost_t > 0:
-        res(idx(r"MLVOICE queue (tgt3|alert:tgt3)", lost_t) > 0 or idx(r"MLVOICE queue alert:tgt3", lost_t) > 0, "target change announced by voice")
+        res(idx(r"MLVOICE queue (target_changed@3|tgt3|alert:tgt3)", lost_t) > 0 or idx(r"MLVOICE queue alert:tgt3", lost_t) > 0, "target change announced by voice")
 elif ph in ("dup2", "dupser", "dup1", "dupsync"):
     kind = "oneLink" if ph == "dup1" else "twoLinks"
     d = idx(r"MLDUP sysid 1 " + kind)
     res(d > 0, f"same ID 1 from two FCs reported ({kind})")
     if d > 0:
         print("INFO " + log[d].strip()[:200])
-        res(idx(r"MLVOICE queue check_vehicle@1\b", d) > 0 or idx(r"MLVOICE queue alert:dup1", d) > 0, "same-ID alert spoken for vehicle 1")
+        res(idx(r"MLVOICE queue (dup_id|check_vehicle)@1\b", d) > 0 or idx(r"MLVOICE queue alert:dup1", d) > 0, "same-ID alert spoken for vehicle 1")
     any_d = [line for line in log if "MLDUP sysid" in line]
     res(all(("sysid 1 " in line) for line in any_d), "no same-ID report for another ID")
 
