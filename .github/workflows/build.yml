@@ -112,7 +112,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           TAG="eve-v${EVE_VERSION}"
-          CUR=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)
+          if CUR=$(gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null); then :; else CUR=""; fi
           echo "기존 태그 커밋: ${CUR:-없음} / 이번 빌드 커밋: ${{ github.sha }}"
           if [ -n "$CUR" ] && [ "$CUR" != "${{ github.sha }}" ]; then echo "::error::$TAG 태그가 다른 커밋에 있습니다"; exit 1; fi
       - uses: actions/download-artifact@v4
