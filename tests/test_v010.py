@@ -405,3 +405,18 @@ def test_v012_rejected_claim_not_reused():
     b2 = Brain.__new__(Brain)
     b2._note_rejected("배터리 30%였지?", "[결정] 열화상 카메라는 FLIR 모듈로 가기로 했어")   # 다른 주제 → 기록 안 함
     assert not getattr(b2, "_rejected", [])
+
+
+def test_v012_why_follow_up_and_not_control():
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("low_battery", t=70)
+    assert b.rules.active, "배터리 부족 시나리오에서 경고가 있어야 함"
+    r = asyncio.run(b.ask("1번은 왜 그래?"))
+    assert r.intent == "diagnose" and "확인된 원인: 아직 없음" in r.text
+    r2 = asyncio.run(b.ask("너는 왜 이름이 이브야?"))
+    assert r2.intent != "diagnose"
+    r3 = asyncio.run(b.ask("열화상 모듈 테스트해 봤는데 영상이 가끔 멈춰."))
+    assert r3.engine != "guard"
+    r4 = asyncio.run(b.ask("멈춰!"))
+    assert r4.engine == "guard"

@@ -65,7 +65,10 @@ RECALL_Q = re.compile(r"((뭐|무슨|어떤|뭘|무엇을?)\s*(얘기|말|대화
                       r"|기억\s*(나|해|하니|하냐|하지)|했었|했더라|하기로\s*했\S*\s*(지|더라|나|어|\?)|뭐\s*했(지|더라|나|어|냐))")
 def _mem_plain(t: str) -> str:
     """기억 한 줄을 말로 전할 형태로: 태그·'사용자:' 접두 제거, 말한 날은 괄호로"""
-    t = re.sub(r"^\[[^\]]+\]\s*", "", t.strip())
+    t = re.sub(r"[*#`]+", "", t.strip())
+    t = re.sub(r"^\[[^\]]+\]\s*", "", t)
+    t = re.sub(r"^(요약|정리)\s*[:：]\s*", "", t)
+    t = re.sub(r"\s*\n+\s*", " ", t)
     t = re.sub(r"^사용자:\s*", "", t)
     t = re.sub(r"^(이브\S*\s*)?(안녕\S*|하이|굿모닝|좋은\s*아침)[.!,~\s]*", "", t)
     t = re.sub(r"\s*→\s*이브:.*$", "", t)
@@ -290,6 +293,7 @@ class Brain:
         if r is None:
             r = await self._job_answer(q, origin)          # v0.8 작업 계획 승인·거부 (음성)
         r = r or self._statement_ack(q, origin)          # v0.11 결정·기술 문제·이름을 알려 준 말 → 기록하고 짧게 받음
+        r = r or self._why_alert(q, origin, snap)        # v0.12 경고 원인 분석은 다른 해석보다 먼저
         r = r or (self._answer_pending(q, origin) or self._quick(q, origin)
                   or self._builtin_command(q, origin) or self._correction(q, origin) or self._memory_cmd(q, origin)
                   or self._reminder_cmd(q, origin))
@@ -320,10 +324,6 @@ class Brain:
             r = await self._ai_answer(q, snap, mem, on_delta)
             if r is None:
                 r = self._rules_answer(q, snap, mem)
-                eng = self.router.engine
-                # v0.12: 내장 AI 를 쓰도록 설정됐는데 엔진이 재시작·복구 중이면 관계없는 기억 대신 상태를 솔직히
-                if (self.settings.get("ai") or {}).get("local_enabled") and eng is not None and not eng.ready():
-                    r = self._engine_down(q, r, mem, snap["origin"], [{"code": "unavailable"}])
         if r.intent != "resume":
             self.interrupted = None
         # v0.9 인지 흐름 8~9: 결과 확인(동조 방지·판단 기록) → 경험·맥락 갱신
@@ -354,6 +354,11 @@ class Brain:
                 self._fallback(r, self.router.why_no_ai(), [])
                 return r
             r = self.facts_reply or self._rules_answer(q, snap, mem)
+            eng = getattr(self.router, "engine", None)
+            if (self.settings.get("ai") or {}).get("local_enabled") and eng is not None and \
+                    getattr(eng, "state", "") in ("starting", "error"):
+                # v0.12: 내장 AI 가 재시작·복구 중 → 관계없는 기억 나열 대신 상태를 솔직히 (실측: 엔진 강제 종료 직후)
+                r = self._engine_down(q, r, mem, snap["origin"], [{"code": "unavailable"}])
             self._fallback(r, self.router.why_no_ai(), [])
             return r
         errors = []
@@ -530,7 +535,9 @@ class Brain:
             return r
         codes = {x.get("code") for x in errors}
         if codes & {"timeout", "network", "server", "unavailable", "unknown"}:
-            say = "지금 AI 엔진이 응답하지 않아서 다시 띄우고 있어요. 잠시 뒤에 다시 물어봐 주세요."
+            say = "지금 AI 엔진이 응답하지 않아요. 자동으로 다시 띄우는 중이니 잠시 뒤에 다시 물어봐 주세요." \
+                if getattr(self.router.engine, "state", "") == "starting" else \
+                "지금 AI 엔진이 응답하지 않아요. 잠시 뒤에 다시 물어봐 주세요 — 계속되면 설정 > AI 엔진에서 상태를 확인해 주세요."
         else:
             say = "이 질문엔 지금 확실한 답을 만들지 못했어요. 조금 다르게 물어봐 주시면 다시 생각해 볼게요."
         if self.kb:
@@ -740,6 +747,29 @@ class Brain:
                             " 실시간 기체 데이터가 아니라 문서 기록이라는 점을 분명히.")
 
     # ---------- v0.10 대화 흐름 ----------
+    def _why_alert(self, q: str, origin: str, snap: dict) -> Reply | None:
+        """원인 분석 (엔지니어) — v0.12: 다른 명령·상태 답보다 먼저 확인 (실측: '2번은 왜 그래?'가 상태 질문으로 잡혀 AI 가 자유롭게 답함)"""
+        s = q.strip()
+        last_a = next((m["content"] for m in reversed(self.short) if m["role"] == "assistant"), "")
+        # v0.12: 앞 답의 낱말에 기대지 않음(실측: 중간 모델이 '통신 확인 필요'라고 답한 뒤 "2번은 왜 그래?"가 원인 분석으로 안 잡힘)
+        pv = self._pick_vehicle(s, snap.get("vehicles", []))
+        alert_vids = {v for a in self.rules.active.values() for v in (a.vids or [])}
+        if re.search(r"(너|넌|네가|니가|이브|이름|내가|나는|난\s|날씨|추워|더워|점심|저녁|커피|회식|졸려|피곤)", s):
+            return None                            # 이브·사용자·일상에 대한 '왜'는 기체 원인 분석이 아님
+        follow_why = bool(self.rules.active) and len(s) <= 16 and (
+            re.search(r"(경고|위험|복귀|착륙|불량|낮|부족|끊|수신|통신|확인)", last_a) or (pv and pv.get("vid") in alert_vids)
+            or not pv)
+        if re.search(r"(왜|원인|이유|뭐\s*때문)", s) and (follow_why or re.search(
+                r"(경고|문제|이상|떨어|불안정|끊|약해|흔들|배터리|gps|위성|통신|바람|자세)", s, re.I)):
+            from ..cog.diagnose import diagnose
+            d = diagnose(s, snap, list(self.rules.active.values()), self._pick_vehicle(s, snap.get("vehicles", [])),
+                         getattr(self.eve, "limits", None))
+            if d:
+                # v0.11: 원인 분석은 '관측값/근거 있는 후보/일반 후보/확인 항목' 구분이 핵심 → 모델 크기와 관계없이 이브의 분석 그대로
+                # (시험에서 중간 크기 모델이 이 구분을 한 문장으로 뭉개 버림)
+                return Reply(d, intent="diagnose", origin=origin)
+        return None
+
     def _flow_cmd(self, q: str, origin: str, snap: dict) -> Reply | None:
         s = q.strip()
         p = self.settings.get("proactive") or {}
@@ -783,18 +813,6 @@ class Brain:
                                                                               "다시 계획할게요.")[1])
                 facts += " 다시 할까요?"
             return self._via_ai(Reply(facts, intent="continue", origin=origin), facts)
-        # 원인 분석 (엔지니어)
-        last_a = next((m["content"] for m in reversed(self.short) if m["role"] == "assistant"), "")
-        follow_why = bool(self.rules.active) and len(s) <= 16 and re.search(r"(경고|위험|복귀|착륙|불량|낮|부족)", last_a)
-        if re.search(r"(왜|원인|이유|뭐\s*때문)", s) and (follow_why or re.search(
-                r"(경고|문제|이상|떨어|불안정|끊|약해|흔들|배터리|gps|위성|통신|바람|자세)", s, re.I)):
-            from ..cog.diagnose import diagnose
-            d = diagnose(s, snap, list(self.rules.active.values()), self._pick_vehicle(s, snap.get("vehicles", [])),
-                         getattr(self.eve, "limits", None))
-            if d:
-                # v0.11: 원인 분석은 '관측값/근거 있는 후보/일반 후보/확인 항목' 구분이 핵심 → 모델 크기와 관계없이 이브의 분석 그대로
-                # (시험에서 중간 크기 모델이 이 구분을 한 문장으로 뭉개 버림)
-                return Reply(d, intent="diagnose", origin=origin)
         # v0.11 가정한 배터리 잔량 판단 ("배터리 25%면 아직 여유 있지?") — 기체별 기준과 출처로, 안전 보장 없이
         mb = re.search(r"(배터리|잔량)\D{0,6}(\d{1,3})\s*(%|퍼)\s*(정도|쯤)?\s*(면|이면|라면|이라면|일\s*때)", s)
         if mb:
@@ -1659,7 +1677,9 @@ class Brain:
             topics = list(dict.fromkeys(names.get(t, t) for t in self.session_topics if t in names))
             text = f"{kt('%m월 %d일')} 대화에서 {', '.join(topics[:5]) or '일반 대화'}을(를) 확인함." + \
                    (f" 마지막 질문: '{user_turns[-1][:40]}'." if user_turns else "")
-        self.memory.add("summary", text.strip()[:300], 0.5, "auto")
+        text = re.sub(r"\s*\n+\s*", " ", re.sub(r"[*#`]+", "", text)).strip()
+        text = re.sub(r"^(요약|정리)\s*[:：]\s*", "", text)          # 모델이 붙인 마크다운·머리말 (v0.12 실측: '**요약:**')
+        self.memory.add("summary", text[:300], 0.5, "auto")
         return text
 
     # ---------- 5. 내장 대화 ----------
