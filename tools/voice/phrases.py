@@ -84,7 +84,7 @@ P = [
     ("prox_warn",       "주의. 기체 간격 좁음.", None, 3, "safety"),
     ("tpl_ready",       "예시 미션 준비 완료.", None, 0, "plan"),
     ("tpl_fail",        "주의. 예시 미션 전송 실패.", None, 2, "plan"),
-    ("form_ready",      "편대 출발 준비 완료.", None, 1, "plan"),
+    ("form_ready",      "모든 기체 도착. 편대 출발 준비 완료.", None, 1, "plan"),
     ("anomaly",         "위험. 비행 중 이상 감지.", "위험. {n}번 기체, 이상 감지.", 4, "safety"),
     ("operator_needed", "운용자 제어 필요.", None, 4, "safety"),
     ("collision_emerg", "위험. 근접 충돌 위험.", None, 4, "safety"),
@@ -188,7 +188,7 @@ EN = {
     "w_m": "meters.", "w_sats": "satellites", "w_cnt": ".", "w_from_home": "from the launch point", "w_dist": "distance",
     "w_nodata": "no data.", "w_ground": "on the ground.", "dir_n": "north", "dir_ne": "north-east", "dir_e": "east", "dir_se": "south-east",
     "dir_s": "south", "dir_sw": "south-west", "dir_w": "west", "dir_nw": "north-west", "brief_batt": "Battery report.",
-    "prox_warn": "Caution. Vehicles close together.", "tpl_ready": "Example mission ready.", "tpl_fail": "Caution. Example mission send failed.", "form_ready": "Formation ready to go.",
+    "prox_warn": "Caution. Vehicles close together.", "tpl_ready": "Example mission ready.", "tpl_fail": "Caution. Example mission send failed.", "form_ready": "All vehicles in position. Formation ready to go.",
 }
 _MODE_EN = {"mode_manual": "Manual", "mode_stab": "Stabilize", "mode_acro": "Acro", "mode_althold": "Altitude hold", "mode_position": "Position",
             "mode_poshold": "Position hold", "mode_loiter": "Loiter", "mode_hold": "Hold", "mode_mission": "Mission", "mode_auto": "Auto",

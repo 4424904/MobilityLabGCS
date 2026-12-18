@@ -124,7 +124,7 @@ Item {
         }
     }
 
-    // v1.3.21 formation: all vehicles reported at their start point (mission item, position, height) → "편대 출발 준비
+    // v1.3.21 formation: all vehicles reported at their start point (mission item, position, height) → "모든 기체 도착. 편대 출발 준비
     // 완료." once per gathering; nothing is commanded — the operator still presses [편대 출발]
     property bool _formReady: false
     Timer {
