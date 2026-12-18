@@ -1592,6 +1592,9 @@ class Brain:
             return None                                   # 사실 기억이 더 잘 맞으면 그쪽으로
         said = _mem_plain(hits[0]["text"]).replace("사용자가 장난으로 한 말: ", "")
         say = f"기억나요. 그건 농담으로 하신 말이라 사실로는 안 적어 뒀어요 — '{said[:60]}'."
+        if self._compact_for_local():
+            # v0.14 작은 모델은 근거를 무시하고 앞 답을 되풀이함(실측: CI 1.7B) → 기록 문장 그대로
+            return Reply(say, intent="memory_banter", origin=origin)
         return self._via_ai(Reply(say, intent="memory_banter", origin=origin),
                             f"사용자가 묻는 그 말은 농담(또는 농담이라고 철회한 말)으로 기억돼 있다: '{said[:80]}'. 사실처럼 답하지 말고, "
                             "농담이었다는 걸 가볍게 짚으며 받아줄 것")
