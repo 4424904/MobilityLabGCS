@@ -74,6 +74,10 @@ Item {
         for (var i = 0; i < chosen.length; i++) if (!mlMissionTpl.holdsSent(chosen[i])) return false
         return true
     }
+    property var form: ({})
+    function stateText(st) {
+        return ({ ground: qsTr("지상"), moving: qsTr("시작 위치로 가는 중"), waiting: qsTr("시작 위치에서 대기"), gone: qsTr("출발함"), missing: qsTr("미션 없음") })[st] || st
+    }
     function minutes(sec) { return sec >= 60 ? qsTr("약 %1분 %2초").arg(Math.floor(sec / 60)).arg(sec % 60) : qsTr("약 %1초").arg(sec) }
 
     onVisibleChanged: if (visible) { count = Math.max(1, Math.min(4, connectedIds().length || 1)); resetChoice() }
@@ -87,6 +91,7 @@ Item {
         }
     }
     Timer { interval: 2000; running: root.visible; repeat: true; onTriggered: root.refresh() }
+    Timer { interval: 500; running: root.visible && root.have; repeat: true; onTriggered: root.form = mlMissionTpl.formationState() }
 
     Rectangle { anchors.fill: parent; color: "#80000000"; MouseArea { anchors.fill: parent; onClicked: MLState.missionTplOpen = false } }
     Rectangle {
@@ -309,11 +314,25 @@ Item {
                 }
                 MLCommandButton {
                     compact: true
+                    visible: !!root.form.active
+                    text: qsTr("편대 출발")
+                    tone: "go"
+                    available: !!root.form.ready
+                    disabledReason: qsTr("모든 기체가 편대 시작 위치에서 대기 중일 때 누를 수 있습니다")
+                    onClicked: mlMissionTpl.formationGo()
+                }
+                MLCommandButton {
+                    compact: true
                     text: qsTr("일시정지")
                     tone: "caution"
                     available: root.anyChosen(function(v) { return v.flying })
                     disabledReason: qsTr("비행 중인 기체가 없습니다")
                     onClicked: root.forChosen(function(v) { if (v.flying) v.pauseVehicle() })
+                }
+                MLText {
+                    visible: !!root.form.active
+                    color: root.form.ready ? MLTheme.ok : MLTheme.label; font.pixelSize: MLTheme.fsSmall
+                    text: qsTr("편대: ") + (root.form.vehicles || []).map(function(x) { return MLTheme.uavName(x.sysid) + " " + root.stateText(x.state) }).join("  ·  ")
                 }
                 MLText {
                     text: root.pv && root.pv.seconds ? qsTr("전체 %1 · 중심에서 최대 %2 m").arg(root.minutes(root.pv.seconds)).arg(root.pv.extent) : ""

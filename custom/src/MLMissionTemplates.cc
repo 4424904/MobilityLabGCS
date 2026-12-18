@@ -6,6 +6,8 @@
 #include "QGCLoggingCategory.h"
 #include "QmlObjectListModel.h"
 #include "Vehicle.h"
+#include "VehicleLinkManager.h"
+#include "Fact.h"
 
 #include <QtCore/QTimer>
 #include <QtCore/QtMath>
@@ -21,6 +23,7 @@ constexpr double kSiteAltLimit = 25.0;      // test-site altitude rule (warning,
 constexpr double kNearM = 8.0;              // paths of two vehicles closer than this (horizontal) are reported
 constexpr double kFarM = 200.0;             // a waypoint farther than this from the centre is reported
 constexpr double kClimb = 1.5, kSink = 1.0; // m/s, for the time estimate
+constexpr double kSyncHold = 120.0;         // formation: wait at the start point for [편대 출발] at most this long (s)
 
 double segDist(double ax, double ay, double bx, double by, double px, double py)
 {
@@ -490,17 +493,16 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
             legT[k] = qMax(2.0, m / speed);
             p.formationSeconds += legT[k];
         }
-        QList<double> reach;
         double maxReach = 0;
         for (const Plan::V &v : p.v) {
-            const double t = v.alt / kClimb + qHypot(v.path[0].x - v.hx, v.path[0].y - v.hy) / speed;
-            reach << t;
-            maxReach = qMax(maxReach, t);
+            maxReach = qMax(maxReach, v.alt / kClimb + qHypot(v.path[0].x - v.hx, v.path[0].y - v.hy) / speed);
         }
         p.seconds = 0;
         for (int i = 0; i < p.v.size(); i++) {
             Plan::V &v = p.v[i];
-            v.path[0].hold += maxReach - reach[i] + 3.0;
+            // each waits at its start point until the operator releases all together ([편대 출발]); without it they
+            // leave one by one after kSyncHold (still on their own altitude layers)
+            v.path[0].hold = kSyncHold;
             for (int k = 1; k < K; k++) {
                 Wp &w = v.path[k];
                 const double d = qHypot(w.x - v.path[k - 1].x, w.y - v.path[k - 1].y);
@@ -515,12 +517,13 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
                 }
             }
             const Wp &last = v.path.last();
-            v.seconds = maxReach + 3.0 + p.formationSeconds + qHypot(v.hx - last.x, v.hy - last.y) / speed + v.alt / kSink + 0.5 * K;
+            v.seconds = maxReach + 10.0 + p.formationSeconds + qHypot(v.hx - last.x, v.hy - last.y) / speed + v.alt / kSink + 0.5 * K;
             p.seconds = qMax(p.seconds, v.seconds);
         }
         p.notes << tr("편대 비행 %1초 — 모든 기체가 같은 시각에 대형 지점을 지나도록 구간마다 기체별 속도를 맞춥니다 (가장 빠른 기체 %2 m/s)")
                        .arg(qRound(p.formationSeconds)).arg(speed, 0, 'f', 0);
-        p.notes << tr("기체는 따로 시작되고 바람·가감속 차이가 있어 대형이 몇 m 어긋날 수 있습니다 — 고도 층으로 분리됩니다");
+        p.notes << tr("각 기체는 편대 시작 위치까지 가서 기다립니다(최대 2분). 모두 도착하면 [편대 출발]을 두 번 누르세요 — 모든 기체가 같은 순간에 출발합니다. 누르지 않으면 2분 뒤 각자 출발합니다(고도 층으로 분리).");
+        p.notes << tr("바람·가감속 차이로 대형이 몇 m 어긋날 수 있습니다");
     }
 
     // checks
@@ -546,6 +549,7 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
                 for (int i = 0; i + 1 < l1.size(); i++) {
                     if (transitOnly && i != 0 && i != l1.size() - 2) continue;      // launch point → start, end → launch point
                     for (int j = 0; j + 1 < l2.size(); j++) {
+                        if (transitOnly && j != 0 && j != l2.size() - 2) continue;  // formation legs are checked by time below
                         dmin = qMin(dmin, segSeg(l1[i].first, l1[i].second, l1[i + 1].first, l1[i + 1].second, l2[j].first, l2[j].second, l2[j + 1].first, l2[j + 1].second));
                     }
                 }
@@ -555,7 +559,6 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
             } else {
                 // formation: the paths overlap by design; what counts is where both are at the same moment
                 pathMin(la, lb, true);
-                pathMin(lb, la, true);
                 double tmin = 1e18;
                 for (int k = 1; k < A.path.size() && k < legT.size(); k++) {
                     for (int q = 0; q <= 10; q++) {
@@ -583,9 +586,13 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
                 }
             }
             // a path over the other vehicle's launch point (it climbs / descends through the layers there)
+            // (formation: only the legs to and from the formation — during it every vehicle is up at its layer)
             auto overHome = [&](const QList<QPair<double, double>> &l, const Plan::V &O) {
                 double d = 1e18;
-                for (int i = 1; i + 2 < l.size(); i++) d = qMin(d, segDist(l[i].first, l[i].second, l[i + 1].first, l[i + 1].second, O.hx, O.hy));
+                for (int i = 0; i + 1 < l.size(); i++) {
+                    if (p.timed ? (i != 0 && i != l.size() - 2) : (i == 0 || i == l.size() - 2)) continue;
+                    d = qMin(d, segDist(l[i].first, l[i].second, l[i + 1].first, l[i + 1].second, O.hx, O.hy));
+                }
                 return d;
             };
             if (overHome(la, B) < kNearM) {
@@ -648,6 +655,9 @@ bool MLMissionTemplates::send(const QString &id, const QVariantMap &params, cons
     QList<int> queue;
     for (const Plan::V &v : _sending.v) queue << v.sysid;
     _sendSpeed = speed;
+    _start.clear();
+    _formationIds.clear();
+    if (_sending.timed) _formationIds = queue;
     qCWarning(MLMissionTplLog).noquote() << "MLMISSION send" << id << "vehicles" << queue.size();
     _sendNext(queue, true);
     return true;
@@ -697,6 +707,9 @@ void MLMissionTemplates::_sendNext(QList<int> queue, bool ok)
     for (const Wp &w : pv->path) {
         double lat, lon;
         _toLatLon(_sending, w.x, w.y, _sendHeading, &lat, &lon);
+        if (_sending.timed && &w == &pv->path.first()) {
+            _start.insert(sid, Start{seq, lat, lon, pv->alt + w.dz});
+        }
         if (w.speed > 0) {      // formation: this vehicle's speed for the leg into this keyframe
             items << new MissionItem(seq++, MAV_CMD_DO_CHANGE_SPEED, MAV_FRAME_MISSION, 1, w.speed, -1, 0, 0, 0, 0, true, false);
             speedChanged = true;
@@ -739,10 +752,51 @@ void MLMissionTemplates::_sendNext(QList<int> queue, bool ok)
     mm->writeMissionItems(items);
 }
 
+QVariantMap MLMissionTemplates::formationState() const
+{
+    QVariantList vs;
+    bool ready = !_formationIds.isEmpty();
+    for (int sid : _formationIds) {
+        Vehicle *v = _vehicle(sid);
+        QString st = QStringLiteral("missing");
+        double dist = -1;
+        if (v && _start.contains(sid) && holdsSent(sid)) {
+            const Start &s0 = _start.value(sid);
+            const int cur = v->missionManager()->currentIndex();
+            const QGeoCoordinate here = v->coordinate();
+            dist = here.isValid() ? here.distanceTo(QGeoCoordinate(s0.lat, s0.lon)) : -1;
+            const double alt = v->altitudeRelative()->rawValue().toDouble();
+            if (!v->flying()) st = QStringLiteral("ground");
+            else if (cur > s0.seq) st = QStringLiteral("gone");
+            else if (cur == s0.seq && dist >= 0 && dist < 3.0 && qAbs(alt - s0.alt) < 2.0 && !v->vehicleLinkManager()->communicationLost()) st = QStringLiteral("waiting");
+            else st = QStringLiteral("moving");
+        }
+        if (st != QLatin1String("waiting")) ready = false;
+        vs.append(QVariantMap{{QStringLiteral("sysid"), sid}, {QStringLiteral("state"), st}, {QStringLiteral("dist"), dist}});
+    }
+    return QVariantMap{{QStringLiteral("active"), !_formationIds.isEmpty()}, {QStringLiteral("ready"), ready}, {QStringLiteral("vehicles"), vs}};
+}
+
+bool MLMissionTemplates::formationGo()
+{
+    if (!formationState().value(QStringLiteral("ready")).toBool()) {
+        qCWarning(MLMissionTplLog).noquote() << "MLFORMATION go refused - not all waiting at their start";
+        return false;
+    }
+    // one after another in the same event-loop turn: the commands leave within milliseconds
+    for (int sid : _formationIds) {
+        if (Vehicle *v = _vehicle(sid)) v->setCurrentMissionSequence(_start.value(sid).seq + 1);
+    }
+    qCWarning(MLMissionTplLog).noquote() << "MLFORMATION go" << _lastTemplate << _formationIds.size() << "vehicles";
+    return true;
+}
+
 void MLMissionTemplates::clearSent()
 {
     _sent.clear();
     _sentCount.clear();
+    _start.clear();
+    _formationIds.clear();
     emit changed();
 }
 

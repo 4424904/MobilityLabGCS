@@ -35,6 +35,7 @@ Item {
                     else console.log("MLTPLSEND " + p[2] + " " + mlMissionTpl.send(p[2], prm, ids))
                     continue
                 }
+                if (p[1] === "formgo") { console.log("MLFORMGO " + mlMissionTpl.formationGo() + " " + JSON.stringify(mlMissionTpl.formationState())); continue }
                 if (p[1] === "tplopen") { MLState.missionTplOpen = Number(p[2]) > 0; continue }
                 if (p[1] === "tplstart") {         // the panel's two-press "미션 시작", as the operator would
                     var sid = p[2].split(",").map(Number)

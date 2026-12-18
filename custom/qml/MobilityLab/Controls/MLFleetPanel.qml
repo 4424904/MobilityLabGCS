@@ -301,6 +301,19 @@ MLPanel {
                 size: 26 * MLTheme.u; label: qsTr("예시 미션"); tip: qsTr("기체 1~4대용 예시 미션 고르기·보내기·시작 (Ctrl+Shift+M)")
                 onClicked: MLState.missionTplOpen = true
             }
+            // v1.3.20: formation sent from 예시 미션 — all vehicles wait at their start points → release together
+            MLCommandButton {
+                id: formGo
+                property var st: ({})
+                visible: !!st.active && !!st.ready
+                compact: true
+                text: qsTr("편대 출발")
+                tone: "go"
+                available: !!st.ready
+                disabledReason: qsTr("모든 기체가 편대 시작 위치에서 대기 중일 때")
+                onClicked: mlMissionTpl.formationGo()
+                Timer { interval: 1000; repeat: true; running: typeof mlMissionTpl !== "undefined"; onTriggered: formGo.st = mlMissionTpl.formationState() }
+            }
             MLIconButton {
                 size: 26 * MLTheme.u; label: qsTr("배터리 듣기"); tip: qsTr("기체별 배터리를 읽어 줍니다 (F9)")
                 onClicked: MLState.briefRequested()

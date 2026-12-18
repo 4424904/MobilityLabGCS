@@ -46,6 +46,11 @@ public:
     Q_INVOKABLE void clearSent();
     /// true when sysid holds the template mission this panel sent (same item count on the vehicle)
     Q_INVOKABLE bool holdsSent(int sysid) const;
+    /// formation sent last: where each vehicle is — {active, ready, vehicles:[{sysid, state: ground|moving|waiting|gone, dist}]}
+    /// (each vehicle waits at its formation start point; ready = all there)
+    Q_INVOKABLE QVariantMap formationState() const;
+    /// [편대 출발]: release every vehicle of the formation at the same moment (only when all wait at their start point)
+    Q_INVOKABLE bool formationGo();
 
     QString busy() const { return _busy; }
     QVariantList sent() const { return _sent; }
@@ -90,4 +95,8 @@ private:
     double _sendHeading = 0;
     double _sendSpeed = 3.0;
     QHash<int, int> _sentCount;          // sysid → mission item count sent (verified)
+    // formation: the start waypoint (where each vehicle waits) and the item after it, per sysid
+    struct Start { int seq = 0; double lat = 0, lon = 0, alt = 0; };
+    QHash<int, Start> _start;
+    QList<int> _formationIds;
 };
