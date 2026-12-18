@@ -25,7 +25,8 @@ Item {
         if (n <= 100) return ["num_" + n]
         if (n < 1000) {
             var h = Math.floor(n / 100) * 100, r = n % 100
-            var p = [h === 100 ? "num_100" : "num_" + h]
+            // "이백" as one clip was not clear (speech-recognition check) — "이" + "백"
+            var p = h === 100 ? ["num_100"] : (h === 200 ? ["num_2", "num_100"] : ["num_" + h])
             if (r > 0) p.push("num_" + r)
             return p
         }
