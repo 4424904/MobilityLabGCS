@@ -598,3 +598,14 @@ def test_v013_summary_drops_retracted_and_jokes():
     b._retracted = {"다음 주부터 방제 드론 과제 맡게 됐어"}
     out = b._drop_joke_content("열화상 사양 비교를 할 일에 추가했고, 다음 주부터 방제 드론 과제를 맡게 되었다. 사용자는 우주비행사가 되었다.")
     assert "열화상" in out and "방제" not in out and "우주비행사" not in out
+
+
+def test_v013_no_canned_jokes_left():
+    from eve.persona import EXAMPLES, Phrases
+    p = Phrases()
+    for line in p.__class__.__dict__.get("BANK", {}).get("joke", []) if hasattr(p.__class__, "BANK") else []:
+        assert "?" not in line or "웃자고" in line
+    assert "위성 없인" not in EXAMPLES
+    import eve.persona as P
+    src = open(P.__file__, encoding="utf-8").read()
+    assert "위성 없인 아무 데도" not in src and "바람을 맞았대요" not in src

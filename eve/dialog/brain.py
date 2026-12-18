@@ -606,13 +606,16 @@ class Brain:
 
     def _engine_down(self, q: str, r: Reply, mem: list, origin: str, errors: list) -> Reply:
         """AI 엔진이 실패했을 때 — 관계없는 기억을 늘어놓지 않고, 상황을 솔직히 말하고 확실한 것만 (v0.12)"""
-        if r.intent == "joke" and self.reg.kind in ("banter_reply", "joke", "nonsense", "tease"):
-            # v0.13 AI 답이 걸러졌을 때 미리 써 둔 농담을 꺼내지 않음 — 짧은 반응만
+        codes = {x.get("code") for x in errors}
+        engine_fail = bool(codes & {"timeout", "network", "server", "unavailable", "unknown"})
+        if r.intent == "joke" and not engine_fail and self.reg.kind in ("banter_reply", "joke", "nonsense", "tease"):
+            # v0.13 AI 답이 걸러졌을 때 짧은 반응만 (미리 써 둔 농담 없음)
             return Reply(random.choice(["하하, 그렇죠.", "네, 거기까지만 할게요.", "그 정도면 충분히 웃겼어요."]), intent="banter",
                          engine="rules", origin=origin)
-        if r.intent not in ("unknown", "memory_recall", "no_data") or RECALL_Q.search(q):
+        if r.intent == "joke" and engine_fail:
+            r = Reply("", intent="unknown", origin=origin)        # 엔진 문제면 그 사실을 말함 (실측: 12B CPU 예열 중 엉뚱한 농담)
+        if (r.intent not in ("unknown", "memory_recall", "no_data") or RECALL_Q.search(q)) and r.text:
             return r
-        codes = {x.get("code") for x in errors}
         state = getattr(self.router.engine, "state", "")
         if "unavailable" in codes and state == "starting":
             # 켜지는 중(처음 시작·자동 재시작 모두) — '응답 없음'이 아니라 준비 중
@@ -2006,6 +2009,8 @@ class Brain:
         if tr.act == "backchannel":
             return Reply(self.phrases.pick("backchannel"), intent="backchannel", origin=origin)
         if tr.act == "joke" and not has("배터리", "gps", "경고"):
+            if not flying and re.search(r"(농담|웃긴\s*(얘기|거)|개그).{0,6}(해\s*줘|해\s*봐|하나|좀)", q):
+                return Reply(self.phrases.pick("joke_request_nollm"), intent="joke", origin=origin)
             return Reply(self.phrases.pick("joke_busy" if flying else "joke"), intent="joke", origin=origin)
         if tr.act == "feeling_share":
             key = {"tired": "feel_tired", "frustrated": "feel_stress", "worried": "feel_stress",
