@@ -35,13 +35,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.15 (3차·최종 후보) — 2차 결과 반영: --swa-full 은 5.5GB 이하 Gemma 만(12B 는 메모리 부족으로 응답 불가였음),
-          # 보조 모델은 CPU 코어 8개 미만이면 큰 모델이 8B 이상일 때만(E4B 와 함께 돌리면 느려짐), 큰 모델이 매우 느리면(45초+) 일반 질문도 보조 모델,
-          # 생략된 결과 말은 이브가 물어본 계획·이미 지난 계획 먼저, 이미 했다는 일의 알림은 끔
+          # v0.15 최종 — 최종 코드로 다시(3차 뒤 변경: 모델별 실측 속도 저장, 인사는 보조 모델, 큰 모델의 일정 조언은 이브 근거로, 보조 모델 꺼진 이유 표시)
           - { key: q17-F,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set F --pause 3" }
+          - { key: q17-E,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
           - { key: e4b-F,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
           - { key: e4b+q17-F,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
           - { key: e4b-E,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
+          - { key: e4b-D,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set D --pause 3" }
           - { key: g12-F,      repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3" }
           - { key: g12+q17-F,  repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
           - { key: g12+q17-E,  repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set E --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
