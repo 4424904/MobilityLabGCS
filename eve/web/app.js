@@ -392,6 +392,8 @@ async function fillSettings(withDevices = true) {
       ["실제 변환 점검", rv.verify && rv.verify.pass != null ? (rv.verify.pass ? `<span class="ok">통과</span> <span class="hint">억양 일치 ${rv.verify.f0_corr} · 음색 변화 ${rv.verify.timbre_dist} · 기준 문장 ${rv.verify.secs}초를 ${(rv.verify.ms / 1000).toFixed(1)}초에 변환</span>` : `<span class="bad">실패</span>`) : "-"],
       ["처리 장치", esc(rv.device || "-") + (rv.threads ? ` <span class="hint">· CPU 스레드 ${rv.threads}</span>` : "")],
       ["최근 음성 처리", rv.last_ms ? `${(rv.last_ms / 1000).toFixed(2)}초${rv.rtf ? ` (말 길이의 ×${rv.rtf})` : ""}` : "-"],
+      ["처리 시간", (() => { const t = status.voice_timings || {}; const f = (k) => t["last_" + k] != null ? `${Math.round(t["last_" + k])}ms <span class="hint">(평균 ${Math.round(t["avg_" + k])})</span>` : "-";
+        return `기본 음성 ${f("tts_ms")} · 변환 ${f("rvc_ms")} · 질문→첫 소리 ${f("question_to_audio_ms")}`; })()],
       ["최근 출력", status.last_voice ? `${status.last_voice.voice === "winter" ? '<span class="ok">Winter 변환</span>' : '<span class="bad">' + esc(VOICE_KO[status.last_voice.voice] || status.last_voice.voice || "-") + "</span>"} · 기본 음성 ${esc(status.last_voice.engine || "-")}` : "-"],
     ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>
     ${rv.imported ? `<p class="hint">${esc(rv.imported)}</p>` : ""}`;

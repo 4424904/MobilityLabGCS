@@ -1231,7 +1231,7 @@ class EVE:
             "mode": self.situation.mode(self.hub.snapshot(), self.alerts),
             "memory_count": self.memory.count(), "approvals": self.perms.pending_list(),
             "proactive": (self.settings.get("proactive") or {}).get("level", "normal"),
-            "tts": vs["tts"], "stt": vs["stt"], "rvc": vs["rvc"], "voice_stats": vs["stats"],
+            "tts": vs["tts"], "stt": vs["stt"], "rvc": vs["rvc"], "voice_stats": vs["stats"], "voice_timings": vs.get("timings") or {},
             "voice_strict": vs["strict"], "prewarm": vs["prewarm"],
             "voice_last_error": vs["last_error"], "last_tts": vs["last_engine"], "last_voice": self.last_voice,
             "audio": {"output": "system" if self.out.available else "window", "out_error": self.out.error,
