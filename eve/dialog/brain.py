@@ -1885,7 +1885,10 @@ class Brain:
                 ans = ""
         for kind, body in TAG.findall(ans):
             if kind == "기억":
-                self._save_memory({"kind": "fact", "text": body.strip(), "importance": 0.7}, source="eve")
+                # v0.13 AI 가 답 속에 남긴 기억 표시도 말의 결을 따름 — 농담·장난에서 나온 건 사실로 저장하지 않음
+                # (실측: E4B 가 "나 오늘부터 우주비행사야 ㅋㅋ"에 [기억: 운용자가 우주비행사를 희망함]을 남김), 사용자 말에 근거가 있어야 함
+                if self.reg.literal and self.reg.memory == "fact" and grounded(body, self.cur_q or ""):
+                    self._save_memory({"kind": "fact", "text": body.strip(), "importance": 0.7, "origin_q": self.cur_q}, source="eve")
             elif kind == "알림":
                 m = re.match(r"\s*(\d+)\s*분\s*\|\s*(.+)", body)
                 if m:

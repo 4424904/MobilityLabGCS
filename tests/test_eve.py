@@ -395,7 +395,11 @@ def test_llm_path_with_memory_and_tags(tmp_path):
     r = asyncio.run(b.ask("배터리 몇 퍼센트에서 복귀하기로 했지?"))
     assert r.engine.startswith("llm") and "[[" not in r.text
     assert "30% 남으면 복귀" in seen["messages"][-1]["content"] and "EVE" in seen["system"]
-    assert any("화성 시험은 목요일" in m["text"] for m in b.memory.list())
+    # v0.13: AI 가 답 속에 남긴 [[기억]] 은 사용자 말에 근거가 있고 사실을 말한 턴에서만 저장 — 이 질문에는 근거가 없으므로 저장 안 됨
+    assert not any("화성 시험은 목요일" in m["text"] for m in b.memory.list())
+    r2 = asyncio.run(b.ask("화성 시험은 목요일로 정했어"))
+    assert "[[" not in r2.text
+    assert any("화성 시험은 목요일" in m["text"] for m in b.memory.list() if m["kind"] != "banter")    # 근거 있는 사실은 저장
     assert b.memory.reminders()
 
 
@@ -577,7 +581,7 @@ def test_streaming_tags_hidden_and_interrupt_resume(tmp_path):
         seen.append(x)
     r = asyncio.run(b.ask("아무 얘기", on_delta=od))
     assert "[[" not in "".join(seen) and "시험장은 화성" not in "".join(seen)
-    assert any("화성" in m["text"] for m in b.memory.list())
+    assert "[[" not in "".join(m["text"] for m in b.memory.list())       # v0.13: 근거 없는 AI 기억 표시는 저장 안 함, 태그는 숨김
     b.mark_interrupted("아무 얘기", "첫 문장입니다.", r.text, complete=True)
     r2 = asyncio.run(b.ask("계속"))
     assert r2.intent == "resume" and r2.text.startswith("둘째")

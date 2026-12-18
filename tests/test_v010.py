@@ -609,3 +609,13 @@ def test_v013_no_canned_jokes_left():
     import eve.persona as P
     src = open(P.__file__, encoding="utf-8").read()
     assert "위성 없인 아무 데도" not in src and "바람을 맞았대요" not in src
+
+
+def test_v013_ai_memory_tag_respects_register():
+    """AI 답 속 [기억: …] 표시도 농담에서는 사실로 저장하지 않음"""
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("나 오늘부터 우주비행사야 ㅋㅋ"))
+    b._post("재밌네요. [기억: 운용자가 우주비행사를 희망함]")
+    assert not [m for m in b.memory.list(limit=100) if m["kind"] != "banter" and "우주비행사" in m["text"]]
