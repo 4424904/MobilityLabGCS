@@ -282,7 +282,11 @@ class LocalEngine:
                 self._set("starting", f"{m.get('name', mid)} 불러오는 중 ({kind.upper()})")
                 ok, err = self._launch(kind, path, m)
                 if ok:
+                    if (self.model_id, self.backend) != (mid, kind):          # 다른 모델·방식이면 속도 기록을 새로
+                        self.stats.update(first_token_ms=None, tok_s=None, total_ms=None, prompt_tok_s=None, n=0,
+                                          avg_first_ms=None, avg_tok_s=None)
                     self.backend, self.model_id = kind, mid
+                    self.load_speed()
                     return self._set("ready", f"{m.get('name', mid)} · {kind.upper()}")
                 last_err = err
                 log.warning("내장 AI %s 실행 실패 → 다음 방식 시도: %s", kind, err)
@@ -469,6 +473,29 @@ class LocalEngine:
             s["avg_first_ms"] = round(first_ms if s["avg_first_ms"] is None else (1 - a) * s["avg_first_ms"] + a * first_ms)
         if tok_s:
             s["avg_tok_s"] = round(tok_s if s["avg_tok_s"] is None else (1 - a) * s["avg_tok_s"] + a * tok_s, 1)
+        self._save_speed()
+
+    # v0.15 이 PC 에서 잰 모델별 속도를 저장 — 다시 켠 직후에도 라우팅이 실제 속도로 판단(2차 CI: 12B 재시작 직후 크기 추정 31초, 실제 1~2분)
+    def _speed_file(self) -> Path:
+        return user_dir() / "runtime" / "speed.json"
+
+    def _save_speed(self):
+        try:
+            f = self._speed_file()
+            d = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+            d[f"{self.model_id}|{self.backend}"] = {k: self.stats.get(k) for k in ("avg_first_ms", "avg_tok_s", "n")}
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps(d), encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def load_speed(self):
+        try:
+            d = json.loads(self._speed_file().read_text(encoding="utf-8")).get(f"{self.model_id}|{self.backend}") or {}
+            if d.get("avg_first_ms") and not self.stats.get("avg_first_ms"):
+                self.stats.update(avg_first_ms=d["avg_first_ms"], avg_tok_s=d.get("avg_tok_s"), n=max(self.stats["n"], min(int(d.get("n") or 0), 2)))
+        except Exception:  # noqa: BLE001
+            pass
 
     def usage(self) -> dict:
         out = {"rss_gb": None, "cpu_pct": None}

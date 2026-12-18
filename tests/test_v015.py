@@ -413,3 +413,24 @@ def test_swa_full_auto_only_for_small_gemma(tmp_path):
     assert "--swa-full" not in eng.swa_args(other)
     cfg["swa_full"] = "off"
     assert "--swa-full" not in eng.swa_args(small)
+
+
+def test_engine_speed_persists(tmp_path, monkeypatch):
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    from eve.ai.engine import LocalEngine
+    e = LocalEngine.__new__(LocalEngine)
+    e.stats = {"first_token_ms": None, "tok_s": None, "total_ms": None, "prompt_tok_s": None, "n": 0, "avg_first_ms": None, "avg_tok_s": None}
+    e.model_id, e.backend = "gemma-4-12b", "cpu"
+    e.record(90000, 2.0, 120000)
+    e.record(110000, 2.0, 130000)
+    e2 = LocalEngine.__new__(LocalEngine)
+    e2.stats = {"first_token_ms": None, "tok_s": None, "total_ms": None, "prompt_tok_s": None, "n": 0, "avg_first_ms": None, "avg_tok_s": None}
+    e2.model_id, e2.backend = "gemma-4-12b", "cpu"
+    e2.load_speed()
+    assert e2.stats["avg_first_ms"] and e2.stats["avg_first_ms"] > 90000 and e2.stats["n"] == 2
+
+
+def test_greeting_is_fast_even_if_read_as_statement():
+    from eve.ai.router import difficulty
+    assert difficulty("굿모닝", "statement") == "fast"
+    assert difficulty("이브 나 왔다", "statement") == "fast"

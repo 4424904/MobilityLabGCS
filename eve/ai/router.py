@@ -76,6 +76,8 @@ def difficulty(q: str, reg_kind: str = "", hint: str = "") -> str:
         return "deep"
     if TECH.search(q) and len(q) > 14:
         return "deep"
+    if len(q) <= 14 and re.match(r"^\s*(굿모닝|굿\s*모닝|좋은\s*(아침|오후|저녁)|안녕|하이|헬로|반가워|출근|이브\s*(나\s*)?(왔|출근))", q):
+        return "fast"          # 인사 (말의 결이 '진술'로 읽혀도) — 2차 CI: 12B 재시작 직후 '굿모닝'에 3분 대기
     if reg_kind in FAST_KINDS and len(q) <= 24 and not TECH.search(q):
         return "fast"
     if reg_kind == "question" and len(q) <= 10 and not TECH.search(q) and not re.search(r"(언제|날짜|몇|어디|누구|얼마)", q):
