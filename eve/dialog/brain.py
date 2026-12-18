@@ -1326,7 +1326,10 @@ class Brain:
         if not bad:
             return text
         parts = re.split(r"(?<=[.!?다])\s+|,\s*", text)
-        keep = [x for x in parts if len({w for w in terms(x)} & bad) < 2]
+        def hit(x):
+            ov = {w for w in terms(x)} & bad
+            return len(ov) >= 2 or any(len(w) >= 3 for w in ov)
+        keep = [x for x in parts if not hit(x)]
         return " ".join(keep).strip()
 
     def _banter_recall(self, q: str, origin: str) -> Reply | None:
