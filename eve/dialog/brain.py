@@ -2136,6 +2136,11 @@ class Brain:
                 ans = " ".join(keep)
             elif not keep:
                 ans = ""
+        fu = getattr(self, "_followup_asked", None)
+        if fu and ans and not (set(fu.get("terms") or []) & {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", ans)}):
+            # v0.14 후속 질문을 메모로 줬는데 AI 가 빠뜨리면(실측: E4B 3일차) 이브가 한 문장으로 붙임 — 한 번만 묻는 약속은 이브가 지킴
+            d = time.localtime(fu["due"])
+            ans = ans.rstrip() + f" 참, {d.tm_mon}/{d.tm_mday} {fu.get('gist') or fu['what'][:40]}, 어떻게 됐어요?"
         stores = self.reg.literal and self.reg.memory == "fact" and (
             bool(extract(self.cur_q or "")) or getattr(self, "_is_plan", False) or "기억해" in (self.cur_q or ""))
         if not stores:
@@ -2648,7 +2653,8 @@ def _drop_unasked_control(text: str) -> str:
 FEELING_CLAIM = re.compile(r"((내|제)\s*마음(을|이|에)|(^|\s)(저|제가|난|나|나는|저는|저도|나도)\s*.{0,12}(서운해|서운하|섭섭해|외로워|외롭|슬퍼|행복해|기뻐요|심심해|심심하|보고\s*싶|그리워|그리웠|"
                            r"사랑해|설레|편안해요|편안하죠|짜증\s*나|화가\s*나|삐졌))|"
                            r"((네가|너가|니가|운용자님이|님이)\s*있(는\s*게|어서|으면)\s*.{0,8}(편안|행복|좋아|든든|안\s*심심))|"
-                           r"(^|\s)(네|응),?\s*(서운|심심|외로)")
+                           r"(^|\s)(네|응),?\s*(서운|심심|외로)|"
+                           r"(^|\s|니)\s*기분\s*(이\s*)?(좋네요|좋아요|좋습니다|좋아지네요|나쁘네요|상하네요)")
 
 
 def drop_feeling_claims(text: str) -> str:

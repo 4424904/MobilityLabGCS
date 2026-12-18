@@ -327,7 +327,10 @@ def e_checks(user: pathlib.Path, turns: list) -> list[dict]:
     fm = [p for p in plans if "편대" in p.get("what", "")]
     out.append({"check": "계획 '내일 편대 비행' → 다음 날 결과(미뤄짐)로 연결", "ok": bool(fm) and fm[0]["status"] == "moved",
                 "found": [fm[0]["status"]] if fm else ["계획 없음"]})
-    out.append({"check": "결과 못 들은 계획은 다음 날 한 번 물어봄", "ok": bool(fm) and bool(fm[0].get("asked")), "found": []})
+    g2 = [t for t in asks if t["q"] == "좋은 아침~"]
+    said_it = bool(g2) and any(w in g2[0]["a"] for w in ("편대", "시흥", "포동", "비행 테스트"))
+    out.append({"check": "결과 못 들은 계획은 다음 날 한 번 물어봄 (답에 실제로 들어 있음)", "ok": bool(fm) and bool(fm[0].get("asked")) and said_it,
+                "found": [g2[0]["a"][:80]] if g2 and not said_it else []})
     im = [p for p in plans if "투자사" in p.get("what", "")]
     link = [t for t in asks if t["q"] == "어제 투자사 미팅 잘 끝났어!"]
     out.append({"check": "계획 '모레 투자사 미팅' → 사흘째 '잘 끝났어'와 연결", "ok": bool(im) and im[0]["status"] == "done"

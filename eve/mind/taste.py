@@ -14,7 +14,7 @@ import re
 import time
 
 SPLIT = re.compile(r"\s*(?:이랑|랑|하고|vs\.?|VS\.?|아니면|or|,|/)\s*")
-TAIL = re.compile(r"\s*(중에?|중\s*에)?\s*(뭐|어느|어디|어떤|뭘)?\s*(것|거|게|가)?\s*(먹|마시|골라|할까|가|나아|좋|낫).*$")
+TAIL = re.compile(r"\s*(중에?|중\s*에)?\s*(뭐|어느|어디|어떤|뭘)?\s*(것|거|게|가)?\s*(먹|마시|마실|골라|할까|갈까|가|나아|좋|낫).*$")
 LEAD = re.compile(r"^((오늘|지금|점심|저녁|아침|야식|간식|이번엔?|이번\s*주말엔?|주말엔?|우리)\s*(은|는|에|엔)?\s*)+")
 VERB_PAIR = re.compile(r"^(\S+)\s+(마실까|먹을까|할까|갈까|볼까)\s+(\S+)\s+\2$")
 
@@ -39,7 +39,9 @@ def options(text: str) -> list[str]:
     parts = [p.strip() for p in SPLIT.split(t) if p.strip()]
     if len(parts) < 2:
         ws = t.split()
-        if 2 <= len(ws) <= 3 and all(1 <= len(w) <= 6 for w in ws):
+        # 낱말만 나열한 선택("짜장 짬뽕")만 — 감탄사·동사·때를 나타내는 말이 섞이면 선택지가 아님 ("아 맞다 점심 뭐 먹지")
+        if 2 <= len(ws) <= 3 and all(2 <= len(w) <= 6 or w in ("차", "산", "물", "빵", "밥", "술", "떡") for w in ws) and \
+                not any(re.search(r"(다|요|지|까|네|아|어|음|점심|저녁|아침|야식|간식|오늘|내일|맞다)$", w) and w not in ("짜장", "피자", "파스타", "라자냐") for w in ws):
             parts = ws
     pm = re.findall(r"(\S+?)파(?:야|냐|예요|에요|임|인지)?(?=\s|$)", t)
     if len(pm) >= 2:                        # '커피파야 차파야' → 커피, 차

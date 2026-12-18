@@ -56,6 +56,8 @@ def parse_read(text: str) -> tuple[ModelRead | None, str]:
     if not m:
         return None, text
     body = m.group(1)
+    if body.count("|") >= 2:
+        return None, READ_TAG.sub("", text).strip()        # 안내문 형식을 그대로 옮겨 적음 — 판독으로 쓰지 않음
     rd = ModelRead(raw=body.strip())
     um = re.search(r"사용자\s*[=:]\s*([가-힣]+)", body)
     em = re.search(r"이브\s*[=:]\s*([가-힣]+)", body)

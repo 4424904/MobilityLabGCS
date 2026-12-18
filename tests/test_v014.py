@@ -295,3 +295,30 @@ def test_eve_initiated_followup_respects_presence_and_once(tmp_path):
     b.initiative.pending = {**(b.initiative.pending or {"kind": "plan_followup", "key": "k", "text": ""}), "t": time.time()}  # 실제 시각 기준으로 답함
     r = asyncio.run(b.ask("응 잘 끝났어"))
     assert b.plans.items[0]["status"] == "done"
+
+
+def test_followup_question_kept_even_if_ai_omits_it(tmp_path):
+    from eve.llm.providers import LLMProvider
+
+    class P(LLMProvider):
+        name, label, kind = "ollama", "fake", "local"
+
+        async def available(self):
+            return True, ""
+
+        async def stream(self, system, messages, stats=None):
+            yield "좋은 아침이에요. 오늘도 잘 부탁해요."
+
+        async def chat(self, s, m):
+            return "[]"
+    e = _fake_eve(TelemetryHub(), RuleEngine.from_file(RULES), None, tmp_path)
+    b = _mk(e, P({}))
+    b.router.cloud_ok = True
+    asyncio.run(b.ask("모레 오후 2시에 투자사 미팅 있어"))
+    b.plans.items[0]["due"] = time.time() - 86400
+    r = asyncio.run(b.ask("좋은 아침"))
+    assert "투자사 미팅" in r.text and r.text.endswith("어떻게 됐어요?")
+    r = asyncio.run(b.ask("좋은 아침"))
+    assert "투자사 미팅" not in r.text                      # 한 번만
+    from eve.dialog.brain import drop_feeling_claims
+    assert drop_feeling_claims("그렇게 말씀하시니 기분 좋네요. 뭐 하셨어요?") == "뭐 하셨어요?"
