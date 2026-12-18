@@ -434,3 +434,27 @@ def test_greeting_is_fast_even_if_read_as_statement():
     from eve.ai.router import difficulty
     assert difficulty("굿모닝", "statement") == "fast"
     assert difficulty("이브 나 왔다", "statement") == "fast"
+
+
+def test_number_guard_on_greeting_falls_back_to_greeting():
+    """최종 CI 실측(12B): '좋은 아침~' 답의 숫자가 걸러지자 '숫자로 말씀드리긴 어려워요'가 나감 → 인사로"""
+    from eve.llm.providers import LLMProvider
+
+    class P(LLMProvider):
+        name, label, kind = "ollama", "fake", "local"
+
+        async def available(self):
+            return True, ""
+
+        async def stream(self, system, messages, stats=None):
+            yield "좋은 아침이에요. 오늘 방문자가 4821명이라 바쁘겠네요."
+
+        async def chat(self, s, m):
+            return ""
+    b, _ = _brain("ground", t=5)
+    b2 = _mk(b.eve, P({}))
+    b2.router.cloud_ok = True
+    b2.eve.settings.data.setdefault("ai", {})["mode"] = "cloud"
+    b2.eve.settings.data.setdefault("privacy", {})["consent"] = True
+    r = asyncio.run(b2.ask("좋은 아침~"))
+    assert "숫자로 말씀드리긴" not in r.text

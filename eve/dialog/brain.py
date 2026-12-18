@@ -726,7 +726,12 @@ class Brain:
                             else:
                                 checked += " 구체적인 수치는 확인된 자료가 없어 말씀드리지 않았어요."
                         if not checked and not self.facts_reply:
-                            checked = "그건 확인된 자료 없이 숫자로 말씀드리긴 어려워요. 사양서나 자료를 주시면 그걸 기준으로 답할게요."
+                            if re.search(r"(몇|얼마|수치|숫자|퍼센트|%|기준|사양|한계|최대|최소|\d)", q):
+                                checked = "그건 확인된 자료 없이 숫자로 말씀드리긴 어려워요. 사양서나 자료를 주시면 그걸 기준으로 답할게요."
+                            else:
+                                # v0.15 숫자를 묻지 않은 말(인사 등)에 위 안내가 나가던 문제(최종 CI 12B '좋은 아침~') → 근거 있는 짧은 답
+                                fb = self.fallback_reply(q, snap["origin"])
+                                checked = re.sub(r"\s*\(AI 엔진이 지금 느려서 짧게 답했어요\.\)", "", fb.text) if fb else ""
                     text = checked or (self.facts_reply.text if self.facts_reply else "")
                     if not text:
                         raise LLMError("AI 답의 수치가 근거와 맞지 않음", "fact_guard")
@@ -2979,6 +2984,11 @@ def fact_guard(text: str, corpus: str) -> tuple[str, list[str]]:
     """v0.11 'AI 는 말하고 이브는 검증한다' — 답 속 숫자가 근거(데이터·문서·기억·사용자 말·계산 결과)에 없으면
     그 문장을 뺌. → (정리된 답, 근거 없는 숫자 목록). 문장 머리 목록 번호(1. 2.)와 1~3 같은 작은 서수는 허용"""
     have = set(_NUM.findall(corpus))
+    # v0.15 날짜는 '12/17' ↔ '17일'·'12월 17일'처럼 다르게 적어도 같은 근거로 (최종 CI: 계획 후속 질문의 날짜가 근거 없는 숫자로 빠짐)
+    for m_, d_ in re.findall(r"(\d{1,2})/(\d{1,2})", corpus):
+        have |= {m_, d_, str(int(m_)), str(int(d_))}
+    lt = time.localtime()
+    have |= {str(lt.tm_mon), str(lt.tm_mday), str(lt.tm_hour), str(lt.tm_hour % 12 or 12), str(lt.tm_year)}
     have |= {str(int(float(x))) for x in have if "." in x}
     bad, keep = [], []
     for sent in re.split(r"(?<=[.!?])\s+", text):

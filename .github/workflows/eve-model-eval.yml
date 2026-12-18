@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.15 최종 — 최종 코드로 다시(3차 뒤 변경: 모델별 실측 속도 저장, 인사는 보조 모델, 큰 모델의 일정 조언은 이브 근거로, 보조 모델 꺼진 이유 표시)
+          # v0.15 최종(2) — 최종 코드로 다시. 직전 최종 실행(3fc5289)에서 12B 인사 답의 숫자가 걸러지며 '숫자로 말씀드리긴 어려워요'가 나간 문제를 고친 뒤
           - { key: q17-F,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set F --pause 3" }
           - { key: q17-E,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
           - { key: e4b-F,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
