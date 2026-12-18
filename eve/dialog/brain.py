@@ -40,6 +40,7 @@ from ..mind.context import READ_TAG, READ_TAG_INSTRUCTION, eve_actually_joked, p
 from ..mind.taste import Taste
 from ..mind.plans import Plans
 from ..mind.variety import tidy as tidy_variety
+from ..cog.gaps import assess as assess_gaps, core_reply as gap_core_reply
 from ..mind.initiative import Initiative
 from ..mind.intents import split as split_intents
 from ..persona import CHARACTER, EXAMPLES, STYLE_RULES, Phrases, clean_voice, relationship, style_for, time_greeting_key
@@ -169,6 +170,8 @@ SC_WORDS = [("꺼", "off"), ("끄", "off"), ("없애", "off"), ("지상", "groun
             ("다중", "multi"), ("전과정", "flight_cycle"), ("전 과정", "flight_cycle"), ("착륙까지", "flight_cycle"),
             ("정상", "normal"), ("기본", "normal")]
 KO_NUM = {"일": 1, "이": 2, "삼": 3, "사": 4, "한": 1, "두": 2, "세": 3, "네": 4}
+PLAN_REQ = re.compile(r"(뭐부터\s*(해야|하지|할까|하면)|어떻게\s*(준비|진행)|(준비|진행|대비|마무리)\S*\s*.{0,8}(순서|단계|계획|뭐가\s*필요|뭘\s*해야|어떻게\s*해야)|"
+                      r"단계별로|순서대로\s*(정리|알려|짜)|계획\s*(좀\s*)?(세워|짜)|체크리스트\s*(만들어|짜|정리))")
 YES = re.compile(r"^(응|네|예|그래|좋아|부탁해|해\s*줘|승인|그렇게\s*해|오케이|ok|웅|어\s*그래|저장해|지워)", re.I)
 NO = re.compile(r"^(아니|아뇨|됐어|괜찮아|하지\s*마|거부|취소|안\s*해|필요\s*없)", re.I)
 KNOW_Q = re.compile(r"(어떻게|왜|기준|보관|설정|파라미터|몇\s*(볼트|v|미터|도|퍼|%)|좋아\?|나아|낫|해도\s*(돼|될까)|원인|방법|권장|얼마나|주의|점검|확인할\s*것|차이)", re.I)
@@ -535,6 +538,8 @@ class Brain:
                       "ai_read": (self._model_read.raw if self._model_read else ""), "notes": list(self._read_notes),
                       "plan_link": (self._plan_hit or {}).get("what", ""), "eve_choice": (self._choice or {}).get("pick", "")}
         self.short += [{"role": "user", "content": raw}, {"role": "assistant", "content": r.text}]
+        if getattr(self, "_plan_request", False):
+            self._offer_steps(r.text)
         self._trim_short()
         if r.intent not in ("unknown",):
             self.session_topics.append(r.intent)
@@ -1027,6 +1032,24 @@ class Brain:
     def ask_user(self, question: str, on_yes, on_no=None, ttl: float = 90):
         self.pending_q = {"q": question, "yes": on_yes, "no": on_no, "until": time.time() + ttl}
 
+    def _offer_steps(self, answer: str):
+        """v0.16 계획 답의 번호 단계 → '할 일로 넣을까요?'에 '응'이면 실제로 할 일 목록에 추가 (권한 정책 그대로)"""
+        found = re.findall(r"(?:^|\s)\d{1,2}[.)]\s+(.+?)(?=\s+\d{1,2}[.)]\s|\n|$)", answer)
+        steps = [re.sub(r"\s*\((이브|EVE)\)\s*", " ", m).strip(" .") for m in found]
+        steps = [re.split(r"\s+[—–-]\s+|:\s", x)[0][:60].strip() for x in steps if len(x) >= 4]
+        w = getattr(self.eve, "work", None)
+        if len(steps) < 2 or not w:
+            return
+        self._steps_offer = steps
+
+        def yes():
+            res = self.perms.request("todo.write", {"steps": steps}, f"할 일 {len(steps)}개 추가",
+                                     lambda: len([w.todos.add(x, None, None, source="eve-plan") for x in steps]))
+            if res["status"] != "done":
+                return self._perm_msg(res)
+            return f"할 일에 {len(steps)}개 넣었어요: " + ", ".join(f"'{x}'" for x in steps[:6]) + "."
+        self.ask_user("단계를 할 일로 넣을까요?", yes, lambda: "알겠어요, 목록에는 넣지 않을게요.", ttl=600)
+
     def _answer_pending(self, q: str, origin: str) -> Reply | None:
         s = q.strip()
         ap = self.perms.latest_pending()
@@ -1042,8 +1065,9 @@ class Brain:
         if not p or time.time() > p["until"]:
             self.pending_q = None
             return None
-        if YES.match(s):
+        if YES.match(s) or (getattr(self, "_steps_offer", None) and re.search(r"(할\s*일|투두|목록).{0,8}(넣|추가|등록)", s)):
             self.pending_q = None
+            self._steps_offer = None
             msg = p["yes"]()
             return Reply(msg or self.phrases.pick("ack"), intent="pending_yes", origin=origin)
         if NO.match(s):
@@ -1065,6 +1089,40 @@ class Brain:
         k = self.reg.kind
         ai = self.llm_ok and not rules_only
         small = ai and self._answering_small()      # 이번 턴에 답할 모델이 작은 모델이면: 선택·지적·경험·기분·비꼼·자랑·관계 질문은 이브가 근거로 직접 (실측: 1.7B 가 흐리거나 지어냄)
+        if not rules_only and k not in ("joke", "tease", "nonsense", "irony", "banter_reply"):
+            # v0.16 정보 부족 인식: 답에 필요한 정보 중 이브에게 없는 것을 가려 '[모르는 것]'으로 넘김 (지어내지 않게)
+            try:
+                rel = self.plans.related(q) if is_question(q) else []
+                mh = len(self.memory.search(q, 3)) if self.perms.policy("memory.read") == "allow" else 0
+                rep = assess_gaps(q, snap=self.hub.snapshot(), mem_hits=mh, plans=rel, reminders=self.memory.reminders(),
+                                  kb_hit=bool(getattr(self, "kb", None)), is_q=is_question(q))
+            except Exception:  # noqa: BLE001
+                rep = None
+            self.gaps = rep
+            if rep and rep.core and not (rep.core.what == "그 일의 결과" and self._plan_hit):
+                say = gap_core_reply(rep)
+                if say and (not ai or small):
+                    return Reply(say, intent="gap", origin=origin)
+                if say:
+                    return self._via_ai(Reply(say, intent="gap", origin=origin),
+                                        rep.memo().replace("[모르는 것 — ", "[이브가 확인한 사실: 모르는 것 — ") + " 모르는 것을 짐작으로 채우지 말 것.")
+            elif rep and rep.gaps:
+                self._ctx.append(rep.memo())
+        self._plan_request = False
+        if not rules_only and ai and PLAN_REQ.search(q) and k not in ("joke", "tease", "nonsense", "irony"):
+            # v0.16 복잡한 요청 → 단계 계획. 근거(열린 계획·할 일·기억)는 이브가 모아 주고, 단계는 AI 가 상황에 맞게
+            self._plan_request = True
+            known = []
+            try:
+                known += [self.plans.describe(p) for p in self.plans.related(q)[:3]]
+                w = getattr(self.eve, "work", None)
+                if w:
+                    known += [f"열린 할 일: {t['text']}" for t in w.todos.list("open")[:5]]
+            except Exception:  # noqa: BLE001
+                pass
+            self._ctx.append("[계획 요청 — 번호 목록으로 3~6단계, 단계마다 한 줄. 순서의 이유가 있으면 짧게. 이브가 직접 할 수 있는 단계(알림·할 일·초안·기록 정리)는 '(이브)'로 표시. "
+                             "확인되지 않은 정보가 필요한 단계는 '확인' 단계로 둘 것. 마지막에 '할 일로 넣어 둘까요?'처럼 한 번만 제안]"
+                             + ("\n[이미 아는 것] " + "; ".join(known) if known else ""))
         if not rules_only:
             pf = getattr(self, "_pending_field", None)
             self._pending_field = None
