@@ -1179,7 +1179,7 @@ class Brain:
                     "없으면 저장하지 않는다고 솔직히 말할 것 — 지어내지 말 것.")
             return Reply(say, intent="memory_feeling", origin=origin) if (not ai or small) else self._via_ai(
                 Reply(say, intent="memory_feeling", origin=origin), fact)
-        if (not ai or small) and is_question(q) and re.search(r"(언제|날짜|잡|일정)", q):
+        if is_question(q) and re.search(r"(언제|날짜|잡|일정)", q):
             rel = self.plans.related(q)
             moved = next((p for p in rel if p["status"] == "moved"), None)
             opn = next((p for p in rel if p["status"] == "open"), None)
@@ -1192,14 +1192,23 @@ class Brain:
                 from ..mind.plans import _day
                 schedule = re.search(r"(언제로|잡(을까|는\s*게|으면|아야)|정할까|정하는\s*게|언제가\s*좋|다시\s*잡)", q)
                 if opn and not schedule:          # '날짜 언제였지?' — 기록된 날짜만 (조언을 붙이지 않음)
-                    return Reply(f"{opn.get('gist') or opn['what']}, {_day(opn['due'])}로 잡혀 있어요.", intent="plan_recall", origin=origin)
+                    r_ = Reply(f"{opn.get('gist') or opn['what']}, {_day(opn['due'])}로 잡혀 있어요.", intent="plan_recall", origin=origin)
+                    return r_ if (not ai or small) else self._via_ai(r_, f"기록된 계획: {self.plans.describe(opn)}. 이 날짜를 그대로 말할 것.")
                 if opn:
                     parts.append(f"지금 기록엔 {_day(opn['due'])}로 잡혀 있어요")
+                elif parts:
+                    parts[-1] = re.sub(r"미뤄졌고$", "미뤄졌어요", parts[-1])
                 lead = ", ".join(parts)
                 flight = re.search(r"(비행|시험|실증|테스트|촬영)", q + " " + " ".join(p.get("what", "") for p in rel))
                 tail = (" 이번엔 기상 조건부터 확인하고 날짜를 확정하죠. 예보는 제가 직접 볼 수 없어서 날짜를 정해 드리진 못해요."
                         if flight else " 날짜는 정하시면 그대로 적어 둘게요.")
-                return Reply(f"{lead}.{tail}", intent="plan_advice", origin=origin)
+                r_ = Reply(f"{lead}.{tail}", intent="plan_advice", origin=origin)
+                if not ai or small:
+                    return r_
+                # v0.15 큰 모델: 근거(지난 결과·기록 날짜·기상 정보 없음)는 이브가 정하고 말은 AI 가 — 3차 실측 E4B 가 연기 이유를 쓰지 않고 '요일 선호'만 물음
+                fact = ("관련 계획 기록: " + "; ".join(self.plans.describe(p) for p in rel) + ". 이브는 기상 예보를 볼 수 없다. "
+                        "지난 결과(연기 이유)를 근거로 이번에 먼저 확인할 것을 말하고, 확인되지 않은 날씨·날짜를 확정하지 말 것.")
+                return self._via_ai(r_, fact)
         if k == "emotional" and "mood" in self.reg.signals and (not ai or small):
             return Reply(self.phrases.pick("ctx_mood_pos" if self.reg.memory == "fact" else "ctx_mood_neg"), intent="mood", origin=origin)
         if k in ("tease", "joke", "nonsense", "irony", "exaggeration", "banter_reply") and not ai and not self.rules.active \
