@@ -175,3 +175,28 @@ def test_spoken_steps_without_numbers_become_todos():
     b._offer_steps("다음 달에 실증을 시작하려면 먼저 시험 조건을 정해야 해요. 구체적인 수치는 확인된 자료가 없어요. "
                    "그다음 배터리 운송 서류를 확인하세요. 마지막으로 현지 일정을 맞추죠.")
     assert b._steps_offer == ["시험 조건을 정하기", "배터리 운송 서류를 확인하기", "현지 일정을 맞추기"]
+
+
+def test_proactive_work_pattern_suggestion(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from tests.test_v010 import _app
+    app = _app(tmp_path, monkeypatch)
+    with TestClient(app) as c:
+        eve = app.state.eve
+        now = time.time()
+        lt = time.localtime(now)
+        if lt.tm_hour >= 23:
+            pytest.skip("자정 직전에는 '그 시간 전' 조건을 만들 수 없음")
+        h = lt.tm_hour + 1
+        eve.memory.add("work", f"[업무 패턴] 매주 X요일 {h}시 무렵 '주간 보고 메일 보내기' (최근 3주 반복, 기록에서 찾음)", 0.6, "derived",
+                       key=f"pattern:주간 보고 메일:{lt.tm_wday}", confidence=0.7)
+        said = []
+        eve.proactive_say = lambda text, level="info": said.append(text)
+        eve.brain.last_user_t = now - 600
+        eve.proactive._social(now, False)
+        assert said and "주간 보고 메일 보내기" in said[0] and "알림" in said[0]
+        r = c.post("/api/ask", json={"text": "응", "speak": False}).json()
+        assert "알려 드릴게요" in r["text"] and any("주간 보고" in x["text"] for x in eve.memory.reminders())
+        said.clear()
+        eve.proactive._social(now + 60, False)              # 오늘 다시 말하지 않음
+        assert not any("주간 보고" in x for x in said)

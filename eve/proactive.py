@@ -231,6 +231,24 @@ class Proactive:
         for m in ini.open_issues(now):
             if not ini.was_said(f"issue:{m['id']}"):
                 cands.append(("issue_recheck", f"issue:{m['id']}", m))
+        # v0.16 기록에서 찾은 반복 업무 — 그 요일·시간 전에 한 번, 이미 알림이 있으면 말하지 않음
+        try:
+            today = time.localtime(now)
+            rem = " ".join(r["text"] for r in b.memory.reminders() if time.localtime(r["due"]).tm_yday == today.tm_yday)
+            for m in b.memory.recent("work", 50):
+                k = str(m.get("key") or "")
+                mt = re.match(r"pattern:(.+):(\d)$", k)
+                hm = re.search(r"(\d{1,2})시 무렵 '(.+?)'", m["text"])
+                if not mt or not hm or int(mt.group(2)) != today.tm_wday:
+                    continue
+                h, what = int(hm.group(1)), hm.group(2)
+                if not (h - 3 <= today.tm_hour < h) or any(w in rem for w in what.split()[:2]):
+                    continue
+                key = f"pattern:{k}:{time.strftime('%Y%m%d', today)}"
+                if not ini.was_said(key):
+                    cands.append(("work_pattern", key, {"what": what, "hour": h}))
+        except Exception:  # noqa: BLE001
+            pass
         if self.level >= 3 and since >= 900:
             th = [t for t in b.threads.items if t.turns and t.kind not in ("joke", "nonsense", "tease", "retract")]
             if th and not ini.was_said(f"topic:{th[-1].tid}:{time.strftime('%Y%m%d')}"):
@@ -249,6 +267,19 @@ class Proactive:
     def _social_say(self, kind: str, item):
         import asyncio
         b = self.eve.brain
+        if kind == "work_pattern":
+            what, h = item["what"], item["hour"]
+            text = f"오늘이 {'월화수목금토일'[time.localtime().tm_wday]}요일이라서요. 보통 {h}시 무렵 '{what}' 하셨는데, 알림 맞춰 둘까요?"
+
+            def yes(what=what, h=h):
+                t = time.localtime()
+                due = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, h, 0, 0, 0, 0, -1))
+                res = b.perms.request("reminder.create", {"text": what, "due": due}, f"리마인더: {what}",
+                                      lambda: b.memory.add_reminder(due, what) and "ok")
+                return f"{h}시에 '{what}' 알려 드릴게요." if res["status"] == "done" else b._perm_msg(res)
+            b.ask_user(text, yes, lambda: "알겠어요, 이번엔 넘어갈게요.", ttl=600)
+            self._emit_social(text)
+            return
         if kind == "plan_followup":
             d = time.localtime(item["due"])
             basis = f"사용자가 전에 '{item['what']}'라고 했고 예정일({d.tm_mon}/{d.tm_mday})이 지났는데 결과를 아직 못 들었다. 어떻게 됐는지 가볍게 묻기."
