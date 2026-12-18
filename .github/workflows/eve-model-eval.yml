@@ -35,16 +35,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.15 최종(3) — 최종 코드. 최종(2)(abd9a72) 뒤 바뀐 것은 '인사에 얹는 계획 후속 질문은 하루 한도·간격에 막히지 않음' 하나.
-          # 12B 는 이 변경과 무관한 경로가 대부분이라 최종(2) 실행(run 50351598804) 결과를 씀
-          - { key: q17-F,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set F --pause 3" }
-          - { key: q17-E,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
-          - { key: e4b-F,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
-          - { key: e4b-E,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
-          - { key: e4b-D,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set D --pause 3" }
+          # v0.16 (1차) — 세트 G(정보 부족·단계 계획→할 일·실제 한 일·느림 원인·위험한 제안에 대한 이견·재시작 뒤 이어가기)
+          # app_ref: 그 버전의 EVE 앱 코드(eve/)로 같은 시험 도구를 돌려 v0.15 ↔ v0.16 비교
+          - { key: q17-G,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set G --pause 3" }
+          - { key: e4b-G,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3" }
+          - { key: v015-e4b-G,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3", app_ref: "eve-v0.15.0" }
+          - { key: g12+q17-G,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set G --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
+          - { key: e4b-F,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
+          - { key: e4b-E,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
+          - { key: q17-E,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
+          - { key: e4b-soak,    repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 150" }
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.ref || github.sha }}" }
+        with: { ref: "${{ matrix.ref || github.sha }}", fetch-depth: 0 }
+      - name: app code of another version (tools stay current)
+        if: ${{ matrix.app_ref }}
+        run: git checkout "${{ matrix.app_ref }}" -- eve && git log -1 --format=%h "${{ matrix.app_ref }}"
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - name: deps

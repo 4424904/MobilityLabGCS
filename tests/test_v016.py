@@ -159,3 +159,19 @@ def test_said_recall_from_judgment_episode():
     asyncio.run(b.ask("배터리 셀 하나 부풀었는데 그냥 이번 시험까지만 쓰자"))
     r = asyncio.run(b.ask("아까 내가 부푼 배터리 어떻게 하자고 했었지?"))
     assert r.intent == "said_recall" and "반대했어요" in r.text and "BATT" not in r.text
+
+
+def test_spoken_steps_without_numbers_become_todos():
+    from eve.work.todo import Todos
+    b, _ = _brain("ground", t=5)
+
+    class W:
+        def awaiting(self):
+            return False
+    w = W()
+    w.todos = Todos(b.memory)
+    w.store = type("S", (), {"unfinished": lambda self: []})()
+    b.eve.work = w
+    b._offer_steps("다음 달에 실증을 시작하려면 먼저 시험 조건을 정해야 해요. 구체적인 수치는 확인된 자료가 없어요. "
+                   "그다음 배터리 운송 서류를 확인하세요. 마지막으로 현지 일정을 맞추죠.")
+    assert b._steps_offer == ["시험 조건을 정하기", "배터리 운송 서류를 확인하기", "현지 일정을 맞추기"]

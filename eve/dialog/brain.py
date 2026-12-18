@@ -70,6 +70,20 @@ def _when_label(due: float, now: float | None = None) -> str:
     return f"{md}({'월화수목금토일'[d.weekday()]}) {hm}"
 
 
+def _todo_phrase(sent: str) -> str:
+    """'먼저 시험 조건을 정해야 해요.' → '시험 조건을 정하기' (말로 이은 단계 → 할 일 문구)"""
+    t = re.sub(r"^.*?려면\s+", "", sent.strip().rstrip(".!"))
+    t = re.sub(r"^(먼저|우선|그다음(에는|엔)?|다음으로|마지막으로|끝으로|첫째|둘째|셋째)[,\s]*", "", t)
+    for pat, rep in ((r"(\S*?)해야\s*(해요|합니다|하죠|돼요)$", r"\1하기"), (r"(\S*?)하세요$", r"\1하기"), (r"(\S*?)해요$", r"\1하기"),
+                     (r"(\S*?)하죠$", r"\1하기"), (r"(\S+?)으세요$", r"\1기"), (r"(\S+?)세요$", r"\1기"), (r"(\S+?)죠$", r"\1기"),
+                     (r"(\S+?)아야\s*해요$", r"\1기"), (r"(\S+?)어야\s*해요$", r"\1기")):
+        t2 = re.sub(pat, rep, t)
+        if t2 != t:
+            t = t2
+            break
+    return t.strip(" ,.")[:60]
+
+
 _CONJ = [("추가하고", "추가해 줘"), ("넣고", "넣어 줘"), ("만들고", "만들어 줘"), ("맞춰\s*주고", "맞춰 줘"), ("맞추고", "맞춰 줘"),
          ("알려\s*주고", "알려 줘"), ("정리하고", "정리해 줘"), ("열고", "열어 줘"), ("찾고", "찾아 줘"), ("보내고", "보내 줘"),
          ("기록하고", "기록해 줘"), ("적고", "적어 줘"), ("저장하고", "저장해 줘"), ("켜고", "켜 줘"), ("끄고", "꺼 줘")]
@@ -1117,6 +1131,13 @@ class Brain:
         found = re.findall(r"(?:^|\s)\d{1,2}[.)]\s+(.+?)(?=\s+\d{1,2}[.)]\s|\n|$)", answer)
         steps = [re.sub(r"\s*\((이브|EVE)\)\s*", " ", m).strip(" .") for m in found]
         steps = [re.split(r"\s+[—–-]\s+|:\s", x)[0][:60].strip() for x in steps if len(x) >= 4]
+        if len(steps) < 2:
+            # 번호 없이 말로 이은 답(작은 모델 실측: 번호 목록을 안 씀) — '먼저/그다음/마지막으로' 또는 할 일 동사가 있는 문장을 단계로
+            sents = [x.strip() for x in re.split(r"(?<=[.!?])\s+", answer) if x.strip() and not x.strip().endswith("?")]
+            act = [x for x in sents if re.search(r"(먼저|그다음|다음으로|마지막으로|첫째|둘째|셋째|정해|확인|준비|점검|예약|작성|보내|챙기|정리|신청|구매|교체|맞추)", x)
+                   and not re.search(r"(모르|확인된\s*자료|제가\s*볼\s*수)", x)]
+            steps = [_todo_phrase(x) for x in act][:6]
+            steps = [x for x in steps if len(x) >= 4]
         w = getattr(self.eve, "work", None)
         if len(steps) < 2 or not w:
             return
