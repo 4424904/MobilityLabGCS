@@ -379,7 +379,7 @@ def test_ellipsis_outcome_prefers_asked_or_past_plan():
     from eve.mind.plans import Plans
     b, _ = _brain("ground", t=5)
     pl = Plans(b.memory)
-    now = time.time()
+    now = time.mktime((2026, 12, 18, 9, 0, 0, 0, 0, -1))      # 시각에 따라 결과가 바뀌지 않게 고정 (오전 9시)
     f = pl.observe_plan("내일 오후에 시흥 포동에서 X500 편대 비행 테스트 해", True, now=now - 2 * 86400)
     m = pl.observe_plan("모레 오후 2시에 투자사 미팅 있어", True, now=now - 2 * 86400 + 60)
     assert f and m and f["id"] != m["id"]
