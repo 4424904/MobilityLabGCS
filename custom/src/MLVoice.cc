@@ -248,6 +248,13 @@ MLVoice::MLVoice(QObject *parent)
         // a headset / speaker was plugged or unplugged: the clip being played is dropped, the next one
         // opens the new default output
         if (_sink) {
+            // v1.3.18: only when the default output really is another device (Windows also signals this when a
+            // device property changes or another program opens an output — every clip was cut short)
+            const QByteArray now = QMediaDevices::defaultAudioOutput().id();
+            if (now == _sinkDevId) {
+                qCWarning(MLVoiceLog).noquote() << "MLVOICE audio outputs changed — same default output, clip continues";
+                return;
+            }
             qCWarning(MLVoiceLog).noquote() << "MLVOICE audio outputs changed — current clip stopped";
             _stopSink();
             const int gen = _clipGen;
@@ -918,12 +925,19 @@ bool MLVoice::_startClip(const QString &file)
     _buf->open(QIODevice::ReadOnly);
     _sink = new QAudioSink(dev, fmt, this);
     _sink->setVolume(_volume);
+    _sinkDevId = dev.id();
+    _clipMs = fmt.durationForBytes(static_cast<qint32>(_pcm.size())) / 1000;
+    _clipStart.start();
     const int gen = ++_clipGen;
     connect(_sink, &QAudioSink::stateChanged, this, [this, gen](QAudio::State st) {
         if (!_sink || _fileIdx < 0 || gen != _clipGen) return;
         if (st == QAudio::IdleState) {
-            // all data handed to the output; let the device play out what it still holds
-            QTimer::singleShot(120, this, [this, gen]() { if (gen == _clipGen) _playFile(); });
+            // all data handed to the output; let the device play out what it still holds. v1.3.18: the sink can
+            // read the whole clip into the output's buffer almost at once (Windows) — wait for the clip's own
+            // length, not a fixed 120 ms, or the clip is cut ("관제시…")
+            const qint64 left = _clipMs - _clipStart.elapsed();
+            const int wait = static_cast<int>(qBound<qint64>(120, left + 150, 12000));
+            QTimer::singleShot(wait, this, [this, gen]() { if (gen == _clipGen) _playFile(); });
         } else if (st == QAudio::StoppedState && _sink->error() != QAudio::NoError) {
             qCWarning(MLVoiceLog).noquote() << "MLVOICE error (audio output)" << int(_sink->error());
             QTimer::singleShot(0, this, [this, gen]() { if (gen == _clipGen) _playFile(); });
@@ -945,7 +959,7 @@ void MLVoice::_playFile()
     _fileIdx++;
     while (_fileIdx < _cur.files.size()) {
         if (_startClip(_cur.files[_fileIdx])) {
-            _guard.start(12000);
+            _guard.start(static_cast<int>(qMax<qint64>(12000, _clipMs + 4000)));
             return;
         }
         _fileIdx++;

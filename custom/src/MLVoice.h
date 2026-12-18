@@ -160,6 +160,12 @@ private:
     // v1.3.1: clips play through a QAudioSink made for each clip (QSoundEffect crashed on Windows PCs with
     // no / changing audio output); the WAV is decoded and converted to the output device's own format
     QAudioSink *_sink = nullptr;
+    // v1.3.18: the clip's length and when it started, so the clip is not stopped before the output has played it
+    // (Windows outputs can hold a second or more of audio after the sink has read everything), and the output the
+    // sink was opened on (Windows reports "outputs changed" also when nothing changed for the default output)
+    qint64 _clipMs = 0;
+    QElapsedTimer _clipStart;
+    QByteArray _sinkDevId;
     QBuffer *_buf = nullptr;
     QByteArray _pcm;
     QMediaDevices *_devices = nullptr;
