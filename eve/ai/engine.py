@@ -301,6 +301,7 @@ class LocalEngine:
         a = [exe, "-m", _arg_path(path), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(ctx),
              "-t", str(threads), "-np", "1", "--no-webui", "-cram", "256", "--reasoning", "off",
              "--log-disable"]
+        a += self.swa_args(path)
         kv = self.kv_dir()
         if kv:
             a += ["--slot-save-path", str(kv)]            # v0.15 예열 문맥을 디스크에 저장 → 다시 켤 때 다시 계산하지 않음
@@ -309,6 +310,21 @@ class LocalEngine:
         else:
             a += self.gpu_args(hw, v)
         return a
+
+    def swa_args(self, path: Path) -> list[str]:
+        """v0.15 슬라이딩 윈도 주의(SWA) 모델(Gemma 계열)의 문맥 재사용.
+        llama-server 는 SWA 모델에서 앞부분이 같아도 '되돌릴 지점'이 없으면 문맥 전체를 다시 읽음 → 1차 CI 실측 E4B 캐시 0, 첫 글자 50~90초.
+        swa_full: SWA 층도 전체 길이로 저장(메모리 조금 더) → 일반 모델처럼 앞부분 재사용. auto = Gemma 계열이면 켬"""
+        c = self.cfg
+        out = []
+        sw = str(c.get("swa_full", "auto"))
+        if sw == "on" or (sw == "auto" and "gemma" in path.name.lower()):
+            out.append("--swa-full")
+        if int(c.get("ctx_checkpoints") or 0):
+            out += ["-ctxcp", str(int(c["ctx_checkpoints"]))]
+        if int(c.get("checkpoint_step") or 0):
+            out += ["-cms", str(int(c["checkpoint_step"]))]
+        return out
 
     def gpu_args(self, hw: dict, voice: dict) -> list[str]:
         """v0.12 GPU 실행 인자.

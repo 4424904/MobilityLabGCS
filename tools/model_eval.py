@@ -702,6 +702,7 @@ def main():
     ap.add_argument("--short", action="store_true", help="느린 큰 모델용 — 일부 질문 생략")
     ap.add_argument("--profile", default="auto", help="ai.prompt_profile (auto|compact|full)")
     ap.add_argument("--set", default="A", choices=["A", "B", "C", "D", "E", "F"])
+    ap.add_argument("--ai", default="", help="v0.15 진단: ai 설정에 덧붙일 값 (예: swa_full=off,ctx_checkpoints=16)")
     ap.add_argument("--fast", default="", help="v0.15 보조(빠른) 모델 gguf — 큰 모델과 함께 띄워 라우팅 시험")
     ap.add_argument("--pause", type=float, default=0, help="질문 사이 간격(초) — 실제로 말하는 시간 흉내")
     ap.add_argument("--no-warm", action="store_true", help="비교 측정용: 답한 뒤 다음 질문 대비 문맥 미리 읽기 끔")
@@ -719,7 +720,7 @@ def main():
     (user / "settings.json").write_text(json.dumps({
         "voice": {"tts_order": ["browser"], "rvc_enabled": False}, "mic": {"mode": "off"},
         "ai": {"mode": "local", "local_enabled": True, "prompt_profile": a.profile, "first_run_done": True,
-               "warm_next": not a.no_warm},
+               "warm_next": not a.no_warm, **({k: v for k, v in (x.split("=", 1) for x in a.ai.split(",") if "=" in x)} if a.ai else {})},
         "sim": {"scenario": "ground"}, "work": {"roots": [str(home / "Documents")]},
         # 세트 E 는 사교 계층(계획 후속 질문)을 보므로 '보통' — 나머지 업무 능동 안내는 꺼서 대화 기록에 섞이지 않게
         "proactive": ({"level": "normal", "briefing": False, "system": False, "todo": False, "suggest": False, "social": True}
@@ -798,6 +799,8 @@ def main():
         f.write(f"모델: {a.name} ({res['gguf']}, {res['size'] / 2**30:.2f}GB) · 로드 {res['load_s']}s · {res['summary']}\n")
         f.write(f"벤치: {json.dumps(res.get('bench'), ensure_ascii=False)[:300]}\n")
         f.write(f"성능: {json.dumps(res.get('perf'), ensure_ascii=False)}\n")
+        if a.ai:
+            f.write(f"AI 설정 덧붙임: {a.ai}\n")
         if res.get("fast"):
             f.write(f"보조(빠른) 모델: {json.dumps(res['fast'], ensure_ascii=False)}\n")
         for c in res.get("checks", []):
