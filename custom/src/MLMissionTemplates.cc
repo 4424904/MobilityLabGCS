@@ -251,7 +251,7 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
     } else {
         for (const Pos &q : pos) { p.lat0 += q.lat / pos.size(); p.lon0 += q.lon / pos.size(); }
     }
-    const QList<Path> slots = _slots(id, scale);
+    const QList<Path> slotPaths = _slots(id, scale);
     // launch points in the pattern frame
     const double h = qDegreesToRadians(heading);
     QList<QPair<double, double>> homes;
@@ -267,7 +267,7 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
     do {
         double sum = 0;
         for (int i = 0; i < ids.size(); i++) {
-            const Wp &f = slots[perm[i]].first();
+            const Wp &f = slotPaths[perm[i]].first();
             sum += f.homeRel ? 0 : qHypot(f.x - homes[i].first, f.y - homes[i].second);
         }
         if (sum < bestSum) { bestSum = sum; best = perm; }
@@ -281,7 +281,7 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
         v.alt = baseAlt + altStep * i;
         v.hx = homes[i].first; v.hy = homes[i].second;
         v.hlat = pos[i].lat; v.hlon = pos[i].lon;
-        v.path = slots[best[i]];
+        v.path = slotPaths[best[i]];
         for (Wp &w : v.path) {
             if (w.homeRel) { w.x += v.hx; w.y += v.hy; }
             maxAlt = qMax(maxAlt, v.alt + w.dz);
