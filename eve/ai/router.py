@@ -331,7 +331,8 @@ class AIRouter:
                 "no_ai_reason": "" if self.any_ready() else self.why_no_ai(),
                 "last_route": self.last_route, "plan": self.plan_info, "pin": self.ai.get("pin", "auto"),
                 "fast": ({"model": (self.fast_engine.status().get("model_name") or ""), "state": self.fast_engine.state,
-                          "detail": self.fast_engine.detail, "stats": self.fast_engine.stats} if self.fast_engine else None),
+                          "detail": self.fast_engine.detail, "off_reason": getattr(self.fast_engine, "off_reason", ""),
+                          "stats": self.fast_engine.stats} if self.fast_engine else None),
                 "cloud_usage": self.cloud_usage()}
 
     # ---------------- v0.15 외부 AI 사용량·비용 ----------------

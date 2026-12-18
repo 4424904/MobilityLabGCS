@@ -751,7 +751,7 @@ def main():
             if fs.get("state") in ("ready", "error", "no_runtime", "no_model") or (fs.get("state") == "stopped" and time.time() - t1 > 30):
                 break
             time.sleep(3)
-        res["fast"] = {"gguf": pathlib.Path(a.fast).name, "state": fs.get("state"), "detail": fs.get("detail"),
+        res["fast"] = {"gguf": pathlib.Path(a.fast).name, "state": fs.get("state"), "detail": fs.get("detail") or fs.get("off_reason"),
                        "model": fs.get("model"), "load_s": round(time.time() - t1)}
         print("fast", res["fast"], flush=True)
     try:

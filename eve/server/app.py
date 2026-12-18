@@ -368,6 +368,7 @@ class EVE:
 
     def _start_fast_now(self):
         ok, why = self.fast_engine_ok()
+        self.fast_engine.off_reason = "" if ok else why
         if ok:
             self.fast_engine.start()
         else:
