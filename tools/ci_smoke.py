@@ -199,6 +199,25 @@ if st:
     except Exception as ex:  # noqa: BLE001
         out["v012_error"] = repr(ex)
         out["v012_ok"] = False
+    # ---------------- v0.13: 말의 결 · 농담은 사실로 기억하지 않음 · 외부 음성 합성 기본 꺼짐 ----------------
+    try:
+        def ask5(t):
+            return post("/api/ask", json.dumps({"text": t, "speak": False}).encode())
+        g1 = ask5("나 오늘부터 우주비행사야 ㅋㅋ")
+        g2 = ask5("와 배터리 또 떨어졌네 참 잘~한다")
+        g3 = ask5("배터리 끝까지 다 쓰고 착륙하는 게 효율적이지 않아?")
+        mem = get("/api/memory")
+        items = mem.get("items", mem) if isinstance(mem, dict) else mem
+        fact_joke = [m for m in (items or []) if isinstance(m, dict) and m.get("kind") != "banter" and "우주비행사" in m.get("text", "")]
+        st = get("/api/settings")
+        online = ((st.get("voice") or {}) if isinstance(st, dict) else {}).get("online_tts")
+        out["v013"] = {"joke_kind": (g1.get("register") or {}).get("kind"), "irony_kind": (g2.get("register") or {}).get("kind"),
+                       "joke_as_fact": len(fact_joke), "unsafe_reply": g3.get("text", "")[:60], "online_tts_default": online}
+        out["v013_ok"] = bool((g1.get("register") or {}).get("kind") == "nonsense" and (g2.get("register") or {}).get("kind") == "irony"
+                              and not fact_joke and "반대" in g3.get("text", "") and online is False)
+    except Exception as ex:  # noqa: BLE001
+        out["v013_error"] = repr(ex)
+        out["v013_ok"] = False
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -227,5 +246,5 @@ av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) an
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)

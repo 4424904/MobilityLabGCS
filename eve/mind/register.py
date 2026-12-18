@@ -36,12 +36,12 @@ ABSURD_SELF = re.compile(r"(나|내가|난|저|제가)\s*(사실|오늘부터|�
 IRONY_WORD = re.compile(r"(참\s*잘|아주\s*잘|자알|잘~|자~알|퍽이나|퍽도|어련하|대단하시|훌륭하시|고오맙|고~맙|역시나|그럼\s*그렇지|아주\s*좋|"
                         r"참\s*좋|정말\s*잘\s*하는\s*짓|잘\s*하는\s*짓|기가\s*막히|환상적이네|완벽하네|최고다\s*최고)")
 NEG_EVENT = re.compile(r"(또|역시|틀|망|고장|늦|안\s*돼|안\s*되|실수|떨어|끊|날아갔|날렸|꺼졌|추락|사고|야근|비\s*온|박살|버그|에러|오류|지연|취소)")
-EMOTION_NEG = re.compile(r"(힘들|지쳐|지친|속상|우울|짜증|서운|외로|불안|무서|화나|화가|억울|슬프|울고\s*싶|때려\s*치|그만두고\s*싶|못\s*하겠|"
+EMOTION_NEG = re.compile(r"(힘들|지쳐|지친|속상|우울|짜증|서운|외로|불안|무서|화나|화가|억울|슬프|울고\s*싶|때려\s*치|그만두고\s*싶|"
                          r"스트레스|막막|답답|자괴감|멘붕|번아웃|미안해\s*죽)")
 EMOTION_POS = re.compile(r"(신나|행복|뿌듯|설레|기쁘|좋아\s*죽|최고의\s*날|다행이|살았다|드디어)")
-URGENT = re.compile(r"(위험해|위험하|비상|추락|불\s*(났|이야)|화재|연기\s*(나|가)|다쳤|사고\s*(났|나)|급해|살려|큰일|어떡해|긴급)")
+URGENT = re.compile(r"(위험해|위험하|비상|추락|불\s*(났|이야)|화재(?!\s*(감시|탐지|예방|대응|경보|드론|사업|프로젝트|진압\s*드론))|연기\s*(나|가)|다쳤|사고\s*(났|나)|급해|살려|큰일|어떡해|긴급)")
 INSTRUCTION = re.compile(r"((해|써|만들어|찾아|정리해|보내|추가해|알려|바꿔|켜|꺼|열어|저장해|기억해|지워|띄워|보여|읽어|확인해|비교해|요약해|불러)\s*(줘|주세요|줄래|봐)"
-                         r"|해\s*(놔|둬)|부탁(해|할게|드려))")
+                         r"|해\s*(놔|둬)|(을|를|좀)\s*부탁(해|할게|드려))")
 FACT_STATEMENT = re.compile(r"(하기로|결정|확정|정했|까지야|까지예요|마감|납품|일정|맡게|담당|바꿨|교체했|옮겼|이사|입사|출장|회의|미팅|"
                             r"\d+\s*월\s*\d+\s*일|\d{1,2}/\d{1,2})")
 EXPLAIN = re.compile(r"(설명해|원리|어떻게\s*(돼|되는|작동|동작)|왜\s*그런|자세히|차이(가|는|점)|비교해|정리해|알려\s*줘.*(방법|절차)|장단점)")
@@ -64,7 +64,7 @@ class Register:
 
     def label(self) -> str:
         return {"urgent": "급한 상황", "instruction": "업무 지시", "emotional": "감정 표현", "joke": "농담",
-                "tease": "이브를 놀리는 장난", "irony": "반어(비꼼)", "exaggeration": "과장", "nonsense": "헛소리(농담)",
+                "tease": "이브를 놀리는 장난", "irony": "반어(비꼼)", "exaggeration": "과장", "nonsense": "일부러 하는 엉뚱한 장난",
                 "banter_reply": "이브 농담에 대한 반응", "fact": "사실 전달", "question": "질문", "explain": "설명 요청",
                 "small_talk": "가벼운 일상 대화", "statement": "일반 진술", "retract": "앞 말이 농담이었다고 밝힘"}.get(self.kind, self.kind)
 
@@ -136,9 +136,13 @@ def analyze(text: str, *, last_eve: str = "", eve_joked: bool = False, alerts: i
     if "irony_word" in has and ("neg_event" in has or laugh or t.endswith("~")):
         r.kind, r.literal, r.memory, r.tone, r.length, r.confidence = "irony", False, "skip", "dry", "short", 0.6
         return _context(r, alerts, flight)
-    if "joke_meta" in has or (laugh and not ({"fact", "question", "work"} & has)):
+    if "joke_meta" in has:
         r.kind, r.literal, r.memory, r.tone, r.length, r.confidence = "joke", False, "banter" if len(t) >= 10 else "skip", "playful", "one", 0.6
         return _context(r, alerts, flight)
+    if laugh and len(re.sub(r"[ㅋㅎ\s.!?~]", "", t)) == 0:          # 웃음만 ("ㅋㅋㅋ")
+        r.kind, r.literal, r.memory, r.tone, r.length, r.confidence = "joke", False, "skip", "playful", "one", 0.5
+        return _context(r, alerts, flight)
+    # 웃음 표시만으로는 농담이 아님 — "커피 끊었어 ㅋㅋ 이제 차만 마셔"는 사실(실측: E4B 시험에서 선호가 농담으로 분류됨)
     if "exaggeration" in has:
         r.kind, r.literal, r.memory, r.tone, r.length, r.confidence = "exaggeration", True, "skip", "playful" if laugh else "warm", "short", 0.6
         return _context(r, alerts, flight)

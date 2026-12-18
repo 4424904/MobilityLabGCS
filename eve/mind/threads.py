@@ -40,6 +40,11 @@ class Thread:
     last_t: float = field(default_factory=time.time)
     kind: str = ""
 
+    def best_turn(self) -> tuple:
+        """회상에 쓸 주고받음 — 할 일 추가 같은 명령 확인보다 실제 이야기가 오간 턴"""
+        talk = [t for t in self.turns if not re.search(r"(추가해|해\s*줘|저장해|켜|꺼)", t[0])]
+        return (talk or self.turns)[-1]
+
     def label(self) -> str:
         first = self.turns[0][0] if self.turns else ""
         return re.sub(r"\s+", " ", first)[:40]

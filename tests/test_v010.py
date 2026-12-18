@@ -569,3 +569,23 @@ def test_v013_casual_output_checks():
     assert "쿠키" not in drop_body_claims("좋은 아침. 어제는 비행기에서 쿠키를 먹었어요.")
     assert "졸리" not in drop_body_claims("기분은 매일 다르지만, 오늘은 좀 졸리다. 차 한잔 드세요.")
     assert "드세요" in drop_body_claims("기분은 매일 다르지만, 오늘은 좀 졸리다. 차 한잔 드세요.")
+
+
+def test_v013_feelings_question_honest():
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("ground", t=5)
+    r = asyncio.run(b.ask("너는 기분이란 게 있어?"))
+    assert "없어요" in r.text or "느끼지 않" in r.text, r.text
+
+
+def test_v013_late_background_memory_follows_retract():
+    """배경 AI 추출이 '농담이야' 뒤에 끝나도 사실로 남지 않음 (실측: E4B 에서 '방제 드론 과제를 맡음'이 남음)"""
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("다음 주부터 방제 드론 과제 맡게 됐어"))
+    q_fact = b.cur_q
+    asyncio.run(b.ask("농담이야 ㅋㅋ"))
+    b._save_memory({"kind": "task", "text": "방제 드론 과제를 맡음", "origin_q": q_fact}, source="ai")   # 철회 뒤에 끝난 배경 추출
+    assert not [m for m in b.memory.list(limit=100) if m["kind"] != "banter" and "방제" in m["text"]]

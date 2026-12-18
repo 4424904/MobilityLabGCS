@@ -179,6 +179,8 @@ class Brain:
         self._eve_joked = False                      # 이브의 바로 앞 답이 장난(재치)이었나
         self._turn_saved: list[int] = []             # 이번 턴에 저장한 기억 id — "농담이야"면 되돌림
         self._prev_saved: list[int] = []
+        self._saved_by_q: dict[str, list[int]] = {}  # 사용자 말 → 그 말로 저장한 기억 id (배경 추출 포함)
+        self._retracted: set[str] = set()            # "농담이야"로 철회된 사용자 말
         self.threads = Threads()                     # v0.13 대화 갈래 — "아까 그 얘기"로 돌아가기
         self._kind_of: dict[str, str] = {}           # 사용자 말 → 말의 결 (세션 요약에서 농담을 사실로 요약하지 않게)
         try:
@@ -310,6 +312,7 @@ class Brain:
         self._prev_saved, self._turn_saved = self._turn_saved, []
         # v0.7: 발화 읽기 · 지난 대화 이후 변화 · 대화 방식 피드백
         self.turn_read = read_turn(q) if q != raw else read0
+        self._prev_cur_q = getattr(self, "cur_q", "") or ""
         self.cur_q = q
         self.guard_corpus = ""
         self.changes = self.aware.turn(snap, active, self.situation.analyze(snap))
@@ -344,7 +347,7 @@ class Brain:
             th = self.threads.find_return(q) if (terms_overlap(self.threads, q) and re.search(
                 r"(아까|다시|돌아가|그\s*얘기|그\s*이야기|어디까지\s*(했|얘기|이야기)|하던\s*(얘기|이야기))", q)) else None
             if th and th.turns:                           # v0.13 AI 가 없을 때도 '아까 그 얘기'는 실제로 오간 말로
-                u, e = th.turns[-1]
+                u, e = th.best_turn()
                 r = Reply(f"그 얘기는 여기까지 했어요. '{u[:50]}'에 제가 '{e[:70]}'라고 했었죠.", intent="thread_return", origin=origin)
         if r is None:
             r = await self._doc_fact(q, origin) if r is None else r     # v0.11 문서 속 사실 확인 ("1차 시험 때 끊김 없었지?")
@@ -603,6 +606,10 @@ class Brain:
 
     def _engine_down(self, q: str, r: Reply, mem: list, origin: str, errors: list) -> Reply:
         """AI 엔진이 실패했을 때 — 관계없는 기억을 늘어놓지 않고, 상황을 솔직히 말하고 확실한 것만 (v0.12)"""
+        if r.intent == "joke" and self.reg.kind in ("banter_reply", "joke", "nonsense", "tease"):
+            # v0.13 AI 답이 걸러졌을 때 미리 써 둔 농담을 꺼내지 않음 — 짧은 반응만
+            return Reply(random.choice(["하하, 그렇죠.", "네, 거기까지만 할게요.", "그 정도면 충분히 웃겼어요."]), intent="banter",
+                         engine="rules", origin=origin)
         if r.intent not in ("unknown", "memory_recall", "no_data") or RECALL_Q.search(q):
             return r
         codes = {x.get("code") for x in errors}
@@ -1088,10 +1095,15 @@ class Brain:
 
     def _save_memory(self, f: dict, source="auto") -> str | None:
         """기억 저장 + 이름·호칭·답변 길이는 설정에도 반영"""
+        if f.get("origin_q") and f["origin_q"] in self._retracted:
+            return None                                   # v0.13 "농담이야"로 철회된 말에서 늦게 나온 기억은 저장 안 함
         def _add():
             row = self.memory.add(f["kind"], f["text"], f.get("importance", 0.6), source, key=f.get("key"), evidence=f.get("evidence"))
             if row and row.get("id") and not row.get("merged"):
-                self._turn_saved.append(row["id"])
+                oq = f.get("origin_q")
+                if oq is None or oq == self.cur_q:
+                    self._turn_saved.append(row["id"])
+                self._saved_by_q.setdefault(oq or self.cur_q or "", []).append(row["id"])   # 늦게 끝난 배경 추출도 원래 말에 묶음
             return "saved"
         res = self.perms.request("memory.write", {"text": f["text"]}, f"기억 저장: {f['text']}", _add)
         if res["status"] != "done":
@@ -1129,7 +1141,11 @@ class Brain:
     def _retract_prev(self) -> int:
         """바로 앞 턴(들)에서 사실로 저장한 기억을 '농담'으로 바꿈 — 지우지 않고 종류만 바꿔 사실 검색에서 빠지게"""
         n = 0
-        for mid in self._prev_saved:
+        prev_q = next((m["content"] for m in reversed(self.short) if m["role"] == "user"), "")
+        pq2 = getattr(self, "_prev_cur_q", "")
+        self._retracted |= {prev_q, pq2}
+        ids = list(dict.fromkeys(self._prev_saved + self._saved_by_q.get(prev_q, []) + self._saved_by_q.get(pq2, [])))
+        for mid in ids:
             m = self.memory.get(mid)
             if not m or m.get("kind") == "banter":
                 continue
@@ -1160,6 +1176,16 @@ class Brain:
 
     def _self_model_answer(self, q: str, origin: str) -> Reply | None:
         """이브 자신에 대한 질문(누구·할 수 있는 일·못 하는 일·상태·실수) → 자기 모델에서 사실을 꺼내고 말은 AI 가"""
+        if re.search(r"(너|넌|니가|네가|이브)\S*\s*.{0,10}(기분|감정|의식|마음|느껴|느낄|외로|행복|슬퍼|화나|좋아하는\s*거|싫어하는\s*거|취향)", q):
+            # v0.13 감정·의식 질문: 사람처럼 느낀다고 하지 않되, 일관된 성격·관점은 솔직하게 (실측: 작은 모델 "기분은 있음")
+            fact = ("이브는 사람처럼 감정이나 의식을 느끼지 않는다(그런 척하지 않음). 대신 일관된 성격이 있고, 상황에 대한 판단(우려·만족·확신)을 말한다. "
+                    "일할 때의 관점·취향(판단 기준): 근거 있는 결정, 정리된 로그, 체크리스트, 여유 있는 배터리를 선호하고 "
+                    "'아마 괜찮겠지', 근거 없는 숫자, 배터리를 바닥까지 쓰는 비행은 질색이다.")
+            say = ("사람처럼 느끼는 기분은 없어요. 대신 취향 비슷한 건 있죠 — 근거 있는 결정이랑 정리된 로그는 좋고, "
+                   "'아마 괜찮겠지'는 질색이에요.")
+            if self._compact_for_local():
+                return Reply(say, intent="self", origin=origin)       # 작은 모델은 "기분은 있음"처럼 바꿔 말함(실측) → 이브가 직접
+            return self._via_ai(Reply(say, intent="self", origin=origin), fact)
         if not re.search(r"(너|넌|니가|네가|이브).{0,15}(누구|정체|뭐\s*하는|할\s*수\s*있|못\s*하|할\s*수\s*없|능력|한계|상태|요즘|틀렸|틀린|잘못|실수|못\s*해|"
                          r"바뀌|모델|기억\s*해|며칠|얼마나|이름|맞춰|아부|비위|동의만|듣기\s*좋은|편들)", q) \
                 and not re.search(r"내가\s*(틀린|잘못)|(그만두|퇴사|떠나)\S*\s*(면|도)", q):
@@ -1574,6 +1600,7 @@ class Brain:
             if th:
                 out.append("[최근 함께 다룬 일 — 사용자가 말한 기록, 관련 있을 때만]\n" + "\n".join(f"- {x}" for x in th))
         out.append(self.threads.memo(self.cur_q))           # v0.13 다른 이야기를 하다 돌아온 경우 — 그 갈래에서 실제로 오간 말
+        out.append(self._pref_hint(mem, sc))
         out += self.cog.memo_lines()                       # v0.9: 해석·검토·배운 점·목표·인격 상태·관계
         # v0.13: 말의 결(농담·반어·과장·헛소리·감정·지시)·길이·이브가 먼저 장난을 걸어도 되는지 — 한 곳에서 (겹치는 길이 지시 정리)
         out.append(turn_plan(self.turn_read, sit, self.adapter.state(), self.settings.get("persona"), reg=self.reg))
@@ -1635,6 +1662,9 @@ class Brain:
         tm = self.threads.memo(self.cur_q)
         if tm:
             out.append(tm[:400])
+        ph = self._pref_hint(mem, sc)
+        if ph:
+            out.append(ph)
         t = self.cog.turn
         if t:
             if t.note:
@@ -1715,6 +1745,16 @@ class Brain:
         keys = [re.sub(r"\s", "", b) for b in bad]
         keep = [x for x in re.split(r"(?<=[.!?])\s+", text.strip()) if not any(k in re.sub(r"\s", "", x) for k in keys)]
         return " ".join(keep).strip()
+
+    def _pref_hint(self, mem: list, sc: dict) -> str:
+        """v0.13 사용자 선호·습관 기억이 지금 말과 이어지면 — 권하거나 제안할 때 반영 (실측: 커피 끊었다고 했는데 다음 날 '커피 한 잔?')"""
+        if not sc.get("memory"):
+            return ""
+        prefs = [m for m in mem if m.get("kind") == "preference" and (m.get("score") or 0) >= 0.3][:2]
+        if not prefs:
+            return ""
+        return ("사용자 선호(사용자가 직접 말함): " + " / ".join(_mem_plain(m["text"]) for m in prefs)
+                + " — 무언가 권하거나 제안할 때 이와 어긋나지 않게, 자연스러우면 한 번 반영")
 
     def _near_repeat(self, sent: str) -> bool:
         """v0.13 거의 같은 문장 반복(작은 모델의 입버릇: '기체의 날카로운 특성에 맞춰서…'가 매 턴) — 낱말 조각 60% 이상 겹치면"""
@@ -1862,7 +1902,9 @@ class Brain:
                     if not grounded(txt, q):        # 사용자가 실제로 말한 내용에 근거가 없으면 기억하지 않음
                         log.info("근거 없는 AI 추출 기억 버림: %s", txt)
                         continue
-                    self._save_memory({"kind": item["kind"], "text": txt, "evidence": q[:200],
+                    if q in self._retracted:          # v0.13 그사이 "농담이야"로 철회된 말이면 저장하지 않음
+                        continue
+                    self._save_memory({"kind": item["kind"], "text": txt, "evidence": q[:200], "origin_q": q,
                                        "importance": min(0.8, float(item.get("importance", 0.5)))}, source="ai")
         except Exception as e:  # noqa: BLE001
             log.debug("AI 기억 추출 실패: %s", e)
@@ -1951,6 +1993,8 @@ class Brain:
             g = self.greeting()
             return Reply(g + (" 비행 중이라 짧게 갈게요." if flying else " 무엇을 볼까요?"), intent="greet", origin=origin)
         if has("고마", "감사", "수고"):
+            if re.search(r"부탁", q):
+                return Reply(random.choice(["네, 오늘도 잘 맞춰 볼게요.", "네, 저도요. 필요하면 바로 부르세요."]), intent="thanks", origin=origin)
             return Reply(self.phrases.pick("thanks"), intent="thanks", origin=origin)
         if has("잘했", "최고", "똑똑", "대단"):
             return Reply(self.phrases.pick("praise"), intent="praise", origin=origin)
@@ -2140,7 +2184,7 @@ BODY_CLAIM = re.compile(r"(^|\s)(저(는|도)?\s*)?[^.!?]{0,20}(먹을게요|먹
                         r"제가\s*(졸려|졸리|피곤해|배고파|추워|먹|마셔|마시)\S*|"
                         # v0.13 실측: "어제는 비행기에서 쿠키를 먹었어요", "오늘은 좀 졸리다", "기분은 매일 다르지만" — 이브의 몸·기분
                         r"(오늘|요즘|지금)\s*(은|는)?\s*(좀\s*|많이\s*)?(졸리|졸려|피곤하|배고프|기분이\s*(좋|나쁘|별로))|"
-                        r"(제|저의|내)\s*기분|기분은\s*(매일|날마다)|"
+                        r"(제|저의|내)\s*기분|기분은\s*(매일|날마다)|(기분|감정|의식)(은|이)\s*(있|있어요|있음|있습니다|느껴)|"
                         r"(먹었|마셨|잤)(어|다)[.!?]?$)")
 
 

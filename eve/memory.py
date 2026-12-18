@@ -26,7 +26,7 @@ from pathlib import Path
 
 KINDS = {"profile": "사용자 정보", "preference": "선호", "fact": "기억할 사실", "task": "업무·일정",
          "summary": "대화 요약", "flight": "비행 기록", "note": "메모",
-         "doc": "문서 요약", "work": "업무 기록"}
+         "doc": "문서 요약", "work": "업무 기록", "banter": "농담(사실 아님)"}
 
 
 def grams(text: str) -> set[str]:
@@ -394,7 +394,9 @@ class MemoryStore:
             hit = qg & g
             rel = (sum(math.log(1 + n / df[x]) for x in hit) +
                    0.6 * sum(math.log(1 + n / df[x]) for x in (xg & g))) / (1 + math.log(1 + len(g)))   # 개념 확장은 가중치 0.6
-            if rel < 0.35 and not r["pinned"]:
+            # v0.13 같은 뜻 묶음으로만 이어진 기억(예: '졸리다' → '커피 끊고 차만')은 기준을 낮춰 살림 — 직접 겹치는 낱말이 없어 점수가 낮게 나옴
+            concept_only = not hit and bool(xg & g)
+            if rel < (0.18 if concept_only else 0.35) and not r["pinned"]:
                 continue
             age_days = (now - (r["last_used"] or r["updated"] or now)) / 86400
             tierw = {"core": 0.15, "important": 0.05, "casual": -0.05}.get(r.get("tier") or "important", 0)
