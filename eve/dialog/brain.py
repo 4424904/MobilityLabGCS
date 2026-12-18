@@ -2987,8 +2987,6 @@ def fact_guard(text: str, corpus: str) -> tuple[str, list[str]]:
     # v0.15 날짜는 '12/17' ↔ '17일'·'12월 17일'처럼 다르게 적어도 같은 근거로 (최종 CI: 계획 후속 질문의 날짜가 근거 없는 숫자로 빠짐)
     for m_, d_ in re.findall(r"(\d{1,2})/(\d{1,2})", corpus):
         have |= {m_, d_, str(int(m_)), str(int(d_))}
-    lt = time.localtime()
-    have |= {str(lt.tm_mon), str(lt.tm_mday), str(lt.tm_hour), str(lt.tm_hour % 12 or 12), str(lt.tm_year)}
     have |= {str(int(float(x))) for x in have if "." in x}
     bad, keep = [], []
     for sent in re.split(r"(?<=[.!?])\s+", text):
