@@ -176,22 +176,22 @@ elif ph == "wifi2":
         res(e2["vehicle"].get("drops", 0) >= 3, "UAV 2 drops counted (>= 3 in 2 min)")
         res("otherGcs" not in [p["key"] for p in e2.get("problems", [])], "QGroundControl closed -> problem cleared")
 elif ph == "tpl2":
-    rows = [line for line in log if "MLTPL t2_cross " in line]
+    rows = [line for line in log if "MLTPL t2_parallel " in line]
     pv = {}
     if rows:
         try:
-            pv = json.JSONDecoder().raw_decode(rows[0].split("MLTPL t2_cross ", 1)[1])[0]
+            pv = json.JSONDecoder().raw_decode(rows[0].split("MLTPL t2_parallel ", 1)[1])[0]
         except Exception as e:  # noqa: BLE001
             print("INFO preview parse:", e)
     vs = pv.get("vehicles", [])
     print("INFO preview ok", pv.get("ok"), "errors", pv.get("errors"), "warnings", pv.get("warnings"),
           [(v["sysid"], v["alt"], v["lengthM"], v["seconds"]) for v in vs])
-    res(pv.get("ok") is True and len(vs) == 2, "example mission 'cross' for 2 vehicles: preview ok")
+    res(pv.get("ok") is True and len(vs) == 2, "example mission 'side-by-side lines' (x0.5) for 2 vehicles: preview ok")
     res(sorted(v["alt"] for v in vs) == [10, 13], "each vehicle on its own altitude layer (10 m, 13 m)")
-    res(any("가까워집니다" in w for w in pv.get("warnings", [])), "crossing paths reported with their altitude separation")
+    res(any("가까워집니다" in w for w in pv.get("warnings", [])), "paths 7.5 m apart reported with their altitude separation")
     for sid in (1, 2):
         res(idx(rf"MLMISSION vehicle {sid} ok") > 0, f"UAV {sid}: mission sent and read back")
-    res(idx(r"MLMISSION done t2_cross ok") > 0, "all sent -> 'example mission ready'")
+    res(idx(r"MLMISSION done t2_parallel ok") > 0, "all sent -> 'example mission ready'")
     res(idx(r"MLVOICE queue tpl_ready") > 0, "... announced by voice")
     st = idx(r"MLTPLSTART 1,2")
     res(st > 0, "mission started with the panel's start command")
@@ -202,7 +202,7 @@ elif ph == "tpl2":
     res(idx(r"MLVOICE queue status@1") > 0, "... spoken")
     res(idx(r"MLASSIST brief ") > 0 and idx(r"MLVOICE queue brief@0") > 0, "battery briefing spoken")
     pr = idx(r"MLASSIST prox 1 2 ")
-    res(pr > 0, "paths crossing 3 m apart in height -> spacing warning")
+    res(pr > 0, "flying side by side 7.5 m apart, 3 m in height -> spacing warning")
     res(idx(r"MLVOICE queue prox1-2@0", max(pr, 0)) > 0, "... spoken ('주의. 기체 간격 좁음 …')")
     print("INFO", [line.split(" - ")[0][-110:] for line in log if "MLASSIST" in line][:6])
 elif ph in ("dup2", "dupser", "dup1", "dupsync"):
