@@ -90,6 +90,7 @@
  "%1 지점 · %2 m · %3 · 최고 %4 m": "%1 points · %2 m · %3 · max %4 m",
  "%1 통신 두절": "%1 link lost",
  "%1 통신 불안정": "%1 link unstable",
+ "%1 통신 불안정 — 최근 2분 동안 %2번 끊겼다 붙었습니다": "%1 link unstable — dropped and came back %2 times in the last 2 min",
  "%1 파라미터를 열 수 없습니다": "Cannot open parameter %1",
  "%1, %2 · 방위 %3°%4": "%1, %2 · bearing %3°%4",
  "%1: 데이터는 들어오지만 기체 신호(MAVLink)가 아닙니다": "%1: data arrives but it is not vehicle MAVLink",

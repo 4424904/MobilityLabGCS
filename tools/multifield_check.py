@@ -147,11 +147,11 @@ elif ph == "wifi2":
         res(queued("conn_wifi", sid) >= 1, f"UAV {sid} connected -> 'connected over Wi-Fi' announced")
     res(count(r"MLDUP sysid") == 0, "no same-ID report (IDs 1 and 2)")
     v1, v2 = conninfo(1), conninfo(2)
-    for sid, c, port in ((1, v1, 18570), (2, v2, 18571)):
+    for sid, c, port in ((1, v1, 14599), (2, v2, 14599)):      # both behind the one bridge
         veh = (c or {}).get("vehicle", {})
         r = (veh.get("routes") or [{}])[0]
         print(f"INFO UAV {sid} route", {k: r.get(k) for k in ("kind", "addr", "link", "detail")}, "firmware", veh.get("firmware"))
-        res(r.get("kind") == "wifi" and r.get("addr") == f"127.0.0.1:{port}", f"UAV {sid}: route Wi-Fi from its own sender 127.0.0.1:{port}")
+        res(r.get("kind") == "wifi" and r.get("addr") == f"127.0.0.1:{port}", f"UAV {sid}: route Wi-Fi via the bridge 127.0.0.1:{port}")
         eq = {e["key"]: e for e in veh.get("equipment", [])}
         print(f"INFO UAV {sid} equipment", {k: (e["state"], e["detail"]) for k, e in eq.items()})
         res(eq.get("gyro", {}).get("state") == "ok" and eq.get("gps", {}).get("state") == "ok" and "3D" in eq.get("gps", {}).get("detail", ""),
@@ -161,8 +161,8 @@ elif ph == "wifi2":
         l1 = v1["vehicle"]["routes"][0]["link"]; l2 = v2["vehicle"]["routes"][0]["link"]
         res(l1 == l2, f"both vehicles on the same link ({l1})")
         links = [l for l in v1.get("links", []) if l["name"] == l1]
-        sids = sorted(x["sysid"] for x in (links[0]["senders"] if links else []))
-        res(sids == [1, 2], f"that link lists one sender per vehicle {sids}")
+        snd = links[0]["senders"] if links else []
+        res(len(snd) == 1 and sorted(snd[0]["sysids"]) == [1, 2], f"that link: one sender carrying both vehicles {[(x['addr'], x['sysids']) for x in snd]}")
     # UAV 2 drops three times
     u = idx(r"MLCONNUNSTABLE 2 ")
     res(u > 0, "UAV 2 telemetry dropping again and again -> 'unstable' reported")

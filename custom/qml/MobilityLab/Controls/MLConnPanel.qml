@@ -168,7 +168,7 @@ Item {
                         text: modelData.name + "  ·  " + root.kindLabel(modelData.kind) + (modelData.detail ? " " + modelData.detail : "")
                               + "  ·  " + (modelData.msgs > 0 ? qsTr("기체 신호 %1").arg(root.ageText(modelData.msgAge))
                                                               : modelData.bytes > 0 ? qsTr("데이터는 오지만 기체 신호 아님") : qsTr("받은 데이터 없음"))
-                              + (modelData.senders.length ? "  ·  " + qsTr("보낸 곳 %1").arg(modelData.senders.map(function(s) { return s.addr + (s.sysid > 0 ? " (" + MLTheme.uavName(s.sysid) + ")" : "") }).join(", ")) : "")
+                              + (modelData.senders.length ? "  ·  " + qsTr("보낸 곳 %1").arg(modelData.senders.map(function(s) { return s.addr + (s.sysids.length ? " (" + s.sysids.map(function(i) { return MLTheme.uavName(i) }).join(", ") + ")" : "") }).join(", ")) : "")
                               + (modelData.error !== "" ? "  ·  " + modelData.error : "")
                     }
                 }

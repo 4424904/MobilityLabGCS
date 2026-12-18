@@ -399,6 +399,16 @@ Item {
             if (MLState.voiceAlerts && typeof mlVoice !== "undefined") mlVoice.alert("tgt" + lostId, 3, t, lostId)
         }
     }
+    // v1.3.17: a vehicle's telemetry keeps dropping and coming back — say once why "link lost / restored" repeats
+    // (the alert itself is a caution; spoken here regardless of the alert voice level, at most every 5 min per vehicle)
+    Connections {
+        target: typeof mlConnInfo !== "undefined" ? mlConnInfo : null
+        function onUnstable(sysid, drops) {
+            var t = qsTr("%1 통신 불안정 — 최근 2분 동안 %2번 끊겼다 붙었습니다").arg(MLTheme.uavName(sysid)).arg(drops)
+            alertBanner.push(t)
+            if (MLState.voiceAlerts && typeof mlVoice !== "undefined") mlVoice.alert("unst" + sysid, 2, qsTr("주의") + ". " + t, sysid)
+        }
+    }
     Connections {
         target: typeof mlRecords !== "undefined" ? mlRecords : null
         function onFlightEnded(stamp, kind, flights) {

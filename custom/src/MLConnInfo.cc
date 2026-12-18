@@ -407,7 +407,11 @@ void MLConnInfo::_evaluate()
             const QStringList p = s.split(QLatin1Char(' '));
             QString ifn;
             const QString addr = p.value(0);
-            sl.append(QVariantMap{{QStringLiteral("addr"), addr}, {QStringLiteral("sysid"), p.value(1).toInt()},
+            QVariantList ids;
+            for (const QString &x : p.value(1).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+                if (x.toInt() > 0) ids << x.toInt();
+            }
+            sl.append(QVariantMap{{QStringLiteral("addr"), addr}, {QStringLiteral("sysids"), ids},
                                   {QStringLiteral("kind"), _kindOfAddress(addr.section(QLatin1Char(':'), 0, 0), &ifn)}, {QStringLiteral("iface"), ifn}});
         }
         linkList.append(QVariantMap{
@@ -429,9 +433,14 @@ void MLConnInfo::_evaluate()
             if (!kindOf.contains(it.key())) continue;
             QString kind = kindOf[it.key()].first, detail = kindOf[it.key()].second, addr, iface;
             if (kind == QLatin1String("udp")) {
-                for (const QString &s : sendersOf[it.key()]) {
+                // the sender that carried this vehicle ID (one sender can carry several vehicles: a Wi-Fi bridge)
+                const QStringList &snd = sendersOf[it.key()];
+                for (const QString &s : snd) {
                     const QStringList p = s.split(QLatin1Char(' '));
-                    if (p.value(1).toInt() == id) { addr = p.value(0); break; }
+                    if (p.value(1).split(QLatin1Char(',')).contains(QString::number(id))) { addr = p.value(0); break; }
+                }
+                if (addr.isEmpty() && snd.size() == 1) {
+                    addr = snd.first().section(QLatin1Char(' '), 0, 0);     // only one sender on this link
                 }
                 kind = addr.isEmpty() ? QStringLiteral("network") : _kindOfAddress(addr.section(QLatin1Char(':'), 0, 0), &iface);
             }
@@ -585,7 +594,7 @@ void MLConnInfo::_evaluate()
             }
         }
         const int loss = m.value(QStringLiteral("loss")).toInt();
-        if (loss >= 15 && m.value(QStringLiteral("received")).toLongLong() > 300) {
+        if (loss >= 15 && m.value(QStringLiteral("received")).toLongLong() > 3000) {
             add(QStringLiteral("loss:%1").arg(id), 1, tr("%1번 기체 통신 손실 %2%").arg(id).arg(loss),
                 tr("받지 못한 메시지가 많습니다. 거리·간섭이 늘면 통신 두절로 이어질 수 있습니다."), QString());
         }

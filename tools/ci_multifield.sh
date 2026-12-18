@@ -14,8 +14,9 @@
 #   dupsync  as dup2, both PX4 started within a second (similar boot clocks: found by position, v1.3.16)
 #   dup1     both SYSID 1 on ONE link (two air radios on one NETID)
 #   (field4 also runs the guided transmitter check on UAV 4 and reads the parameter comparison, v1.3.16)
-#   wifi2    v1.3.17: UAV 1 and 2 on ONE UDP link (like one Wi-Fi modem carrying both aircraft; ML_TEST_WIFI_NET makes
-#            the loopback senders count as Wi-Fi — real Wi-Fi interface detection is a field check). Before they start:
+#   wifi2    v1.3.17: UAV 1 and 2 through ONE Wi-Fi bridge (tools/udp_bridge.py: both aircraft reach the GCS from one
+#            address, as with one Wi-Fi modem both are paired to; ML_TEST_WIFI_NET makes the loopback sender count as
+#            Wi-Fi — real Wi-Fi interface detection is a field check). Before they start:
 #            a program named QGroundControl is running (another ground-control program) and nothing arrives on UDP.
 #            Then the connection info (route, sender per vehicle, FC equipment) and UAV 2's telemetry dropping 3 times.
 # Pass/fail per phase from the GCS log (tools/multifield_check.py). Screens and logs in <output-dir>.
@@ -113,7 +114,10 @@ for ph in $PHASES; do
         at 150; echo "T+150 UAV1 telemetry restored" >> "$OUT/$ph-timeline.txt"; blockudp D 0
         # UAV 2 FC restart (power cycle)
         at 165; echo "T+165 UAV2 FC restart" >> "$OUT/$ph-timeline.txt"
-        pkill -f "px4 -i 1 " ; sleep 4; pkill -f "rc_toggle.py 1 2"; start_px4 1 2 126.8309154 "$ph-restart"
+        # power cycle: the old PX4 must be gone (it keeps sending while it shuts down), then 5 s off
+        pkill -f "px4 -i 1 "; pkill -f "rc_toggle.py 1 2"
+        for w in $(seq 1 20); do pgrep -f "px4 -i 1 " > /dev/null || break; sleep 0.5; done
+        pkill -9 -f "px4 -i 1 " 2>/dev/null; sleep 5; start_px4 1 2 126.8309154 "$ph-restart"
         sleep 6; python3 "$HERE/rc_toggle.py" 1 2 "on:1" > "$OUT/$ph-rc-2b.log" 2>&1 &
         # operator selects UAV 3 as the command target (Ctrl+Tab steps through the vehicles)
         at 200; echo "T+200 operator: command target -> UAV 3" >> "$OUT/$ph-timeline.txt"
@@ -134,8 +138,10 @@ for ph in $PHASES; do
         at 25; echo "T+25 no vehicle yet, QGroundControl running" >> "$OUT/$ph-timeline.txt"; echo "1 conninfo 0" >> "$CMDF"
         at 27; shot "$DISP" "$OUT/$ph-027-nothing-connects.png"
         at 28; kill "$FAKE" 2>/dev/null; echo "T+28 QGroundControl closed" >> "$OUT/$ph-timeline.txt"
-        at 30; start_px4 0 1 126.8307462 "$ph"; start_px4 1 2 126.8309154 "$ph"     # both → UDP 14550: one link
-        echo "T+30 PX4 x2 started on one UDP link" >> "$OUT/$ph-timeline.txt"
+        python3 "$HERE/udp_bridge.py" 14560 14599 > "$OUT/$ph-bridge.log" 2>&1 & BR=$!
+        redirect A 0 14560; redirect A 1 14560                                       # both aircraft → the one bridge
+        at 30; start_px4 0 1 126.8307462 "$ph"; start_px4 1 2 126.8309154 "$ph"
+        echo "T+30 PX4 x2 started behind one Wi-Fi bridge (GCS sees 127.0.0.1:14599)" >> "$OUT/$ph-timeline.txt"
         at 50; for i in 0 1; do python3 "$HERE/rc_toggle.py" $i $((i + 1)) "on:1" > "$OUT/$ph-rc-$((i + 1)).log" 2>&1 & done
         at 75; echo "2 conninfo 1" >> "$CMDF"; echo "3 conninfo 2" >> "$CMDF"; echo "4 connpanel 1" >> "$CMDF"
         at 79; shot "$DISP" "$OUT/$ph-079-connection-info.png"; echo "5 connpanel 0" >> "$CMDF"
@@ -146,7 +152,7 @@ for ph in $PHASES; do
         done
         at 140; echo "6 conninfo 2" >> "$CMDF"; echo "7 conninfo 1" >> "$CMDF"
         at 143; shot "$DISP" "$OUT/$ph-143-after-drops.png"
-        gcs_stop
+        gcs_stop; kill "$BR" 2>/dev/null; redirect D 0 14560; redirect D 1 14560; tail -n 3 "$OUT/$ph-bridge.log"
         ;;
     dup2)
         seed "14551" ""; redirect A 1 14551

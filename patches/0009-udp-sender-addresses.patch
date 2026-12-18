@@ -1,16 +1,24 @@
 diff --git a/src/Comms/UDPLink.cc b/src/Comms/UDPLink.cc
-index 1aba46a..a8c65f6 100644
+index 1aba46a..a834bbc 100644
 --- a/src/Comms/UDPLink.cc
 +++ b/src/Comms/UDPLink.cc
-@@ -386,6 +386,7 @@ void UDPWorker::disconnectLink()
+@@ -5,6 +5,7 @@
+ #include "SettingsManager.h"
+ 
+ #include <QtCore/QMutexLocker>
++#include <algorithm>
+ #include <QtCore/QThread>
+ #include <QtNetwork/QHostInfo>
+ #include <QtNetwork/QNetworkDatagram>
+@@ -386,6 +387,7 @@ void UDPWorker::disconnectLink()
      _socket->close();
  
      _sessionTargets.clear();
-+    _senderSysid.clear();
++    _senderSysids.clear();
  }
  
  void UDPWorker::writeData(const QByteArray &data)
-@@ -473,11 +474,23 @@ void UDPWorker::_onSocketReadyRead()
+@@ -473,11 +475,28 @@ void UDPWorker::_onSocketReadyRead()
          const bool ipLocal = datagramIn.senderAddress().isLoopback() || _localAddresses.contains(datagramIn.senderAddress());
          const QHostAddress senderAddress = ipLocal ? QHostAddress(QHostAddress::SpecialAddress::LocalHost) : datagramIn.senderAddress();
  
@@ -30,11 +38,16 @@ index 1aba46a..a8c65f6 100644
          }
 +        bool mlV4 = false;
 +        const quint32 mlIp = senderAddress.toIPv4Address(&mlV4);
-+        _senderSysid.insert(QStringLiteral("%1:%2").arg(mlV4 ? QHostAddress(mlIp).toString() : senderAddress.toString()).arg(datagramIn.senderPort()), mlSysid);
++        // one sender can carry several vehicles (a Wi-Fi / radio bridge): every vehicle ID it carried; ground-station
++        // IDs (250..255, e.g. a GCS message the autopilot forwards) are not vehicles
++        QSet<int> &mlSet = _senderSysids[QStringLiteral("%1:%2").arg(mlV4 ? QHostAddress(mlIp).toString() : senderAddress.toString()).arg(datagramIn.senderPort())];
++        if (mlSysid > 0 && mlSysid < 250) {
++            mlSet.insert(mlSysid);
++        }
          locker.unlock();
      }
  
-@@ -547,6 +560,26 @@ UDPLink::~UDPLink()
+@@ -547,6 +566,32 @@ UDPLink::~UDPLink()
      qCDebug(UDPLinkLog) << this;
  }
  
@@ -42,8 +55,14 @@ index 1aba46a..a8c65f6 100644
 +{
 +    QStringList out;
 +    QMutexLocker locker(&_sessionTargetsMutex);
-+    for (auto it = _senderSysid.constBegin(); it != _senderSysid.constEnd(); ++it) {
-+        out.append(QStringLiteral("%1 %2").arg(it.key()).arg(it.value()));
++    for (auto it = _senderSysids.constBegin(); it != _senderSysids.constEnd(); ++it) {
++        QList<int> ids = it.value().values();
++        std::sort(ids.begin(), ids.end());
++        QStringList parts;
++        for (const int id : ids) {
++            parts << QString::number(id);
++        }
++        out.append(QStringLiteral("%1 %2").arg(it.key(), parts.isEmpty() ? QStringLiteral("-") : parts.join(QLatin1Char(','))));
 +    }
 +    return out;
 +}
@@ -62,41 +81,42 @@ index 1aba46a..a8c65f6 100644
  {
      return _worker && _worker->isConnected();
 diff --git a/src/Comms/UDPLink.h b/src/Comms/UDPLink.h
-index 37cebd0..00658a2 100644
+index 37cebd0..fd76e6b 100644
 --- a/src/Comms/UDPLink.h
 +++ b/src/Comms/UDPLink.h
-@@ -4,6 +4,8 @@
+@@ -4,6 +4,9 @@
  #include "LinkInterface.h"
  
  #include <QtCore/QByteArray>
 +#include <QtCore/QHash>
++#include <QtCore/QSet>
 +#include <QtCore/QStringList>
  #include <QtCore/QList>
  #include <QtCore/QMutex>
  #include <QtCore/QString>
-@@ -112,6 +114,9 @@ class UDPWorker : public QObject
+@@ -112,6 +115,9 @@ class UDPWorker : public QObject
      virtual ~UDPWorker();
  
      bool isConnected() const;
-+    // MobilityLab: "ip:port sysid" of every sender heard on this link (sysid of the first MAVLink frame in its
-+    // last datagram, 0 = not MAVLink); thread-safe, read-only
++    // MobilityLab: "ip:port 1,2" — every sender heard on this link with the vehicle IDs (1..249) of the MAVLink
++    // frames that started its datagrams ("-" = none yet); thread-safe, read-only
 +    QStringList sessionTargetStrings();
  
  public slots:
      void setupSocket();
-@@ -138,6 +143,7 @@ private slots:
+@@ -138,6 +144,7 @@ private slots:
      QUdpSocket *_socket = nullptr;
      QMutex _sessionTargetsMutex;
      QList<std::shared_ptr<UDPClient>> _sessionTargets;
-+    QHash<QString, int> _senderSysid;   // MobilityLab: "ip:port" -> sysid of its last datagram (under _sessionTargetsMutex)
++    QHash<QString, QSet<int>> _senderSysids;   // MobilityLab: "ip:port" -> vehicle IDs seen (under _sessionTargetsMutex)
      std::atomic<bool> _isConnected{false};
      bool _errorEmitted = false;
      QSet<QHostAddress> _localAddresses;
-@@ -158,6 +164,9 @@ class UDPLink : public LinkInterface
+@@ -158,6 +165,9 @@ class UDPLink : public LinkInterface
      bool isConnected() const override;
      void disconnect() override;
      bool isSecureConnection() const override;
-+    // MobilityLab: where this link's data comes from ("192.168.4.1:14555 2" = address:port and vehicle ID)
++    // MobilityLab: where this link's data comes from ("192.168.4.1:14555 1,2" = address:port and vehicle IDs)
 +    QStringList senderAddresses() const;
 +    quint16 localPort() const;
  
