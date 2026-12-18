@@ -185,7 +185,7 @@ for ph in $PHASES; do
         at 61; shot "$DISP" "$OUT/$ph-061-formation.png"; echo "4 tplopen 0" >> "$CMDF"
         at 64; echo "5 tplstart 1,2" >> "$CMDF"; echo "T+64 formation start" >> "$OUT/$ph-timeline.txt"
         # [편대 출발] as the operator would: tried every 2 s, accepted once both wait at their start points
-        n=6; for t in $(seq 70 1 200); do at $t; echo "$n pos 1,2" >> "$CMDF"; n=$((n + 1)); if [ $((t % 2)) -eq 0 ] && [ "$t" -le 140 ]; then echo "$n formgo" >> "$CMDF"; n=$((n + 1)); fi; done
+        n=6; for t in $(seq 70 1 200); do at $t; echo "$n pos 1,2" >> "$CMDF"; n=$((n + 1)); if [ $((t % 2)) -eq 0 ] && [ "$t" -le 140 ]; then echo "$n formgo 0" >> "$CMDF"; n=$((n + 1)); fi; done
         at 120; shot "$DISP" "$OUT/$ph-120-formation-flying.png"
         at 240; gcs_stop
         ;;
@@ -222,7 +222,7 @@ for ph in $PHASES; do
     python3 "$HERE/multifield_check.py" "$ph" "$OUT" || rc=1
     echo "--- $ph: timeline"; cat "$OUT/$ph-timeline.txt" 2>/dev/null
     echo "--- $ph: GCS link / target / voice log"
-    grep -haE "MLLINK|MLDUP|MLTARGET|MLCONN(PROB|PROG|UNSTABLE|ERR| vehicle)|MLMISSION|MLTPL|MLASSIST|MLVOICE (queue|play|say|hold|interrupt|stale|drop)" "$OUT/$ph-app.log" | grep -vE "gps_ok|sys_start|mode_" | sed -E 's/ - MobilityLab\.[A-Za-z]+ - .*//' | cut -c1-160 | head -n 120
+    grep -haE "MLLINK|MLDUP|MLTARGET|MLCONN(PROB|PROG|UNSTABLE|ERR| vehicle)|MLMISSION|MLTPL|MLASSIST|MLFORM|MLVOICE (queue|play|say|hold|interrupt|stale|drop)" "$OUT/$ph-app.log" | grep -vE "gps_ok|sys_start|mode_" | sed -E 's/ - MobilityLab\.[A-Za-z]+ - .*//' | cut -c1-160 | head -n 120
     echo "--- $ph: serial bridges / RC emulator"; tail -n 4 "$OUT"/socat-*.log 2>/dev/null; tail -n 8 "$OUT/$ph-rc-2.log" 2>/dev/null
     grep -haE "Opening port|Could not open|SerialLink" "$OUT/$ph-app.log" | cut -c1-160 | head -n 6
 done

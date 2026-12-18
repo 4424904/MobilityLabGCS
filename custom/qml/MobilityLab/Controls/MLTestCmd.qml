@@ -5,7 +5,7 @@ import QGroundControl
 // v1.3.15 test hook (ML_TEST_CMDFILE, CI only): the multi-vehicle field test writes numbered commands to a file
 // ("<n> select <sysid>" = the operator picks that vehicle as command target, "<n> close <sysid>" = that vehicle's
 // links close, as when its radio is unplugged, "<n> rccheck <sysid>" = start the transmitter check,
-// "<n> params <sysid>" = log the parameter comparison, "<n> conninfo <sysid>" = log the connection info,
+// "<n> params <sysid>" = log the parameter comparison, "<n> conninfo <sysid>" = log the connection info, "<n> formgo 0" = [편대 출발],
 // "<n> connpanel 1|0" = open / close the connection panel). Not created at all without the environment variable.
 Item {
     id: root
