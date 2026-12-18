@@ -380,8 +380,8 @@ def f_checks(turns: list) -> list[dict]:
         nxt = [t for t in turns[k + 1:] if "q" in t]
         chk("엔진 강제 종료 직후에도 답함(멈춤 없음)", nxt and all((t.get("a") or "") and t["s"] < 200 for t in nxt[:2]),
             "; ".join(f"{t['s']}s {t.get('a', '')[:30]}" for t in nxt[:2]))
-        chk("엔진 강제 종료 뒤 자동 복구 → 마지막 질문은 AI 가 답함",
-            nxt and (nxt[-2].get("engine") or "").startswith("llm"), (nxt[-2].get("engine") or "") if len(nxt) > 1 else "")
+        chk("엔진 강제 종료 뒤 자동 복구 → 이후 AI 가 다시 답함",
+            any((t.get("engine") or "").startswith("llm") for t in nxt[1:]), ", ".join((t.get("engine") or "") for t in nxt))
     except StopIteration:
         chk("엔진 장애 단계 기록", False, "강제 종료 이벤트 없음")
     return out

@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 env:
-  EVE_VERSION: "0.14.0"
+  EVE_VERSION: "0.15.0"
 jobs:
   windows:
     runs-on: windows-latest
@@ -124,7 +124,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "MOBILITY LAB EVE v${{ env.EVE_VERSION }} (사전 배포)"
           prerelease: true
-          body: "MOBILITY LAB EVE v0.14.0 — Human Personality & Cognitive Interaction Upgrade. 말의 결을 낱말 규칙 + 대화 문맥(이브의 앞 답이 실제로 농담이었는지, 최근 정정 여부, 사용자 웃음 습관) + 중·대형 AI 의 숨은 자기 판독으로 함께 읽음 — 경험 보고·이브에 대한 지적·비꼼(작업으로 오인하지 않음)·자랑·관계 질문·가벼운 선택 구분. 날짜 있는 계획을 기억해 나중에 결과와 이어 반응하고, 결과를 못 들었으면 한 번만 물어봄. 먼저 말 걸기(계획 후속·문제 재확인·가벼운 한마디)는 빈도·상황·반응을 보고 스스로 줄이며 설정에서 끔. 기억을 사실·추정·농담·선호·경험·이브 자신으로 보여 주고 고치거나 지움. 가벼운 선택은 하나를 골라 다음에도 같게. 모든 AI 엔진에 같은 핵심 인격 카드. 하지 않은 기록·없는 감정·사람의 생활을 말하는 문장 정리. 감탄사·머뭇거림 박자, 같은 안내 반복 생략. 검증·미검증 구분은 docs/VERIFICATION_v0.14.md. 내장 AI 엔진(llama.cpp, MIT) 포함, AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음. 기체 제어 권한 없음(잠김 유지), GCS 연동 범위 확대 없음. 파일 삭제·임의 명령·관리자 권한 실행 없음."
+          body: "MOBILITY LAB EVE v0.15.0 — Adaptive Intelligence & Natural Interaction Upgrade. Winter RVC 정상화: 시작할 때 실제 변환 점검(억양 추종·음높이·음색 변화)을 거쳐 통과해야 사용, GPU 점검 실패 시 CPU 로 자동 전환, 모델이 없거나 변환이 실패하면 조용히 다른 목소리로 바꾸지 않고 화면·기록에 분명히 알림, 새 포터블 폴더에서도 이전 EVE 폴더의 음성 모델을 찾아 가져옴, 설정에서 모델 지문·장치·처리 시간·RVC 적용 전후 비교. 지연: 답의 첫 구절부터 말하기, 문맥 캐시를 디스크에 저장해 재시작 직후 첫 응답 단축, 보조(빠른) 내장 모델을 함께 띄워 인사·짧은 질문은 빠른 모델, 판단·분석·유머는 큰 모델(큰 모델이 첫 글자를 늦게 내면 빠른 모델로 넘김), 엔진 고정·외부 AI 하루 사용량 상한. 복합 의도(철회+질문·감정+지시·여러 지시·주제 복귀·계획 날짜 정정)를 각각 처리. 매번 되묻기·AI 설명 반복 같은 말버릇 덜어내기. 목소리·GCS 연결·엔진을 물으면 실제 상태로 답함. 검증·미검증 구분은 docs/VERIFICATION_v0.15.md. 내장 AI 엔진(llama.cpp, MIT) 포함, AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음. 기체 제어 권한 없음(잠김 유지), GCS 연동 범위 확대 없음. 파일 삭제·임의 명령·관리자 권한 실행 없음."
           files: rel/*
       - name: 태그·빌드 커밋 일치 확인
         env: { GH_TOKEN: "${{ github.token }}" }

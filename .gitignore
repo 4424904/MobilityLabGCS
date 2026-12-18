@@ -12,3 +12,6 @@ __pycache__/
 models/
 *.wav
 *.mp3
+
+# v0.15 변환 점검용 기준 음성(MeloTTS 합성 문장, Winter 아님)은 포함
+!eve/voice/assets/verify_ko.wav

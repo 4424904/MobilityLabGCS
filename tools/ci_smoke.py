@@ -241,6 +241,29 @@ if st:
     except Exception as ex:  # noqa: BLE001
         out["v014_error"] = repr(ex)
         out["v014_ok"] = False
+    # ---------------- v0.15: 복합 의도(철회+질문·감정+지시) · 자기 상태(GCS) · 라우팅 상태 · 음성 비교 API · 점검 기준 음성 포함 ----------------
+    try:
+        def ask7(t):
+            return post("/api/ask", json.dumps({"text": t, "speak": False}).encode())
+        k1 = ask7("ㅋㅋ 아까 건 장난이고, 배터리 상태 어때?")
+        k2 = ask7("아 오늘 메일 폭탄이다. 내일 10시에 팀 회의 알림 맞춰 줘")
+        k3 = ask7("GCS 연결돼 있어?")
+        aist = get("/api/ai")
+        try:
+            cmp_ = post("/api/voice/compare", json.dumps({"text": "점검 문장입니다."}).encode())
+        except Exception as ex:  # noqa: BLE001
+            cmp_ = {"error": repr(ex)}
+        wavs = [str(x) for x in pathlib.Path(exe).resolve().parent.rglob("verify_ko.wav")]
+        out["v015"] = {"retract_q": [k1.get("intent"), k1.get("text", "")[:60]], "reminder": k2.get("text", "")[:60],
+                       "link": [k3.get("intent"), k3.get("text", "")[:60]], "plan_keys": sorted((aist.get("plan") or {}).keys()),
+                       "pin": aist.get("pin"), "fast": aist.get("fast"), "compare": {k: cmp_.get(k) for k in ("ok", "error", "base_engine")},
+                       "verify_wav": wavs[:1]}
+        out["v015_ok"] = bool(k1.get("intent") != "retract" and k1.get("text") and "내일(" in k2.get("text", "") and "폭탄" not in k2.get("text", "")
+                              and k3.get("intent") == "self_link" and "가상" in k3.get("text", "") and "pin" in aist and "fast" in aist
+                              and ("ok" in cmp_ or "error" in cmp_) and wavs)
+    except Exception as ex:  # noqa: BLE001
+        out["v015_error"] = repr(ex)
+        out["v015_ok"] = False
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -269,5 +292,5 @@ av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) an
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("v015_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)
