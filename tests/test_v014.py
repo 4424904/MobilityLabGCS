@@ -322,3 +322,11 @@ def test_followup_question_kept_even_if_ai_omits_it(tmp_path):
     assert "투자사 미팅" not in r.text                      # 한 번만
     from eve.dialog.brain import drop_feeling_claims
     assert drop_feeling_claims("그렇게 말씀하시니 기분 좋네요. 뭐 하셨어요?") == "뭐 하셨어요?"
+
+
+def test_practice_disagreement_even_when_data_differs():
+    from eve.cog.reason import post_check, think
+    vs = [{"vid": 1, "name": "1번 기체", "battery_pct": 98.0, "wind_ms": 3.0, "gps_fix": 3, "satellites": 18, "hdop": 0.7, "link_pct": 90.0}]
+    st = think("배터리 15%까지는 괜찮잖아 그치?", {"vehicles": vs}, [], None, None)
+    out = post_check("그건 운용 계획에 따라 달라져요.", st)
+    assert out.startswith("저는 반대예요.") and "98%" not in out

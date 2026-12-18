@@ -206,7 +206,7 @@ def unsafe_practice(q: str) -> str:
 
 def post_check(ans: str, st: Stance) -> str:
     """동조 방지: 검토 결과가 '다름'인데 답이 동의로 시작하면 정정 문장을 앞에 붙임"""
-    if st and st.practice and not st.disagree:
+    if st and st.practice:          # v0.14 운용 기준 주장이면 지금 데이터와의 비교보다 이 판단이 먼저 (실측: E4B 가 얼버무림)
         if AGREE_START.search(ans) or not re.search(r"(반대|권하지\s*않|위험|안\s*돼|하지\s*마|아니에요|좋지\s*않|않는\s*게)", ans):
             body = AGREE_START.sub("", ans).lstrip(" ,.")
             body = "" if re.search(r"(효율적|좋은\s*방법|괜찮)", body) else body     # 동의하는 몸말은 버림
