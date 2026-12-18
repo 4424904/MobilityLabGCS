@@ -42,6 +42,14 @@ Item {
                     for (var q = 0; q < sid.length; q++) { var vv = QGroundControl.multiVehicleManager.getVehicleById(sid[q]); if (vv && mlMissionTpl.holdsSent(sid[q])) vv.startMission() }
                     continue
                 }
+                if (p[1] === "pos") {              // "<n> pos 1,2": positions for the formation check
+                    var pid = p[2].split(",").map(Number)
+                    for (var w = 0; w < pid.length; w++) {
+                        var pv = QGroundControl.multiVehicleManager.getVehicleById(pid[w])
+                        if (pv) console.log("MLPOS " + pid[w] + " " + pv.coordinate.latitude.toFixed(7) + " " + pv.coordinate.longitude.toFixed(7) + " " + Number(pv.altitudeRelative.rawValue).toFixed(1))
+                    }
+                    continue
+                }
                 if (p[1] === "status") { MLState.statusRequested(Number(p[2])); continue }
                 if (p[1] === "brief") { MLState.briefRequested(); continue }
                 if (p[1] === "connpanel") { MLState.connInfoOpen = Number(p[2]) > 0; continue }

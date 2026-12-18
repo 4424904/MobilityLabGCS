@@ -17,6 +17,7 @@ Item {
     readonly property bool acactRunning: typeof mlAcact !== "undefined" && mlAcact && mlAcact.running
 
     property int count: 1
+    property string kindFilter: "all"     // all | basic | formation | show
     property var chosen: []          // sysids
     property string tplId: ""
     property real scale: 1.0
@@ -35,10 +36,16 @@ Item {
     function resetChoice() {
         var ids = connectedIds()
         chosen = ids.slice(0, count)
-        var l = have ? mlMissionTpl.templates(count) : []
+        var l = filtered()
         if (!l.some(function(t) { return t.id === tplId })) tplId = l.length ? l[0].id : ""
         refresh()
     }
+    function filtered() {
+        var l = have ? mlMissionTpl.templates(count) : []
+        return kindFilter === "all" ? l : l.filter(function(t) { return t.kind === kindFilter })
+    }
+    function kindLabel(k) { return k === "formation" ? qsTr("편대") : k === "show" ? qsTr("화려한") : qsTr("기본") }
+    onKindFilterChanged: resetChoice()
     function params() { return { scale: scale, baseAlt: baseAlt, altStep: altStep, speed: speed, heading: heading } }
     function refresh() {
         pv = have && tplId !== "" ? mlMissionTpl.preview(tplId, params(), chosen) : ({})
@@ -111,13 +118,27 @@ Item {
         }
         MLIconButton { anchors.right: parent.right; anchors.rightMargin: 14 * root.u; y: 14 * root.u; size: 28 * root.u; label: qsTr("닫기"); onClicked: MLState.missionTplOpen = false }
 
+        // ---- kind filter
+        Row {
+            id: kinds
+            x: 18 * root.u; y: head.y + head.height + 10 * root.u
+            spacing: 4 * root.u
+            Repeater {
+                model: [{ k: "all", t: qsTr("전체") }, { k: "basic", t: qsTr("기본") }, { k: "formation", t: qsTr("편대") }, { k: "show", t: qsTr("화려한") }]
+                MLIconButton {
+                    size: 24 * root.u; checked: root.kindFilter === modelData.k; onClicked: root.kindFilter = modelData.k
+                    label: { root._rev; var n = root.have ? mlMissionTpl.templates(root.count).filter(function(t) { return modelData.k === "all" || t.kind === modelData.k }).length : 0
+                             return modelData.t + " " + n }
+                }
+            }
+        }
         // ---- template list
         ListView {
             id: list
-            x: 18 * root.u; y: head.y + head.height + 12 * root.u
+            x: 18 * root.u; y: kinds.y + kinds.height + 8 * root.u
             width: 330 * root.u; height: card.height - y - 16 * root.u
             clip: true; spacing: 6 * root.u
-            model: { root._rev; return root.have ? mlMissionTpl.templates(root.count) : [] }
+            model: { root._rev; return root.filtered() }
             ScrollBar.vertical: ScrollBar { }
             delegate: Rectangle {
                 width: list.width - 8 * root.u
@@ -128,12 +149,16 @@ Item {
                 Column {
                     id: tcol
                     x: 10 * root.u; y: 7 * root.u; width: parent.width - 20 * root.u; spacing: 2 * root.u
-                    MLText { text: modelData.title; font.weight: Font.DemiBold }
+                    Row {
+                        spacing: 6 * root.u
+                        MLText { text: modelData.title; font.weight: Font.DemiBold }
+                        MLChip { visible: modelData.kind !== "basic"; anchors.verticalCenter: parent.verticalCenter; text: root.kindLabel(modelData.kind); tone: modelData.kind === "formation" ? MLTheme.accent : MLTheme.caution }
+                    }
                     MLText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.desc; font.pixelSize: MLTheme.fsSmall; color: MLTheme.label }
                 }
                 MouseArea { anchors.fill: parent; onClicked: { root.tplId = modelData.id; root.refresh() } }
             }
-            MLText { visible: list.count === 0; width: list.width; wrapMode: Text.WordWrap; text: qsTr("목록 없음"); color: MLTheme.dim }
+            MLText { visible: list.count === 0; width: list.width; wrapMode: Text.WordWrap; text: root.count === 1 && root.kindFilter === "formation" ? qsTr("편대 비행은 2대부터입니다") : qsTr("목록 없음"); color: MLTheme.dim }
         }
 
         // ---- right side
@@ -239,6 +264,10 @@ Item {
                 Repeater {
                     model: root.pv && root.pv.warnings ? root.pv.warnings : []
                     MLText { width: checks.width; wrapMode: Text.WordWrap; text: "! " + modelData; color: MLTheme.caution; font.pixelSize: MLTheme.fsSmall }
+                }
+                Repeater {
+                    model: root.pv && root.pv.notes ? root.pv.notes : []
+                    MLText { width: checks.width; wrapMode: Text.WordWrap; text: "· " + modelData; color: MLTheme.label; font.pixelSize: MLTheme.fsSmall }
                 }
                 MLText {
                     visible: root.acactRunning

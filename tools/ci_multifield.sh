@@ -22,9 +22,11 @@
 #   tpl2     v1.3.19: example mission "나란히 직선 왕복" at half size for UAV 1 and 2 (lines 7.5 m apart, altitude
 #            step 3 m, so they fly side by side within the spacing warning), checked, sent (read back), started with the panel's start command, flown and landed; status
 #            read-out and battery briefing while flying; the spacing warning when their paths cross.
+#   form2    v1.3.19: formation example "편대 사각 이동" for UAV 1 and 2 (10 m apart, per-leg speeds): sent, started,
+#            positions sampled every 2 s — the two must keep about 10 m apart while they fly the square; both land.
 # Pass/fail per phase from the GCS log (tools/multifield_check.py). Screens and logs in <output-dir>.
 set -u
-APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 wifi2 tpl2 dup2 dupsync dup1}"
+APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 wifi2 tpl2 form2 dup2 dupsync dup1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 mkdir -p "$OUT"
@@ -171,6 +173,19 @@ for ph in $PHASES; do
         at 100; echo "7 brief 0" >> "$CMDF"; shot "$DISP" "$OUT/$ph-100-flying.png"
         at 230; shot "$DISP" "$OUT/$ph-230-landed.png"
         gcs_stop
+        ;;
+    form2)
+        seed "" ""
+        gcs_start "$ph"; T0=$(date +%s)
+        start_px4 0 1 126.8307462 "$ph"; start_px4 1 2 126.8309154 "$ph"
+        at 8; for i in 0 1; do python3 "$HERE/rc_toggle.py" $i $((i + 1)) "on:1" > "$OUT/$ph-rc-$((i + 1)).log" 2>&1 & done
+        at 45; echo "1 tpl f2_square 1,2 1 10 4" >> "$CMDF"; echo "2 tplsend f2_square 1,2 1 10 4" >> "$CMDF"
+        at 58; echo "3 tplopen 1" >> "$CMDF"
+        at 61; shot "$DISP" "$OUT/$ph-061-formation.png"; echo "4 tplopen 0" >> "$CMDF"
+        at 64; echo "5 tplstart 1,2" >> "$CMDF"; echo "T+64 formation start" >> "$OUT/$ph-timeline.txt"
+        n=6; for t in $(seq 70 2 190); do at $t; echo "$n pos 1,2" >> "$CMDF"; n=$((n + 1)); done
+        at 120; shot "$DISP" "$OUT/$ph-120-formation-flying.png"
+        at 215; gcs_stop
         ;;
     dup2)
         seed "14551" ""; redirect A 1 14551

@@ -205,6 +205,40 @@ elif ph == "tpl2":
     res(pr > 0, "flying side by side 7.5 m apart, 3 m in height -> spacing warning")
     res(idx(r"MLVOICE queue prox1-2@0", max(pr, 0)) > 0, "... spoken ('주의. 기체 간격 좁음 …')")
     print("INFO", [line.split(" - ")[0][-110:] for line in log if "MLASSIST" in line][:6])
+elif ph == "form2":
+    import math
+    rows = [line for line in log if "MLTPL f2_square " in line]
+    pv = {}
+    if rows:
+        try:
+            pv = json.JSONDecoder().raw_decode(rows[0].split("MLTPL f2_square ", 1)[1])[0]
+        except Exception as e:  # noqa: BLE001
+            print("INFO preview parse:", e)
+    print("INFO formation preview ok", pv.get("ok"), "formation s", pv.get("formationSeconds"), "warnings", pv.get("warnings"), "notes", pv.get("notes"))
+    res(pv.get("ok") is True and pv.get("timed") is True, "formation example 'square' for 2 vehicles: preview ok, timed")
+    for sid in (1, 2):
+        res(idx(rf"MLMISSION vehicle {sid} ok") > 0, f"UAV {sid}: formation mission (with per-leg speeds) sent and read back")
+    st = idx(r"MLTPLSTART 1,2")
+    for sid in (1, 2):
+        res(queued("takeoff", sid, st) >= 1 and queued("landed", sid, st) >= 1, f"UAV {sid} took off and landed")
+    # spacing while both are up at their layers (10 m / 14 m) and away from the launch points
+    pos = {}
+    for line in log:
+        mm = re.search(r"MLPOS (\d+) ([-\d.]+) ([-\d.]+) ([-\d.]+)", line)
+        if mm:
+            pos.setdefault(int(mm.group(1)), []).append((float(mm.group(2)), float(mm.group(3)), float(mm.group(4))))
+    a, b = pos.get(1, []), pos.get(2, [])
+    d = []
+    for p1, p2 in zip(a, b):
+        if p1[2] > 8 and p2[2] > 12:
+            dn = (p1[0] - p2[0]) * 111320
+            de = (p1[1] - p2[1]) * 111320 * math.cos(math.radians(p1[0]))
+            d.append(math.hypot(dn, de))
+    print("INFO formation spacing samples", len(d), [round(x, 1) for x in d])
+    inside = [x for x in d if 5 <= x <= 15]
+    res(len(d) >= 15, f"positions sampled while both flew at their layers ({len(d)})")
+    res(len(d) > 0 and len(inside) >= 0.6 * len(d), f"kept about 10 m apart ({len(inside)}/{len(d)} samples within 5-15 m, transit legs included)")
+    res(len(d) > 0 and min(d) >= 4, f"never closer than 4 m horizontally (min {min(d) if d else 0:.1f} m)")
 elif ph in ("dup2", "dupser", "dup1", "dupsync"):
     kind = "oneLink" if ph == "dup1" else "twoLinks"
     d = idx(r"MLDUP sysid 1 " + kind)

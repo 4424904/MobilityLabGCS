@@ -56,9 +56,12 @@ signals:
     void allSent(bool ok);
 
 private:
-    struct Wp { double x = 0, y = 0, dz = 0, hold = 0; bool homeRel = false; };
+    // speed: ground speed for the leg into this waypoint (0 = keep); formation templates set it per vehicle and leg
+    struct Wp { double x = 0, y = 0, dz = 0, hold = 0; double speed = 0; bool homeRel = false; };
     using Path = QList<Wp>;
-    struct Tpl { QString id; int n; QString title, desc; };
+    // kind: "basic" | "show" (화려한) | "formation" (편대); timed: keyframes shared by all vehicles, each leg flown in the
+    // same time by every vehicle (per-vehicle speeds), so the formation keeps its shape
+    struct Tpl { QString id; int n; QString title, desc; QString kind = QStringLiteral("basic"); bool timed = false; };
     struct Plan {
         bool ok = false;
         QStringList errors, warnings;
@@ -67,10 +70,14 @@ private:
                    Path path; double length = 0, seconds = 0; };
         QList<V> v;
         double seconds = 0, extent = 0;
+        bool timed = false;
+        double formationSeconds = 0;
+        QStringList notes;
     };
 
     QList<Tpl> _all() const;
     QList<Path> _slots(const QString &id, double s) const;
+    QList<Path> _frames(const QString &id, double s) const;     // keyframes per slot of a timed (formation) template
     Plan _plan(const QString &id, const QVariantMap &params, const QVariantList &sysids) const;
     void _sendNext(QList<int> queue, bool ok);
     Vehicle *_vehicle(int sysid) const;

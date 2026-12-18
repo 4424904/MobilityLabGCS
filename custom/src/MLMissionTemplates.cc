@@ -80,6 +80,29 @@ QList<MLMissionTemplates::Tpl> MLMissionTemplates::_all() const
         {QStringLiteral("t4_circle_phase"), 4, tr("같은 원 90° 간격"), tr("반지름 40 m 원을 90° 간격으로 출발해 같은 방향으로 두 바퀴")},
         {QStringLiteral("t4_diamond"), 4, tr("다이아몬드 배치 선회"), tr("중심에서 40 m 떨어진 네 곳에서 반지름 10 m 원을 각자 두 바퀴")},
         {QStringLiteral("t4_abreast"), 4, tr("나란히 4열 왕복"), tr("15 m 간격 네 직선을 같이 왕복")},
+        // v1.3.19+ 화려한 비행 (1대)
+        {QStringLiteral("t1_spiral"), 1, tr("나선 상승"), tr("반지름 20 m 원을 두 바퀴 돌며 8 m 상승"), QStringLiteral("show")},
+        {QStringLiteral("t1_heart"), 1, tr("하트 그리기"), tr("폭 약 50 m 하트 모양 한 바퀴"), QStringLiteral("show")},
+        {QStringLiteral("t1_lemni"), 1, tr("무한대(∞) 곡선"), tr("폭 60 m 무한대 기호 모양을 부드럽게 한 바퀴"), QStringLiteral("show")},
+        {QStringLiteral("t1_rose"), 1, tr("네 잎 꽃"), tr("반지름 25 m 꽃잎 네 장을 차례로 그림 (중심을 여러 번 지남)"), QStringLiteral("show")},
+        {QStringLiteral("t1_slalom"), 1, tr("슬라럼"), tr("80 m 직선을 따라 좌우 10 m 지그재그 후 곧장 복귀"), QStringLiteral("show")},
+        // 편대 비행 (구간마다 모든 기체가 같은 시간에 도착하도록 기체별 속도를 맞춤)
+        {QStringLiteral("f2_square"), 2, tr("편대 사각 이동"), tr("10 m 간격 나란히 대형을 유지한 채 한 변 40 m 사각형을 이동"), QStringLiteral("formation"), true},
+        {QStringLiteral("f2_orbit_move"), 2, tr("서로 돌며 전진"), tr("두 대가 반지름 8 m로 서로 마주 돌면서 60 m 전진했다가 돌아옴"), QStringLiteral("formation"), true},
+        {QStringLiteral("f2_heart"), 2, tr("둘이서 하트"), tr("하트의 왼쪽·오른쪽 반을 한 대씩 동시에 그림 (6 m 띄움)"), QStringLiteral("formation"), true},
+        {QStringLiteral("f2_helix"), 2, tr("숨쉬는 원 (마주 보기)"), tr("같은 원의 반대편에서 돌며 반지름이 15 m ↔ 30 m로 커졌다 작아짐"), QStringLiteral("formation"), true},
+        {QStringLiteral("f2_mirror"), 2, tr("거울 원"), tr("좌우 두 원을 거울처럼 반대 방향으로 동시에 두 바퀴 (가장 가까울 때 12 m)"), QStringLiteral("formation"), true},
+        {QStringLiteral("f3_tri_square"), 3, tr("삼각 편대 사각 이동"), tr("삼각 대형을 유지한 채 한 변 50 m 사각형을 이동"), QStringLiteral("formation"), true},
+        {QStringLiteral("f3_rotate"), 3, tr("회전 삼각"), tr("반지름 15 m 삼각 대형이 제자리에서 두 바퀴 회전"), QStringLiteral("formation"), true},
+        {QStringLiteral("f3_morph"), 3, tr("대형 변환 (일렬 → 삼각 → 종대)"), tr("가로 일렬 → 삼각형 → 세로 일렬 → 가로 일렬로 바뀌며, 바뀔 때마다 2초 정지"), QStringLiteral("formation"), true},
+        {QStringLiteral("f3_bloom"), 3, tr("꽃 피우기 (3대)"), tr("120° 간격으로 돌며 반지름 10 m ↔ 30 m로 두 번 피었다 오므림"), QStringLiteral("formation"), true},
+        {QStringLiteral("f3_v_line"), 3, tr("V자 편대 왕복"), tr("V자 대형으로 70 m 전진, 방향을 뒤집어 V자로 복귀"), QStringLiteral("formation"), true},
+        {QStringLiteral("f4_diamond_square"), 4, tr("다이아몬드 편대 사각 이동"), tr("다이아몬드 대형을 유지한 채 한 변 50 m 사각형을 이동"), QStringLiteral("formation"), true},
+        {QStringLiteral("f4_rotate"), 4, tr("회전 사각"), tr("반지름 14 m 사각 대형이 제자리에서 두 바퀴 회전"), QStringLiteral("formation"), true},
+        {QStringLiteral("f4_morph"), 4, tr("대형 변환 (일렬 → 사각 → 다이아몬드)"), tr("가로 일렬 → 사각형 → 다이아몬드 → 사각형 → 가로 일렬, 바뀔 때마다 2초 정지"), QStringLiteral("formation"), true},
+        {QStringLiteral("f4_bloom"), 4, tr("꽃 피우기 (4대)"), tr("90° 간격으로 돌며 반지름 10 m ↔ 32 m로 두 번 피었다 오므림"), QStringLiteral("formation"), true},
+        {QStringLiteral("f4_v_line"), 4, tr("V자 편대 왕복 (4대)"), tr("4대 V자 대형으로 70 m 전진, 방향을 뒤집어 복귀"), QStringLiteral("formation"), true},
+        {QStringLiteral("f4_cross_spin"), 4, tr("엇갈려 도는 두 쌍"), tr("안쪽 두 대(반지름 10 m)와 바깥 두 대(26 m)가 서로 반대 방향으로 두 바퀴"), QStringLiteral("formation"), true},
     };
 }
 
@@ -123,6 +146,48 @@ QList<MLMissionTemplates::Path> MLMissionTemplates::_slots(const QString &id, do
         return p;
     };
 
+    if (id.startsWith(QLatin1String("f"))) return _frames(id, s);
+    if (id == QLatin1String("t1_spiral")) {
+        Path p;
+        for (int i = 0; i <= 24; i++) {
+            const double a = qDegreesToRadians(720.0 * i / 24);
+            p << wp(20 * s * qSin(a), 20 * s * qCos(a), 0, 8.0 * i / 24);
+        }
+        return {p};
+    }
+    if (id == QLatin1String("t1_heart")) {
+        Path p;
+        for (int i = 0; i <= 24; i++) {
+            const double t = 2 * M_PI * i / 24;
+            const double x = 16 * qPow(qSin(t), 3), y = 13 * qCos(t) - 5 * qCos(2 * t) - 2 * qCos(3 * t) - qCos(4 * t);
+            p << wp(1.6 * x * s, (1.6 * y + 10) * s);
+        }
+        return {p};
+    }
+    if (id == QLatin1String("t1_lemni")) {
+        Path p;
+        for (int i = 0; i <= 24; i++) {
+            const double t = 2 * M_PI * i / 24 + M_PI / 2;
+            const double d = 1 + qSin(t) * qSin(t);
+            p << wp(30 * qCos(t) / d * s, 30 * qSin(t) * qCos(t) / d * s);
+        }
+        return {p};
+    }
+    if (id == QLatin1String("t1_rose")) {
+        Path p;
+        for (int i = 0; i <= 48; i++) {
+            const double th = 2 * M_PI * i / 48;
+            const double r = 25 * qCos(2 * th);
+            p << wp(r * qSin(th) * s, r * qCos(th) * s);
+        }
+        return {p};
+    }
+    if (id == QLatin1String("t1_slalom")) {
+        Path p;
+        for (int i = 0; i <= 8; i++) p << wp((i % 2 ? 10 : -10) * s, (-40 + 10 * i) * s);
+        p << wp(0, 40 * s, 2) << wp(0, -40 * s);
+        return {p};
+    }
     if (id == QLatin1String("t1_hover")) { Wp w = wp(0, 0, 30); w.homeRel = true; return {Path{w}}; }
     if (id == QLatin1String("t1_square")) return {square(0, 0, 40)};
     if (id == QLatin1String("t1_circle")) return {circle(0, 0, 25, 16, 0, 1)};
@@ -181,12 +246,122 @@ QList<MLMissionTemplates::Path> MLMissionTemplates::_slots(const QString &id, do
     return {};
 }
 
+QList<MLMissionTemplates::Path> MLMissionTemplates::_frames(const QString &id, double s) const
+{
+    // keyframes: frame k of every vehicle is reached at the same time
+    auto P = [s](double x, double y) { Wp w; w.x = x * s; w.y = y * s; return w; };
+    auto route = [&](const QList<QPair<double, double>> &centres, const QList<QPair<double, double>> &offsets) {
+        QList<Path> r;
+        for (const auto &o : offsets) {
+            Path p;
+            for (const auto &c : centres) p << P(c.first + o.first, c.second + o.second);
+            r << p;
+        }
+        return r;
+    };
+    // rotating ring: radius(u), angle(u) for u in 0..1, phase per vehicle (deg), direction per vehicle
+    auto ring = [&](int steps, const std::function<double(double)> &radius, const std::function<double(double)> &angle,
+                    const QList<double> &phases, const QList<int> &dirs, const std::function<QPair<double, double>(double)> &centre) {
+        QList<Path> r;
+        for (int i = 0; i < phases.size(); i++) {
+            Path p;
+            for (int k = 0; k <= steps; k++) {
+                const double u = double(k) / steps;
+                const double a = qDegreesToRadians(phases[i]) + dirs[i] * angle(u);
+                const auto c = centre(u);
+                p << P(c.first + radius(u) * qSin(a), c.second + radius(u) * qCos(a));
+            }
+            r << p;
+        }
+        return r;
+    };
+    auto fixed = [](double) { return qMakePair(0.0, 0.0); };
+    auto breathe = [](double r0, double r1, int times) { return [=](double u) { return r0 + (r1 - r0) * (0.5 - 0.5 * qCos(2 * M_PI * times * u)); }; };
+    auto turns = [](double n) { return [=](double u) { return 2 * M_PI * n * u; }; };
+    auto constant = [](double r) { return [=](double) { return r; }; };
+    const QList<QPair<double, double>> sq40 = {{-20, -20}, {-20, 20}, {20, 20}, {20, -20}, {-20, -20}};
+    const QList<QPair<double, double>> sq50 = {{-25, -25}, {-25, 25}, {25, 25}, {25, -25}, {-25, -25}};
+
+    if (id == QLatin1String("f2_square")) return route(sq40, {{-5, 0}, {5, 0}});
+    if (id == QLatin1String("f2_orbit_move")) {
+        return ring(32, constant(8), turns(2), {0, 180}, {1, 1}, [](double u) { return qMakePair(0.0, -30 + 60 * (u < 0.5 ? 2 * u : 2 - 2 * u)); });
+    }
+    if (id == QLatin1String("f2_heart")) {
+        Path a, b;
+        for (int k = 0; k <= 16; k++) {
+            const double t = M_PI * k / 16;
+            const double x = 1.6 * 16 * qPow(qSin(t), 3), y = 1.6 * (13 * qCos(t) - 5 * qCos(2 * t) - 2 * qCos(3 * t) - qCos(4 * t)) + 10;
+            a << P(x + 3, y);
+            b << P(-x - 3, y);
+        }
+        return {a, b};
+    }
+    if (id == QLatin1String("f2_helix")) return ring(32, breathe(15, 30, 2), turns(2), {0, 180}, {1, 1}, fixed);
+    if (id == QLatin1String("f2_mirror")) {
+        Path a, b;
+        for (int k = 0; k <= 24; k++) {
+            const double t = M_PI - 4 * M_PI * k / 24;       // start at the outer point, two laps
+            a << P(-18 + 12 * qCos(t), 12 * qSin(t));
+            b << P(18 - 12 * qCos(t), 12 * qSin(t));
+        }
+        return {a, b};
+    }
+    if (id == QLatin1String("f3_tri_square")) return route(sq50, {{0, 8}, {-7, -4}, {7, -4}});
+    if (id == QLatin1String("f3_rotate")) return ring(48, constant(15), turns(2), {0, 120, 240}, {1, 1, 1}, fixed);
+    if (id == QLatin1String("f3_morph")) {
+        // per vehicle: line abreast → triangle → column → line through the middle → line abreast (each held 2 s)
+        const QList<QList<QPair<double, double>>> f = {
+            {{-15, -20}, {-15, -20}, {-12, -6}, {-12, -6}, {0, -15}, {0, -15}, {-15, 0}, {-15, 0}, {-15, -20}},
+            {{0, -20}, {0, -20}, {0, 12}, {0, 12}, {0, 15}, {0, 15}, {0, 0}, {0, 0}, {0, -20}},
+            {{15, -20}, {15, -20}, {12, -6}, {12, -6}, {0, 0}, {0, 0}, {15, 0}, {15, 0}, {15, -20}},
+        };
+        QList<Path> r;
+        for (const auto &v : f) { Path p; for (const auto &q : v) p << P(q.first, q.second); r << p; }
+        return r;
+    }
+    if (id == QLatin1String("f3_bloom")) return ring(36, breathe(10, 30, 2), turns(1), {0, 120, 240}, {1, 1, 1}, fixed);
+    if (id == QLatin1String("f3_v_line") || id == QLatin1String("f4_v_line")) {
+        const bool four = id == QLatin1String("f4_v_line");
+        const QList<QPair<double, double>> fwd = four ? QList<QPair<double, double>>{{-6, -6}, {6, -6}, {-12, -12}, {12, -12}}
+                                                      : QList<QPair<double, double>>{{0, 0}, {-8, -8}, {8, -8}};
+        QList<Path> r;
+        for (const auto &o : fwd) {
+            Path p;
+            p << P(o.first, -35 + o.second) << P(o.first, 35 + o.second) << P(o.first, 35 + o.second)
+              << P(o.first, 35 - o.second) << P(o.first, -35 - o.second) << P(o.first, -35 - o.second);
+            r << p;
+        }
+        return r;
+    }
+    if (id == QLatin1String("f4_diamond_square")) return route(sq50, {{0, 10}, {10, 0}, {0, -10}, {-10, 0}});
+    if (id == QLatin1String("f4_rotate")) return ring(48, constant(14), turns(2), {0, 90, 180, 270}, {1, 1, 1, 1}, fixed);
+    if (id == QLatin1String("f4_morph")) {
+        const QList<QList<QPair<double, double>>> f = {
+            {{-22.5, -20}, {-22.5, -20}, {-10, -10}, {-10, -10}, {0, -14}, {0, -14}, {-10, -10}, {-10, -10}, {-22.5, -20}},
+            {{-7.5, -20}, {-7.5, -20}, {-10, 10}, {-10, 10}, {-14, 0}, {-14, 0}, {-10, 10}, {-10, 10}, {-7.5, -20}},
+            {{7.5, -20}, {7.5, -20}, {10, 10}, {10, 10}, {0, 14}, {0, 14}, {10, 10}, {10, 10}, {7.5, -20}},
+            {{22.5, -20}, {22.5, -20}, {10, -10}, {10, -10}, {14, 0}, {14, 0}, {10, -10}, {10, -10}, {22.5, -20}},
+        };
+        QList<Path> r;
+        for (const auto &v : f) { Path p; for (const auto &q : v) p << P(q.first, q.second); r << p; }
+        return r;
+    }
+    if (id == QLatin1String("f4_bloom")) return ring(36, breathe(10, 32, 2), turns(1), {0, 90, 180, 270}, {1, 1, 1, 1}, fixed);
+    if (id == QLatin1String("f4_cross_spin")) {
+        QList<Path> in = ring(48, constant(10), turns(2), {0, 180}, {1, 1}, fixed);
+        QList<Path> out = ring(48, constant(26), turns(2), {90, 270}, {-1, -1}, fixed);
+        return {in[0], out[0], in[1], out[1]};
+    }
+    return {};
+}
+
 QVariantList MLMissionTemplates::templates(int n) const
 {
     QVariantList r;
     for (const Tpl &t : _all()) {
         if (t.n == n) {
-            r.append(QVariantMap{{QStringLiteral("id"), t.id}, {QStringLiteral("n"), t.n}, {QStringLiteral("title"), t.title}, {QStringLiteral("desc"), t.desc}});
+            r.append(QVariantMap{{QStringLiteral("id"), t.id}, {QStringLiteral("n"), t.n}, {QStringLiteral("title"), t.title}, {QStringLiteral("desc"), t.desc},
+                                 {QStringLiteral("kind"), t.kind}, {QStringLiteral("timed"), t.timed}});
         }
     }
     return r;
@@ -301,6 +476,53 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
         p.seconds = qMax(p.seconds, v.seconds);
         p.v << v;
     }
+    // formation: every leg takes the same time for every vehicle — the slowest leg sets it (fastest vehicle at the chosen
+    // speed), each vehicle gets its own speed for that leg; a vehicle with (almost) no way to go waits there. They wait
+    // at the first keyframe so that all leave it together (the one with the longest way there waits least).
+    QList<double> legT;
+    if (tpl->timed && !p.v.isEmpty()) {
+        p.timed = true;
+        const int K = p.v.first().path.size();
+        legT = QList<double>(K, 0.0);
+        for (int k = 1; k < K; k++) {
+            double m = 0;
+            for (const Plan::V &v : p.v) m = qMax(m, qHypot(v.path[k].x - v.path[k - 1].x, v.path[k].y - v.path[k - 1].y));
+            legT[k] = qMax(2.0, m / speed);
+            p.formationSeconds += legT[k];
+        }
+        QList<double> reach;
+        double maxReach = 0;
+        for (const Plan::V &v : p.v) {
+            const double t = v.alt / kClimb + qHypot(v.path[0].x - v.hx, v.path[0].y - v.hy) / speed;
+            reach << t;
+            maxReach = qMax(maxReach, t);
+        }
+        p.seconds = 0;
+        for (int i = 0; i < p.v.size(); i++) {
+            Plan::V &v = p.v[i];
+            v.path[0].hold += maxReach - reach[i] + 3.0;
+            for (int k = 1; k < K; k++) {
+                Wp &w = v.path[k];
+                const double d = qHypot(w.x - v.path[k - 1].x, w.y - v.path[k - 1].y);
+                if (d < 0.3) {
+                    w.speed = 0;
+                    w.hold += legT[k];
+                } else if (d / legT[k] < 0.5) {
+                    w.speed = 0.5;
+                    w.hold += legT[k] - d / 0.5;
+                } else {
+                    w.speed = d / legT[k];
+                }
+            }
+            const Wp &last = v.path.last();
+            v.seconds = maxReach + 3.0 + p.formationSeconds + qHypot(v.hx - last.x, v.hy - last.y) / speed + v.alt / kSink + 0.5 * K;
+            p.seconds = qMax(p.seconds, v.seconds);
+        }
+        p.notes << tr("편대 비행 %1초 — 모든 기체가 같은 시각에 대형 지점을 지나도록 구간마다 기체별 속도를 맞춥니다 (가장 빠른 기체 %2 m/s)")
+                       .arg(qRound(p.formationSeconds)).arg(speed, 0, 'f', 0);
+        p.notes << tr("기체는 따로 시작되고 바람·가감속 차이가 있어 대형이 몇 m 어긋날 수 있습니다 — 고도 층으로 분리됩니다");
+    }
+
     // checks
     if (maxAlt > kSiteAltLimit) {
         p.warnings << tr("최고 고도 %1 m — 시험장 고도 기준(25 m 이하)을 확인하세요").arg(maxAlt, 0, 'f', 0);
@@ -320,9 +542,36 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
             };
             const auto la = line(A), lb = line(B);
             double dmin = 1e18;
-            for (int i = 0; i + 1 < la.size(); i++) {
-                for (int j = 0; j + 1 < lb.size(); j++) {
-                    dmin = qMin(dmin, segSeg(la[i].first, la[i].second, la[i + 1].first, la[i + 1].second, lb[j].first, lb[j].second, lb[j + 1].first, lb[j + 1].second));
+            auto pathMin = [&](const QList<QPair<double, double>> &l1, const QList<QPair<double, double>> &l2, bool transitOnly) {
+                for (int i = 0; i + 1 < l1.size(); i++) {
+                    if (transitOnly && i != 0 && i != l1.size() - 2) continue;      // launch point → start, end → launch point
+                    for (int j = 0; j + 1 < l2.size(); j++) {
+                        dmin = qMin(dmin, segSeg(l1[i].first, l1[i].second, l1[i + 1].first, l1[i + 1].second, l2[j].first, l2[j].second, l2[j + 1].first, l2[j + 1].second));
+                    }
+                }
+            };
+            if (!p.timed) {
+                pathMin(la, lb, false);
+            } else {
+                // formation: the paths overlap by design; what counts is where both are at the same moment
+                pathMin(la, lb, true);
+                pathMin(lb, la, true);
+                double tmin = 1e18;
+                for (int k = 1; k < A.path.size() && k < legT.size(); k++) {
+                    for (int q = 0; q <= 10; q++) {
+                        const double u = q / 10.0;
+                        const double ax = A.path[k - 1].x + u * (A.path[k].x - A.path[k - 1].x), ay = A.path[k - 1].y + u * (A.path[k].y - A.path[k - 1].y);
+                        const double bx = B.path[k - 1].x + u * (B.path[k].x - B.path[k - 1].x), by = B.path[k - 1].y + u * (B.path[k].y - B.path[k - 1].y);
+                        tmin = qMin(tmin, qHypot(ax - bx, ay - by));
+                    }
+                }
+                const double tdz = qAbs(A.alt - B.alt);
+                if (tmin < 3.0 && tdz < 3.0) {
+                    p.errors << tr("편대 비행 중 UAV %1·%2가 같은 시각에 수평 %3 m, 고도 차 %4 m까지 붙습니다").arg(A.sysid, 2, 10, QLatin1Char('0')).arg(B.sysid, 2, 10, QLatin1Char('0')).arg(tmin, 0, 'f', 0).arg(tdz, 0, 'f', 0);
+                } else if (tmin < kNearM) {
+                    p.warnings << tr("편대 비행 중 UAV %1·%2 같은 시각 최소 수평 %3 m — 고도 %4 m 차로 분리").arg(A.sysid, 2, 10, QLatin1Char('0')).arg(B.sysid, 2, 10, QLatin1Char('0')).arg(tmin, 0, 'f', 0).arg(tdz, 0, 'f', 0);
+                } else {
+                    p.notes << tr("편대 비행 중 UAV %1·%2 같은 시각 최소 수평 간격 %3 m").arg(A.sysid, 2, 10, QLatin1Char('0')).arg(B.sysid, 2, 10, QLatin1Char('0')).arg(tmin, 0, 'f', 0);
                 }
             }
             const double dz = qAbs(A.alt - B.alt);
@@ -370,12 +619,15 @@ QVariantMap MLMissionTemplates::preview(const QString &id, const QVariantMap &pa
         path << en(v.hx, v.hy);
         for (const Wp &w : v.path) path << en(w.x, w.y);
         path << en(v.hx, v.hy);
+        int speeds = 0;
+        for (const Wp &w : v.path) if (w.speed > 0) speeds++;
         vs.append(QVariantMap{{QStringLiteral("sysid"), v.sysid}, {QStringLiteral("layer"), v.layer}, {QStringLiteral("alt"), v.alt},
                               {QStringLiteral("path"), path}, {QStringLiteral("home"), en(v.hx, v.hy)},
                               {QStringLiteral("lengthM"), qRound(v.length)}, {QStringLiteral("seconds"), qRound(v.seconds)},
-                              {QStringLiteral("items"), v.path.size() + 5}});
+                              {QStringLiteral("items"), v.path.size() + 4 + speeds + (speeds ? 1 : 0)}});
     }
     return QVariantMap{{QStringLiteral("ok"), p.ok}, {QStringLiteral("errors"), p.errors}, {QStringLiteral("warnings"), p.warnings},
+                       {QStringLiteral("notes"), p.notes}, {QStringLiteral("timed"), p.timed}, {QStringLiteral("formationSeconds"), qRound(p.formationSeconds)},
                        {QStringLiteral("vehicles"), vs}, {QStringLiteral("seconds"), qRound(p.seconds)}, {QStringLiteral("extent"), qRound(p.extent)},
                        {QStringLiteral("center"), QVariantMap{{QStringLiteral("lat"), p.lat0}, {QStringLiteral("lon"), p.lon0}}}};
 }
@@ -441,10 +693,18 @@ void MLMissionTemplates::_sendNext(QList<int> queue, bool ok)
     items << new MissionItem(seq++, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL, 0, 0, 0, 0, pv->hlat, pv->hlon, 0, true, false);
     items << new MissionItem(seq++, MAV_CMD_DO_CHANGE_SPEED, MAV_FRAME_MISSION, 1, _sendSpeed, -1, 0, 0, 0, 0, true, false);
     items << new MissionItem(seq++, MAV_CMD_NAV_TAKEOFF, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, qQNaN(), pv->hlat, pv->hlon, pv->alt, true, false);
+    bool speedChanged = false;
     for (const Wp &w : pv->path) {
         double lat, lon;
         _toLatLon(_sending, w.x, w.y, _sendHeading, &lat, &lon);
+        if (w.speed > 0) {      // formation: this vehicle's speed for the leg into this keyframe
+            items << new MissionItem(seq++, MAV_CMD_DO_CHANGE_SPEED, MAV_FRAME_MISSION, 1, w.speed, -1, 0, 0, 0, 0, true, false);
+            speedChanged = true;
+        }
         items << new MissionItem(seq++, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, w.hold, 0, 0, qQNaN(), lat, lon, pv->alt + w.dz, true, false);
+    }
+    if (speedChanged) {         // back to the chosen speed for the way home
+        items << new MissionItem(seq++, MAV_CMD_DO_CHANGE_SPEED, MAV_FRAME_MISSION, 1, _sendSpeed, -1, 0, 0, 0, 0, true, false);
     }
     items << new MissionItem(seq++, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, qQNaN(), pv->hlat, pv->hlon, pv->alt, true, false);
     items << new MissionItem(seq++, MAV_CMD_NAV_LAND, MAV_FRAME_GLOBAL_RELATIVE_ALT, 0, 0, 0, qQNaN(), pv->hlat, pv->hlon, 0, true, false);
