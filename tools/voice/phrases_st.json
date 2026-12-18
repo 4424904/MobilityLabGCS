@@ -4220,6 +4220,33 @@
    "en": "",
    "level": 0,
    "group": "assist"
+  },
+  {
+   "id": "form_ready_a",
+   "file": "form_ready_a.wav",
+   "text": "모든 기체 도착. 편대 출발 준비 완료.",
+   "speak": "모든 기체 도착. 편대 출발 준비 완료.",
+   "en": "Formation ready to go.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "form_ready_b",
+   "file": "form_ready_b.wav",
+   "text": "편대, 출발 준비 완료.",
+   "speak": "편대, 출발 준비 완료.",
+   "en": "Formation ready to go.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "form_ready_c",
+   "file": "form_ready_c.wav",
+   "text": "편대 비행 출발 준비 완료.",
+   "speak": "편대 비행 출발 준비 완료.",
+   "en": "Formation ready to go.",
+   "level": 1,
+   "group": "plan"
   }
  ]
 }
