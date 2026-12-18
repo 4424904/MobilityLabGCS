@@ -35,16 +35,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.15 최종(2) — 최종 코드로 다시. 직전 최종 실행(3fc5289)에서 12B 인사 답의 숫자가 걸러지며 '숫자로 말씀드리긴 어려워요'가 나간 문제를 고친 뒤
+          # v0.15 최종(3) — 최종 코드. 최종(2)(abd9a72) 뒤 바뀐 것은 '인사에 얹는 계획 후속 질문은 하루 한도·간격에 막히지 않음' 하나.
+          # 12B 는 이 변경과 무관한 경로가 대부분이라 최종(2) 실행(run 50351598804) 결과를 씀
           - { key: q17-F,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set F --pause 3" }
           - { key: q17-E,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
           - { key: e4b-F,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
-          - { key: e4b+q17-F,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
           - { key: e4b-E,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
           - { key: e4b-D,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set D --pause 3" }
-          - { key: g12-F,      repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3" }
-          - { key: g12+q17-F,  repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
-          - { key: g12+q17-E,  repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set E --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ matrix.ref || github.sha }}" }

@@ -458,3 +458,12 @@ def test_number_guard_on_greeting_falls_back_to_greeting():
     b2.eve.settings.data.setdefault("privacy", {})["consent"] = True
     r = asyncio.run(b2.ask("좋은 아침~"))
     assert "숫자로 말씀드리긴" not in r.text
+
+
+def test_followup_in_reply_not_blocked_by_daily_cap():
+    b, _ = _brain("ground", t=5)
+    ini = b.initiative
+    ini.st["day"] = {"d": ini._today(), "n": 99}
+    noon = time.mktime((2026, 12, 18, 12, 0, 0, 0, 0, -1))
+    assert ini.allowed("plan_followup", now=noon, in_reply=True)[0]
+    assert ini.allowed("social", now=noon) == (False, "오늘 한도")

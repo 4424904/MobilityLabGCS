@@ -85,9 +85,11 @@ class Initiative:
         d = self.st["day"]
         if d["d"] != self._today():
             self.st["day"] = d = {"d": self._today(), "n": 0}
-        if d["n"] >= self.daily_cap():
+        # v0.15 하루 한도·간격은 '먼저 말 걸기'용 — 사용자가 먼저 건 인사에 한 번 얹는 계획 후속 질문은 세지 않음
+        # (계획마다 한 번만 묻는 규칙은 그대로. 최종 CI 실측: 전날 가벼운 한마디로 한도를 채워 다음 날 인사에서 결과를 묻지 못함)
+        if d["n"] >= self.daily_cap() and not in_reply:
             return False, "오늘 한도"
-        if now - self.st["last"].get(kind, 0) < 45 * 60:
+        if now - self.st["last"].get(kind, 0) < 45 * 60 and not in_reply:
             return False, "간격"
         if self.pending:
             return False, "앞서 건넨 말에 대한 반응 대기 중"
