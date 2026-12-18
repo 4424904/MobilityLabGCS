@@ -3,6 +3,8 @@ import QtQuick.Controls
 
 import QGroundControl
 
+// v1.3.21: a step bar (① 보내기 ② 시동 ③ 미션 시작 ④ 편대 출발 ⑤ 비행) marks the button to press next; basic / detailed
+// settings; empty kind filters hidden; formation status as one tile per vehicle; notes folded under [자세히].
 // v1.3.19 예시 미션 — pick a ready-made mission for 1–4 vehicles, adjust it, check the paths, send it to the
 // vehicles (each read back), then start it with the same two-press commands as the fleet panel.
 // Every vehicle flies on its own altitude layer and comes back to land where it took off (MLMissionTemplates).
@@ -26,6 +28,8 @@ Item {
     property real speed: 3
     property real heading: 0
     property var pv: ({})
+    property bool showAdv: false
+    property bool showNotes: false
     property int _rev: 0
 
     function connectedIds() {
@@ -36,6 +40,7 @@ Item {
     function resetChoice() {
         var ids = connectedIds()
         chosen = ids.slice(0, count)
+        if (kindFilter !== "all" && kindCount(kindFilter) === 0) { kindFilter = "all"; return }
         var l = filtered()
         if (!l.some(function(t) { return t.id === tplId })) tplId = l.length ? l[0].id : ""
         refresh()
@@ -44,6 +49,7 @@ Item {
         var l = have ? mlMissionTpl.templates(count) : []
         return kindFilter === "all" ? l : l.filter(function(t) { return t.kind === kindFilter })
     }
+    function kindCount(k) { return have ? mlMissionTpl.templates(count).filter(function(t) { return k === "all" || t.kind === k }).length : 0 }
     function kindLabel(k) { return k === "formation" ? qsTr("편대") : k === "show" ? qsTr("화려한") : qsTr("기본") }
     onKindFilterChanged: resetChoice()
     function params() { return { scale: scale, baseAlt: baseAlt, altStep: altStep, speed: speed, heading: heading } }
@@ -75,6 +81,27 @@ Item {
         return true
     }
     property var form: ({})
+    // where the operator is: 1 send · 2 arm · 3 start · 4 formation release (timed only) · 5 flying
+    readonly property bool timed: !!(pv && pv.timed)
+    readonly property int step: {
+        _rev; form
+        if (!allSent()) return 1
+        var flying = anyChosen(function(v) { return v.flying })
+        if (!flying) return anyChosen(function(v) { return !v.armed }) ? 2 : 3
+        if (form.active && (form.vehicles || []).some(function(x) { return x.state !== "gone" })) return 4
+        return 5
+    }
+    readonly property var steps: timed ? [qsTr("기체에 보내기"), qsTr("시동"), qsTr("미션 시작"), qsTr("편대 출발"), qsTr("비행 중")]
+                                       : [qsTr("기체에 보내기"), qsTr("시동"), qsTr("미션 시작"), qsTr("비행 중")]
+    function stepIndex(n) { return !timed && n === 5 ? 4 : n }        // step → position in the bar
+    readonly property string nextHint: {
+        if (step === 1) return pv && pv.ok ? qsTr("경로를 확인하고 [기체에 보내기]를 두 번 누르세요") : qsTr("위의 ✗ 항목을 먼저 해결하세요")
+        if (step === 2) return qsTr("기체 주변이 비었는지 확인하고 [시동]을 두 번 누르세요")
+        if (step === 3) return qsTr("[미션 시작]을 두 번 누르세요 — 모든 기체가 함께 이륙합니다")
+        if (step === 4) return form.ready ? qsTr("모두 모였습니다 — [편대 출발]을 두 번 누르세요")
+                                          : qsTr("각 기체가 편대 시작 위치로 가는 중입니다 — 모두 도착하면 [편대 출발]이 켜집니다")
+        return qsTr("비행 중 — 문제가 있으면 [일시정지]")
+    }
     function stateText(st) {
         return ({ ground: qsTr("지상"), moving: qsTr("시작 위치로 가는 중"), waiting: qsTr("시작 위치에서 대기"), gone: qsTr("출발함"), missing: qsTr("미션 없음") })[st] || st
     }
@@ -131,9 +158,10 @@ Item {
             Repeater {
                 model: [{ k: "all", t: qsTr("전체") }, { k: "basic", t: qsTr("기본") }, { k: "formation", t: qsTr("편대") }, { k: "show", t: qsTr("화려한") }]
                 MLIconButton {
+                    readonly property int n: { root._rev; return root.kindCount(modelData.k) }
+                    visible: modelData.k === "all" || n > 0      // no empty filters (e.g. 화려한 is for 1 vehicle)
                     size: 24 * root.u; checked: root.kindFilter === modelData.k; onClicked: root.kindFilter = modelData.k
-                    label: { root._rev; var n = root.have ? mlMissionTpl.templates(root.count).filter(function(t) { return modelData.k === "all" || t.kind === modelData.k }).length : 0
-                             return modelData.t + " " + n }
+                    label: modelData.t + " " + n
                 }
             }
         }
@@ -190,14 +218,25 @@ Item {
                 width: right.width; spacing: 6 * root.u
                 Choice { title: qsTr("크기"); value: root.scale; options: [{ v: 0.5, t: "×0.5" }, { v: 0.75, t: "×0.75" }, { v: 1, t: "×1" }, { v: 1.5, t: "×1.5" }, { v: 2, t: "×2" }]; onPicked: (v) => { root.scale = v; root.refresh() } }
                 Choice { title: qsTr("기준 고도"); value: root.baseAlt; options: [{ v: 8, t: "8 m" }, { v: 10, t: "10 m" }, { v: 12, t: "12 m" }, { v: 15, t: "15 m" }, { v: 20, t: "20 m" }]; onPicked: (v) => { root.baseAlt = v; root.refresh() } }
-                Choice { visible: root.count > 1; title: qsTr("고도 간격"); value: root.altStep; options: [{ v: 3, t: "3 m" }, { v: 4, t: "4 m" }, { v: 5, t: "5 m" }, { v: 6, t: "6 m" }]; onPicked: (v) => { root.altStep = v; root.refresh() } }
-                Choice { title: qsTr("속도"); value: root.speed; options: [{ v: 2, t: "2 m/s" }, { v: 3, t: "3 m/s" }, { v: 5, t: "5 m/s" }, { v: 8, t: "8 m/s" }]; onPicked: (v) => { root.speed = v; root.refresh() } }
-                Choice { title: qsTr("방향"); value: root.heading; options: [{ v: 0, t: qsTr("북") }, { v: 45, t: qsTr("북동") }, { v: 90, t: qsTr("동") }, { v: 135, t: qsTr("남동") }, { v: 180, t: qsTr("남") }, { v: 225, t: qsTr("남서") }, { v: 270, t: qsTr("서") }, { v: 315, t: qsTr("북서") }]; onPicked: (v) => { root.heading = v; root.refresh() } }
+                MLIconButton {
+                    size: 24 * root.u; checked: root.showAdv; onClicked: root.showAdv = !root.showAdv
+                    label: root.showAdv ? qsTr("상세 설정 ▾") : qsTr("상세 설정 ▸")
+                }
+                MLText {
+                    visible: !root.showAdv
+                    height: 24 * root.u; verticalAlignment: Text.AlignVCenter
+                    color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                    text: (root.count > 1 ? qsTr("고도 간격 %1 m · ").arg(root.altStep) : "") + qsTr("속도 %1 m/s · 방향 %2").arg(root.speed)
+                          .arg(({ 0: qsTr("북"), 45: qsTr("북동"), 90: qsTr("동"), 135: qsTr("남동"), 180: qsTr("남"), 225: qsTr("남서"), 270: qsTr("서"), 315: qsTr("북서") })[root.heading])
+                }
+                Choice { visible: root.showAdv && root.count > 1; title: qsTr("고도 간격"); value: root.altStep; options: [{ v: 3, t: "3 m" }, { v: 4, t: "4 m" }, { v: 5, t: "5 m" }, { v: 6, t: "6 m" }]; onPicked: (v) => { root.altStep = v; root.refresh() } }
+                Choice { visible: root.showAdv; title: qsTr("속도"); value: root.speed; options: [{ v: 2, t: "2 m/s" }, { v: 3, t: "3 m/s" }, { v: 5, t: "5 m/s" }, { v: 8, t: "8 m/s" }]; onPicked: (v) => { root.speed = v; root.refresh() } }
+                Choice { visible: root.showAdv; title: qsTr("방향"); value: root.heading; options: [{ v: 0, t: qsTr("북") }, { v: 45, t: qsTr("북동") }, { v: 90, t: qsTr("동") }, { v: 135, t: qsTr("남동") }, { v: 180, t: qsTr("남") }, { v: 225, t: qsTr("남서") }, { v: 270, t: qsTr("서") }, { v: 315, t: qsTr("북서") }]; onPicked: (v) => { root.heading = v; root.refresh() } }
             }
 
             // preview (north up)
             Rectangle {
-                width: right.width; height: Math.max(220 * root.u, card.height - right.y - legend.height - checks.height - actions.height - 110 * root.u)
+                width: right.width; height: Math.max(220 * root.u, card.height - right.y - legend.height - checks.height - stepCol.height - (formRow.visible ? formRow.height : 0) - actions.height - 150 * root.u)
                 radius: 6 * root.u; color: MLTheme.tile; border.color: MLTheme.line
                 Canvas {
                     id: canvas
@@ -270,8 +309,13 @@ Item {
                     model: root.pv && root.pv.warnings ? root.pv.warnings : []
                     MLText { width: checks.width; wrapMode: Text.WordWrap; text: "! " + modelData; color: MLTheme.caution; font.pixelSize: MLTheme.fsSmall }
                 }
+                MLIconButton {
+                    visible: true
+                    size: 22 * root.u; checked: root.showNotes; onClicked: root.showNotes = !root.showNotes
+                    label: (root.showNotes ? qsTr("자세히 ▾") : qsTr("자세히 ▸")) + (root.pv && root.pv.notes && root.pv.notes.length ? qsTr(" · 참고 %1개").arg(root.pv.notes.length) : "")
+                }
                 Repeater {
-                    model: root.pv && root.pv.notes ? root.pv.notes : []
+                    model: root.showNotes && root.pv && root.pv.notes ? root.pv.notes : []
                     MLText { width: checks.width; wrapMode: Text.WordWrap; text: "· " + modelData; color: MLTheme.label; font.pixelSize: MLTheme.fsSmall }
                 }
                 MLText {
@@ -280,8 +324,74 @@ Item {
                     text: qsTr("ACACT 실행 중에는 예시 미션을 보낼 수 없습니다 (ACACT가 미션을 관리)")
                 }
                 MLText {
+                    visible: root.showNotes
                     width: checks.width; wrapMode: Text.WordWrap; color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
                     text: qsTr("기체마다 고도 층을 따로 씁니다(낮은 ID가 아래). 각자 이륙 지점 위에서 이륙 → 경로 → 이륙 지점 위로 돌아와 그 자리에 착륙합니다. 지오펜스·파라미터는 바꾸지 않습니다. 실제 비행 전 지도에서 경로와 주변 장애물을 확인하세요.")
+                }
+            }
+            component NextMark: Rectangle {
+                anchors.fill: parent; anchors.margins: -4 * root.u
+                color: "transparent"; radius: 8 * root.u; border.width: 2; border.color: MLTheme.accent
+                SequentialAnimation on opacity {
+                    running: true; loops: Animation.Infinite
+                    NumberAnimation { to: 0.35; duration: 700 }
+                    NumberAnimation { to: 1.0; duration: 700 }
+                }
+            }
+            // step bar
+            Column {
+                id: stepCol
+                width: right.width; spacing: 4 * root.u
+                Row {
+                    spacing: 4 * root.u
+                    Repeater {
+                        model: root.steps
+                        Rectangle {
+                            readonly property int pos: index + 1
+                            readonly property int cur: root.stepIndex(root.step)
+                            height: 24 * root.u; width: stxt.implicitWidth + 18 * root.u; radius: 12 * root.u
+                            color: pos === cur ? MLTheme.accent : (pos < cur ? MLTheme.alpha(MLTheme.ok, 0.18) : MLTheme.tile)
+                            border.color: pos === cur ? MLTheme.accent : (pos < cur ? MLTheme.ok : MLTheme.line)
+                            MLText {
+                                id: stxt; anchors.centerIn: parent; font.pixelSize: MLTheme.fsSmall
+                                font.weight: parent.pos === parent.cur ? Font.DemiBold : Font.Normal
+                                color: parent.pos === parent.cur ? "white" : (parent.pos < parent.cur ? MLTheme.ok : MLTheme.dim)
+                                text: (parent.pos < parent.cur ? "✓ " : parent.pos + " ") + modelData
+                            }
+                        }
+                    }
+                }
+                MLText { width: right.width; wrapMode: Text.WordWrap; text: root.nextHint; font.weight: Font.DemiBold; color: MLTheme.text }
+                MLText {
+                    width: right.width; wrapMode: Text.WordWrap; color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                    text: qsTr("예시 미션은 이 창의 버튼으로 진행하세요 — 화면 아래 명령 바는 선택한 한 대에만 명령합니다.")
+                }
+            }
+            // formation: one tile per vehicle
+            Row {
+                id: formRow
+                visible: !!root.form.active
+                spacing: 6 * root.u
+                Repeater {
+                    model: root.form.vehicles || []
+                    Rectangle {
+                        readonly property bool ok: modelData.state === "waiting" || modelData.state === "gone"
+                        width: 128 * root.u; height: 46 * root.u; radius: 6 * root.u
+                        color: ok ? MLTheme.alpha(MLTheme.ok, 0.16) : MLTheme.tile
+                        border.color: ok ? MLTheme.ok : MLTheme.line
+                        Rectangle { x: 0; width: 4 * root.u; height: parent.height; radius: 2 * root.u; color: MLTheme.vehicleColor(modelData.sysid) }
+                        Column {
+                            x: 12 * root.u; anchors.verticalCenter: parent.verticalCenter; spacing: 1 * root.u
+                            MLText { text: MLTheme.uavName(modelData.sysid); font.weight: Font.DemiBold; font.pixelSize: MLTheme.fsSmall }
+                            MLText {
+                                font.pixelSize: MLTheme.fsSmall
+                                color: modelData.state === "waiting" ? MLTheme.ok : MLTheme.label
+                                text: modelData.state === "waiting" ? qsTr("✓ 도착 · 대기")
+                                    : modelData.state === "moving" && modelData.dist >= 0 ? qsTr("이동 중 · %1 m 남음").arg(Math.round(modelData.dist))
+                                    : root.stateText(modelData.state)
+                            }
+                        }
+                    }
                 }
             }
             // actions
@@ -291,6 +401,7 @@ Item {
                 MLCommandButton {
                     compact: true
                     text: root.have && mlMissionTpl.busy !== "" ? mlMissionTpl.busy : qsTr("기체에 보내기")
+                    NextMark { visible: root.step === 1 }
                     tone: "normal"
                     available: root.have && mlMissionTpl.busy === "" && !!root.pv.ok && !root.acactRunning
                     disabledReason: root.acactRunning ? qsTr("ACACT 실행 중") : (root.pv.ok ? qsTr("보내는 중") : qsTr("위의 ✗ 항목을 먼저 해결하세요"))
@@ -299,6 +410,7 @@ Item {
                 MLCommandButton {
                     compact: true
                     text: qsTr("시동")
+                    NextMark { visible: root.step === 2 }
                     tone: "normal"
                     available: { root._rev; return root.allSent() && root.anyChosen(function(v) { return !v.armed && !v.flying }) }
                     disabledReason: qsTr("미션을 보낸 뒤, 지상에서 시동이 꺼진 기체가 있을 때")
@@ -307,6 +419,7 @@ Item {
                 MLCommandButton {
                     compact: true
                     text: qsTr("미션 시작")
+                    NextMark { visible: root.step === 3 }
                     tone: "go"
                     available: { root._rev; return root.allSent() }
                     disabledReason: qsTr("고른 기체 모두에 이 예시 미션을 보낸 뒤 시작할 수 있습니다")
@@ -316,6 +429,7 @@ Item {
                     compact: true
                     visible: !!root.form.active
                     text: qsTr("편대 출발")
+                    NextMark { visible: root.step === 4 }
                     tone: "go"
                     available: !!root.form.ready
                     disabledReason: qsTr("모든 기체가 편대 시작 위치에서 대기 중일 때 누를 수 있습니다")
@@ -328,11 +442,6 @@ Item {
                     available: root.anyChosen(function(v) { return v.flying })
                     disabledReason: qsTr("비행 중인 기체가 없습니다")
                     onClicked: root.forChosen(function(v) { if (v.flying) v.pauseVehicle() })
-                }
-                MLText {
-                    visible: !!root.form.active
-                    color: root.form.ready ? MLTheme.ok : MLTheme.label; font.pixelSize: MLTheme.fsSmall
-                    text: qsTr("편대: ") + (root.form.vehicles || []).map(function(x) { return MLTheme.uavName(x.sysid) + " " + root.stateText(x.state) }).join("  ·  ")
                 }
                 MLText {
                     text: root.pv && root.pv.seconds ? qsTr("전체 %1 · 중심에서 최대 %2 m").arg(root.minutes(root.pv.seconds)).arg(root.pv.extent) : ""

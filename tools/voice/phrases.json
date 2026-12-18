@@ -1812,6 +1812,15 @@
    "group": "plan"
   },
   {
+   "id": "form_ready",
+   "file": "form_ready.wav",
+   "text": "편대 출발 준비 완료.",
+   "speak": "편대 출발 준비 완료.",
+   "en": "Formation ready to go.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
    "id": "anomaly",
    "file": "anomaly.wav",
    "text": "위험. 비행 중 이상 감지.",

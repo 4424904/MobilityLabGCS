@@ -124,6 +124,19 @@ Item {
         }
     }
 
+    // v1.3.21 formation: all vehicles reported at their start point (mission item, position, height) → "편대 출발 준비
+    // 완료." once per gathering; nothing is commanded — the operator still presses [편대 출발]
+    property bool _formReady: false
+    Timer {
+        interval: 1000; repeat: true
+        running: root._v && typeof mlMissionTpl !== "undefined" && mlMissionTpl !== null
+        onTriggered: {
+            var r = !!mlMissionTpl.formationState().ready
+            if (r && !root._formReady) mlVoice.event("form_ready", 0)
+            root._formReady = r
+        }
+    }
+
     // spacing between flying vehicles (advice only)
     property var _lastProx: ({})
     readonly property bool _acact: typeof mlAcact !== "undefined" && mlAcact && mlAcact.running

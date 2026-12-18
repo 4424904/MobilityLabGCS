@@ -521,10 +521,10 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
             v.seconds = maxReach + 10.0 + p.formationSeconds + qHypot(v.hx - last.x, v.hy - last.y) / speed + v.alt / kSink + 0.5 * K;
             p.seconds = qMax(p.seconds, v.seconds);
         }
-        p.notes << tr("편대 비행 %1초 — 모든 기체가 같은 시각에 대형 지점을 지나도록 구간마다 기체별 속도를 맞춥니다 (가장 빠른 기체 %2 m/s)")
+        p.notes << tr("편대 비행 %1초 — 기체별 속도를 구간마다 맞춰 대형을 유지합니다 (최고 %2 m/s)")
                        .arg(qRound(p.formationSeconds)).arg(speed, 0, 'f', 0);
-        p.notes << tr("각 기체는 편대 시작 위치까지 가서 기다립니다(최대 2분). 모두 도착하면 [편대 출발]을 두 번 누르세요 — 모든 기체가 같은 순간에 출발합니다. 누르지 않으면 2분 뒤 각자 출발합니다(고도 층으로 분리).");
-        p.notes << tr("바람·가감속 차이로 대형이 몇 m 어긋날 수 있습니다");
+        p.notes << tr("시작 위치에 모두 모이면 [편대 출발] — 누르지 않으면 2분 뒤 각자 출발(고도 층으로 분리)");
+        p.notes << tr("바람·가감속 차이로 대형이 몇 m 어긋날 수 있음");
     }
 
     // checks
