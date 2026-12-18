@@ -1,0 +1,2 @@
+T+45 example mission t2_parallel (x0.5) sent to UAV 1, 2
+T+64 mission start (UAV 1, 2)

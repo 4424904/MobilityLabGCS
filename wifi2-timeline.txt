@@ -1,0 +1,6 @@
+T+25 no vehicle yet, QGroundControl running
+T+28 QGroundControl closed
+T+30 PX4 x2 started behind one Wi-Fi bridge (GCS sees 127.0.0.1:14599)
+T+85 UAV2 telemetry cut
+T+101 UAV2 telemetry cut
+T+117 UAV2 telemetry cut
