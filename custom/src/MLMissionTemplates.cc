@@ -8,6 +8,7 @@
 #include "Vehicle.h"
 #include "VehicleLinkManager.h"
 #include "Fact.h"
+#include "FirmwarePlugin.h"
 
 #include <QtCore/QTimer>
 #include <QtCore/QtMath>
@@ -762,7 +763,9 @@ QVariantMap MLMissionTemplates::formationState() const
         double dist = -1;
         if (v && _start.contains(sid) && holdsSent(sid)) {
             const Start &s0 = _start.value(sid);
-            const int cur = v->missionManager()->currentIndex();
+            // MissionManager::currentIndex() is the vehicle's own MISSION_CURRENT seq; PX4 keeps no home item, so it
+            // is one less than our list index (setCurrentMissionSequence() converts back the same way)
+            const int cur = v->missionManager()->currentIndex() + (v->firmwarePlugin()->sendHomePositionToVehicle() ? 0 : 1);
             const QGeoCoordinate here = v->coordinate();
             dist = here.isValid() ? here.distanceTo(QGeoCoordinate(s0.lat, s0.lon)) : -1;
             const double alt = v->altitudeRelative()->rawValue().toDouble();
@@ -774,7 +777,7 @@ QVariantMap MLMissionTemplates::formationState() const
         if (st != QLatin1String("waiting")) ready = false;
         QVariantMap row{{QStringLiteral("sysid"), sid}, {QStringLiteral("state"), st}, {QStringLiteral("dist"), dist}};
         if (v && _start.contains(sid)) {    // what the check looked at, for the log and the test
-            row.insert(QStringLiteral("cur"), v->missionManager()->currentIndex());
+            row.insert(QStringLiteral("cur"), v->missionManager()->currentIndex() + (v->firmwarePlugin()->sendHomePositionToVehicle() ? 0 : 1));
             row.insert(QStringLiteral("startSeq"), _start.value(sid).seq);
             row.insert(QStringLiteral("dAlt"), v->altitudeRelative()->rawValue().toDouble() - _start.value(sid).alt);
         }
