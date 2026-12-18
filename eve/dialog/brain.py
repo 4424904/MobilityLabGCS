@@ -803,6 +803,21 @@ class Brain:
 
     VOICE_Q = re.compile(r"(목소리|음성|음색|윈터|winter|RVC)\S*\s*.{0,12}(왜|달라|다르|이상|바뀌|변했|어때|맞아|맞지|뭐|무슨|어떤|상태|적용|켜져|돼|되고)", re.I)
 
+    def _sys_aware(self, q: str, origin: str) -> Reply | None:
+        """v0.16 '방금 뭐 했어? / 왜 이렇게 느려? / 아까 오류 왜 났어?' — 권한 기록·측정값으로만 (말로만 한 것은 한 일이 아님)"""
+        from ..cog import sysaware as sa
+        if self.reg.kind in ("joke", "tease", "nonsense", "irony") and not is_question(q):
+            return None
+        if sa.ACT_Q.search(q):
+            return Reply(sa.actions_reply(sa.recent_actions(self.perms.audit_path)), intent="self_actions", origin=origin)
+        if sa.PERF_Q.search(q) and re.search(r"(너|넌|니가|네가|이브|답|대답|반응|엔진|AI)", q, re.I) \
+                and not re.search(r"(^|\s)(나|내가|우리|저는|제가)\s", q) and not re.search(r"(기체|드론|비행|인터넷|컴퓨터\s*켜)", q):
+            say, causes = sa.perf_reply(sa.perf_facts(self.eve))
+            return Reply(say, intent="self_perf", origin=origin)
+        if sa.ERR_Q.search(q) and not re.search(r"(기체|드론|비행|모터|GPS|통신)", q):
+            return Reply(sa.errors_reply(getattr(self.eve, "errors", []) or []), intent="self_errors", origin=origin)
+        return None
+
     def _link_self_check(self, q: str, origin: str) -> Reply | None:
         """v0.15 'GCS 연결돼 있어?' — 실제 연결 상태와 데이터 출처(가상/실제)만 (시스템 전체 요약을 늘어놓지 않음)"""
         if not re.search(r"(GCS|지씨에스|관제\s*(프로그램|소프트웨어)|기체\s*(데이터|연결)|텔레메트리|마브링크|MAVLink)\S*\s*.{0,8}(연결|붙어|들어와|받고|돼|되|됐|살아)", q, re.I):
@@ -1990,7 +2005,7 @@ class Brain:
                 self._pending_field = ("role", time.time())
             return Reply("그건 아직 들은 적이 없어요. 알려 주시면 기억해 둘게요.", intent="memory_profile", origin=origin)
         vr = self._voice_self_check(q, origin) or self._link_self_check(q, origin) or self._reminder_recall(q, origin) \
-            or self._reminder_already_done(q, origin)
+            or self._reminder_already_done(q, origin) or self._sys_aware(q, origin)
         if vr:
             return vr
         if re.search(r"(무슨|어떤|어느)\s*(모델|엔진|ai|AI|인공지능)|(모델|엔진)\s*(이름|뭐|뭐야|알려)|(gpt|챗gpt|큐웬|qwen|클로드|claude)(야|이야|지|냐|\?)", q, re.I):

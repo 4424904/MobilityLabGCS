@@ -60,3 +60,36 @@ def test_plan_request_pattern():
         assert PLAN_REQ.search(q), q
     for q in ["배터리 어때?", "오늘 뭐 먹지"]:
         assert not PLAN_REQ.search(q)
+
+
+def test_actions_reply_from_audit():
+    b, _ = _brain("ground", t=5)
+    r = asyncio.run(b.ask("방금 뭐 했어?"))
+    assert r.intent == "self_actions" and "실제로 실행한 일은 없" in r.text
+    asyncio.run(b.ask("내일 10시에 팀 회의 알림 맞춰 줘"))
+    r = asyncio.run(b.ask("알림 진짜 맞췄어?"))
+    assert r.intent == "self_actions" and "알림" in r.text and "실제로 한 일" in r.text
+
+
+def test_perf_reply_names_measured_causes():
+    from eve.cog.sysaware import perf_reply
+    say, causes = perf_reply({"cpu": 95, "ram_used": 50, "engine": {"state": "ready", "avg_first_ms": 60000, "model": "Gemma 4 12B", "backend": "cpu"},
+                              "fast": {"off": "CPU 코어 2개"}, "voice": {"rvc_ms": 3200, "device": "CPU"}})
+    assert "60초" in say and "CPU 사용률" in say and len(causes) >= 3
+    say, causes = perf_reply({"cpu": 10, "engine": {"state": "ready", "avg_first_ms": 3000}})
+    assert not causes and "보이지 않아요" in say
+
+
+def test_errors_reply():
+    from eve.cog.sysaware import errors_reply
+    assert "없어요" in errors_reply([])
+    t = errors_reply([{"where": "음성", "msg": "음성 모델(.pth) 없음", "t": time.time() - 60}])
+    assert "음성" in t and "설정 > 음성 출력" in t
+
+
+def test_perf_question_routes_to_self_perf():
+    b, _ = _brain("ground", t=5)
+    b.eve.ai = b.router
+    b.eve.engine = b.router.engine
+    r = asyncio.run(b.ask("이브 요즘 왜 이렇게 느려?"))
+    assert r.intent == "self_perf"
