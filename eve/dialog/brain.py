@@ -1600,7 +1600,12 @@ class Brain:
                 bad |= {w for w in terms(u) if len(w) >= 2}
         for u in self._retracted:
             bad |= {w for w in terms(u) if len(w) >= 2}
-        bad -= {"오늘", "내일", "다음", "이번", "부터", "까지", "맡게"}
+        try:   # v0.14 지난 세션의 농담도 (실측: 다음 날 "어제 대표 됐다고 한 거 기억나?"를 1.7B 가 요약에 사실처럼 섞음)
+            for m in self.memory.list(kind="banter", limit=30):
+                bad |= {w for w in terms(re.sub(r"^\[[^\]]+\]\s*(사용자가 장난으로 한 말:)?", "", m["text"])) if len(w) >= 2}
+        except Exception:  # noqa: BLE001
+            pass
+        bad -= {"오늘", "내일", "다음", "이번", "부터", "까지", "맡게", "오늘부로", "오늘부터"}
         if not bad:
             return text
         parts = re.split(r"(?<=[.!?다])\s+|,\s*", text)

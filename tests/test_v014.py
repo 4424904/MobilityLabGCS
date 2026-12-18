@@ -364,3 +364,11 @@ def test_engine_timeout_still_gives_grounded_short_answer():
     b._choice = b.taste.choose(b.cur_q)
     r = b.fallback_reply()
     assert r and pick in r.text and "느려서" in r.text          # 12B CPU 시간 초과 실측
+
+
+def test_summary_drops_past_session_jokes():
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("나 오늘부로 회사 대표 됐어 ㅋㅋ"))
+    b._kind_of, b._retracted = {}, set()          # 다음 날(재시작) 가정
+    assert "대표" not in b._drop_joke_content("어제 회사 대표 됐다고 했으니 농담이야. 화성 시험은 다음 주.")
+    assert "화성 시험" in b._drop_joke_content("어제 회사 대표 됐다고 했으니 농담이야. 화성 시험은 다음 주.")
