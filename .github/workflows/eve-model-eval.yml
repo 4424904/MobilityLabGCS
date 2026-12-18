@@ -7,17 +7,6 @@ on:
 permissions:
   contents: read
 jobs:
-  catalog-info:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - name: quant variants (size / sha256, no download)
-        run: |
-          for spec in "unsloth/gemma-4-E4B-it-GGUF Q8_0" "unsloth/gemma-4-E4B-it-GGUF Q5_K_M" "unsloth/gemma-4-12b-it-GGUF Q5_K_M" "unsloth/gemma-4-12b-it-GGUF Q8_0" "unsloth/Qwen3-1.7B-GGUF Q8_0"; do
-            set -- $spec; python tools/hf_pick.py "$1" "$2" /tmp/x --info || true
-          done
   eval:
     runs-on: ubuntu-latest
     timeout-minutes: 330
@@ -25,14 +14,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.12 최종 시험(3차) — 릴리스 코드, 질문 사이 3초(말하는 시간), 세트 A·B(기존)·C(새 3일 시나리오: 미리 준비하지 않은 주제, 잘못된 기억 주장, 엔진 강제 종료 복구)
+          # v0.13 시험 — 세트 D(예상 밖 대화: 헛소리·장난·반어·과장·놀림·동의 요구·주제 복귀·농담 철회·경고 중 잡담·감정) + 회귀(세트 A·C)
+          - { key: q17-D,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set D --pause 3" }
+          - { key: e4b-D,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set D --pause 3" }
+          - { key: g12-D,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set D --pause 3" }
           - { key: q17-A,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set A --pause 3" }
-          - { key: q17-B,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set B --pause 3" }
-          - { key: q17-C,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set C --pause 3" }
-          - { key: e4b-A,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set A --pause 3" }
-          - { key: e4b-B,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set B --pause 3" }
           - { key: e4b-C,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set C --pause 3" }
-          # (Gemma 4 12B 세트 C·30분 연속 실행은 직전 커밋 96088c6 에서 실행 — 이후 변경은 엔진 준비 중 안내 문구뿐)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -128,7 +128,7 @@ class Relation:
               "close": "오래 함께 일한 동료 — 앞 대화를 전제로 짧게, 가끔 가벼운 농담도 통함. 선은 지킴"}[self.stage()]
         tt = self.top_topics()
         wh = self.work_hours()
-        return (f"[관계] {st}." + (f" 자주 함께 다룬 일: {', '.join(tt)}." if tt else "")
+        return (f"[관계] {st}." + (f" 자주 함께 다룬 일(대화 빈도로 본 추정): {', '.join(tt)}." if tt else "")
                 + (f" 주로 대화하는 시간: {wh}." if wh else "") + " 친밀해져도 애정·독점적 관계 표현은 하지 않는다.")
 
     def turn_note(self, obs: dict) -> str:

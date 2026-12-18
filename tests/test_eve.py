@@ -282,6 +282,7 @@ def test_voice_consistency_rules(tmp_path, monkeypatch):
     state = {"up": True}
 
     class Stub(E.EdgeTTS):
+        offline = True          # v0.13: 외부 전송 동의 규칙과 무관한 시험용 엔진
         def available(self):
             return (True, "stub") if state["up"] else (False, "down")
 

@@ -239,6 +239,9 @@ class Cognition:
         """중요한 순간만 경험 기억으로 (결정·사건·정정·반대 의견)"""
         why = ""
         asking = bool(re.search(r"(\?|던가|었나|었지|였지|했나|했지|맞아|맞지|인가|일까)\s*[.!~]*$", t.q.strip()))
+        reg = getattr(t, "reg", None)
+        if reg is not None and not reg.literal:           # v0.13 농담·장난·반어·헛소리는 경험 기억(결정·사건)으로 남기지 않음
+            return
         if DECISION.search(t.q) and not asking:
             why = "결정"
         elif EVENT.search(t.q):
@@ -252,7 +255,9 @@ class Cognition:
         said = re.sub(r"\s+", " ", reply.text)[:110]
         text = f"[{why}] 사용자: {t.q[:90]} → 이브: {said}"
         try:
-            self.eve.memory.add("episode", text, 0.6 if why in ("결정", "정정") else 0.45, "eve", evidence=t.q[:200])
+            row = self.eve.memory.add("episode", text, 0.6 if why in ("결정", "정정") else 0.45, "eve", evidence=t.q[:200])
+            if row and row.get("id") and not row.get("merged") and hasattr(self.brain, "_turn_saved"):
+                self.brain._turn_saved.append(row["id"])          # v0.13 "농담이야"면 되돌릴 수 있게
         except Exception:  # noqa: BLE001
             pass
 

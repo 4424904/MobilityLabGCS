@@ -229,3 +229,20 @@ def pause_after(text: str, last_in_sentence: bool, rng=None) -> float:
     if len(t) < 12:
         return 0.2 + r                         # 짧은 맞장구·대답 뒤는 짧게
     return 0.26 + r
+
+
+# v0.13 강조·박자 ------------------------------------------------------------
+EMPHASIS = re.compile(r"(권하지\s*않|하지\s*마세요|멈추(시죠|세요)|위험|당장|반드시|절대|지금\s*바로|복귀하(시죠|세요))")
+
+
+def beat_before_next(register: str, sent: str, last_in_sentence: bool, n_said: int) -> float:
+    """사람의 말 박자: 농담은 받아치기 전 짧은 '틈'(두 번째 문장 앞), 설명은 문단처럼 조금 더, 급하면 줄임 (초, 더할 값)"""
+    if not last_in_sentence:
+        return 0.0
+    if register == "playful" and n_said == 0 and len(sent) < 30:
+        return 0.12            # 첫 마디 뒤 아주 짧은 틈 → 다음 말(펀치라인)이 살아남
+    if register == "explain" and len(sent) > 30:
+        return 0.08
+    if register == "urgent":
+        return -0.08
+    return 0.0

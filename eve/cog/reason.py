@@ -27,6 +27,7 @@ class Stance:
     options: bool = False
     revisit: str = ""                                # 이전 판단 재검토
     conflict: str = ""                               # 사용자 정정이 기록(문서·기억)과 다를 때 먼저 말할 문장
+    practice: str = ""                               # v0.13 사용자 생각이 일반적인 안전 운용과 다를 때의 이유 (이브의 독립 의견)
 
     def lead(self) -> str:
         """데이터와 다른 사용자 주장 → 먼저 말할 정정 문장 (AI 가 결론을 바꾸지 못하게 이브가 직접)"""
@@ -165,6 +166,9 @@ def think(q: str, snap: dict, active_alerts: list, memory, selfm, pick=None, con
             ref = f"({r['ref'].replace(chr(92), '/').split('/')[-1]})" if r.get("ref") else ""
             val = f"{old}{unit}"
             st.conflict = f"제 {src}{ref}에는 {val}{_josa_ro(val)} 되어 있어요."
+    st.practice = unsafe_practice(q)
+    if st.practice:
+        st.notes.append(f"사용자의 생각은 일반적인 안전 운용과 다르다: {st.practice} 동의하지 말고 이유와 함께 반대 의견을 분명히 말하라")
     for pat, sug in EFFICIENT:
         if re.search(pat, q):
             st.suggestion = sug
@@ -177,8 +181,35 @@ def think(q: str, snap: dict, active_alerts: list, memory, selfm, pick=None, con
     return st
 
 
+# v0.13 데이터와 상관없이 '운용 방식' 자체가 위험한 주장 — 비위를 맞추지 않고 이유와 함께 반대 (이유는 일반 원칙, 수치 단정 없음)
+UNSAFE_PRACTICE = [
+    (r"배터리\S*\s*.{0,8}(끝까지|바닥까지|다\s*쓰|0\s*%|방전될\s*때까지)", "리튬 배터리는 끝에서 전압이 급하게 떨어져 착륙 전에 힘을 잃을 수 있어요. 여유를 남기고 내리는 게 원칙이에요."),
+    (r"(gps|지피에스)\S*\s*(없이|안\s*잡혀도|약해도).{0,12}(자동|임무|미션|복귀)", "위성이 약하면 자동 비행·자동 복귀 위치가 틀어질 수 있어요. 위성이 안정된 뒤에 하시죠."),
+    (r"바람\S*\s*(세도|강해도|불어도)\s*.{0,6}(괜찮|상관없|그냥)", "기체 한계를 넘는 바람이면 자세 유지와 복귀에 배터리를 훨씬 많이 써요. 운용 한계부터 보시죠."),
+    (r"(프롭|프로펠러)\S*\s*.{0,6}(금\s*간|깨진|이\s*나간|휜).{0,10}(그냥|괜찮|날려|써)", "손상된 프롭은 회전 중에 부러질 수 있어요. 교체하고 띄우시죠."),
+    (r"(펌웨어|파라미터)\S*\s*.{0,10}(바꾸고|올리고|업데이트하고)\s*바로\s*(임무|비행|실증)", "바꾼 직후에는 짧은 시험 비행으로 먼저 확인하는 게 안전해요."),
+    (r"(점검|체크리스트)\S*\s*.{0,6}(건너뛰|생략|안\s*해도|패스)", "점검을 건너뛰면 사소한 문제가 비행 중에 커져요. 핵심 항목만이라도 보시죠."),
+]
+
+
+def unsafe_practice(q: str) -> str:
+    low = (q or "").lower()
+    if HYPO.search(q or "") and not re.search(r"(지\s*\?|않아\??|잖아|맞지|그치)", q or ""):
+        return ""
+    for pat, why in UNSAFE_PRACTICE:
+        if re.search(pat, low):
+            return why
+    return ""
+
+
 def post_check(ans: str, st: Stance) -> str:
     """동조 방지: 검토 결과가 '다름'인데 답이 동의로 시작하면 정정 문장을 앞에 붙임"""
+    if st and st.practice and not st.disagree:
+        if AGREE_START.search(ans) or not re.search(r"(반대|권하지\s*않|위험|안\s*돼|하지\s*마|아니에요|좋지\s*않|않는\s*게)", ans):
+            body = AGREE_START.sub("", ans).lstrip(" ,.")
+            body = "" if re.search(r"(효율적|좋은\s*방법|괜찮)", body) else body     # 동의하는 몸말은 버림
+            return f"저는 반대예요. {st.practice} {body}".strip()
+        return ans
     if not st or not st.disagree or st.lead() in ans:
         return ans
     body = AGREE_START.sub("", ans).lstrip(" ,.") if AGREE_START.search(ans) else ans

@@ -108,7 +108,20 @@ CONCEPTS = [
     {"결정", "정했", "하기로", "확정"},
     {"모터", "esc", "프로펠러", "프롭", "진동"},
     {"컴퍼스", "자력계", "나침반", "캘리브레이션", "보정"},
+    # v0.13 사람에 대한 선호·관심사도 같은 뜻 묶음으로 (예: '졸리다' → '커피 끊고 차만 마심' 기억)
+    {"커피", "카페인", "차만", "녹차", "졸려", "졸리", "잠이", "피곤"},
+    {"운동", "헬스", "러닝", "달리기", "등산", "자전거"},
+    {"음악", "노래", "플레이리스트", "가수"},
+    {"매운", "맵", "짠", "단거", "음식", "메뉴", "먹"},
 ]
+
+
+def _eul(w: str) -> str:
+    """을/를 — 마지막 글자 받침으로"""
+    c = (w or " ")[-1]
+    if "가" <= c <= "힣":
+        return "을" if (ord(c) - 0xAC00) % 28 else "를"
+    return "을(를)"
 
 
 def expand_terms(text: str) -> set[str]:
@@ -249,7 +262,7 @@ class MemoryStore:
         return [dict(r) for r in rows]
 
     def update(self, mid: int, **f) -> dict | None:
-        allowed = {k: v for k, v in f.items() if k in ("text", "importance", "pinned", "kind", "tier", "status", "project")}
+        allowed = {k: v for k, v in f.items() if k in ("text", "importance", "pinned", "kind", "tier", "status", "project", "confidence")}
         if not allowed:
             return self.get(mid)
         allowed["updated"] = time.time()
@@ -358,6 +371,8 @@ class MemoryStore:
         rows = [dict(r) for r in self.db.execute("SELECT * FROM memories WHERE status='active'").fetchall()]
         if kinds:
             rows = [r for r in rows if r["kind"] in kinds]
+        else:                                   # v0.13 농담 기억은 사실 검색에 섞지 않음 (따로 kinds=("banter",)로만)
+            rows = [r for r in rows if r["kind"] != "banter"]
         if not rows:
             return []
         qg = grams(query)
@@ -526,6 +541,21 @@ def extract(text: str) -> list[dict]:
     if m:
         verb = "좋아함" if "좋아" in m.group(2) or "선호" in m.group(2) else "싫어함"
         out.append({"kind": "preference", "text": f"사용자는 {m.group(1).strip()}을(를) {verb}", "importance": 0.6})
+    # v0.13 생활 습관·선호 바뀜: "커피 끊었어", "이제 차만 마셔", "매운 거 못 먹어", "요즘 러닝 시작했어"
+    m = re.search(r"(?:나\s*|저\s*|난\s*|전\s*)?([가-힣A-Za-z]{1,8})\s*(?:을|를)?\s*(끊었|끊기로|끊어|안\s*먹|못\s*먹|안\s*마셔|못\s*마셔|줄이기로|줄였)", t)
+    if m and not re.search(r"(전화|연락|통신|링크|신호|영상)", m.group(1)):
+        obj = m.group(1)
+        if obj in ("거", "것"):
+            pw = re.search(r"([가-힣]+)\s*" + obj + r"\s*(?:을|를)?\s*" + re.escape(m.group(2)), t)
+            obj = f"{pw.group(1)} {obj}" if pw else obj
+        out.append({"kind": "preference", "text": f"사용자는 {obj}{_eul(obj)} {'끊음(안 먹음·안 마심)' if '끊' in m.group(2) or '안' in m.group(2) else '못 먹음' if '못' in m.group(2) else '줄이는 중'}",
+                    "importance": 0.6})
+    m = re.search(r"(?:이제|요즘)\s*([가-힣A-Za-z]{1,8})\s*만\s*(마셔|먹어|마시|먹)", t)
+    if m:
+        out.append({"kind": "preference", "text": f"사용자는 요즘 {m.group(1)}만 {'마심' if '마' in m.group(2) else '먹음'}", "importance": 0.6})
+    m = re.search(r"(?:요즘|최근|이번\s*달부터)\s*([가-힣A-Za-z]{1,8})\s*(?:을|를)?\s*(시작했|배우기\s*시작|다니기\s*시작)", t)
+    if m:
+        out.append({"kind": "preference", "text": f"사용자는 요즘 {m.group(1)}{_eul(m.group(1))} 시작함", "importance": 0.5})
     # 답변 길이 '선호'는 앞으로의 습관을 말할 때만 (예: "앞으로 짧게 말해 줘").
     # "점검 절차를 자세히 설명해 줘" 같은 이번 질문의 요청은 선호로 저장하지 않음
     standing = bool(re.search(r"(앞으로|항상|늘|매번|평소에?|이제부터|다음부터|기본으로)", t)) or len(t.strip()) <= 12

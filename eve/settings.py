@@ -38,6 +38,7 @@ DEFAULTS = {
         "speed": 1.0,               # 0.7~1.4
         "pitch": 0,                 # 반음 (-6~+6) — RVC 사용 시 RVC 에서 적용
         "tts_order": ["edge", "os", "melo", "browser"],
+        "online_tts": False,        # v0.13 외부(인터넷) 음성 합성(Edge) 허용 — 기본 꺼짐: 말할 문장이 마이크로소프트 서버로 전송되기 때문
         "edge_voice": "ko-KR-SunHiNeural",
         "rvc_enabled": True,
         "rvc_model": "",            # user_dir/voices 안의 파일명 또는 절대경로
@@ -143,8 +144,21 @@ class Settings:
                 self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
             except OSError:
                 pass
+        vnote = ""
+        vo = self.data.setdefault("voice", {})
+        if not vo.get("_v13"):
+            # v0.13: 외부 음성 합성(Edge)은 이제 사용자가 허용해야 씀 — 이전 설정의 첫 엔진이 Edge 였어도 동의 전에는 보내지 않음
+            if "edge" in (vo.get("tts_order") or []) and not vo.get("online_tts"):
+                vnote = ("v0.13 부터 Edge 신경망 음성(인터넷)은 말할 문장이 마이크로소프트 서버로 전송되므로, 설정 > 음성 출력에서 "
+                         "'외부(인터넷) 음성 합성 허용'을 켜야 사용합니다. 그 전에는 PC 안의 음성 엔진과 이미 만들어 둔 음성만 씁니다.")
+            vo["_v13"] = 1
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError:
+                pass
         if self.data.get("ai", {}).get("_v") == 4:
-            return ""
+            return vnote
         note = ""
         prov = self.data["llm"].get("provider", "none")
         if prov in ("openai", "anthropic"):
@@ -158,7 +172,7 @@ class Settings:
             self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
         except OSError:
             pass
-        return note
+        return " ".join(x for x in (vnote, note) if x)
 
     def get(self, section, key=None):
         return self.data[section] if key is None else self.data[section].get(key)

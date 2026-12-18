@@ -62,9 +62,15 @@ def read_turn(q: str) -> TurnRead:
     return r
 
 
-def plan(read: TurnRead, situation: str, adapt: dict, persona: dict) -> str:
-    """이번 답의 방식 한 줄 (AI 에 전달). situation: idle | flight | emergency"""
-    humor_level = int(persona.get("humor", 1)) + (1 if adapt.get("humor", 0) > 0.3 else -1 if adapt.get("humor", 0) < -0.3 else 0)
+def humor_level(adapt: dict, persona: dict) -> int:
+    """설정한 유머 정도(0~2) + 사용자 반응으로 배운 조정"""
+    return int(persona.get("humor", 1)) + (1 if adapt.get("humor", 0) > 0.3 else -1 if adapt.get("humor", 0) < -0.3 else 0)
+
+
+def plan(read: TurnRead, situation: str, adapt: dict, persona: dict, reg=None) -> str:
+    """이번 답의 방식 한 줄 (AI 에 전달). situation: idle | flight | emergency
+    v0.13: reg(말의 결)가 있으면 농담·감정·길이 지시는 register.plan_line 이 맡고, 여기서는 상황·분위기만"""
+    humor_level_ = humor_level(adapt, persona)
     verb = persona.get("verbosity", "normal")
     vb = adapt.get("verbosity", 0)
     if vb < -0.3 and verb == "normal":
@@ -74,7 +80,9 @@ def plan(read: TurnRead, situation: str, adapt: dict, persona: dict) -> str:
     out = []
     if situation == "emergency":
         return "[이번 답 방식] 경고 상황. 가장 중요한 위험과 권고를 먼저, 단호하고 짧게. 농담·맞장구 금지."
-    if read.act == "backchannel":
+    if reg is not None and reg.kind not in ("question", "statement", "small_talk", "fact"):
+        pass                                     # 농담·감정·지시 등은 register.plan_line 이 안내
+    elif read.act == "backchannel":
         out.append("사용자가 짧게 맞장구쳤다. 한 문장 이하로 가볍게 받거나, 이어갈 말이 있으면 짧게 이어라. 새 보고를 늘어놓지 마라")
     elif read.act in ("greeting", "thanks", "praise"):
         out.append("가벼운 인사·감사 표현이다. 한두 문장으로 자연스럽게. 기체 보고는 꼭 필요할 때만 한 마디")
@@ -99,12 +107,17 @@ def plan(read: TurnRead, situation: str, adapt: dict, persona: dict) -> str:
         out.append(mood_note)
     if situation == "flight":
         out.append("비행 중이므로 위트는 빼고 간결하게")
-    elif humor_level <= 0:
+    elif reg is None and humor_level_ <= 0:
         out.append("농담하지 마라")
-    elif humor_level >= 2 and read.act not in ("data_question",):
+    elif reg is None and humor_level_ >= 2 and read.act not in ("data_question",):
         out.append("여유가 있으면 가벼운 위트를 섞어도 좋다")
-    length = {"short": "1~2문장", "normal": "1~3문장", "detailed": "필요하면 5문장까지"}[verb]
-    if read.act in ("backchannel", "greeting", "thanks", "praise", "joke"):
-        length = "1~2문장"
-    out.append(f"길이 {length}")
+    if reg is None:
+        length = {"short": "1~2문장", "normal": "1~3문장", "detailed": "필요하면 5문장까지"}[verb]
+        if read.act in ("backchannel", "greeting", "thanks", "praise", "joke"):
+            length = "1~2문장"
+        out.append(f"길이 {length}")
+    elif verb == "short":
+        out.append("사용자는 짧은 답을 좋아한다")
+    elif verb == "detailed":
+        out.append("사용자는 자세한 답을 좋아한다")
     return "[이번 답 방식] " + ". ".join(out) + "."

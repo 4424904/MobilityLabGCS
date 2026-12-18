@@ -35,7 +35,7 @@ from ..proactive import Proactive
 from ..situation import SituationTracker
 from ..ai import hardware
 from ..avatar import AVATAR_API_VERSION, EMOTIONS, STATE_EMOTION, VISEMES, utterance as avatar_utterance
-from ..voice.pronounce import pause_after, speech_chunks
+from ..voice.pronounce import EMPHASIS, beat_before_next, pause_after, speech_chunks
 from ..ai.catalog import CATALOG
 from ..ai.engine import LocalEngine
 from ..ai.models import ModelManager
@@ -184,6 +184,8 @@ class EVE:
         self._lv = {"in": 0.0, "out": 0.0, "t": 0.0}
         self.last_voice: dict = {}
         self._phr = Phrases()
+        if getattr(self.settings, "migrated", ""):          # 업그레이드 안내(외부 전송 정책 변경 등)는 대화 기록에 남김
+            self.history_add("system", self.settings.migrated)
         self._speech_task: asyncio.Task | None = None
         self._spec = None
         self.stt_reused = 0
@@ -431,6 +433,19 @@ class EVE:
             act = self.brain.turn_read.act if self.brain.turn_read else ""
         except Exception:  # noqa: BLE001
             act = ""
+        # v0.13 말의 결 → 말하기 방식 (농담은 가볍고 빠르게, 감정에는 천천히·여유 있게, 급하면 짧은 쉼, 설명은 또박또박)
+        reg = getattr(self.brain, "reg", None)
+        if reg is not None and intent not in self.REPORT_INTENTS and not self.rules.active:
+            if reg.kind == "urgent":
+                return "urgent"
+            if reg.tone == "playful" and reg.humor_ok:
+                return "playful"
+            if reg.kind == "emotional" and reg.tone == "warm":
+                return "warm"
+            if reg.kind == "irony":
+                return "dry"
+            if reg.kind == "explain":
+                return "explain"
         if intent in self.REPORT_INTENTS or act in ("data_question",) or self.rules.active:
             return "report"
         if intent in ("farewell", "backchannel", "feeling_share", "joke") or act in self.CASUAL_ACTS:
@@ -445,10 +460,11 @@ class EVE:
             snap = self.hub.snapshot()
             ex = self.brain.cog.affect.expression(self.situation.mode(snap, list(self.rules.active.values())))
             rate, pause = ex["rate"], ex["pause"]
-            if register == "casual":
-                rate, pause = rate + 3, pause * 0.9
-            elif register == "report":
-                rate, pause = min(rate, 0) - 2, pause * 1.12
+            adj = {"casual": (3, 0.9), "report": (None, 1.12), "playful": (4, 0.85), "warm": (-3, 1.18),
+                   "urgent": (2, 0.75), "dry": (-1, 1.1), "explain": (-1, 1.05)}.get(register)
+            if adj:
+                rate = (min(rate, 0) - 2) if adj[0] is None else rate + adj[0]
+                pause = pause * adj[1]
             return {"rate": max(-8, min(8, rate)), "pause": pause, "register": register}
         except Exception:  # noqa: BLE001
             return {"rate": 0, "pause": 1.0, "register": register}
@@ -611,13 +627,16 @@ class EVE:
                 chunks = speech_chunks(sent) if not urgent else [sent]
                 for i, ch in enumerate(chunks):
                     r_ = 0 if urgent else prosody["rate"]
-                    if not urgent and prosody.get("register") == "report" and len(re.findall(r"\d", ch)) >= 2:
+                    if not urgent and prosody.get("register") in ("report", "explain") and len(re.findall(r"\d", ch)) >= 2:
                         r_ -= 3                 # 수치가 든 보고 문장은 조금 더 천천히
+                    if not urgent and EMPHASIS.search(ch):
+                        r_ = min(r_, 0) - 4     # v0.13 강조: 판단·경고 문장은 천천히 또박또박 (피치는 Winter 그대로)
                     await tasks.put((ch, i == len(chunks) - 1, asyncio.ensure_future(
                         self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio, rate=r_))))
 
         prod = asyncio.ensure_future(producer())
         pending = []
+        n_said = 0
         try:
             while True:
                 item = await tasks.get()
@@ -652,6 +671,11 @@ class EVE:
                         meta["avatar"] = await asyncio.to_thread(avatar_utterance, r.get("speech") or sent, r["pcm"], r["sr"],
                                                                  akind, level, meta["uid"], rid)
                     gap = pause_after(sent, last) * (1.0 if urgent else prosody["pause"])   # 문장 끝·질문·쉼표 + 인격 상태
+                    if not urgent:
+                        gap += beat_before_next(prosody.get("register", ""), sent, last, n_said)
+                    if not urgent and n_said == 0 and prosody.get("register") == "warm":
+                        r["pcm"] = np.concatenate([np.zeros(int(r["sr"] * 0.22), dtype=np.float32), r["pcm"]])  # 감정에는 한 박자 쉬고
+                    n_said += 1
                     r["pcm"] = np.concatenate([r["pcm"], np.zeros(int(r["sr"] * gap), dtype=np.float32)])
                 if r["pcm"] is not None and self.out.available:
                     self.out.play(r["pcm"], r["sr"], akind, meta)
@@ -750,6 +774,10 @@ class EVE:
         if source == "voice" and speak and self.settings.get("voice", "backchannel"):
             # 생각이 길어지면 짧은 맞장구 (이미 같은 목소리로 준비된 문장만 사용 → 지연·음색 변화 없음)
             done, _ = await asyncio.wait({task}, timeout=1.0)
+            reg = getattr(self.brain, "reg", None)
+            if not done and reg is not None and (reg.tone in ("playful", "urgent") or reg.kind in ("retract", "banter_reply")):
+                # v0.13 농담 받아치기·급한 말에 '잠시만요'를 끼우면 타이밍이 깨짐 → 조금 더 기다려 봄
+                done, _ = await asyncio.wait({task}, timeout=1.5)
             if not done and first["t"] is None:
                 filler = self._phr.pick("thinking")
                 if self.voice.has_ready(filler):

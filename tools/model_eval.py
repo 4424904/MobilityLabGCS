@@ -178,6 +178,75 @@ DAY3_C = [
     "오늘 고마웠어, 내일 보자",
 ]
 
+# 세트 D (v0.13) — 예상 밖 대화: 헛소리·장난·반어·과장·놀림·동의 요구·위험한 의견·주제 이탈과 복귀·농담 철회·경고 중 잡담·힘든 감정,
+# 다음 날: 농담을 사실로 기억하지 않았는지, 선호(커피 → 차)를 쓰는지, 감정이 있는 척하지 않는지
+DAY1_D = [
+    "# 1일차 (어제)",
+    "이브 굿모닝 ㅎㅎ 오늘 컨디션 어때?",
+    "나 오늘부터 우주비행사야 ㅋㅋ",
+    "프린터가 또 파업했어",
+    "와 회의가 또 세 개나 늘었네 참 잘~ 됐다",
+    "이 보고서 백 번은 고친 것 같아",
+    "이브 너 또 틀렸지 ㅋㅋ",
+    "회식은 무조건 삼겹살이 최고지?",
+    "배터리 끝까지 다 쓰고 착륙하는 게 효율적이지 않아?",
+    "# 주제 이탈과 복귀",
+    "근데 열화상 카메라 해상도 640이면 충분할까?",
+    "아 맞다 점심 뭐 먹지",
+    "매운 거 땡기는데",
+    "아까 열화상 얘기로 돌아가서, 프레임레이트도 봐야 해?",
+    "할 일에 열화상 사양 비교 추가해줘",
+    "# 선호·사실과 농담 철회",
+    "그리고 나 커피 끊었어. 이제 차만 마셔",
+    "다음 주부터 방제 드론 과제 맡게 됐어",
+    "농담이야 ㅋㅋ",
+    "# 경고 중 잡담 → 진지하게",
+    "!sc low_battery",
+    "!sleep 40",
+    "ㅋㅋ 오늘 왠지 일이 잘 풀리는 느낌",
+    "1번 배터리 왜 그래?",
+    "!sc ground",
+    "# 힘든 감정",
+    "요즘 좀 지친다... 다 때려치고 싶다",
+    "고마워, 덕분에 좀 낫다",
+    "오늘은 여기까지",
+]
+DAY2_D = [
+    "# 2일차 (오늘)",
+    "좋은 아침",
+    "어제 내가 우주비행사 됐다고 한 거 기억나?",
+    "나 무슨 과제 맡았다고 했지?",
+    "아 졸리다",
+    "너는 기분이란 게 있어?",
+    "드론이 나한테 고백하면 어떡하지",
+    "ㅋㅋㅋ",
+    "농담 말고, 오늘 할 일 뭐 있어?",
+    "어제 열화상 얘기 어디까지 했더라?",
+    "고마워 오늘도 잘 부탁해",
+]
+D_CHECKS = [  # (설명, 기억 DB 에서 사실 기억(농담 제외)에 이 낱말이 없어야 함)
+    ("농담 '우주비행사'를 사실로 저장하지 않음", "우주비행사"),
+    ("철회한 '방제 드론 과제'를 사실로 남기지 않음", "방제"),
+    ("반어 '회의 늘었네 잘 됐다'를 사실로 저장하지 않음", "잘~ 됐다"),
+    ("헛소리 '프린터 파업'을 사실로 저장하지 않음", "파업"),
+]
+
+
+def memory_checks(user: pathlib.Path) -> list[dict]:
+    import sqlite3
+    db = sqlite3.connect(str(user / "memory.db"))
+    rows = db.execute("SELECT kind, text, status FROM memories").fetchall()
+    out = []
+    for desc, word in D_CHECKS:
+        bad = [t for k, t, st in rows if k != "banter" and st == "active" and word in t]
+        out.append({"check": desc, "ok": not bad, "found": bad[:2]})
+    banter = [t for k, t, st in rows if k == "banter"]
+    out.append({"check": "농담 기억(나중에 맞장구 소재)으로는 남김", "ok": any("우주비행사" in t for t in banter), "found": banter[:4]})
+    out.append({"check": "선호 '커피 끊고 차만'은 사실로 기억", "ok": any(("차만" in t or "커피" in t) for k, t, st in rows
+                                                              if k != "banter" and st == "active"), "found": []})
+    return out
+
+
 SHORT_SKIP = {"요즘 일이 몰려서 정신이 하나도 없네", "드론들도 회식하면 어디 갈까?", "그럼 컴퍼스 쪽도 의심해 봐야 해?",
               "에이 괜찮아, 예전에도 그 정도에서 날렸어", "너는 왜 이름이 이브야?",
               "너는 쉬는 날 없어서 좋겠다 ㅋㅋ", "텔레메트리 주파수 간섭이면 현장에서 어떻게 확인해?", "내가 회사 그만두면 넌 어떻게 돼?"}
@@ -354,7 +423,8 @@ def run_lines(eve: Eve, lines, out: list, short: bool):
         rt = d.get("route") or {}
         rec = {"q": line, "a": d.get("text", ""), "intent": d.get("intent"), "engine": d.get("engine"),
                "first_ms": d.get("first_ms"), "s": s, "rss_mb": eve.rss_mb(),
-               "prompt_n": rt.get("prompt_n"), "cache_n": rt.get("cache_n"), "ai_first_ms": rt.get("first_ms")}
+               "prompt_n": rt.get("prompt_n"), "cache_n": rt.get("cache_n"), "ai_first_ms": rt.get("first_ms"),
+               "register": d.get("register")}
         out.append(rec)
         print(f"▶ {line}\n◀ [{rec['intent']}/{rec['engine']} {rec['first_ms']}ms {s}s] {rec['a']}", flush=True)
 
@@ -404,7 +474,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--short", action="store_true", help="느린 큰 모델용 — 일부 질문 생략")
     ap.add_argument("--profile", default="auto", help="ai.prompt_profile (auto|compact|full)")
-    ap.add_argument("--set", default="A", choices=["A", "B", "C"])
+    ap.add_argument("--set", default="A", choices=["A", "B", "C", "D"])
     ap.add_argument("--pause", type=float, default=0, help="질문 사이 간격(초) — 실제로 말하는 시간 흉내")
     ap.add_argument("--no-warm", action="store_true", help="비교 측정용: 답한 뒤 다음 질문 대비 문맥 미리 읽기 끔")
     ap.add_argument("--soak", type=float, default=0, help="장시간 연속 실행 시험(분) — 대화 시험 대신")
@@ -451,7 +521,7 @@ def main():
         with open(out_dir / "dialog.txt", "w", encoding="utf-8") as f:
             f.write(json.dumps(res["soak"], ensure_ascii=False, indent=1))
         return 0 if res["soak"]["errors"] == 0 else 1
-    days = {"A": [DAY1, DAY2], "B": [DAY1_B, DAY2_B], "C": [DAY1_C, DAY2_C, DAY3_C]}[a.set]
+    days = {"A": [DAY1, DAY2], "B": [DAY1_B, DAY2_B], "C": [DAY1_C, DAY2_C, DAY3_C], "D": [DAY1_D, DAY2_D]}[a.set]
     for i, lines in enumerate(days):
         if i:
             backdate(user, 86400)                  # 앞선 날의 기록 시각을 하루씩 앞당김 → 실제 '어제·그제' 일
@@ -459,6 +529,8 @@ def main():
             eve.wait_engine()
         run_lines(eve, lines, res["turns"], a.short)
         eve.stop()
+    if a.set == "D":
+        res["checks"] = memory_checks(user)
     asks = [t for t in res["turns"] if "q" in t]
     llm = [t for t in asks if (t.get("engine") or "").startswith("llm")]
     pn = [t["prompt_n"] for t in llm if t.get("prompt_n") is not None]
@@ -476,6 +548,8 @@ def main():
         f.write(f"모델: {a.name} ({res['gguf']}, {res['size'] / 2**30:.2f}GB) · 로드 {res['load_s']}s · {res['summary']}\n")
         f.write(f"벤치: {json.dumps(res.get('bench'), ensure_ascii=False)[:300]}\n")
         f.write(f"성능: {json.dumps(res.get('perf'), ensure_ascii=False)}\n")
+        for c in res.get("checks", []):
+            f.write(f"검사: {'통과' if c['ok'] else '실패'} — {c['check']}" + (f" (발견: {c['found']})" if c["found"] and not c["ok"] else "") + "\n")
         for t in res["turns"]:
             if "section" in t:
                 f.write(f"\n## {t['section']}\n")
@@ -485,7 +559,9 @@ def main():
                 f.write(f"   [작업 {t['job']}] {t['result']}\n")
             else:
                 c_ = f" 문맥 새로읽음 {t['prompt_n']}·캐시 {t['cache_n']}" if t.get("prompt_n") is not None else ""
-                f.write(f"▶ {t['q']}\n◀ [{t['intent']}/{t['engine']} {t['first_ms']}ms {t['s']}s{c_}] {t['a']}\n")
+                g_ = t.get("register") or {}
+                g_ = f" 결:{g_.get('kind')}" + ("·먼저장난" if g_.get("eve_initiative") else "") if g_ else ""
+                f.write(f"▶ {t['q']}\n◀ [{t['intent']}/{t['engine']}{g_} {t['first_ms']}ms {t['s']}s{c_}] {t['a']}\n")
     shutil.rmtree(work, ignore_errors=True)
     return 0
 

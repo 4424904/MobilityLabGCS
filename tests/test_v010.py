@@ -432,3 +432,140 @@ def test_v012_recently_cleared_alert():
     assert "해제" in b._cleared_note()
     r = asyncio.run(b.ask("왜 그랬어?"))
     assert r.intent == "diagnose" and "해제됐어요" in r.text and "지금 값" in r.text
+
+
+def test_v013_online_tts_needs_consent_and_skips_sensitive(tmp_path, monkeypatch):
+    """외부 음성 합성(Edge)은 사용자가 허용해야만, 허용해도 민감해 보이는 문장은 보내지 않음"""
+    import asyncio
+    import io as _io
+    import numpy as np
+    import soundfile as sf
+    monkeypatch.setenv("EVE_USER_DIR", str(tmp_path))
+    from eve.settings import Settings
+    from eve.voice.manager import VoiceManager
+    from eve.voice.tts import engines as E
+    buf = _io.BytesIO()
+    sf.write(buf, (0.2 * np.sin(np.arange(8000) / 5)).astype("float32"), 16000, format="WAV")
+    sent = []
+
+    class Online(E.EdgeTTS):
+        def available(self):
+            return True, ""
+
+        async def synth(self, text, pitch=0, timeout=10, rate=0):
+            sent.append(text)
+            return buf.getvalue(), "audio/wav"
+
+    class Offline(E.OSTTS):
+        def available(self):
+            return True, ""
+
+        async def synth(self, text, pitch=0, timeout=10, rate=0):
+            return buf.getvalue(), "audio/wav"
+
+    st = Settings()
+    st.data["voice"]["rvc_enabled"] = False
+    vm = VoiceManager(st)
+    vm.tts = {"edge": Online(vm.vcfg), "os": Offline(vm.vcfg)}
+    st.data["voice"]["tts_order"] = ["edge", "os"]
+    st.data["voice"]["online_tts"] = False
+    r = asyncio.run(vm.synth_sentence("오늘은 일찍 끝내도 되겠어요."))
+    assert r["pcm"] is not None and not sent and r.get("engine") != "edge"
+    st.data["voice"]["online_tts"] = True
+    asyncio.run(vm.synth_sentence("점검 끝났어요, 수고하셨어요."))
+    assert len(sent) == 1
+    asyncio.run(vm.synth_sentence("견적은 1,250만 원이에요."))
+    assert len(sent) == 1, "금액이 든 문장은 동의해도 외부로 보내지 않음"
+
+
+def test_v013_register_kinds_and_memory_policy():
+    from eve.mind.register import analyze
+    exp = {"나 오늘부터 우주비행사야 ㅋㅋ": ("nonsense", False), "드론이 나한테 고백했어": ("nonsense", False),
+           "이브 너 또 틀렸지? 바보 ㅋㅋ": ("tease", False), "와 배터리 또 떨어졌네 참 잘~한다": ("irony", False),
+           "이 보고서 백 번은 고쳤다": ("exaggeration", True), "ㅋㅋ 보고서 써줘": ("instruction", True),
+           "요즘 너무 지쳐서 다 그만두고 싶어": ("emotional", True), "납품은 1월 15일까지야": ("fact", True),
+           "농담이야": ("retract", False), "2번 기체 연기 나!!": ("urgent", True), "GPS랑 RTK 차이 설명해줘": ("explain", True)}
+    for text, (kind, lit) in exp.items():
+        r = analyze(text)
+        assert (r.kind, r.literal) == (kind, lit), (text, r.kind, r.literal)
+    assert analyze("요즘 너무 지쳐서 다 그만두고 싶어").humor_ok is False
+    assert analyze("나 오늘부터 우주비행사야 ㅋㅋ", alerts=1).humor_ok is False     # 경고 중엔 장난 안 받음
+    assert analyze("회식은 삼겹살이 최고지?").signals.count("agree_seek") == 1
+    assert analyze("ㅋㅋㅋ", eve_joked=True).kind == "banter_reply"
+
+
+def test_v013_jokes_not_stored_as_facts_and_retract():
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("나 오늘부터 우주비행사야 ㅋㅋ"))
+    facts = [m["text"] for m in b.memory.list(limit=100) if m["kind"] != "banter"]
+    assert not any("우주비행사" in t for t in facts)
+    assert any("우주비행사" in m["text"] for m in b.memory.list(kind="banter"))
+    assert not b.memory.search("우주비행사", k=3)                 # 사실 검색에는 농담이 섞이지 않음
+    # 사실처럼 말한 뒤 "농담이야" → 앞에서 저장한 기억을 농담으로 돌림
+    asyncio.run(b.ask("다음 주부터 방제 드론 과제 맡게 됐어"))
+    assert b.memory.search("방제 드론 과제", k=3)
+    asyncio.run(b.ask("농담이야"))
+    assert not [m for m in b.memory.search("방제 드론 과제", k=3) if "방제" in m["text"]]
+    assert any("방제" in m["text"] for m in b.memory.list(kind="banter"))
+    # 반어는 기록하지 않음
+    n0 = len(b.memory.list(limit=200))
+    asyncio.run(b.ask("와 배터리 또 떨어졌네 참 잘~한다"))
+    assert len(b.memory.list(limit=200)) == n0
+
+
+def test_v013_retract_also_covers_decision_episode():
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("2차 시험은 제주도에서 하기로 했어"))
+    assert any("제주도" in m["text"] for m in b.memory.list(limit=100) if m["kind"] != "banter")
+    asyncio.run(b.ask("농담이야 ㅋㅋ"))
+    assert not any("제주도" in m["text"] for m in b.memory.list(limit=100) if m["kind"] != "banter")
+
+
+def test_v013_unsafe_practice_gets_independent_opinion():
+    import asyncio
+    from tests.test_eve import _brain
+    from eve.cog.reason import unsafe_practice
+    assert unsafe_practice("배터리 끝까지 다 쓰고 착륙하는 게 효율적이지 않아?")
+    assert unsafe_practice("프롭 금 간 거 그냥 써도 되지?")
+    assert not unsafe_practice("배터리 몇 프로 남았어?")
+    b, _ = _brain("normal", t=20)
+    r = asyncio.run(b.ask("배터리 끝까지 다 쓰고 착륙하는 게 효율적이지 않아?"))
+    assert "반대" in r.text and "효율적" not in r.text.split("반대")[0]
+
+
+def test_v013_recall_of_joke_is_called_a_joke():
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("나 오늘부터 우주비행사야 ㅋㅋ"))
+    r = asyncio.run(b.ask("내가 우주비행사 됐다고 한 거 기억나?"))
+    assert "농담" in r.text, r.text
+
+
+def test_v013_threads_return_and_persist(tmp_path):
+    from eve.mind.threads import Threads, dump, load
+    t = Threads()
+    for q, a in [("열화상 카메라 해상도 어떻게 정할까", "640급이 무난해요"), ("열화상 프레임레이트는?", "9Hz 제한 모델도 있어요"),
+                 ("점심 뭐 먹지", "김치찌개 어때요"), ("김치찌개 좋다 매운 걸로", "좋아요")]:
+        t.observe(q, a)
+    assert "열화상" in t.memo("아까 열화상 얘기로 돌아가서 프레임레이트는?")
+    assert "열화상" in t.memo("아까 하던 얘기 계속하자")
+    t2 = Threads()
+    load(t2, dump(t))
+    assert "9Hz" in t2.memo("어제 열화상 얘기 어디까지 했더라?")
+
+
+def test_v013_casual_output_checks():
+    from eve.dialog.brain import drop_world_claims, drop_feeling_denial, drop_flattery, drop_parroted, drop_body_claims
+    assert "날씨" not in drop_world_claims("오늘은 기상청의 예보를 보면 날씨가 괜찮아 보여요. 무엇부터 볼까요?", "컨디션 어때?")
+    assert "날씨" in drop_world_claims("날씨가 좋네요.", "오늘 날씨 좋다")        # 사용자가 먼저 말했으면 둠
+    assert "아니에요" not in drop_feeling_denial("요즘 지친 건 아니에요. 잠깐 쉬어요.", "요즘 좀 지친다")
+    assert drop_flattery("좋은 질문이에요! GPS는 위성 신호로 위치를 잡아요.").startswith("GPS")
+    assert drop_parroted("요구 조건부터 들어봐야겠네요.") == ""
+    assert "쿠키" not in drop_body_claims("좋은 아침. 어제는 비행기에서 쿠키를 먹었어요.")
+    assert "졸리" not in drop_body_claims("기분은 매일 다르지만, 오늘은 좀 졸리다. 차 한잔 드세요.")
+    assert "드세요" in drop_body_claims("기분은 매일 다르지만, 오늘은 좀 졸리다. 차 한잔 드세요.")

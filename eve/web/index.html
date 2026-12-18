@@ -148,6 +148,7 @@
           <label class="row"><span>속도</span><input type="range" min="0.7" max="1.4" step="0.05" data-k="voice.speed" data-num><output></output></label>
           <label class="row"><span>피치 (반음)</span><input type="range" min="-6" max="6" step="1" data-k="voice.pitch" data-num><output></output></label>
           <label class="row"><span>음색 변환 (RVC)</span><input type="checkbox" data-k="voice.rvc_enabled"></label>
+          <label class="row" title="켜면 Edge 신경망 음성(마이크로소프트 서버)으로 문장을 보내 기본 음성을 만듭니다. 숫자·연락처·금액·계약처럼 민감해 보이는 문장은 켜져 있어도 보내지 않습니다."><span>외부(인터넷) 음성 합성 허용 — 문장이 외부 서버로 전송됨</span><input type="checkbox" data-k="voice.online_tts"></label>
           <label class="row"><span>음성 모델</span><select data-k="voice.rvc_model" id="rvcModelSel"></select></label>
           <div class="row"><span>모델 추가 (.pth / .index)</span><div><input type="file" id="voiceFile" accept=".pth,.index" multiple><p class="hint" id="voiceDir"></p></div></div>
           <details><summary>음색 세부 조정</summary>

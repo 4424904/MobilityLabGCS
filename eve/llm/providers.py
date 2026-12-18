@@ -134,6 +134,13 @@ class LLMProvider:
 
     kind = "local"          # local | cloud — 외부 전송 여부 판단에 사용
     max_tokens = 500
+    turn_opts: dict = {}    # v0.13 이번 턴만의 생성 설정 (대화의 결에 따라: 농담은 짧고 조금 더 자유롭게, 업무는 차분하게)
+
+    def _mt(self) -> int:
+        return int(self.turn_opts.get("max_tokens", self.max_tokens))
+
+    def _temp(self, base: float) -> float:
+        return float(self.turn_opts.get("temperature", base))
 
     async def chat(self, system: str, messages: list[dict]) -> str:  # pragma: no cover
         raise NotImplementedError
@@ -457,11 +464,11 @@ class OpenAICompatible(_CloudBase):
         body = {"model": self.model, "stream": True,
                 "messages": [{"role": "system", "content": system}] + clean_messages(messages)}
         if "temperature" not in drop:
-            body["temperature"] = 0.6
+            body["temperature"] = self._temp(0.6)
             if self.official:
                 body["presence_penalty"] = 0.3          # 같은 표현 반복 줄이기
         # 최신 OpenAI 모델은 max_tokens 대신 max_completion_tokens 를 받음
-        body["max_completion_tokens" if self.official else "max_tokens"] = self.max_tokens
+        body["max_completion_tokens" if self.official else "max_tokens"] = self._mt()
         if self.official and re.match(r"^(o\d|gpt-5)", self.model):
             body.pop("temperature", None)                                 # 추론 모델은 temperature 미지원
             body.pop("presence_penalty", None)
@@ -515,7 +522,7 @@ class AnthropicProvider(_CloudBase):
         return out
 
     async def stream(self, system, messages, stats=None):
-        body = {"model": self.model, "max_tokens": self.max_tokens, "temperature": 0.6, "stream": True,
+        body = {"model": self.model, "max_tokens": self._mt(), "temperature": self._temp(0.6), "stream": True,
                 "system": system, "messages": clean_messages(messages)}
         t0, n = time.time(), 0
         try:
@@ -551,7 +558,7 @@ class LocalProvider(LLMProvider):
         return False, self.engine.detail or "내장 AI 꺼짐"
 
     def _body(self, system, messages, stream):
-        return {"model": "local", "temperature": 0.65, "top_p": 0.9, "max_tokens": self.max_tokens, "stream": stream,
+        return {"model": "local", "temperature": self._temp(0.65), "top_p": 0.9, "max_tokens": self._mt(), "stream": stream,
                 "repeat_penalty": 1.08, "presence_penalty": 0.3,      # 같은 표현 반복 줄이기
                 "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
                 "messages": [{"role": "system", "content": system}] + messages}

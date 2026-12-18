@@ -94,6 +94,11 @@ def split_sentences(text: str) -> list[str]:
     return out
 
 
+# 외부 음성 합성으로 보내지 않을 문장 — 연락처·금액·계좌·좌표·긴 숫자·계약·급여·비밀번호 등
+SENSITIVE_SPEECH = re.compile(r"(\d{4,}|\d+\s*(만\s*)?원|@|계좌|비밀번호|암호|주민|사업자\s*등록|연락처|전화번호|주소|계약|급여|연봉|"
+                              r"투자|매출|견적|좌표|위도|경도|토큰|api\s*키|키\s*값)", re.I)
+
+
 class VoiceManager:
     def __init__(self, settings):
         self.settings = settings
@@ -109,6 +114,7 @@ class VoiceManager:
         self._bg: asyncio.PriorityQueue | None = None
         self._early: list = []
         self._pending: set = set()
+        self._sensitive: set = set()          # v0.13 원문 기준 민감 문장(읽기용으로 바뀐 형태) — 외부 음성 합성에 보내지 않음
         self._init_cache()
 
     # ---------- 캐시 ----------
@@ -255,6 +261,10 @@ class VoiceManager:
                 "prewarm": {**self.prewarm, "cached": self.cache_count()}}
 
     # ---------- 기본 음성 ----------
+    def online_ok(self, speech: str) -> bool:
+        """v0.13 외부 음성 합성으로 이 문장을 보내도 되는가 — 사용자가 허용했고, 민감해 보이는 문장이 아닐 때만"""
+        return bool(self.vcfg.get("online_tts")) and not SENSITIVE_SPEECH.search(speech or "") and speech not in self._sensitive
+
     async def _base(self, speech: str, pitch: int, timeout: float, rate: int = 0) -> tuple[np.ndarray, int, str] | None:
         for n in self.order():
             e = self.tts[n]
@@ -264,7 +274,10 @@ class VoiceManager:
             path = cache_dir() / "base" / f"{key}.wav"
             hit = self._get(path) if pitch == 0 else None
             if hit:
-                return hit[0], hit[1], n
+                return hit[0], hit[1], n          # 이미 만들어 둔 음성 — 다시 보내지 않음
+            if not e.offline and not self.online_ok(speech):
+                self.stats["online_blocked"] = self.stats.get("online_blocked", 0) + 1
+                continue                          # 동의 없음 또는 민감 문장 → 외부 전송 안 함, 오프라인 엔진으로
             if not e.available()[0]:
                 continue
             try:
@@ -300,6 +313,8 @@ class VoiceManager:
         rate = max(-8, min(8, int(rate or 0)))
         """반환: pcm, sr, voice('winter'|'base'|'beep'|'window'|None), why, error"""
         speech = normalize(speech_text(sentence))
+        if SENSITIVE_SPEECH.search(sentence or ""):      # 숫자를 한글로 읽기 전 원문으로 판단
+            self._sensitive.add(speech)
         r = {"speech": speech, "text": sentence, "pcm": None, "sr": None, "voice": None, "why": "", "error": None,
              "engine": None}
         if not self.strict():

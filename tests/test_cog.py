@@ -203,6 +203,7 @@ def test_voice_prosody_rate_passes_and_alerts_unchanged(tmp_path, monkeypatch):
     seen = []
 
     class Stub(E.EdgeTTS):
+        offline = True          # v0.13: 외부 전송 동의 규칙과 무관한 시험용 엔진
         def available(self):
             return True, "stub"
 
