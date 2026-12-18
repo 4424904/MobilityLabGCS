@@ -157,9 +157,12 @@ class PriorityLock:
         self._cv = threading.Condition()
         self._busy = False
 
-    def acquire(self, prio: int):
+    def acquire(self, prio: int, order: float | None = None):
+        """order: 같은 우선순위 안에서의 순서(작을수록 먼저). v0.16: 한 답의 조각들은 '만들어진 순서'로 변환 —
+        뒤 조각의 기본 음성이 먼저 끝나 변환을 먼저 차지하면 앞 조각 재생이 밀렸음(개발 PC 측정)"""
         with self._cv:
-            ticket = (prio, next(self._seq))
+            n = next(self._seq)
+            ticket = (prio, time.time() if order is None else order, n)
             self._heapq.heappush(self._h, ticket)
             while self._busy or self._h[0] != ticket:
                 self._cv.wait()
@@ -368,10 +371,10 @@ class RVCClient:
             raise TimeoutError(f"RVC 작업자 응답 없음 ({timeout:.0f}초)")
         return res
 
-    def convert(self, pcm: np.ndarray, sr: int, timeout: float = 90, prio: int = 1):
+    def convert(self, pcm: np.ndarray, sr: int, timeout: float = 90, prio: int = 1, order: float | None = None):
         if not self.ready:
             raise RuntimeError(self.detail)
-        self.plock.acquire(prio)
+        self.plock.acquire(prio, order)
         try:
             return self._convert_locked(pcm, sr, timeout)
         finally:

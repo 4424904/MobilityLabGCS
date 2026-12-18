@@ -297,8 +297,8 @@ class VoiceManager:
                 e.mark_down(msg, 30)
         return None
 
-    async def _convert(self, speech: str, a, sr, eng, prio: int = 1, rate: int = 0):
-        ca, csr = await asyncio.to_thread(self.rvc.convert, a, sr, 90, prio)
+    async def _convert(self, speech: str, a, sr, eng, prio: int = 1, rate: int = 0, order: float | None = None):
+        ca, csr = await asyncio.to_thread(self.rvc.convert, a, sr, 90, prio, order)
         ca = fade(trim_silence(ca, csr), csr)
         d = self.rvc_cache_dir()
         if d:
@@ -308,7 +308,7 @@ class VoiceManager:
 
     # ---------- 한 문장 ----------
     async def synth_sentence(self, sentence: str, urgent: bool = False, level: str = "info", prio: int = 1,
-                             rate: int = 0) -> dict:
+                             rate: int = 0, order: float | None = None) -> dict:
         """rate: 인격 상태에 따른 말 속도 보정(%, ±6 이내). 0 이면 기존 캐시·사전 생성 음성을 그대로 씀"""
         rate = max(-8, min(8, int(rate or 0)))
         """반환: pcm, sr, voice('winter'|'base'|'beep'|'window'|None), why, error"""
@@ -382,7 +382,7 @@ class VoiceManager:
         a, sr, eng = base
         t_base = time.time()
         try:
-            ca, csr = await self._convert(speech, a, sr, eng, prio=prio, rate=rate)
+            ca, csr = await self._convert(speech, a, sr, eng, prio=prio, rate=rate, order=order)
         except Exception as ex:  # noqa: BLE001
             self.stats["rvc_fail"] += 1
             self.stats["error"] += 1

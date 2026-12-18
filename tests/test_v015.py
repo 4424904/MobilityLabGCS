@@ -467,3 +467,21 @@ def test_followup_in_reply_not_blocked_by_daily_cap():
     noon = time.mktime((2026, 12, 18, 12, 0, 0, 0, 0, -1))
     assert ini.allowed("plan_followup", now=noon, in_reply=True)[0]
     assert ini.allowed("social", now=noon) == (False, "오늘 한도")
+
+
+def test_rvc_lock_orders_by_creation_within_priority():
+    """v0.16 한 답의 조각은 만들어진 순서로 변환 (뒤 조각이 먼저 도착해도)"""
+    import threading
+    from eve.voice.rvc_client import PriorityLock
+    lk = PriorityLock()
+    lk.acquire(1)                       # 다른 변환이 진행 중
+    got = []
+
+    def w(order, name):
+        lk.acquire(1, order)
+        got.append(name)
+        lk.release()
+    t2 = threading.Thread(target=w, args=(2.0, "2번 조각")); t2.start(); time.sleep(0.05)
+    t1 = threading.Thread(target=w, args=(1.0, "1번 조각")); t1.start(); time.sleep(0.05)
+    lk.release(); t1.join(); t2.join()
+    assert got == ["1번 조각", "2번 조각"]

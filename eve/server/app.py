@@ -788,7 +788,7 @@ class EVE:
                     if not urgent:
                         r_ = rate_for_chunk(ch, r_)      # v0.14 감탄사·머뭇거림 조각
                     await tasks.put((ch, i == len(chunks) - 1, asyncio.ensure_future(
-                        self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio, rate=r_))))
+                        self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio, rate=r_, order=time.time()))))
 
         prod = asyncio.ensure_future(producer())
         pending = []
