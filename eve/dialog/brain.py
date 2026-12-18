@@ -854,6 +854,11 @@ class Brain:
         기체 데이터 읽기(배터리·바람)보다 먼저 봄 — 실측: '부푼 배터리 쓰자'에 잔량을, '모레 바람 어때'에 지금 풍속을 읽어 줌"""
         ai = self.llm_ok
         small = ai and self._answering_small()
+        try:                                       # 큰 모델이 이 PC 에서 느리면(첫 글자 20초+) 판단 문장을 이브가 바로 (2차 CI: 12B 247초)
+            from ..ai.router import expected_first_ms
+            slow = (expected_first_ms(self.router.engine) or 0) > 20000
+        except Exception:  # noqa: BLE001
+            slow = False
         rk = self.risk.check(q)
         if rk:
             say = risk_say(rk)
@@ -865,7 +870,7 @@ class Brain:
                                     0.75, "eve", key=f"risk:{rk['name']}:{kt('%Y%m%d')}", confidence=1.0)
             except Exception:  # noqa: BLE001
                 pass
-            if not ai or small:
+            if not ai or small or slow or rk["kind"] == "hold":
                 return Reply(say, intent="risk_" + rk["kind"], origin=origin)
             return self._via_ai(Reply(say, intent="risk_" + rk["kind"], origin=origin), risk_fact(rk))
         if self.reg.kind in ("joke", "tease", "nonsense", "irony", "banter_reply") or not is_question(q):
@@ -881,10 +886,8 @@ class Brain:
         say = gap_core_reply(rep)
         if not say:
             return None
-        if not ai or small:
-            return Reply(say, intent="gap", origin=origin)
-        return self._via_ai(Reply(say, intent="gap", origin=origin),
-                            rep.memo().replace("[모르는 것 — ", "[이브가 확인한 사실: 모르는 것 — ") + " 모르는 것을 짐작으로 채우지 말 것.")
+        # 모르는 것에 대한 답은 사실 문장이라 이브가 직접 (2차 CI: 보조 1.7B 가 다듬으며 '예보를 볼 수 없다'를 빼고 지금 풍속만 말함)
+        return Reply(say, intent="gap", origin=origin)
 
     def _sys_aware(self, q: str, origin: str) -> Reply | None:
         """v0.16 '방금 뭐 했어? / 왜 이렇게 느려? / 아까 오류 왜 났어?' — 권한 기록·측정값으로만 (말로만 한 것은 한 일이 아님)"""
