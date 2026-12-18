@@ -177,6 +177,58 @@ class Engine:
         self._convert_array(x, 0, 0.3, 0.5, 0.25)
         return {"ok": True, "secs": secs, "ms": int((time.time() - t0) * 1000)}
 
+    def _f0(self, audio16k):
+        """RMVPE 로 피치(Hz, 10ms 간격). 무성 구간은 0"""
+        P = self.vc.pipeline
+        if not hasattr(P, "model_rmvpe"):
+            from infer.rmvpe import RMVPE
+            P.model_rmvpe = RMVPE("%s/rmvpe.pt" % os.environ["rmvpe_root"], is_half=P.is_half, device=P.device)
+        return P.model_rmvpe.infer_from_audio(audio16k.astype("float32"), thred=0.03)
+
+    def verify(self, src, pitch=0, index_rate=0.6, protect=0.33, rms_mix=0.25) -> dict:
+        """v0.15 실제 변환 점검 — 기본 음성(실제 문장) 하나를 지금 장치·설정으로 변환해서
+        ① 소리가 있고 수치가 깨지지 않았나 ② 억양(피치 곡선)이 원래 문장을 따라가나 ③ 음색이 실제로 바뀌었나 를 잰다.
+        GPU(DirectML 등)에서 피치 추출이 잘못되면 '다른 목소리'처럼 들릴 수 있어 이 값으로 장치를 고른다."""
+        import soundfile as sf
+        import librosa
+        np = self.np
+        t0 = time.time()
+        audio, sr = sf.read(src, dtype="float32", always_2d=False)
+        if audio.ndim > 1:
+            audio = audio.mean(axis=1)
+        if sr != 16000:
+            audio = librosa.resample(audio, orig_sr=sr, target_sr=16000)
+        out = self._convert_array(audio, pitch, index_rate, protect, rms_mix)
+        conv_ms = int((time.time() - t0) * 1000)
+        outf = out.astype("float32") / (32768.0 if out.dtype.kind == "i" else 1.0)   # RVC 출력은 int16
+        o16 = librosa.resample(outf, orig_sr=int(self.vc.tgt_sr), target_sr=16000)
+        finite = bool(np.isfinite(outf).all())
+        rms_in = float(np.sqrt(np.mean(audio ** 2)) + 1e-9)
+        rms_out = float(np.sqrt(np.mean(o16 ** 2)) + 1e-9) if finite else 0.0
+        fi, fo = self._f0(audio), self._f0(o16)
+        n = min(len(fi), len(fo))
+        fi, fo = fi[:n], fo[:n]
+        v = (fi > 50) & (fo > 50)
+        corr = float(np.corrcoef(np.log2(fi[v]), np.log2(fo[v]))[0, 1]) if v.sum() > 20 else 0.0
+        ratio = float(np.median(fo[v] / fi[v])) if v.sum() > 20 else 0.0
+        voiced_kept = float(v.sum() / max(1, (fi > 50).sum()))
+        # 음색 변화: 켑스트럼(MFCC 2~13) 평균 거리 — 같은 문장이므로 거리가 크면 음색이 바뀐 것
+        # 소리가 큰 구간만 비교 (무음 구간의 미세한 잡음 차이가 거리를 키우지 않게)
+        Mi = librosa.feature.mfcc(y=audio, sr=16000, n_mfcc=13)[1:]
+        Mo = librosa.feature.mfcc(y=o16[:len(audio)], sr=16000, n_mfcc=13)[1:]
+        e = librosa.feature.rms(y=audio)[0]
+        k = min(Mi.shape[1], Mo.shape[1], len(e))
+        sel = e[:k] > e.max() * 0.1
+        timbre = float(np.linalg.norm(Mi[:, :k][:, sel].mean(1) - Mo[:, :k][:, sel].mean(1))) if sel.sum() > 5 else 0.0
+        want = 2 ** (int(pitch) / 12)
+        checks = {"finite": finite, "audible": rms_out > 0.1 * rms_in, "pitch_follows": corr >= 0.8,
+                  "pitch_level": abs(np.log2(max(ratio, 1e-3) / want)) < 0.15, "voiced": voiced_kept >= 0.7,
+                  "timbre_changed": timbre >= 8.0}
+        checks = {k: bool(v) for k, v in checks.items()}
+        return {"ok": True, "pass": all(checks.values()), "checks": checks, "f0_corr": round(corr, 3),
+                "f0_ratio": round(ratio, 3), "voiced_kept": round(voiced_kept, 3), "timbre_dist": round(timbre, 1),
+                "level_ratio": round(rms_out / rms_in, 2), "ms": conv_ms, "secs": round(len(audio) / 16000, 2)}
+
     def convert(self, src, dst, pitch=0, index_rate=0.6, protect=0.33, rms_mix=0.25):
         import soundfile as sf
         t0 = time.time()
@@ -210,6 +262,9 @@ def main() -> int:
                                 job.get("protect", 0.33), job.get("rms_mix", 0.25)))
             elif op == "warm":
                 out(eng.warm(float(job.get("secs", 1.0))))
+            elif op == "verify":
+                out(eng.verify(job["in"], job.get("pitch", 0), job.get("index_rate", 0.6), job.get("protect", 0.33),
+                               job.get("rms_mix", 0.25)))
             elif op == "selftest":   # 설치판 점검용: 음성 모델 없이 hubert·rmvpe·torch 로딩만 확인
                 t0 = time.time()
                 import torch

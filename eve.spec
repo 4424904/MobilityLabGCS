@@ -2,7 +2,7 @@
 import sys
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
-datas = [("eve/web", "eve/web"), ("rvc_vendor", "rvc_vendor")]
+datas = [("eve/web", "eve/web"), ("rvc_vendor", "rvc_vendor"), ("eve/voice/assets", "eve/voice/assets")]
 binaries, hidden = [], ["uvicorn.logging", "uvicorn.loops.auto", "uvicorn.protocols.http.auto",
                         "uvicorn.protocols.websockets.auto", "uvicorn.lifespan.on",
                         "pymavlink.dialects.v20.ardupilotmega", "pymavlink.dialects.v20.common"]

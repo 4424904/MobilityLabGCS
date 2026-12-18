@@ -607,6 +607,56 @@ class EVE:
                 await self.broadcast({"type": "speaking_end"})
         self._threadsafe(go)
 
+    def _blob(self, pcm, sr) -> str:
+        import soundfile as sf
+        buf = io.BytesIO()
+        sf.write(buf, pcm, sr, format="WAV", subtype="PCM_16")
+        aid = uuid.uuid4().hex
+        self.audio_blobs[aid] = (buf.getvalue(), "audio/wav", time.time())
+        return f"/api/audio/{aid}"
+
+    async def voice_compare(self, text: str) -> dict:
+        """v0.15 같은 문장: 기본 음성(변환 전) / 변환 후 + 걸린 시간·점검 값"""
+        from ..voice.pronounce import normalize, speech_text
+        speech = normalize(speech_text(text))
+        out = {"ok": False, "text": text, "speech": speech}
+        t0 = time.time()
+        base = await self.voice._base(speech, 0, 10)
+        if not base:
+            out["error"] = "기본 음성을 만들 수 없습니다 — " + (self.voice.last_error or "사용 가능한 한국어 음성 엔진 없음")
+            return out
+        a, sr, eng = base
+        out.update(base_url=self._blob(a, sr), base_engine=eng, base_ms=int((time.time() - t0) * 1000), base_secs=round(len(a) / sr, 2))
+        if not self.voice.rvc.ready:
+            out["error"] = f"음색 변환 사용 불가 — {self.voice.rvc.detail}"
+            return out
+        t1 = time.time()
+        try:
+            ca, csr = await asyncio.to_thread(self.voice.rvc.convert, a, sr, 90, 1)
+        except Exception as e:  # noqa: BLE001
+            out["error"] = f"음색 변환 실패: {e}"
+            return out
+        out.update(ok=True, rvc_url=self._blob(ca, csr), rvc_ms=int((time.time() - t1) * 1000),
+                   model=self.voice.rvc.model.name if self.voice.rvc.model else None,
+                   model_hash=self.voice.rvc.info.get("model_hash"), device=self.voice.rvc.info.get("device"))
+        return out
+
+    def _voice_notice(self, meta: dict):
+        """v0.15 Winter 음성이 켜져 있는데 다른 목소리로 말하게 된 경우 — 조용히 넘어가지 않고 화면·기록에 분명히 (같은 이유는 세션당 한 번 크게)"""
+        if meta.get("voice") == "winter" or not (self.settings.get("voice") or {}).get("rvc_enabled"):
+            return
+        why = meta.get("why") or meta.get("voice") or ""
+        seen = getattr(self, "_vnotice", set())
+        self._vnotice = seen
+        msg = {"base": "Winter 음성이 아닌 기본 음성으로 말했습니다", "window": "Winter 음성이 아닌 창 내장 음성으로 말했습니다",
+               "beep": "음성 대신 경보음을 냈습니다"}.get(meta.get("voice"), "Winter 음성이 적용되지 않았습니다")
+        asyncio.ensure_future(self.broadcast({"type": "voice_notice", "voice": meta.get("voice"), "why": why, "text": meta.get("text"),
+                                              "first": why not in seen, "msg": msg}))
+        if why not in seen:
+            seen.add(why)
+            self.history_add("voice", f"[{msg}] 이유: {why}")
+            self._error("음성", f"{msg} — {why}")
+
     async def speak(self, text: str, kind: str = "reply", level: str = "info", droppable: bool = False,
                     rid: str | None = None, register: str | None = None):
         """모든 음성(대화·시작/종료·능동 안내·경고)의 단일 경로.
@@ -671,6 +721,8 @@ class EVE:
                 meta = {"text": sent, "engine": r.get("engine"), "voice": r.get("voice"), "rvc": r.get("voice") == "winter",
                         "why": r.get("why", ""), "kind": akind, "rid": rid, "uid": uuid.uuid4().hex[:10]}
                 self.last_voice = {**meta, "t": time.time(), "error": r.get("error")}
+                if not r.get("error") and r.get("pcm") is not None or r.get("voice") == "window":
+                    self._voice_notice(meta)
                 if droppable and time.time() - t_req > 12:
                     # 오래 밀린 능동 안내(모드 변경 등)는 이미 지난 상황이므로 소리는 생략, 기록에는 남김
                     await self.broadcast({"type": "event", "text": f"(지연되어 음성 생략) {sent}", "level": "info"})
@@ -1169,6 +1221,14 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
         text = body.get("text") or "안녕하세요. 모빌리티랩 관제 보조 AI, 이브입니다. 1번 기체 배터리 96%, GPS 위성 18개입니다."
         asyncio.create_task(eve.speak(text, kind="system"))
         return {"ok": True}
+
+    @app.post("/api/voice/compare")
+    async def voice_compare(req: Request):
+        """v0.15 RVC 적용 전·후 비교 — 같은 문장을 기본 음성과 Winter 변환 음성으로 각각 만들어 돌려줌(창에서 재생)"""
+        body = await req.json()
+        text = (body.get("text") or "안녕하세요. 모빌리티랩 관제 보조 AI, 이브입니다. 오늘 비행도 안전하게 함께할게요.")[:200]
+        r = await eve.voice_compare(text)
+        return r
 
     @app.get("/api/audio/{aid}")
     async def audio(aid: str):

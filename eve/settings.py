@@ -43,8 +43,8 @@ DEFAULTS = {
         "rvc_enabled": True,
         "rvc_model": "",            # user_dir/voices 안의 파일명 또는 절대경로
         "rvc_index": "",
-        "rvc_index_rate": 0.3,
-        "rvc_protect": 0.5,
+        "rvc_index_rate": 0.6,      # v0.15: GCS Winter 음성팩과 같은 값 (이전 0.3 / 0.5 — 받아쓰기 정확도는 같고 음색이 모델 쪽으로)
+        "rvc_protect": 0.33,
         "rvc_rms_mix": 0.25,
         "processing": "auto",       # auto | cpu | gpu  (auto: Windows 전용 GPU 가 있으면 GPU 시도, 느리면 CPU)
         "rvc_pad_s": 0.3,           # 음색 변환 앞뒤 여유 구간(초). 짧을수록 빠름
@@ -149,6 +149,16 @@ class Settings:
                 pass
         vnote = ""
         vo = self.data.setdefault("voice", {})
+        if not vo.get("_v15"):
+            # v0.15: 이전 기본값(0.3 / 0.5)을 그대로 쓰던 경우에만 새 기본값으로 (사용자가 바꾼 값은 유지)
+            if vo.get("rvc_index_rate") in (0.3, None) and vo.get("rvc_protect") in (0.5, None):
+                vo["rvc_index_rate"], vo["rvc_protect"] = 0.6, 0.33
+            vo["_v15"] = 1
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError:
+                pass
         if not vo.get("_v13"):
             # v0.13: 외부 음성 합성(Edge)은 이제 사용자가 허용해야 씀 — 이전 설정의 첫 엔진이 Edge 였어도 동의 전에는 보내지 않음
             if "edge" in (vo.get("tts_order") or []) and not vo.get("online_tts"):

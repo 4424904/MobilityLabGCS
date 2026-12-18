@@ -95,6 +95,10 @@ var handle = function (m) {
       voiceTag(m);
       windowSpeak(m); break;
     case "stop_audio": stopWindowAudio(); break;
+    case "voice_notice":
+      $("#voiceTag").innerHTML = `<span class="err">● ${esc(m.msg)}</span> · ${esc(m.why || "")}`;
+      if (m.first) { addMsg("event warning", `${m.msg} — ${m.why || ""}. 설정 > 음성 출력에서 상태를 확인하세요.`); toast(m.msg, true); }
+      break;
     case "voice_error":
       $("#voiceTag").innerHTML = `<span class="err">● 음성 출력 안 됨</span> · ${esc(m.error)}`;
       addMsg("event warning", `음성 출력 안 됨: ${m.error}`);
@@ -286,7 +290,11 @@ async function wNext() {
       src.connect(g); g.connect(analyser); analyser.connect(actx.destination);
       winAudio = true; src.onended = done; wPlaying = { m, stop: () => { src.onended = null; src.stop(); } }; src.start(); return;
     }
-  } catch (e) { console.warn(e); }
+  } catch (e) {
+    console.warn(e);
+    // v0.15 만들어 둔 Winter 음성을 재생하지 못했으면 다른 목소리(창 내장 음성)로 대신 말하지 않음 — 원인만 표시
+    if (m.audio_url) { $("#voiceTag").innerHTML = `<span class="err">● 음성 재생 실패</span> · ${esc(String(e.message || e))}`; return done(); }
+  }
   if (!window.speechSynthesis) return done();
   const u = new SpeechSynthesisUtterance(m.speech || m.text); u.lang = "ko-KR";
   const v = speechSynthesis.getVoices().find((x) => /^ko/i.test(x.lang)); if (v) u.voice = v;
@@ -375,7 +383,18 @@ async function fillSettings(withDevices = true) {
   $("#voiceCard").innerHTML = `<b>현재 음성</b><br>기본 음성: ${esc((status.tts.find((x) => x.ok && x.name !== "browser") || { label: "창 내장 음성(대체)" }).label)}<br>
     <span class="hint">음색 변환: ${esc(rv.mode || "-")}${wm}${rv.rtf ? ` · 변환 속도 ×${rv.rtf} (1보다 작으면 말하는 속도보다 빠름)` : ""}</span><br>
     음색 변환: <span class="${cls}">${esc(rv.detail)}</span>${rv.last_ms ? ` · 최근 변환 ${(rv.last_ms / 1000).toFixed(1)}초` : ""}<br>
-    <span class="hint">${status.voice_strict ? "항상 같은 목소리 모드 — 대화·안내·경고 모두 변환 음성. " : "음색 변환을 쓰지 않는 중 — 기본 음성으로 말합니다. "}경고 음성 사전 생성 ${status.prewarm.done}/${status.prewarm.total}, 저장된 변환 음성 ${status.prewarm.cached}개.</span>`;
+    <span class="hint">${status.voice_strict ? "항상 같은 목소리 모드 — 대화·안내·경고 모두 변환 음성. " : "음색 변환을 쓰지 않는 중 — 기본 음성으로 말합니다. "}경고 음성 사전 생성 ${status.prewarm.done}/${status.prewarm.total}, 저장된 변환 음성 ${status.prewarm.cached}개.</span>
+    <table class="vstat">${[
+      ["적용된 음성 모델", rv.model ? `${esc(rv.model)}${rv.model_hash ? ` <span class="hint">(지문 ${esc(rv.model_hash)})</span>` : ""}` : `<span class="bad">없음</span>`],
+      ["모델 위치", rv.model_path ? `<span class="hint">${esc(rv.model_path)}${rv.index_path ? "<br>" + esc(rv.index_path) : " · 인덱스 없음"}</span>` : "-"],
+      ["RVC 사용", rv.enabled ? "켜짐" : `<span class="mid">꺼짐</span>`],
+      ["모델 로딩", `<span class="${cls}">${esc({ ready: "완료", loading: "불러오는 중", error: "실패", off: "꺼짐" }[st] || st)}</span>${rv.version ? ` · RVC ${esc(rv.version)} · ${rv.sr / 1000} kHz` : ""}`],
+      ["실제 변환 점검", rv.verify && rv.verify.pass != null ? (rv.verify.pass ? `<span class="ok">통과</span> <span class="hint">억양 일치 ${rv.verify.f0_corr} · 음색 변화 ${rv.verify.timbre_dist} · 기준 문장 ${rv.verify.secs}초를 ${(rv.verify.ms / 1000).toFixed(1)}초에 변환</span>` : `<span class="bad">실패</span>`) : "-"],
+      ["처리 장치", esc(rv.device || "-") + (rv.threads ? ` <span class="hint">· CPU 스레드 ${rv.threads}</span>` : "")],
+      ["최근 음성 처리", rv.last_ms ? `${(rv.last_ms / 1000).toFixed(2)}초${rv.rtf ? ` (말 길이의 ×${rv.rtf})` : ""}` : "-"],
+      ["최근 출력", status.last_voice ? `${status.last_voice.voice === "winter" ? '<span class="ok">Winter 변환</span>' : '<span class="bad">' + esc(VOICE_KO[status.last_voice.voice] || status.last_voice.voice || "-") + "</span>"} · 기본 음성 ${esc(status.last_voice.engine || "-")}` : "-"],
+    ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>
+    ${rv.imported ? `<p class="hint">${esc(rv.imported)}</p>` : ""}`;
   renderAI();
   if (status.dsp) $("#dspState").textContent = `반향 감소 ${status.dsp.aec_erle_db} dB · 스피커→마이크 지연 ${status.dsp.aec_delay_ms} ms · ${status.dsp.aec_converged ? "학습됨" : "학습 전 (EVE 가 몇 문장 말하면 학습)"}`;
   if (status.llm.keys) { $("#kmOpenai").textContent = "OpenAI 키: " + status.llm.keys.openai; $("#kmAnthropic").textContent = "Claude 키: " + status.llm.keys.anthropic; }
@@ -467,6 +486,28 @@ $$("#settings [data-k]").forEach((el) => {
   if (el.type === "range") el.addEventListener("input", () => { const o = el.parentElement.querySelector("output"); if (o) o.textContent = el.value; });
 });
 $("#voiceTest").addEventListener("click", () => api("/api/voice/test", {}).then(() => toast("음성 시험 중…")));
+$("#voiceCompare").addEventListener("click", async () => {
+  const text = $("#voiceCmpText").value.trim();
+  $("#voiceCmpOut").textContent = "만드는 중…";
+  try {
+    const r = await api("/api/voice/compare", { text });
+    const play = (u) => `<button class="btn sm" data-play="${u}">재생</button>`;
+    $("#voiceCmpOut").innerHTML = r.base_url ? `변환 전(기본 음성 ${esc(r.base_engine)}, ${(r.base_ms / 1000).toFixed(1)}초) ${play(r.base_url)}` +
+      (r.ok ? ` · 변환 후(${esc(r.model || "")} · ${esc(r.device || "")}, ${(r.rvc_ms / 1000).toFixed(1)}초) ${play(r.rvc_url)}` : ` · <span class="bad">${esc(r.error || "")}</span>`)
+      : `<span class="bad">${esc(r.error || "실패")}</span>`;
+  } catch (e) { $("#voiceCmpOut").textContent = e.message; }
+});
+$("#voiceCmpOut").addEventListener("click", async (e) => {
+  const u = e.target.dataset.play; if (!u) return;
+  ensureAudio(); await actx.resume();
+  const ab = await actx.decodeAudioData(await (await fetch(u)).arrayBuffer());
+  const src = actx.createBufferSource(); src.buffer = ab; src.connect(actx.destination); src.start();
+});
+$("#rvcPathApply").addEventListener("click", async () => {
+  const p = $("#rvcPath").value.trim(); if (!p) return;
+  await api("/api/settings", { voice: { rvc_model: p, rvc_index: $("#rvcIndexPath").value.trim() } });
+  toast("음성 모델 경로를 바꿨습니다 — 다시 불러옵니다"); setTimeout(() => fillSettings(true), 1500);
+});
 $("#cacheClear").addEventListener("click", () => api("/api/voice/cache/clear", {}).then(() => toast("음성 캐시를 비우고 경고 문구를 다시 준비합니다")));
 $("#voiceFile").addEventListener("change", async (e) => {
   for (const f of e.target.files) {

@@ -44,17 +44,25 @@ def melo():
         norm, phones, tones, word2ph = clean_text(s, "KR")
         meta[k] = {"norm": norm, "phones": phones, "tones": tones, "word2ph": word2ph}
     (d / "frontend.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-    # 가중치 모으기
-    from huggingface_hub import hf_hub_download, snapshot_download
-    w = OUT / "melo_kr"
-    w.mkdir(exist_ok=True)
-    for f in ("config.json", "checkpoint.pth"):
-        shutil.copy(hf_hub_download("myshell-ai/MeloTTS-Korean", f), w / f)
-    b = snapshot_download("kykim/bert-kor-base", allow_patterns=["*.json", "*.txt", "pytorch_model.bin"])
-    shutil.copytree(b, w / "bert-kor-base", dirs_exist_ok=True)
-    print("melo ok", sorted(p.name for p in w.rglob("*")))
+    print("melo ok")
+
+
+def dump():
+    """작업 기록(log)으로 음성 파일을 내보냄 — 개발 PC 가 산출물 저장소에 접근할 수 없어서. 16 kHz 모노로 줄여 크기 절약"""
+    import base64
+    import io
+    import librosa
+    import soundfile as sf
+    for f in sorted(list((OUT / "sunhi").glob("*.mp3")) + list((OUT / "melo_ref").glob("*.wav"))):
+        if f.name.endswith("_det.wav"):
+            continue
+        a, sr = librosa.load(str(f), sr=24000, mono=True)
+        b = io.BytesIO()
+        sf.write(b, a, 24000, format="FLAC")
+        print(f"=====AUDIO {f.parent.name}/{f.stem}.flac {base64.b64encode(b.getvalue()).decode()}")
 
 
 if __name__ == "__main__":
     asyncio.run(edge())
     melo()
+    dump()

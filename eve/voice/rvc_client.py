@@ -16,6 +16,27 @@ import numpy as np
 from ..paths import models_dir, voices_dir
 
 log = logging.getLogger("eve.rvc")
+VERIFY_LABEL = {"finite": "출력 수치 이상", "audible": "소리가 거의 없음", "pitch_follows": "억양이 원래 문장을 따라가지 않음",
+                "pitch_level": "음높이가 설정과 다름", "voiced": "목소리 구간이 사라짐", "timbre_changed": "음색이 바뀌지 않음(변환 안 됨)"}
+
+
+def verify_wav() -> Path:
+    """v0.15 변환 점검용 기준 문장(MeloTTS 한국어로 만든 '관제 시스템을 시작합니다', 16 kHz) — 패키지에 포함"""
+    base = getattr(sys, "_MEIPASS", None)
+    root = Path(base) if base else Path(__file__).resolve().parents[2]
+    return root / "eve" / "voice" / "assets" / "verify_ko.wav"
+
+
+def model_hash(p: Path | None) -> str:
+    """모델 파일의 앞 1MB + 크기로 만든 짧은 지문 (어떤 파일이 실제로 쓰이는지 화면에 표시)"""
+    if not p or not p.exists():
+        return ""
+    import hashlib
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        h.update(f.read(1 << 20))
+    h.update(str(p.stat().st_size).encode())
+    return h.hexdigest()[:12]
 
 
 def worker_cmd() -> list[str]:
@@ -33,6 +54,51 @@ def resolve_model(name: str) -> Path | None:
     if not p.is_absolute():
         p = voices_dir() / name
     return p if p.exists() else None
+
+
+def find_existing_models() -> list[Path]:
+    """v0.15 이 PC 의 다른 EVE 폴더(이전 버전 포터블판·설치판 사용자 폴더)에 이미 등록된 음성 모델 찾기.
+    포터블판은 새 버전을 다른 폴더에 풀면 사용자 폴더도 새로 생겨서 Winter 모델이 '없음'이 되고,
+    예전에는 그때 기본 음성으로 말해 '목소리가 달라졌다'로 느껴질 수 있었음. EVE 가 만든 폴더만 봄(사용자 문서 폴더는 뒤지지 않음)."""
+    from ..paths import app_root
+    here = voices_dir().resolve()
+    cands: list[Path] = []
+    roots = []
+    if sys.platform.startswith("win"):
+        roots.append(Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "MobilityLab" / "EVE" / "voices")
+    else:
+        roots.append(Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "mobilitylab-eve" / "voices")
+    try:
+        parent = app_root().parent
+        for d in sorted(parent.iterdir())[:200]:          # 같은 위치에 풀어 둔 다른 버전 포터블판
+            if d.is_dir() and "eve" in d.name.lower():
+                roots.append(d / "userdata" / "voices")
+    except OSError:
+        pass
+    for r in roots:
+        try:
+            if r.resolve() == here or not r.is_dir():
+                continue
+            cands += sorted(r.glob("*.pth"), key=lambda p: -p.stat().st_mtime)
+        except OSError:
+            continue
+    return cands
+
+
+def import_model(src: Path) -> Path | None:
+    """찾은 모델(.pth)과 같은 폴더의 짝 .index 를 이 EVE 의 음성 폴더로 복사"""
+    import shutil
+    try:
+        dst = voices_dir() / src.name
+        if not dst.exists():
+            shutil.copy2(src, dst)
+        ix = sorted(src.parent.glob(src.stem + "*.index")) or sorted(src.parent.glob("*.index"))
+        if ix and not (voices_dir() / ix[0].name).exists():
+            shutil.copy2(ix[0], voices_dir() / ix[0].name)
+        return dst
+    except OSError as e:
+        log.warning("음성 모델 가져오기 실패: %s", e)
+        return None
 
 
 def resolve_index(model: Path | None, name: str) -> Path | None:
@@ -125,9 +191,12 @@ class RVCClient:
         self._threads = 0
         self._fast = True
         self.warm = {"done": 0, "total": 0}
+        self.verified: dict = {}
+        self.imported = ""
 
     def status(self) -> dict:
         return {"state": self.state, "detail": self.detail, "model": self.model.name if self.model else None,
+                "imported": self.imported, "enabled": bool((self.settings.get("voice") or {}).get("rvc_enabled")),
                 "index": self.index.name if self.index else None, "last_ms": self.last_ms,
                 "rtf": round(self.rtf, 2) if self.rtf else None, "warm": self.warm, **self.info}
 
@@ -140,6 +209,14 @@ class RVCClient:
         if not v.get("rvc_enabled"):
             return "사용 안 함 (설정에서 켜기)"
         self.model = resolve_model(v.get("rvc_model") or "")
+        if not self.model and not v.get("rvc_model"):
+            found = find_existing_models()
+            if found:
+                got = import_model(found[0])
+                if got:
+                    self.model = got
+                    self.imported = f"이전 EVE 폴더에서 음성 모델을 가져왔습니다: {found[0]}"
+                    log.info(self.imported)
         self.index = resolve_index(self.model, v.get("rvc_index") or "")
         if not self.model:
             return f"음성 모델(.pth) 없음 — 설정 > 음성 > 음성 모델 추가 (보관 위치: {voices_dir()})"
@@ -172,8 +249,22 @@ class RVCClient:
                     note = f" (GPU 변환이 느려서 CPU 사용 · GPU 속도 ×{r.get('rtf')})"
                     r = self._spawn_and_load(gpu=False)
                     dv, gpu = r.get("device", ""), False
+                # v0.15 실제 변환 점검 — 기준 문장을 지금 장치로 변환해 억양·음색·소리를 확인. GPU 결과가 이상하면 CPU 로
+                ver = self._verify()
+                if gpu and not ver.get("pass"):
+                    note = " (GPU 변환 점검 실패 → CPU 사용)"
+                    log.warning("GPU 음색 변환 점검 실패 → CPU: %s", ver)
+                    r = self._spawn_and_load(gpu=False)
+                    dv, gpu = r.get("device", ""), False
+                    ver = self._verify()
+                self.verified = ver
+                if ver.get("ok") and not ver.get("pass"):
+                    bad = [k for k, v in (ver.get("checks") or {}).items() if not v]
+                    raise RuntimeError("변환 점검 실패 — " + ", ".join(VERIFY_LABEL.get(k, k) for k in bad))
                 self.rtf = r.get("rtf")
-                self.info = {"version": r.get("version"), "sr": r.get("sr"),
+                self.info = {"version": r.get("version"), "sr": r.get("sr"), "model_hash": model_hash(self.model),
+                             "model_path": str(self.model), "index_path": str(self.index or ""),
+                             "verify": {k: ver.get(k) for k in ("pass", "f0_corr", "f0_ratio", "timbre_dist", "ms", "secs")},
                              "device": ("GPU · " + dv.replace("cuda:0", "").strip()) if gpu else "CPU",
                              "load_ms": r.get("ms"), "bench_rtf": r.get("rtf"), "threads": self._threads}
                 self.state = "ready"
@@ -188,6 +279,20 @@ class RVCClient:
                 self.state, self.detail = "error", f"음색 변환 준비 실패: {e}"
                 log.warning(self.detail)
                 self._kill()
+
+    def _verify(self) -> dict:
+        """작업자에게 기준 문장 변환 점검을 시킴. 기준 문장 파일이 없으면 점검 생략({"ok": False})"""
+        w = verify_wav()
+        if not w.exists():
+            return {"ok": False, "pass": None, "detail": "기준 문장 없음"}
+        v = self.settings.get("voice")
+        try:
+            self._send({"op": "verify", "in": str(w), "pitch": int(v.get("pitch") or 0),
+                        "index_rate": float(v.get("rvc_index_rate", 0.6)), "protect": float(v.get("rvc_protect", 0.33)),
+                        "rms_mix": float(v.get("rvc_rms_mix", 0.25))})
+            return self._read(120)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "pass": None, "detail": str(e)[:120]}
 
     def _warm_buckets(self):
         """0.5~8초 길이 구간을 짧은 것부터 미리 데움 (가장 낮은 우선순위 — 실제 말하기가 언제나 먼저)"""

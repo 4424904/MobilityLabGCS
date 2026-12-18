@@ -154,7 +154,7 @@
           <details><summary>음색 세부 조정</summary>
             <label class="row"><span>인덱스 비율</span><input type="range" min="0" max="1" step="0.05" data-k="voice.rvc_index_rate" data-num><output></output></label>
             <label class="row"><span>자음 보호 (낮을수록 강함)</span><input type="range" min="0" max="0.5" step="0.01" data-k="voice.rvc_protect" data-num><output></output></label>
-            <p class="hint">인덱스 비율: 높을수록 모델 목소리에 가깝지만 발음이 뭉개질 수 있음. 자음 보호: 낮을수록 자음·숨소리를 원래 음성대로 보존(0.5 = 끔). 기본값(0.3 / 0.5)은 시험 문장 10개의 음성 인식 정확도로 골랐습니다. 바꾼 값은 새 문장부터 적용됩니다.</p>
+            <p class="hint">인덱스 비율: 높을수록 모델 목소리에 가깝지만 발음이 뭉개질 수 있음. 자음 보호: 낮을수록 자음·숨소리를 원래 음성대로 보존(0.5 = 끔). 기본값은 v0.15 부터 0.6 / 0.33 (GCS Winter 음성팩과 같은 값) — 이전 기본값(0.3 / 0.5)과 받아쓰기 정확도는 같았고(20문장 글자 오류율 0.156 대 0.156) 음색이 모델 쪽으로 조금 더 갑니다. 바꾼 값은 새 문장부터 적용됩니다.</p>
           </details>
           <label class="row"><span>경고 음성 변환 대기 (초)</span><input type="range" min="0" max="8" step="0.5" data-k="voice.alert_wait_s" data-num><output></output></label>
           <p class="hint">대화·안내는 항상 변환 음성으로만 말합니다(실패하면 소리 대신 원인 표시). 긴급 경고는 미리 만들어 둔 변환 음성으로 즉시 재생하고, 아직 없는 문구만 이 시간까지 변환을 기다립니다. 넘으면 경고가 빠지지 않도록 기본 음성(그것도 안 되면 경보음)으로 말하고, 다음부터는 변환 음성을 씁니다.</p>
@@ -167,7 +167,12 @@
             <option value="edge,os,melo,browser">온라인 신경망(SunHi) 우선</option>
             <option value="os,edge,melo,browser">오프라인 OS 음성 우선</option></select></label>
           <label class="row"><span>출력 장치</span><select data-k="voice.output_device" id="outDev"></select></label>
-          <div class="row-btns"><button id="voiceTest" class="btn">음성 시험</button><button id="cacheClear" class="btn ghost">음성 캐시 비우기</button></div>
+          <div class="row-btns"><button id="voiceTest" class="btn">음성 시험(미리 듣기)</button><button id="cacheClear" class="btn ghost">음성 캐시 비우기</button></div>
+          <div class="group-h">RVC 적용 전·후 비교 <small>v0.15 · 같은 문장을 기본 음성과 Winter 변환 음성으로</small></div>
+          <div class="mem-tools"><input id="voiceCmpText" placeholder="비교할 문장 (비우면 기본 문장)" style="flex:1"><button class="btn sm" id="voiceCompare">만들기</button></div>
+          <div id="voiceCmpOut" class="hint"></div>
+          <div class="group-h">음성 모델 경로 직접 지정 <small>다른 폴더의 .pth / .index 를 그대로 사용</small></div>
+          <div class="mem-tools"><input id="rvcPath" placeholder="예: D:\voices\winter.pth" style="flex:1"><input id="rvcIndexPath" placeholder=".index 경로 (비우면 같은 폴더에서 찾음)" style="flex:1"><button class="btn sm" id="rvcPathApply">적용</button></div>
         </section>
         <section data-page="avatar">
           <label class="row"><span>화면 중앙 표시</span><select data-k="avatar.mode"><option value="core">에너지 코어 (기본)</option><option value="avatar">3D 홀로그램 아바타 (v0.5)</option><option value="circle">기존 원형 인터페이스</option></select></label>
