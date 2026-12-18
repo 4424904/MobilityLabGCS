@@ -425,7 +425,8 @@ class Brain:
             self.reg.signals.append(f"initiative:{reaction}")
         if self.reg.literal and self.perms.policy("memory.read") == "allow":
             fu = self._followup_asked
-            self._plan_hit = self.plans.match_outcome(q, self.reg.kind == "experience")
+            self._plan_hit = self.plans.match_outcome(q, self.reg.kind == "experience",
+                                                      prefer=(fu or {}).get("id") if fu and time.time() - (fu.get("asked") or 0) < 3600 else None)
             if self._plan_hit is None and fu and fu.get("status") == "open" and reaction == "engaged" and \
                     re.search(r"(했|됐|끝났|성공|실패|취소|연기|미뤄|미뤘|망했|잘|별로|못)", q):
                 # 이브가 물어본 계획에 대한 답이면 낱말이 안 겹쳐도 그 계획의 결과로 ("응 잘 끝났어")
@@ -807,6 +808,21 @@ class Brain:
         else:
             say = f"네, 실제 기체 데이터를 받고 있어요({det}, 기체 {n}대)."
         return Reply(say + " 기체 제어 권한은 여전히 잠겨 있어요.", intent="self_link", origin=origin)
+
+    def _reminder_already_done(self, q: str, origin: str) -> Reply | None:
+        """v0.15 '아 맞다 그거 오늘 이미 반납했어' — 예정된 알림의 일이면 그 알림을 끔(지우지 않음). 2차 실측: '정상 접수되었을 겁니다'처럼 추측으로 답함"""
+        if is_question(q) or not re.search(r"(이미|벌써|아까|방금|오늘)\s*.{0,12}(했|끝냈|마쳤|보냈|냈|다녀왔|갔다\s*왔|반납했|제출했|처리했)", q):
+            return None
+        tm = {w[:2] for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q)} - {"이미", "벌써", "아까", "방금", "오늘", "그거", "맞다"}
+        hits = [x for x in self.memory.reminders() if tm & {w[:2] for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", x["text"])}]
+        if len(hits) != 1:
+            return None
+        x = hits[0]
+        res = self.perms.request("reminder.create", {"id": x["id"], "done": True}, f"리마인더 끔: {x['text']}",
+                                 lambda: self.memory.finish_reminder(x["id"]) or "ok")
+        if res["status"] != "done":
+            return Reply(self._perm_msg(res), intent="reminder", origin=origin)
+        return Reply(f"벌써 하셨군요. 그럼 {_when_label(x['due'])} '{x['text']}' 알림은 꺼 둘게요.", intent="reminder_done", origin=origin)
 
     def _reminder_recall(self, q: str, origin: str) -> Reply | None:
         """v0.15 '어제 반납하라고 한 장비 언제였더라' — 예정된 알림에서 찾아 날짜로 (대화 요약을 늘어놓지 않음)"""
@@ -1899,7 +1915,8 @@ class Brain:
             if key == "role":
                 self._pending_field = ("role", time.time())
             return Reply("그건 아직 들은 적이 없어요. 알려 주시면 기억해 둘게요.", intent="memory_profile", origin=origin)
-        vr = self._voice_self_check(q, origin) or self._link_self_check(q, origin) or self._reminder_recall(q, origin)
+        vr = self._voice_self_check(q, origin) or self._link_self_check(q, origin) or self._reminder_recall(q, origin) \
+            or self._reminder_already_done(q, origin)
         if vr:
             return vr
         if re.search(r"(무슨|어떤|어느)\s*(모델|엔진|ai|AI|인공지능)|(모델|엔진)\s*(이름|뭐|뭐야|알려)|(gpt|챗gpt|큐웬|qwen|클로드|claude)(야|이야|지|냐|\?)", q, re.I):

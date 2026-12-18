@@ -366,3 +366,27 @@ def test_retract_head_variants():
     for t in ["ㅋㅋ 아까 건 장난이고, 회피기동 시험 전에 뭐부터 점검해야 돼?", "방금 말은 농담이었고 내일 회의 몇 시야?"]:
         assert split(t).retract, t
     assert not split("장난이야").retract
+
+
+def test_ellipsis_outcome_prefers_asked_or_past_plan():
+    """v0.15 2차 실측: '아 그거 바람 너무 세서 다음 주로 미뤘어'가 나중에 말한 미팅 계획에 붙음"""
+    from eve.mind.plans import Plans
+    b, _ = _brain("ground", t=5)
+    pl = Plans(b.memory)
+    now = time.time()
+    f = pl.observe_plan("내일 오후에 시흥 포동에서 X500 편대 비행 테스트 해", True, now=now - 2 * 86400)
+    m = pl.observe_plan("모레 오후 2시에 투자사 미팅 있어", True, now=now - 2 * 86400 + 60)
+    assert f and m and f["id"] != m["id"]
+    hit = pl.match_outcome("아 그거 바람 너무 세서 다음 주로 미뤘어", True, now=now)
+    assert hit and hit["id"] == f["id"]
+    f2 = pl.observe_plan("내일 화성에서 비행시험 해", True, now=now - 86400)
+    hit = pl.match_outcome("그거 잘 끝났어", True, now=now, prefer=m["id"])
+    assert hit and hit["id"] == m["id"]
+
+
+def test_reminder_already_done_turns_off_alarm():
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("모레 오후 3시에 장비 반납 알려 줘"))
+    assert len(b.memory.reminders()) == 1
+    r = asyncio.run(b.ask("아 맞다 그거 오늘 이미 반납했어"))
+    assert r.intent == "reminder_done" and "장비 반납" in r.text and not b.memory.reminders()

@@ -501,6 +501,12 @@ class MemoryStore:
     def reminders(self) -> list[dict]:
         return [dict(r) for r in self.db.execute("SELECT * FROM reminders WHERE done=0 ORDER BY due")]
 
+    def finish_reminder(self, rid: int):
+        """v0.15 사용자가 이미 했다고 한 일의 알림 — 지우지 않고 '끝남'으로 (기록은 남김)"""
+        with self.lock:
+            self.db.execute("UPDATE reminders SET done=1 WHERE id=?", (rid,))
+            self.db.commit()
+
     def delete_reminder(self, rid: int):
         with self.lock:
             self.db.execute("DELETE FROM reminders WHERE id=?", (rid,))

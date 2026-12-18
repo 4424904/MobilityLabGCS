@@ -114,7 +114,8 @@ class Plans:
         return p
 
     # ---------- 결과 연결 ----------
-    def match_outcome(self, text: str, experience: bool, now: float | None = None) -> dict | None:
+    def match_outcome(self, text: str, experience: bool, now: float | None = None, prefer: int | None = None) -> dict | None:
+        """prefer: 이브가 방금 결과를 물어본 계획의 id — 생략된 말('아 그거 …')은 그 계획으로 먼저"""
         now = now or time.time()
         if NO_TALK.search(text):
             for p in self.items:
@@ -144,8 +145,12 @@ class Plans:
         if (not best or score < 1.0) and re.search(r"(^|\s)(그거|그건|그\s*일|그\s*시험|그\s*비행|그\s*미팅|그\s*회의)", text):
             # v0.15 생략·지시어("아 그거 바람 세서 미뤘어") — 날짜가 지났거나 가까운 가장 최근 열린 계획으로
             near = [p for p in self.items if p["status"] == "open" and -2 <= (now - p["due"]) / 86400 <= 10]
-            if near:
-                best, score = max(near, key=lambda p: p["said"]), 1.0
+            pref = [p for p in near if prefer is not None and p.get("id") == prefer]
+            if pref:
+                best, score = pref[0], 1.0
+            elif near:
+                # 예정일이 이미 지난 것(결과가 나왔을 것) 먼저, 그다음 예정일이 가까운 것 — '가장 최근에 말한 것'이 아님(v0.15 2차 실측: 미팅과 혼동)
+                best, score = min(near, key=lambda p: (p["due"] > now, abs(now - p["due"]))), 1.0
         if not best or score < 1.0:
             return None
         oc = "성공" if good else ("잘 안 됨" if bad else ("미뤄짐·취소" if moved else "했다고 함"))
