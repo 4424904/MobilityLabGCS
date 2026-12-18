@@ -1313,6 +1313,22 @@ class Brain:
             return self._via_ai(Reply(pre + "상황 분석입니다. " + s, intent="analysis", origin=origin), pre + s)
         return None
 
+    def _drop_joke_content(self, text: str) -> str:
+        """요약 문장 중 농담·철회한 말의 핵심 낱말을 담은 부분 제거 (AI 요약이 지시를 어겨도 사실로 남지 않게)"""
+        from ..mind.threads import terms
+        bad = set()
+        for u, k in self._kind_of.items():
+            if u in self._retracted or k in ("joke", "nonsense", "tease", "irony", "banter_reply"):
+                bad |= {w for w in terms(u) if len(w) >= 2}
+        for u in self._retracted:
+            bad |= {w for w in terms(u) if len(w) >= 2}
+        bad -= {"오늘", "내일", "다음", "이번", "부터", "까지", "맡게"}
+        if not bad:
+            return text
+        parts = re.split(r"(?<=[.!?다])\s+|,\s*", text)
+        keep = [x for x in parts if len({w for w in terms(x)} & bad) < 2]
+        return " ".join(keep).strip()
+
     def _banter_recall(self, q: str, origin: str) -> Reply | None:
         """지난 말을 묻는데 그게 농담(또는 철회한 말)이면 — 사실처럼 답하지 않고 농담이었다고 (기억 정확성)"""
         if not re.search(r"(기억나|기억해|했지|했더라|했다고|라고\s*한|라고\s*했|맡았다고|된다고|됐다고|그랬지|말했)", q) \
@@ -1324,7 +1340,7 @@ class Brain:
                 if qt & {w[:2] for w in terms(h["text"])}]      # 같은 낱말이 있는 농담만 (실측: 다른 농담을 끌어옴)
         if not hits:
             return None
-        facts = self.memory.search(q, k=1, min_score=0.15)
+        facts = [m for m in self.memory.search(q, k=3, min_score=0.15) if m.get("kind") != "summary"][:1]
         if facts and (facts[0].get("score") or 0) > (hits[0].get("score") or 0):
             return None                                   # 사실 기억이 더 잘 맞으면 그쪽으로
         said = _mem_plain(hits[0]["text"]).replace("사용자가 장난으로 한 말: ", "")
@@ -1919,10 +1935,18 @@ class Brain:
         if rts:
             try:
                 lines = []
+                skip_next = False
                 for m in self.short[-16:]:
-                    k = self._kind_of.get(m["content"], "") if m["role"] == "user" else ""
-                    mark = "[농담·장난 — 사실 아님] " if k in ("joke", "nonsense", "tease", "irony", "banter_reply", "retract") else ""
-                    lines.append(f"{m['role']}: {mark}{m['content']}")
+                    if m["role"] == "user" and (m["content"] in self._retracted or
+                                                self._kind_of.get(m["content"], "") in ("joke", "nonsense", "tease", "irony", "banter_reply", "retract")):
+                        skip_next = True            # v0.13 농담·철회된 말과 그에 대한 이브 답은 요약 재료에서 아예 뺌 (실측: 철회한 과제가 요약에 남음)
+                        continue
+                    if m["role"] == "assistant" and skip_next:
+                        skip_next = False
+                        continue
+                    lines.append(f"{m['role']}: {m['content']}")
+                if len(lines) < 2:
+                    lines = lines or ["user: (일상 대화만 있었음)"]
                 text = await rts[0].provider.chat("다음 대화를 다음에 이어서 일할 수 있게 한두 문장으로 요약하라. 수치는 빼고 주제·결정·할 일 위주. "
                                                   "'농담·장난 — 사실 아님'으로 표시된 말과 그 뒤에 '농담이야'로 철회된 말은 사실로 요약하지 말 것. "
                                                   "인사·작별은 빼라.",
@@ -1945,6 +1969,9 @@ class Brain:
             text = f"{kt('%m월 %d일')} 대화: " + ", ".join(parts) + " 이야기를 함."
         text = re.sub(r"\s*\n+\s*", " ", re.sub(r"[*#`]+", "", text)).strip()
         text = re.sub(r"^(요약|정리)\s*[:：]\s*", "", text)          # 모델이 붙인 마크다운·머리말 (v0.12 실측: '**요약:**')
+        text = self._drop_joke_content(text)
+        if not text:
+            return None
         self.memory.add("summary", text[:300], 0.5, "auto")
         return text
 

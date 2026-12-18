@@ -589,3 +589,12 @@ def test_v013_late_background_memory_follows_retract():
     asyncio.run(b.ask("농담이야 ㅋㅋ"))
     b._save_memory({"kind": "task", "text": "방제 드론 과제를 맡음", "origin_q": q_fact}, source="ai")   # 철회 뒤에 끝난 배경 추출
     assert not [m for m in b.memory.list(limit=100) if m["kind"] != "banter" and "방제" in m["text"]]
+
+
+def test_v013_summary_drops_retracted_and_jokes():
+    from eve.dialog.brain import Brain
+    b = Brain.__new__(Brain)
+    b._kind_of = {"나 오늘부터 우주비행사야 ㅋㅋ": "nonsense", "다음 주부터 방제 드론 과제 맡게 됐어": "fact"}
+    b._retracted = {"다음 주부터 방제 드론 과제 맡게 됐어"}
+    out = b._drop_joke_content("열화상 사양 비교를 할 일에 추가했고, 다음 주부터 방제 드론 과제를 맡게 되었다. 사용자는 우주비행사가 되었다.")
+    assert "열화상" in out and "방제" not in out and "우주비행사" not in out

@@ -14,13 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.13 최종 시험 — 세트 D(예상 밖 대화: 헛소리·장난·반어·과장·놀림·동의 요구·주제 복귀·농담 철회·경고 중 잡담·감정) + 회귀(세트 A·C)
+          # v0.13 최종 시험(2차) — 마지막 코드 변경(세션 요약에서 농담·철회한 말 제외) 뒤 세트 D 다시
           - { key: q17-D,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set D --pause 3" }
           - { key: e4b-D,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set D --pause 3" }
-          - { key: g12-D,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set D --pause 3" }
-          - { key: q17-A,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set A --pause 3" }
-          - { key: e4b-C,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set C --pause 3" }
-          - { key: q17-soak, repo: "unsloth/Qwen3-1.7B-GGUF",    name: "Qwen3 1.7B",  opt: "--soak 30" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
