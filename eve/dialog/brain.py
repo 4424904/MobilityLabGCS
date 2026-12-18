@@ -920,7 +920,9 @@ class Brain:
         if fu and not any(w in rr.text for w in fu.get("terms") or []):
             d = time.localtime(fu["due"])
             rr.text += f" 참, {d.tm_mon}/{d.tm_mday} {fu.get('gist') or fu['what'][:40]}, 어떻게 됐어요?"
-        rr.text += " (AI 엔진이 지금 느려서 짧게 답했어요.)"
+        if time.time() - getattr(self, "_slow_note_t", 0) > 600:     # v0.15 같은 안내를 매번 붙이지 않음(10분에 한 번)
+            rr.text += " (AI 엔진이 지금 느려서 짧게 답했어요.)"
+            self._slow_note_t = time.time()
         rr.engine = "rules"
         return rr
 

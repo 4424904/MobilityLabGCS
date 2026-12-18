@@ -123,6 +123,12 @@ def test_fact_bearing_turns_stay_on_main(q, kind):
     assert r.plan(q, kind)["pick"] == "main"
 
 
+def test_very_slow_main_sends_normal_but_not_deep_to_fast():
+    r = _router(_Eng(first_ms=120000, name="gemma-4-12b"), _Eng(first_ms=1500, name="qwen3-1.7b"))
+    assert r.plan("그거 그날 오전으로 해도 되나", "statement")["pick"] == "fast"
+    assert r.plan("나랑 일하는 거 솔직히 피곤하지?", "about_us")["pick"] == "main"
+
+
 def test_priming_main_sends_small_talk_to_fast():
     r = _router(_Eng(first_ms=2000), _Eng(first_ms=800))
     loop = asyncio.new_event_loop()
@@ -390,3 +396,20 @@ def test_reminder_already_done_turns_off_alarm():
     assert len(b.memory.reminders()) == 1
     r = asyncio.run(b.ask("아 맞다 그거 오늘 이미 반납했어"))
     assert r.intent == "reminder_done" and "장비 반납" in r.text and not b.memory.reminders()
+
+
+def test_swa_full_auto_only_for_small_gemma(tmp_path):
+    from eve.ai.engine import LocalEngine
+    eng = LocalEngine.__new__(LocalEngine)
+    cfg = {}
+    eng.settings = type("S", (), {"get": lambda self, k, *a: cfg})()
+    small = tmp_path / "gemma-4-E4B-it-Q4_K_M.gguf"
+    small.write_bytes(b"0" * 1024)
+    other = tmp_path / "Qwen3-1.7B-Q4_K_M.gguf"
+    other.write_bytes(b"0" * 1024)
+    import psutil
+    ram_ok = psutil.virtual_memory().total / 2**30 >= 12
+    assert ("--swa-full" in eng.swa_args(small)) == ram_ok
+    assert "--swa-full" not in eng.swa_args(other)
+    cfg["swa_full"] = "off"
+    assert "--swa-full" not in eng.swa_args(small)

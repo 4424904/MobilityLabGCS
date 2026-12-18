@@ -333,6 +333,18 @@ class EVE:
         p = self.models.path_of(mid)
         if not p:
             return False, "보조 모델이 설치되어 있지 않음"
+        if not a.get("fast_force"):
+            # 2차 CI 실측(4코어 CPU): E4B 와 1.7B 를 함께 돌리면 CPU 를 나눠 써서 E4B 첫 글자 중앙값 6.7초 → 44.5초.
+            # 큰 모델이 CPU 에서 돌고 코어가 8개 미만이면, 큰 모델이 아주 클 때(8B 이상)만 함께 띄움
+            try:
+                from ..ai.tiers import params_of
+                phys = (hardware.detect().get("cpu") or {}).get("physical") or 2
+                main_cpu = (getattr(self.engine, "backend", "") or "cpu") == "cpu"
+                big = (params_of(self.engine.status().get("model_name") or a.get("local_model") or "") or 0) >= 8
+                if main_cpu and phys < 8 and not big:
+                    return False, f"CPU 코어 {phys}개 — 큰 모델과 나눠 쓰면 오히려 느려짐(큰 모델이 8B 이상이거나 GPU 일 때 사용)"
+            except Exception:  # noqa: BLE001
+                pass
         try:
             import psutil
             need = p.stat().st_size / 2**30 + 1.0

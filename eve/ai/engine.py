@@ -318,7 +318,16 @@ class LocalEngine:
         c = self.cfg
         out = []
         sw = str(c.get("swa_full", "auto"))
-        if sw == "on" or (sw == "auto" and "gemma" in path.name.lower()):
+        big = False
+        try:
+            import psutil
+            size_gb = path.stat().st_size / 2**30
+            big = size_gb > 5.5 or psutil.virtual_memory().total / 2**30 < 12
+        except Exception:  # noqa: BLE001
+            pass
+        # auto: Gemma 계열이면서 모델이 5.5GB 이하·메모리 12GB 이상일 때만 — 2차 CI 실측: E4B 첫 글자 중앙값 52.6→6.7초,
+        # 12B(6.6GB)는 16GB PC 에서 메모리가 모자라 오히려 응답 불가 → 켜지 않음
+        if sw == "on" or (sw == "auto" and "gemma" in path.name.lower() and not big):
             out.append("--swa-full")
         if int(c.get("ctx_checkpoints") or 0):
             out += ["-ctxcp", str(int(c["ctx_checkpoints"]))]

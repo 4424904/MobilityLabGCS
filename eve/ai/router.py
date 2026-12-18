@@ -198,6 +198,9 @@ class AIRouter:
             pick, why = "fast", "큰 모델이 " + ("문맥을 미리 읽는 중" if priming else "다른 일을 처리 중")
         elif fast_ms is not None and d == "fast" and (main_ms or 0) > 3500:
             pick, why = "fast", f"짧은 말 — 큰 모델 예상 {(main_ms or 0) / 1000:.0f}초, 빠른 모델 {fast_ms / 1000:.0f}초"
+        elif fast_ms is not None and d == "normal" and (main_ms or 0) > 45000:
+            # 큰 모델이 이 PC 에서 매우 느림(예: 12B CPU 첫 글자 1~2분, 2차 CI 실측) — 판단·유머가 아닌 일반 질문만 빠른 모델로
+            pick, why = "fast", f"일반 질문 — 큰 모델 예상 {(main_ms or 0) / 1000:.0f}초로 매우 느림"
         else:
             pick, why = "main", {"deep": "판단·분석·유머·관계 — 성능 우선", "normal": "사실·일정이 걸린 말 — 큰 모델",
                                  "fast": "짧은 말"}[d]

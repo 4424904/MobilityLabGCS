@@ -35,17 +35,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.15 (2차) — 1차에서 드러난 문제 수정 뒤: 보조 모델은 인사·잡담만, 첫 글자 제한은 멈춤만, 큰/보조 모델 예열 문맥 분리,
-          # SWA 모델(Gemma) 문맥 재사용(--swa-full, 1차 실측 E4B 캐시 0). e4b-F-swaoff 는 비교용(SWA 설정 끔).
-          # v0.14 비교는 1차 실행(같은 러너 종류)의 v014-e4b-E·v014-g12-E 결과를 씀
-          - { key: q17-F,        repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set F --pause 3" }
-          - { key: e4b-F,        repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
-          - { key: e4b-F-swaoff, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3 --ai swa_full=off" }
-          - { key: e4b+q17-F,    repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
-          - { key: g12-F,        repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3" }
-          - { key: g12+q17-F,    repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
-          - { key: e4b-E,        repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
-          - { key: g12-E,        repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set E --pause 3" }
+          # v0.15 (3차·최종 후보) — 2차 결과 반영: --swa-full 은 5.5GB 이하 Gemma 만(12B 는 메모리 부족으로 응답 불가였음),
+          # 보조 모델은 CPU 코어 8개 미만이면 큰 모델이 8B 이상일 때만(E4B 와 함께 돌리면 느려짐), 큰 모델이 매우 느리면(45초+) 일반 질문도 보조 모델,
+          # 생략된 결과 말은 이브가 물어본 계획·이미 지난 계획 먼저, 이미 했다는 일의 알림은 끔
+          - { key: q17-F,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set F --pause 3" }
+          - { key: e4b-F,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
+          - { key: e4b+q17-F,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
+          - { key: e4b-E,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
+          - { key: g12-F,      repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3" }
+          - { key: g12+q17-F,  repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
+          - { key: g12+q17-E,  repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set E --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ matrix.ref || github.sha }}" }
