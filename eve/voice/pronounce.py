@@ -128,6 +128,8 @@ def speech_text(text: str) -> str:
             if not re.search(r"[.!?…]$", ln):
                 ln += "."                                     # 단계 사이 쉼
         ln = re.sub(r"^[-•*·▶▷]\s+", "", ln)                     # 글머리 기호
+        if re.search(r"[.!?:]\s+\d[.)]\s", ln) and not re.search(r"[.!?…]$", ln):
+            ln += "."
         lines.append(ln)
     t = " ".join(lines)
     # v0.16 문장 중간에 붙은 번호("…요. 1. 기체 확정") — 단계 계획 답
