@@ -392,6 +392,8 @@ void MLConnInfo::_evaluate()
     }
 
     // ---- links
+    QSet<int> vehicleIds;                // sender lists show vehicles only (not forwarded GCS / companion IDs)
+    for (Vehicle *v : vs) vehicleIds.insert(v->id());
     QVariantList linkList;
     QHash<quintptr, QPair<QString, QString>> kindOf;     // link → (kind, detail)
     QHash<quintptr, QStringList> sendersOf;
@@ -409,7 +411,7 @@ void MLConnInfo::_evaluate()
             const QString addr = p.value(0);
             QVariantList ids;
             for (const QString &x : p.value(1).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-                if (x.toInt() > 0) ids << x.toInt();
+                if (vehicleIds.contains(x.toInt())) ids << x.toInt();
             }
             sl.append(QVariantMap{{QStringLiteral("addr"), addr}, {QStringLiteral("sysids"), ids},
                                   {QStringLiteral("kind"), _kindOfAddress(addr.section(QLatin1Char(':'), 0, 0), &ifn)}, {QStringLiteral("iface"), ifn}});
