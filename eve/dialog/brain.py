@@ -51,6 +51,37 @@ from ..paths import user_dir
 log = logging.getLogger("eve.brain")
 
 
+def _when_label(due: float, now: float | None = None) -> str:
+    """v0.15 알림 시각을 날짜까지 분명히 — '내일(12/19) 10시', '12/24(목) 오후 3시 30분'"""
+    import datetime as _dt
+    now = now or time.time()
+    d, n = _dt.datetime.fromtimestamp(due), _dt.datetime.fromtimestamp(now)
+    gap = (d.date() - n.date()).days
+    hm = f"{d.hour}시" + (f" {d.minute}분" if d.minute else "")
+    md = f"{d.month}/{d.day}"
+    if gap == 0:
+        return f"오늘 {hm}"
+    if gap == 1:
+        return f"내일({md}) {hm}"
+    if gap == 2:
+        return f"모레({md}) {hm}"
+    return f"{md}({'월화수목금토일'[d.weekday()]}) {hm}"
+
+
+_CONJ = [("추가하고", "추가해 줘"), ("넣고", "넣어 줘"), ("만들고", "만들어 줘"), ("맞춰\s*주고", "맞춰 줘"), ("맞추고", "맞춰 줘"),
+         ("알려\s*주고", "알려 줘"), ("정리하고", "정리해 줘"), ("열고", "열어 줘"), ("찾고", "찾아 줘"), ("보내고", "보내 줘"),
+         ("기록하고", "기록해 줘"), ("적고", "적어 줘"), ("저장하고", "저장해 줘"), ("켜고", "켜 줘"), ("끄고", "꺼 줘")]
+
+
+def _as_request(seg: str) -> str:
+    """'~넣고' 처럼 이어진 지시 조각을 '~넣어 줘' 요청 형태로 (여러 지시 각각 실행용)"""
+    t = seg.strip().rstrip(",")
+    for a, b in _CONJ:
+        if re.search(a + r"$", t):
+            return re.sub(a + r"$", b, t)
+    return re.sub(r"하고$", "해 줘", t) if t.endswith("하고") else t + " 해 줘"
+
+
 async def _first_within(agen, deadline: float | None):
     """스트림의 첫 조각만 제한 시간 안에 오길 기다림 (이후 조각은 제한 없음). 넘기면 slow_first 오류"""
     if not deadline:
@@ -380,6 +411,13 @@ class Brain:
             prim = self.intents.primary.reg
             prim.signals.append(f"composite:{self.reg.kind}")
             self.reg = prim
+        if self.intents.multi and not self.intents.retract and self.intents.primary and len(self.intents.commands) < 2 \
+                and self.intents.primary.reg.kind == "instruction" and \
+                all(p.reg.kind not in ("instruction", "question", "explain", "urgent") for p in self.intents.asides()):
+            # v0.15 "아 오늘 메일 폭탄이다. 내일 10시에 회의 알림 맞춰 줘" → 지시 부분만 실행 대상으로 (감정 문장이 알림 내용에 섞이지 않게)
+            q = self.intents.primary.text
+            self.reg = self.intents.primary.reg
+            self.reg.signals.append("composite:instruction_only")
         self._model_read, self._read_notes, self._eve_invited = None, [], False
         self._plan_hit, self._choice, self._is_plan = None, None, False
         reaction = self.initiative.on_user(raw)
@@ -441,7 +479,9 @@ class Brain:
                   or self._builtin_command(q, origin) or self._correction(q, origin) or self._memory_cmd(q, origin)
                   or self._reminder_cmd(q, origin))
         if r is None and self.facts_reply is None and (not self.llm_ok or self._compact_for_local()):
-            th = self.threads.find_return(q) if (terms_overlap(self.threads, q) and re.search(
+            rest = re.sub(r"^.*?(얘기|이야기|거)(로|으로)?\s*(돌아가서|돌아가면|다시)\s*,?", "", q).strip()
+            new_q = len(rest) >= 6 and rest != q.strip() and re.search(r"(\?|돼|되나|할까|어때|어떻게|몇|뭐|언제|왜|맞아|괜찮)", rest)
+            th = None if new_q else self.threads.find_return(q) if (terms_overlap(self.threads, q) and re.search(
                 r"(아까|다시|돌아가|그\s*얘기|그\s*이야기|어디까지\s*(했|얘기|이야기)|하던\s*(얘기|이야기))", q)) else None
             if th and th.turns:                           # v0.13 AI 가 없을 때도 '아까 그 얘기'는 실제로 오간 말로
                 u, e = th.best_turn()
@@ -741,6 +781,37 @@ class Brain:
         return float((self.settings.get("ai") or {}).get("first_token_deadline_s") or 25)
 
     VOICE_Q = re.compile(r"(목소리|음성|음색|윈터|winter|RVC)\S*\s*.{0,12}(왜|달라|다르|이상|바뀌|변했|어때|맞아|맞지|뭐|무슨|어떤|상태|적용|켜져|돼|되고)", re.I)
+
+    def _link_self_check(self, q: str, origin: str) -> Reply | None:
+        """v0.15 'GCS 연결돼 있어?' — 실제 연결 상태와 데이터 출처(가상/실제)만 (시스템 전체 요약을 늘어놓지 않음)"""
+        if not re.search(r"(GCS|지씨에스|관제\s*(프로그램|소프트웨어)|기체\s*(데이터|연결)|텔레메트리|마브링크|MAVLink)\S*\s*.{0,8}(연결|붙어|들어와|받고|돼|되|됐|살아)", q, re.I):
+            return None
+        snap = self.hub.snapshot()
+        n, org, det = len(snap.get("vehicles") or []), snap.get("origin"), snap.get("source_detail") or snap.get("source") or ""
+        if org == "SIM":
+            say = f"실제 GCS 연결은 없어요. 지금 화면의 기체 {n}대는 시험 모드(가상) 데이터예요."
+        elif org in ("NONE", None) or not n:
+            say = "지금 들어오는 기체 데이터가 없어요. GCS 연결 설정을 확인해 주세요."
+        elif org == "MIXED":
+            say = f"실제 데이터와 가상 데이터가 섞여 들어오고 있어요(기체 {n}대, {det}). 구분해서 보셔야 해요."
+        else:
+            say = f"네, 실제 기체 데이터를 받고 있어요({det}, 기체 {n}대)."
+        return Reply(say + " 기체 제어 권한은 여전히 잠겨 있어요.", intent="self_link", origin=origin)
+
+    def _reminder_recall(self, q: str, origin: str) -> Reply | None:
+        """v0.15 '어제 반납하라고 한 장비 언제였더라' — 예정된 알림에서 찾아 날짜로 (대화 요약을 늘어놓지 않음)"""
+        if not (is_question(q) or re.search(r"(언제였|언제더라|몇\s*시였|몇\s*시더라)", q)) or not re.search(r"(언제|몇\s*시)", q):
+            return None
+        tm = {w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q)} - {"언제", "언제였더라", "어제", "내가", "하라고", "한", "몇시"}
+        best = None
+        for x in self.memory.reminders():
+            words = set(re.findall(r"[가-힣A-Za-z0-9]{2,}", x["text"]))
+            ov = sum(1 for a in tm for b in words if a[:2] == b[:2])
+            if ov and (best is None or ov > best[0]):
+                best = (ov, x)
+        if not best:
+            return None
+        return Reply(f"'{best[1]['text']}' 알림이 {_when_label(best[1]['due'])}로 잡혀 있어요.", intent="reminder_recall", origin=origin)
 
     def _voice_self_check(self, q: str, origin: str) -> Reply | None:
         """v0.15 '목소리 왜 달라?' — 실제 음성 상태로 답함 (모르는 건 모른다고)"""
@@ -1090,12 +1161,17 @@ class Brain:
                     why = re.sub(r"\s*(다음\s*주로|다음으로)?\s*(미뤘|미뤄졌|연기했|취소했)\S*.*$", "", moved["outcome_text"]).strip(" ,.")
                     why = re.sub(r"^(아\s*)?(그거|그건)\s*", "", why).strip()
                     parts.append(f"지난번엔 {why} 미뤄졌고" if why else "지난번에 한 번 미뤄졌고")
+                from ..mind.plans import _day
+                schedule = re.search(r"(언제로|잡(을까|는\s*게|으면|아야)|정할까|정하는\s*게|언제가\s*좋|다시\s*잡)", q)
+                if opn and not schedule:          # '날짜 언제였지?' — 기록된 날짜만 (조언을 붙이지 않음)
+                    return Reply(f"{opn.get('gist') or opn['what']}, {_day(opn['due'])}로 잡혀 있어요.", intent="plan_recall", origin=origin)
                 if opn:
-                    d = time.localtime(opn["due"])
-                    parts.append(f"지금 기록엔 {d.tm_mon}/{d.tm_mday}로 잡혀 있어요")
+                    parts.append(f"지금 기록엔 {_day(opn['due'])}로 잡혀 있어요")
                 lead = ", ".join(parts)
-                return Reply(f"{lead}. 이번엔 기상 조건부터 확인하고 날짜를 확정하죠. 예보는 제가 직접 볼 수 없어서 날짜를 정해 드리진 못해요.",
-                             intent="plan_advice", origin=origin)
+                flight = re.search(r"(비행|시험|실증|테스트|촬영)", q + " " + " ".join(p.get("what", "") for p in rel))
+                tail = (" 이번엔 기상 조건부터 확인하고 날짜를 확정하죠. 예보는 제가 직접 볼 수 없어서 날짜를 정해 드리진 못해요."
+                        if flight else " 날짜는 정하시면 그대로 적어 둘게요.")
+                return Reply(f"{lead}.{tail}", intent="plan_advice", origin=origin)
         if k == "emotional" and "mood" in self.reg.signals and (not ai or small):
             return Reply(self.phrases.pick("ctx_mood_pos" if self.reg.memory == "fact" else "ctx_mood_neg"), intent="mood", origin=origin)
         if k in ("tease", "joke", "nonsense", "irony", "exaggeration", "banter_reply") and not ai and not self.rules.active \
@@ -1131,7 +1207,7 @@ class Brain:
         done, left = [], []
         for p in self.intents.commands:
             seg = p.text
-            seg2 = seg if re.search(r"(줘|주세요|해\s*놔|해\s*둬)\s*[.!?]?$", seg) else re.sub(r"고$", "", seg) + " 줘"
+            seg2 = seg if re.search(r"(줘|주세요|해\s*놔|해\s*둬)\s*[.!?]?$", seg) else _as_request(seg)
             rr = self._reminder_cmd(seg2, origin) or self._memory_cmd(seg2, origin)
             if rr is None:
                 try:
@@ -1577,7 +1653,7 @@ class Brain:
                 rs = self.memory.reminders()
                 if not rs:
                     return Reply("예정된 알림은 없어요.", intent="reminder_list", origin=origin)
-                s = ", ".join(f"{kt('%H시 %M분', x['due'])} {x['text']}" for x in rs[:4])
+                s = ", ".join(f"{_when_label(x['due'])} {x['text']}" for x in rs[:4])
                 return Reply(f"예정된 알림은 {len(rs)}개예요. {s}.", intent="reminder_list", origin=origin)
             return None
         due, body = r
@@ -1586,7 +1662,7 @@ class Brain:
         if res["status"] != "done":
             return Reply(self._perm_msg(res), intent="reminder", origin=origin)
         mins = (due - time.time()) / 60
-        when = f"{mins:.0f}분 뒤" if mins < 90 else kt("%H시 %M분", due)
+        when = f"{mins:.0f}분 뒤" if mins < 90 else _when_label(due)
         return Reply(f"{when}에 '{body}' 알려 드릴게요.", intent="reminder", origin=origin)
 
     def _self_model_answer(self, q: str, origin: str) -> Reply | None:
@@ -1813,7 +1889,7 @@ class Brain:
             if key == "role":
                 self._pending_field = ("role", time.time())
             return Reply("그건 아직 들은 적이 없어요. 알려 주시면 기억해 둘게요.", intent="memory_profile", origin=origin)
-        vr = self._voice_self_check(q, origin)
+        vr = self._voice_self_check(q, origin) or self._link_self_check(q, origin) or self._reminder_recall(q, origin)
         if vr:
             return vr
         if re.search(r"(무슨|어떤|어느)\s*(모델|엔진|ai|AI|인공지능)|(모델|엔진)\s*(이름|뭐|뭐야|알려)|(gpt|챗gpt|큐웬|qwen|클로드|claude)(야|이야|지|냐|\?)", q, re.I):
@@ -1831,6 +1907,22 @@ class Brain:
 
     # ---------- 잘못된 기억 정정 ----------
     def _correction(self, q: str, origin: str) -> Reply | None:
+        fx = self.plans.correct_day(q) if self.perms.policy("memory.write") != "deny" else None
+        if fx:                                  # v0.15 계획 날짜 정정 — 계획 기록을 실제로 고치고 그 결과를 말함
+            from ..mind.plans import _day
+            p = fx["plan"]
+            if p.get("mid"):
+                try:
+                    self.memory.correct(p["mid"], p["what"])
+                except Exception:  # noqa: BLE001
+                    pass
+            return Reply(f"{_day(fx['new_due'])[-2]}요일이군요. {p.get('gist') or p['what']}, {_day(fx['new_due'])}로 고쳐 뒀어요.",
+                         intent="plan_correct", origin=origin)
+        lf = getattr(self.plans, "last_fix", None)
+        if lf and time.time() - lf["t"] < 1800 and re.search(r"(틀렸|잘못\s*(말|적|알)|헷갈렸)", q) and is_question(q + "?"):
+            from ..mind.plans import _day
+            return Reply(f"처음엔 {_day(lf['old_due'])}로 듣고 적어 뒀었어요. 지금은 {_day(lf['new_due'])}로 고쳐 둔 상태예요.",
+                         intent="plan_correct", origin=origin)
         body = parse_correction(q)
         if not body or self.perms.policy("memory.write") == "deny":
             return None

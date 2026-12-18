@@ -220,5 +220,27 @@ class Plans:
         why = f", 사용자가 말한 결과: '{p['outcome_text'][:50]}'" if p.get("outcome_text") else ""
         return f"'{p.get('gist') or p['what']}'(처음 말한 날 {_day(p['said'])}, 예정 {_day(p['due'])}, 상태: {st}{why})"
 
+    FIX = re.compile(r"(?:^|\s)(?:아니\s*,?\s*)?([월화수목금토일])요일\s*(?:이\s*)?아니(?:고|라)\s*,?\s*([월화수목금토일])요일")
+
+    def correct_day(self, text: str, now: float | None = None) -> dict | None:
+        """v0.15 '목요일 아니고 금요일이야' — 가장 최근에 말한 열린 계획의 요일을 바로잡음 (같은 주 안에서 옮김).
+        반환 {plan, old_due, new_due} 또는 None. 날짜를 지어내지 않음: 요일이 그 계획의 요일과 맞을 때만"""
+        m = self.FIX.search(text)
+        if not m:
+            return None
+        now = now or time.time()
+        old_w, new_w = "월화수목금토일".index(m.group(1)), "월화수목금토일".index(m.group(2))
+        cands = [p for p in self.items if p["status"] == "open" and time.localtime(p["due"]).tm_wday == old_w
+                 and now - p["said"] < 7 * 86400]
+        if not cands:
+            return None
+        p = max(cands, key=lambda x: x["said"])
+        old = p["due"]
+        p["due"] = old + (new_w - old_w) * 86400
+        p["what"] = re.sub(m.group(1) + "요일", m.group(2) + "요일", p["what"])
+        self.last_fix = {"id": p["id"], "old_due": old, "new_due": p["due"], "t": now, "gist": p.get("gist") or p["what"]}
+        self._save()
+        return {"plan": p, "old_due": old, "new_due": p["due"]}
+
     def open_items(self) -> list[dict]:
         return [p for p in self.items if p["status"] == "open"]

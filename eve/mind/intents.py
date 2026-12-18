@@ -21,8 +21,8 @@ from dataclasses import dataclass, field
 
 from .register import Register, analyze
 
-RETRACT_HEAD = re.compile(r"^(ㅋ+|ㅎ+|\s)*(농담이고|농담이었고|장난이고|장난이었고|농담은\s*그렇고|장난은\s*그렇고|농담\s*빼고|"
-                          r"그건\s*농담이고|방금\s*건\s*(농담|장난)이고)\s*[,.]?\s*")
+RETRACT_HEAD = re.compile(r"^(ㅋ+|ㅎ+|\s)*((아까|방금|그|그거|그건|앞에|앞|어제)\s*(건|거|말|말은|얘기는?|한\s*말은?)?\s*)?"
+                          r"(농담|장난|그냥\s*해\s*본\s*말)(이고|이었고|였고|이었구|은\s*그렇고|\s*빼고|이었어|이야|였어)\s*[,.]?\s*")
 TOPIC_SHIFT = re.compile(r"\s*(?:[,.]\s*|\s)(아무튼|암튼|그건\s*그렇고|그나저나|근데|그런데|아\s*그리고|그리고|참,|참\s)\s*")
 SENT_END = re.compile(r"(?<=[.!?？！])\s+|\n+")
 # '~하고 ~해 줘' 같은 지시 연결 — 앞 구가 지시처럼 끝날 때만 자름

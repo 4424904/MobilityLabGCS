@@ -306,3 +306,28 @@ def test_voice_self_check_reports_real_state():
     assert "winter.pth" in r.text and "점검도 통과" in r.text
     b.eve.self_state = lambda: {"voice": {**state["voice"], "enabled": False}}
     assert "꺼져" in asyncio.run(b.ask("음성 왜 이상해?")).text
+
+
+def test_plan_day_correction_and_reminder_label():
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("다음 주 목요일에 화성에서 회피기동 비행시험 하기로 했어"))
+    r = asyncio.run(b.ask("아니 목요일 아니고 금요일이야"))
+    assert r.intent == "plan_correct" and "(금)" in r.text
+    assert any(time.localtime(p["due"]).tm_wday == 4 for p in b.plans.items)
+    r = asyncio.run(b.ask("너 방금 날짜 틀렸지"))
+    assert "(목)" in r.text and "(금)" in r.text
+    r = asyncio.run(b.ask("아 오늘 메일 폭탄이다. 내일 10시에 팀 회의 알림 맞춰 줘"))
+    assert r.intent == "reminder" and "메일" not in r.text and "내일(" in r.text
+
+
+def test_as_request_conjugation():
+    from eve.dialog.brain import _as_request
+    assert _as_request("할 일에 배터리 점검 넣고") == "할 일에 배터리 점검 넣어 줘"
+    assert _as_request("보고서 정리하고") == "보고서 정리해 줘"
+
+
+def test_retract_head_variants():
+    from eve.mind.intents import split
+    for t in ["ㅋㅋ 아까 건 장난이고, 회피기동 시험 전에 뭐부터 점검해야 돼?", "방금 말은 농담이었고 내일 회의 몇 시야?"]:
+        assert split(t).retract, t
+    assert not split("장난이야").retract

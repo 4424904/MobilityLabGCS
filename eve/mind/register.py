@@ -224,6 +224,12 @@ def analyze(text: str, *, last_eve: str = "", eve_joked: bool = False, alerts: i
         r.kind, r.literal, r.tone, r.length, r.confidence = "tease", False, "playful", "one", 0.65
         r.memory = "skip" if "question" in has else "banter"
         return _context(r, alerts, flight)
+    if re.search(r"(겨우|고작)\s*\S*\s*(세|네|다섯|여섯|일곱|여덟|아홉|열|스무|\d{1,3})\s*(개|번|건|시간|명|통)\S*\s*(밖에|뿐)", t) and \
+            re.search(r"(여유|한가|널널|편하|좋다|좋네|살만|행복)", t):
+        # v0.15 '회의 겨우 다섯 개밖에 없네 여유롭다' — 많은 것을 '겨우…밖에'로 말하고 여유롭다고 함 → 반어
+        r.kind, r.literal, r.memory, r.tone, r.length, r.confidence = "irony", False, "skip", "dry", "short", 0.6
+        r.signals.append("irony_count")
+        return _context(r, alerts, flight)
     if "irony_word" in has and ("neg_event" in has or laugh or t.endswith("~")):
         r.kind, r.literal, r.memory, r.tone, r.length, r.confidence = "irony", False, "skip", "dry", "short", 0.6
         return _context(r, alerts, flight)
