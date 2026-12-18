@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.13 최종 시험(3차) — 마지막 코드 변경(미리 쓴 농담 제거·엔진 실패 시 안내 우선) 뒤 세트 D 다시
+          # v0.13 최종 시험(4차) — 마지막 코드 변경(농담 회상 답 검증) 뒤 세트 D 다시
           - { key: q17-D,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set D --pause 3" }
           - { key: e4b-D,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set D --pause 3" }
     steps:

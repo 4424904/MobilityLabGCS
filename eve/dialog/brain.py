@@ -540,6 +540,8 @@ class Brain:
                 if lead:
                     from ..cog.reason import AGREE_START
                     text = f"{lead} {AGREE_START.sub('', text).lstrip(' ,.')}".strip()
+                if self.facts_reply and self.facts_reply.intent == "memory_banter" and not re.search(r"(농담|장난|웃자고)", text):
+                    text = self.facts_reply.text    # v0.13 실측(E4B): '농담으로 기억'이라고 알려 줘도 "과제를 맡으셨다고 하셨어요"라고 답함 → 기록대로
                 if self.facts_reply and LEAK.search(text):      # 지시문을 그대로 읽은 답 → 계산 결과 문장으로
                     text = self.facts_reply.text
                 # v0.11 검증: 근거 없는 숫자 · 안전 보증 표현
