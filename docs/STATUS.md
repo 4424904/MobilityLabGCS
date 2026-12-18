@@ -1,5 +1,6 @@
 # EVE 검증 현황
 
+v0.15.0 검증 내용은 [VERIFICATION_v0.15.md](VERIFICATION_v0.15.md), 성능 비교는 [PERFORMANCE_v0.14_vs_v0.15.md](PERFORMANCE_v0.14_vs_v0.15.md), 실제 대화 원문은 [DIALOG_LOG_v0.15.txt](DIALOG_LOG_v0.15.txt).
 v0.14.0 검증 내용은 [VERIFICATION_v0.14.md](VERIFICATION_v0.14.md), 실제 대화 원문은 [DIALOG_LOG_v0.14.txt](DIALOG_LOG_v0.14.txt).
 v0.13.0 검증 내용은 [VERIFICATION_v0.13.md](VERIFICATION_v0.13.md), 실제 대화 원문은 [DIALOG_LOG_v0.13.txt](DIALOG_LOG_v0.13.txt).
 v0.12.0 검증 내용·응답 속도 측정은 [VERIFICATION_v0.12.md](VERIFICATION_v0.12.md), 실제 대화 원문은 [DIALOG_LOG_v0.12.txt](DIALOG_LOG_v0.12.txt).
