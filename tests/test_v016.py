@@ -200,3 +200,53 @@ def test_proactive_work_pattern_suggestion(tmp_path, monkeypatch):
         said.clear()
         eve.proactive._social(now + 60, False)              # 오늘 다시 말하지 않음
         assert not any("주간 보고" in x for x in said)
+
+
+def test_plan_request_gets_structured_steps_and_actions_are_reported():
+    import importlib.util
+    from eve.work.todo import Todos
+    spec = importlib.util.spec_from_file_location("stubp", "/tmp/stubp.py")
+    if not spec:
+        pytest.skip("stub")
+    b, _ = _brain("ground", t=5)
+    from tests.test_eve import _mk
+    from eve.llm.providers import LLMProvider
+
+    class P(LLMProvider):
+        name, label, kind = "ollama", "fake", "local"
+
+        async def available(self):
+            return True, ""
+
+        async def stream(self, system, messages, stats=None):
+            yield "평소 답"
+
+        async def chat(self, s, m):
+            return "1. 기체·배터리 수량 확정하기\n2. 배터리 항공 운송 서류 확인하기\n3. 현지 시험장 일정 확인하기"
+    b2 = _mk(b.eve, P({}))
+    b2.router.cloud_ok = True
+    b2.eve.settings.data.setdefault("ai", {})["mode"] = "cloud"
+    b2.eve.settings.data.setdefault("privacy", {})["consent"] = True
+
+    class W:
+        def awaiting(self):
+            return False
+
+        async def handle(self, q):
+            return None
+    w = W()
+    w.todos = Todos(b2.memory)
+    w.store = type("S", (), {"unfinished": lambda self: []})()
+    b2.eve.work = w
+    r = asyncio.run(b2.ask("다음 달 오리건 실증 준비 뭐부터 해야 돼?"))
+    assert r.intent == "plan_steps" and "3. 현지 시험장 일정 확인하기" in r.text and r.text.rstrip().endswith("넣어 둘까요?")
+    asyncio.run(b2.ask("응 할 일로 넣어 줘"))
+    assert len(w.todos.list("open")) == 3
+    r = asyncio.run(b2.ask("방금 뭐 했어?"))
+    assert r.intent == "self_actions" and "할 일 3개 추가" in r.text
+
+
+def test_drop_work_promises():
+    from eve.dialog.brain import drop_work_promises
+    assert drop_work_promises("먼저 프로토콜 검토가 필요해요. 체크리스트를 정리해서 공유해 드릴게요.") == "먼저 프로토콜 검토가 필요해요."
+    assert drop_work_promises("제가 한번 볼게요.") == "제가 한번 볼게요."

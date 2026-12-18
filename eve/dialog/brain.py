@@ -600,6 +600,10 @@ class Brain:
         self.router.task_hint = "review" if review else ""
         self.router.plan(q, self.reg.kind)            # v0.15 난이도·예상 대기·준비 상태로 엔진 순서 결정
         routes = self.router.routes(q)
+        if routes and getattr(self, "_plan_request", False) and not self.facts_reply:
+            r = await self._plan_steps_answer(q, routes, snap)
+            if r:
+                return r
         if not routes:
             if self.kb and not self.facts_reply:     # AI 가 없어도 기술 기준 질문에는 내장 기술 지식으로
                 r = Reply(" ".join(self.kb[:2]) + " 다만 기체·제조사 설명서와 회사 기준이 있으면 그쪽이 우선이에요.",
@@ -1214,6 +1218,7 @@ class Brain:
                     known += [f"열린 할 일: {t['text']}" for t in w.todos.list("open")[:5]]
             except Exception:  # noqa: BLE001
                 pass
+            self._plan_known = known
             self._ctx.append("[계획 요청 — 말하기 규칙의 '번호 목록 금지'는 이번 답에만 예외: 번호 목록(1. 2. 3.)으로 3~6단계, 단계마다 한 줄. 순서의 이유가 있으면 짧게. 이브가 직접 할 수 있는 단계(알림·할 일·초안·기록 정리)는 '(이브)'로 표시. "
                              "확인되지 않은 정보가 필요한 단계는 '확인' 단계로 둘 것. 마지막에 '할 일로 넣어 둘까요?'처럼 한 번만 제안]"
                              + ("\n[이미 아는 것] " + "; ".join(known) if known else ""))
@@ -2190,6 +2195,34 @@ class Brain:
             self.short = self.short[drop:]
             self.hist_anchor = max(0, self.hist_anchor - drop)
 
+    async def _plan_steps_answer(self, q: str, routes, snap) -> Reply | None:
+        """v0.16 '준비 뭐부터 해야 돼?' — 단계만 따로 뽑게 해서(모델이 대화 문맥 속 형식 지시를 자주 놓침, 1차 CI 실측 E4B·1.7B 둘 다)
+        이브가 '번호 단계 + 할 일로 넣을까요?'로 묶음. 단계 내용은 AI, 형식·근거·제안은 이브"""
+        known = "; ".join(getattr(self, "_plan_known", []) or []) or "없음"
+        gaps = self.gaps.memo().split("\n", 1)[-1] if getattr(self, "gaps", None) and self.gaps.gaps else ""
+        sys_p = ("너는 모빌리티랩 무인기 팀의 일을 단계로 나누는 도우미다. 한국어로 답한다.\n"
+                 "출력 형식: 번호 목록 3~6줄만. 각 줄은 25자 이내의 '~하기' 형태. 설명·인사·맺음말 없음.\n"
+                 "확인되지 않은 정보가 필요하면 그 단계는 '~ 확인하기'로 쓴다. 날짜·수치를 지어내지 않는다.")
+        user = f"요청: {q}\n이미 아는 것: {known}" + (f"\n모르는 것: {gaps}" if gaps else "")
+        for rt in routes[:2]:
+            try:
+                ans = await asyncio.wait_for(rt.provider.chat(sys_p, [{"role": "user", "content": user}]), 150)
+            except Exception as e:  # noqa: BLE001
+                log.info("단계 생성 실패(%s): %s", rt.provider.name, e)
+                continue
+            ans = TAG.sub("", ans or "")
+            lines = [re.sub(r"[*`#]+", "", m).strip(" .") for m in re.findall(r"(?m)^\s*(?:\d{1,2}[.)]|[-•·])\s*(.+)$", ans)]
+            lines = [x[:40] for x in lines if 3 <= len(x) <= 60 and re.search(r"[가-힣]", x)][:6]
+            if len(lines) < 2:
+                continue
+            fixed, _bad = fact_guard("\n".join(lines), self.guard_corpus if hasattr(self, "guard_corpus") else "")
+            lines = [x for x in lines if x in fixed] or lines
+            body = "순서대로 보면 이래요.\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(lines, 1))
+            tail = "\n할 일로 넣어 둘까요?" if getattr(self.eve, "work", None) else ""
+            self.last_engine = getattr(rt.provider, "label", rt.provider.name)
+            return Reply(body + tail, intent="plan_steps", engine=f"llm:{rt.provider.name}", origin=snap["origin"])
+        return None
+
     async def compose_initiative(self, basis: str) -> str:
         """v0.14 이브가 먼저 건네는 한 문장 — 근거(basis) 밖의 사실을 만들지 않게 짧게. 엔진이 바쁘거나 실패하면 '' (규칙 문장 사용)"""
         try:
@@ -2612,7 +2645,7 @@ class Brain:
         ans = re.sub(r"\s*[ㅋㅎ]{2,}", "", ans).strip()                   # 이브는 'ㅋㅋ'를 쓰지 않음 (사용자 말투를 따라 함 — 실측)
         ans = re.sub(r"^[^.!?\n]{0,40}(답변|응답|대답)(입니다|이에요|해\s*드릴게요)?\s*[:：]\s*", "", ans)   # "다음은 …답변입니다:" (실측)
         ans = re.sub(r"^\s*\d{1,2}:\d{2},?\s*(비행\s*중|대기|지상)?\.?\s*", "", ans)                   # 메모의 시각·상태를 앞에 옮겨 적음 (실측)
-        ans = self._drop_rejected(drop_body_claims(ans))
+        ans = drop_work_promises(self._drop_rejected(drop_body_claims(ans)))
         ans = drop_parroted(drop_flattery(drop_world_claims(ans, self.cur_q or "")))
         ans = drop_memo_echo(ans, getattr(self, "_last_memo", ""))       # v0.14 답 방식 안내를 옮겨 적은 문장(작은 모델 실측)
         if self.reg.kind == "emotional":
@@ -3049,6 +3082,19 @@ BODY_CLAIM = re.compile(r"(^|\s)(저(는|도)?\s*)?[^.!?]{0,20}(먹을게요|먹
                         r"휴가\s*(를\s*)?(갔|다녀)|주말에\s*(쉬었|놀았|갔)|저도\s*(모르게\s*)?피곤|(게|것이)\s*(당기거든요|땡기거든요|당겨요|땡겨요))|"
                         r"(제|저의|내)\s*기분|기분은\s*(매일|날마다)|(기분|감정|의식)(은|이)\s*(있|있어요|있음|있습니다|느껴)|"
                         r"(먹었|마셨|잤)(어|다)[.!?]?$)")
+
+
+_PROMISE = re.compile(r"(정리|작성|요약|찾아|보내|공유|만들어|준비|검토|확인|조사|알아보|살펴|분석|계획을\s*세워)\S*\s*(해\s*)?(서\s*)?(\S+\s*)?"
+                      r"(드릴게요|드리겠습니다|드릴께요|둘게요|놓을게요|볼게요|보겠습니다)[.!]?$")
+
+
+def drop_work_promises(text: str) -> str:
+    """v0.16 AI 대답만으로는 실행되지 않는 작업 약속('체크리스트 정리해서 공유해 드릴게요')을 뺌 (1차 CI 실측 E4B).
+    실제로 실행되는 일(알림·할 일·기억·작업)은 AI 를 부르기 전에 이브가 처리하므로 여기 오는 약속은 지켜지지 않음.
+    빼고 나서 남는 문장이 없으면 그대로 둠"""
+    sents = re.split(r"(?<=[.!?])\s+", text.strip())
+    keep = [x for x in sents if not _PROMISE.search(x.strip()) or re.search(r"(알림|기억해\s*둘|기록해\s*둘)", x)]
+    return " ".join(keep) if keep and len(keep) < len(sents) else text
 
 
 def drop_body_claims(text: str) -> str:

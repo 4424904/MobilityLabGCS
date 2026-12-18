@@ -53,8 +53,15 @@ def actions_reply(acts: list[dict]) -> str:
 
     def one(r):
         name = CAP_NAME.get(r.get("capability"), r.get("capability"))
-        res = re.sub(r"^(바로 실행|승인 후 실행):\s*", "", str(r.get("result") or ""))[:50]
-        return f"{time.strftime('%H:%M', time.localtime(r['t']))} {name}" + (f"({res})" if res and res not in ("None", "ok", "") else "")
+        p = r.get("params") or {}
+        if isinstance(p.get("steps"), list):
+            what = f" {len(p['steps'])}개 추가({', '.join(str(x)[:14] for x in p['steps'][:3])}{'…' if len(p['steps']) > 3 else ''})"
+        elif p.get("text"):
+            what = f" '{str(p['text'])[:24]}'"
+        else:
+            res = re.sub(r"^(바로 실행|승인 후 실행|자동 허용):\s*", "", str(r.get("result") or ""))[:40]
+            what = f"({res})" if res and res not in ("None", "ok", "") and not res.isdigit() else ""
+        return f"{time.strftime('%H:%M', time.localtime(r['t']))} {name}{what}"
     parts = []
     if ex:
         parts.append("실제로 한 일: " + ", ".join(one(r) for r in ex[-5:]))
