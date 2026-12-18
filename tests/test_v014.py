@@ -292,5 +292,6 @@ def test_eve_initiated_followup_respects_presence_and_once(tmp_path):
     assert len(said) == 1 and "투자사 미팅" in said[0] and b.short[-1]["content"] == said[0]
     pr._social(noon + 3600, False)                  # 같은 계획은 다시 묻지 않음
     assert len(said) == 1
+    b.initiative.pending = {**(b.initiative.pending or {"kind": "plan_followup", "key": "k", "text": ""}), "t": time.time()}  # 실제 시각 기준으로 답함
     r = asyncio.run(b.ask("응 잘 끝났어"))
     assert b.plans.items[0]["status"] == "done"

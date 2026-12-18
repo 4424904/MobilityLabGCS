@@ -239,7 +239,7 @@ class Proactive:
             ok, _why = ini.allowed(kind, now, reason or "")
             if not ok:
                 continue
-            ini.mark(kind, key, key)
+            ini.mark(kind, key, key, now)
             if kind == "plan_followup":
                 b.plans.mark_asked(item, now)
                 b._followup_asked = item

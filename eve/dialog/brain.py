@@ -2128,6 +2128,14 @@ class Brain:
         ans = re.sub(r"(^|\n)\s*[\[(](결론|메모|참고[^\])]*|해석|방식|길이|계산된 결론[^\])]*)[\])]\s*:?\s*", r"\1", ans)   # 작은 모델이 옮긴 메모 머리말
         ans = to_haeyo(drop_garbled(ans))
         ans = drop_feeling_claims(polite_pronouns(ans, self.address()))
+        if not self.reg.literal:
+            # v0.14 장난·농담을 "그건 사실이에요"로 받는 문장 제거 (실측: 1.7B '나 오늘부로 회사 대표 됐어 ㅋㅋ' → '아니요, 그건 사실이에요')
+            sents = re.split(r"(?<=[.!?])\s+", ans)
+            keep = [x for x in sents if not re.search(r"(그건|그게|정말)?\s*사실이(에요|예요|죠|네요|입니다)", x)]
+            if keep and len(keep) < len(sents):
+                ans = " ".join(keep)
+            elif not keep:
+                ans = ""
         stores = self.reg.literal and self.reg.memory == "fact" and (
             bool(extract(self.cur_q or "")) or getattr(self, "_is_plan", False) or "기억해" in (self.cur_q or ""))
         if not stores:
