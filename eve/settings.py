@@ -96,7 +96,11 @@ DEFAULTS = {
            "ctx": 0,                     # 0 = 모델 권장값
            "timeout_s": 60,
            "first_run_done": False,      # 첫 실행 모델 추천 안내를 봤는지
-           "stream_speech": True},       # AI 답을 문장 단위로 바로 말하기
+           "stream_speech": True,        # AI 답을 문장 단위로 바로 말하기
+           "pin": "auto",                # v0.15 auto | main | fast | cloud — 엔진 고정
+           "fast_model": "",             # v0.15 빠른 보조 모델 id (비우면 사용 안 함)
+           "cloud_daily_chars": 0,       # v0.15 외부 AI 하루 전송 한도(글자) 0=없음
+           "cloud_price_per_mtok": 0},   # v0.15 비용 추정 단가 (100만 토큰당) 0=표시 안 함
     "privacy": {"cloud_consent": False,  # 외부 AI 로 보내는 것에 대한 사용자 동의 (기본: 꺼짐)
                 "share": {"telemetry": False, "memory": False, "profile": False, "situation": False,
                           "history": True, "documents": False},   # documents: 문서 내용 (v0.8)

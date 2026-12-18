@@ -141,6 +141,11 @@ class Plans:
             s = ov * fit
             if s > score:
                 best, score = p, s
+        if (not best or score < 1.0) and re.search(r"(^|\s)(그거|그건|그\s*일|그\s*시험|그\s*비행|그\s*미팅|그\s*회의)", text):
+            # v0.15 생략·지시어("아 그거 바람 세서 미뤘어") — 날짜가 지났거나 가까운 가장 최근 열린 계획으로
+            near = [p for p in self.items if p["status"] == "open" and -2 <= (now - p["due"]) / 86400 <= 10]
+            if near:
+                best, score = max(near, key=lambda p: p["said"]), 1.0
         if not best or score < 1.0:
             return None
         oc = "성공" if good else ("잘 안 됨" if bad else ("미뤄짐·취소" if moved else "했다고 함"))
@@ -198,6 +203,22 @@ class Plans:
     def followup_line(self, p: dict) -> str:
         return (f"사용자가 {_day(p['said'])}에 '{p['what']}'라고 했는데 예정일({_day(p['due'])})이 지났고 결과는 아직 못 들었다. "
                 "대화 흐름이 맞으면 답 끝에 어떻게 됐는지 한 번만 가볍게 물어봐도 된다(업무 중이거나 급하면 묻지 말 것).")
+
+    def related(self, text: str, now: float | None = None) -> list[dict]:
+        """v0.15 지금 말과 관련된 계획 기록(열린 것·미뤄진 것·최근 끝난 것) — 생략된 대상('그거 언제 다시 잡지?')과 이전 결과를 잇는 데 씀"""
+        now = now or time.time()
+        tm = terms(text)
+        out = []
+        for p in self.items:
+            ov = len(tm & set(p["terms"]))
+            if ov >= 1 and (p["status"] in ("open", "moved") or now - p.get("outcome_t", now) < 14 * 86400):
+                out.append((ov, p))
+        return [p for _, p in sorted(out, key=lambda x: -x[0])][:2]
+
+    def describe(self, p: dict) -> str:
+        st = {"open": "예정", "moved": "미뤄짐", "done": "끝남", "closed": "닫음"}.get(p["status"], p["status"])
+        why = f", 사용자가 말한 결과: '{p['outcome_text'][:50]}'" if p.get("outcome_text") else ""
+        return f"'{p.get('gist') or p['what']}'(처음 말한 날 {_day(p['said'])}, 예정 {_day(p['due'])}, 상태: {st}{why})"
 
     def open_items(self) -> list[dict]:
         return [p for p in self.items if p["status"] == "open"]

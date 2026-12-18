@@ -35,13 +35,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.14 최종(2차) — 1차에서 드러난 문제 수정 뒤 같은 세트로 다시. 새 세트 E(3일: 예상 밖 표현·여러 턴 장난·문맥형 말·계획→결과·후속 질문·선택 일관성) + 기존 세트 D(회귀)
-          # (Gemma 4 12B 세트 E 는 커밋 37ef3f3 에서 실행 — 이후 변경: 작은 모델 농담 회상, 운용 기준 반대 우선, 계획을 답 전에 기록, 감정·몸 주장 검증 추가, 엔진 시간 초과 때 근거 있는 짧은 답, 요약에서 지난 농담 제외)
-          - { key: q17-E,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
-          - { key: e4b-E,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
-          - { key: e4b-D,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set D --pause 3" }
+          # v0.15 (1차) — 새 세트 F(복합 의도·처음 보는 표현·주제 복귀·지적·여러 지시·자기 상태·엔진 강제 종료 복구) + 세트 E(회귀)
+          # 같은 러너 종류에서 v0.14.0 코드(태그)로 세트 E 를 같이 돌려 v0.14 ↔ v0.15 성능 비교
+          # fast: 큰 모델과 함께 띄우는 보조(빠른) 모델 — 라우팅·첫 마디 시간·12B 지연 대응 확인
+          - { key: q17-F,      repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set F --pause 3" }
+          - { key: e4b-F,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
+          - { key: e4b+q17-F,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
+          - { key: g12-F,      repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3" }
+          - { key: g12+q17-F,  repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set F --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
+          - { key: e4b-E,      repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
+          - { key: v014-e4b-E, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3", ref: "eve-v0.14.0" }
+          - { key: g12-E,      repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set E --pause 3" }
+          - { key: v014-g12-E, repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set E --pause 3", ref: "eve-v0.14.0" }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref || github.sha }}" }
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - name: deps
@@ -56,9 +64,15 @@ jobs:
         run: |
           python tools/hf_pick.py "${{ matrix.repo }}" Q4_K_M models-eval > model_path.txt
           cat models-eval/pick.json
+          if [ -n "${{ matrix.fast }}" ]; then
+            python tools/hf_pick.py "${{ matrix.fast }}" Q4_K_M models-fast > fast_path.txt
+            echo "--fast $(cat fast_path.txt)" > fast_opt.txt
+          else
+            : > fast_opt.txt
+          fi
       - name: dialog eval
         env: { EVE_LLAMA_DIR: "${{ github.workspace }}/evalrt/runtime/llama", PYTHONUTF8: "1" }
-        run: python tools/model_eval.py --gguf "$(cat model_path.txt)" --name "${{ matrix.name }}" --out "eval-out/${{ matrix.key }}" ${{ matrix.opt }}
+        run: python tools/model_eval.py --gguf "$(cat model_path.txt)" --name "${{ matrix.name }}" --out "eval-out/${{ matrix.key }}" ${{ matrix.opt }} $(cat fast_opt.txt)
       - name: show
         if: always()
         run: |

@@ -56,12 +56,46 @@ class Route:
         return self.where == "cloud"
 
 
+# v0.15 질문 난이도: fast(인사·짧은 확인) · normal(일반 대화·간단한 질문) · deep(기술 판단·분석·유머·긴 기억)
+DEEP_KINDS = {"tease", "joke", "nonsense", "irony", "challenge", "boast", "about_us", "feedback_eve", "banter_reply",
+              "exaggeration", "experience", "emotional"}
+TECH = re.compile(r"(배터리|모터|프로펠러|GPS|RTK|PX4|ArduPilot|ACACT|통신|링크|풍속|기상|고도|임무|경로|센서|열화상|진동|"
+                  r"로그|파라미터|튜닝|PID|회피|편대|추력|탑재|중량|안전|위험|점검|정비|원인|분석|설계|계획|일정|보고서)", re.I)
+
+
+def difficulty(q: str, reg_kind: str = "", hint: str = "") -> str:
+    """v0.15 라우팅용 난이도. 유머·장난·관계·감정은 '깊은' 쪽 — 작은 모델은 이 결을 흐리게 받음(v0.14 실측)"""
+    if hint == "review" or task_kind(q, hint) == "review" or reg_kind in DEEP_KINDS:
+        return "deep"
+    if TECH.search(q) and len(q) > 14:
+        return "deep"
+    if len(q) <= 18 and reg_kind in ("small_talk", "statement", "question", "light_choice", "") and not TECH.search(q):
+        return "fast"
+    return "normal"
+
+
+def expected_first_ms(engine) -> float | None:
+    """이 PC 에서 이 모델의 첫 마디까지 예상 시간(ms) — 실측 평균이 있으면 그것, 없으면 크기·장치로 추정"""
+    if engine is None:
+        return None
+    st = engine.stats or {}
+    if (st.get("n") or 0) >= 2 and st.get("avg_first_ms"):
+        return float(st["avg_first_ms"])
+    from .tiers import params_of
+    p = params_of((engine.status().get("model_name") or "")) or 4.0
+    cpu = (getattr(engine, "backend", "") or "cpu") == "cpu"
+    return (p * 2500 if cpu else p * 300) + 1500
+
+
 class AIRouter:
-    def __init__(self, eve, engine):
+    def __init__(self, eve, engine, fast_engine=None):
         self.task_hint = ""          # v0.9: 인지 계층이 정한 이번 턴의 작업 성격 (review | quick | "")
         self.eve = eve
         self.engine = engine
         self.local = LocalProvider(engine, timeout=float((eve.settings.get("ai") or {}).get("timeout_s", 60)))
+        self.fast_engine = fast_engine
+        self.fast = LocalProvider(fast_engine, timeout=45) if fast_engine is not None else None
+        self.plan_info: dict = {}
         self.cloud: LLMProvider = NoneProvider({})
         self.cloud_ok, self.cloud_status = False, ""
         self.last_route = {"where": "-", "reason": "", "provider": "-"}
@@ -107,6 +141,9 @@ class AIRouter:
             return False, "외부 AI 가 설정되지 않음"
         if self.cloud.kind == "local":
             return True, ""
+        cap = int(self.ai.get("cloud_daily_chars", 0) or 0)
+        if cap and self.cloud_usage().get("chars", 0) >= cap:
+            return False, f"오늘 외부 전송 한도({cap:,}자)에 도달함"
         if not self.consent():
             return False, "외부 전송 동의가 꺼져 있음"
         if self.eve.perms.policy("cloud.send") == "deny":
@@ -125,8 +162,63 @@ class AIRouter:
     def _local_route(self, reason: str) -> Route:
         return Route(self.local, "local", reason, self.scopes(False), False)
 
+    def _fast_route(self, reason: str) -> Route:
+        return Route(self.fast, "local", reason, self.scopes(False), False)
+
+    def fast_ready(self) -> bool:
+        return self.fast is not None and self.fast_engine.ready()
+
+    def plan(self, q: str, reg_kind: str = "", purpose: str = "chat") -> dict:
+        """v0.15 이번 턴에 어느 엔진을 먼저 쓸지 — 난이도 × 예상 대기 시간 × 준비 상태 × 사용자가 고정한 엔진.
+        결과는 routes() 가 순서에 반영하고, 화면(AI 상태)과 대화 시험 기록에 그대로 남음."""
+        pin = self.ai.get("pin", "auto")
+        d = difficulty(q, reg_kind, self.task_hint)
+        main_ms = expected_first_ms(self.engine) if self.engine.ready() else None
+        fast_ms = expected_first_ms(self.fast_engine) if self.fast_ready() else None
+        main_busy = bool(getattr(self.engine, "busy", 0))
+        pick, why = "main", ""
+        if pin in ("main", "fast", "cloud"):
+            pick, why = pin, "사용자가 엔진을 고정함"
+        elif purpose != "chat":
+            pick, why = "main", "배경·문서 작업"
+        elif fast_ms is not None and main_ms is None:
+            pick, why = "fast", "큰 모델 준비 안 됨"
+        elif fast_ms is not None and main_busy and d != "deep":
+            pick, why = "fast", "큰 모델이 다른 일을 처리 중"
+        elif fast_ms is not None and d == "fast" and (main_ms or 0) > 3500:
+            pick, why = "fast", f"짧은 말 — 큰 모델 예상 {(main_ms or 0) / 1000:.0f}초, 빠른 모델 {fast_ms / 1000:.0f}초"
+        elif fast_ms is not None and d == "normal" and (main_ms or 0) > 15000:
+            pick, why = "fast", f"일반 질문 — 큰 모델이 이 PC 에서 느림(예상 {(main_ms or 0) / 1000:.0f}초)"
+        else:
+            pick, why = "main", {"deep": "판단·분석·유머·관계 — 성능 우선", "normal": "일반 대화", "fast": "짧은 말"}[d]
+        self.plan_info = {"difficulty": d, "pick": pick, "why": why, "pin": pin,
+                          "main_ms": round(main_ms) if main_ms else None, "fast_ms": round(fast_ms) if fast_ms else None}
+        return self.plan_info
+
+    def _apply_plan(self, out: list[Route]) -> list[Route]:
+        """plan 결과를 경로 순서에 반영: fast 면 빠른 모델을 맨 앞에, 큰 모델은 대비로 뒤에. 실패하면 다음 경로"""
+        pick = self.plan_info.get("pick")
+        if pick == "fast" and self.fast_ready():
+            return [self._fast_route("빠른 모델 · " + self.plan_info.get("why", ""))] + out
+        if pick == "cloud":
+            cl = [r for r in out if r.where == "cloud"]
+            return cl + [r for r in out if r.where != "cloud"]
+        if self.fast_ready() and not any(r.provider is self.fast for r in out):
+            out = out + [self._fast_route("큰 모델 실패·시간 초과 대비 → 빠른 모델")]
+        return out
+
     def routes(self, q: str, purpose: str = "chat") -> list[Route]:
-        """시도할 경로를 순서대로. 빈 목록이면 규칙 대화."""
+        """시도할 경로를 순서대로. 빈 목록이면 규칙 대화. (v0.15: chat 은 plan() 결과로 빠른 모델·고정 엔진 반영)"""
+        out = self._routes(q, purpose)
+        if purpose == "chat":
+            out = self._apply_plan(out)
+            if not out and self.fast_ready():
+                out = [self._fast_route("큰 모델·외부 AI 없음 → 빠른 모델")]
+        if purpose == "background" and not out and self.fast_ready():
+            out = [self._fast_route("배경 작업 · 빠른 모델")]
+        return out
+
+    def _routes(self, q: str, purpose: str = "chat") -> list[Route]:
         local_ok = self.engine.ready()
         ext_ok, why = self.external_allowed()
         ext_ok = ext_ok and self.cloud_ok
@@ -224,4 +316,40 @@ class AIRouter:
                           "key_source": self.cloud.key_source() if hasattr(self.cloud, "key_source") else ""},
                 "timeout_s": float((self.eve.settings.get("llm") or {}).get("timeout_s", 45)),
                 "no_ai_reason": "" if self.any_ready() else self.why_no_ai(),
-                "last_route": self.last_route}
+                "last_route": self.last_route, "plan": self.plan_info, "pin": self.ai.get("pin", "auto"),
+                "fast": ({"model": (self.fast_engine.status().get("model_name") or ""), "state": self.fast_engine.state,
+                          "detail": self.fast_engine.detail, "stats": self.fast_engine.stats} if self.fast_engine else None),
+                "cloud_usage": self.cloud_usage()}
+
+    # ---------------- v0.15 외부 AI 사용량·비용 ----------------
+    def cloud_usage(self) -> dict:
+        """오늘 외부로 보낸 글자 수·추정 토큰·추정 비용(사용자가 설정한 단가 기준) — 감사 기록에서 집계"""
+        import json
+        import time as _t
+        lt = _t.localtime()
+        start = _t.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+        day = _t.strftime("%Y-%m-%d")
+        chars = n = 0
+        try:
+            f = self.eve.perms.audit_path
+            if f.exists():
+                with open(f, encoding="utf-8") as fh:
+                    for line in fh.readlines()[-5000:]:
+                        if '"cloud.send"' not in line:
+                            continue
+                        try:
+                            o = json.loads(line)
+                        except ValueError:
+                            continue
+                        if (o.get("t") or 0) < start or o.get("result") != "sent":
+                            continue
+                        chars += int((o.get("params") or {}).get("chars") or 0)
+                        n += 1
+        except (OSError, AttributeError):
+            pass
+        tok = round(chars / 2.2)          # 한국어는 대략 2.2자 ≈ 1토큰 (추정)
+        price = float(self.ai.get("cloud_price_per_mtok", 0) or 0)
+        cap = int(self.ai.get("cloud_daily_chars", 0) or 0)
+        return {"day": day, "sends": n, "chars": chars, "tokens_est": tok,
+                "cost_est": round(tok / 1e6 * price, 4) if price else None, "daily_cap_chars": cap,
+                "over_cap": bool(cap and chars >= cap)}

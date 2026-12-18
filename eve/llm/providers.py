@@ -563,10 +563,33 @@ class LocalProvider(LLMProvider):
                 "cache_prompt": True, "chat_template_kwargs": {"enable_thinking": False},
                 "messages": [{"role": "system", "content": system}] + messages}
 
+    async def kv_slot(self, action: str) -> dict:
+        """v0.15 llama-server 슬롯 문맥 저장·복원 (save | restore). 지원 안 하거나 실패하면 {}"""
+        kv = getattr(self.engine, "kv_dir", lambda: None)()
+        if not kv:
+            return {}
+        fn = self.engine.kv_file()
+        if action == "restore" and not (kv / fn).exists():
+            return {}
+        try:
+            async with _client(self.engine.url, httpx.Timeout(60.0)) as c:
+                r = await c.post(self.engine.url + f"/slots/0?action={action}", json={"filename": fn})
+                if r.status_code == 200:
+                    return r.json() or {"ok": True}
+        except Exception as e:  # noqa: BLE001
+            log.debug("문맥 %s 실패: %s", action, e)
+        return {}
+
     async def prime(self, system: str, history: list | None = None) -> float | None:
-        """시스템 문맥(+지난 대화)을 미리 계산해 캐시에 넣어 둠 (첫 응답 시간 단축). 걸린 초 반환"""
+        """시스템 문맥(+지난 대화)을 미리 계산해 캐시에 넣어 둠 (첫 응답 시간 단축). 걸린 초 반환
+        v0.15: 지난 실행에서 저장한 문맥을 먼저 복원(같은 앞부분은 다시 계산하지 않음) → 예열 후 다시 저장"""
         if not self.engine.ready() or self.engine.busy:
             return None
+        t_r = time.time()
+        res = await self.kv_slot("restore")
+        if res:
+            self.kv_info = {"restored_tokens": res.get("n_restored"), "restore_ms": round((time.time() - t_r) * 1000)}
+            log.info("저장해 둔 문맥 복원: %s", self.kv_info)
         # 스트리밍 요청으로 보냄 → 취소(연결 끊김)하면 내장 AI 가 계산을 멈추고 바로 다음 질문을 받음
         body = self._body(system, list(history or []) + [{"role": "user", "content": "준비"}], True)
         body["max_tokens"] = 1
@@ -578,7 +601,11 @@ class LocalProvider(LLMProvider):
                     r.raise_for_status()
                     async for _ in r.aiter_lines():
                         pass
-            return round(time.time() - t0, 2)
+            sec = round(time.time() - t0, 2)
+            sv = await self.kv_slot("save")
+            if sv:
+                self.kv_info = {**(getattr(self, "kv_info", {}) or {}), "saved_tokens": sv.get("n_saved"), "prime_s": sec}
+            return sec
         except asyncio.CancelledError:
             log.debug("다음 턴 예열 취소(새 질문)")
             raise

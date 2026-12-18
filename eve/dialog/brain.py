@@ -39,7 +39,9 @@ from ..mind.register import analyze as read_register
 from ..mind.context import READ_TAG, READ_TAG_INSTRUCTION, eve_actually_joked, parse_read, reconcile
 from ..mind.taste import Taste
 from ..mind.plans import Plans
+from ..mind.variety import tidy as tidy_variety
 from ..mind.initiative import Initiative
+from ..mind.intents import split as split_intents
 from ..persona import CHARACTER, EXAMPLES, STYLE_RULES, Phrases, clean_voice, relationship, style_for, time_greeting_key
 from ..situation import assess, when
 from ..telemetry.simulator import SCENARIOS
@@ -47,6 +49,28 @@ from ..timefmt import kt
 from ..paths import user_dir
 
 log = logging.getLogger("eve.brain")
+
+
+async def _first_within(agen, deadline: float | None):
+    """스트림의 첫 조각만 제한 시간 안에 오길 기다림 (이후 조각은 제한 없음). 넘기면 slow_first 오류"""
+    if not deadline:
+        async for p in agen:
+            yield p
+        return
+    it = agen.__aiter__()
+    try:
+        first = await asyncio.wait_for(it.__anext__(), deadline)
+    except StopAsyncIteration:
+        return
+    except asyncio.TimeoutError:
+        try:
+            await agen.aclose()
+        except Exception:  # noqa: BLE001
+            pass
+        raise LLMError(f"첫 응답이 {deadline:.0f}초 안에 오지 않아 빠른 엔진으로 넘김", "slow_first")
+    yield first
+    async for p in it:
+        yield p
 
 
 @dataclass
@@ -252,16 +276,17 @@ class Brain:
         await self.router.refresh()
         return self.llm_ok, self.llm_status
 
-    async def prime_local(self):
-        """내장 AI 가 준비되면 대화용 문맥(정체성·규칙·사용자 정보)을 미리 계산해 둠"""
+    async def prime_local(self, provider=None):
+        """내장 AI 가 준비되면 대화용 문맥(정체성·규칙·사용자 정보)을 미리 계산해 둠 (v0.15: 빠른 보조 엔진도)"""
+        prov = provider or self.router.local
         try:
             snap = self.hub.snapshot()
             sc = {k: True for k in ("telemetry", "memory", "profile", "situation", "history")}
 
             class _R:                      # 내장 AI 경로와 같은 문맥(짧은/긴)을 미리 계산
-                provider = self.router.local
+                provider = prov
             sp = self._system_prompt_compact(snap, sc) if self._lean_for(_R) else self._system_prompt(snap, [])
-            sec = await self.router.local.prime(sp)
+            sec = await prov.prime(sp)
             if sec is not None:
                 log.info("내장 AI 문맥 예열 %.1f초", sec)
         except Exception as e:  # noqa: BLE001
@@ -337,6 +362,24 @@ class Brain:
         self.reg = read_register(q, last_eve=last_eve, eve_joked=self._eve_joked, alerts=len(active),
                                  flight=sit_mode in ("flight", "emergency"), eve_slipped=slipped, laugh_rate=laugh_rate,
                                  prev_kind=self._prev_kind)
+        # v0.15 복합 의도 — 말 안의 여러 의도를 구마다 읽고 역할을 나눔 (철회 + 질문, 감정 + 지시, 지시 여러 개)
+        ctxa = dict(last_eve=last_eve, eve_joked=self._eve_joked, alerts=len(active), flight=sit_mode in ("flight", "emergency"),
+                    eve_slipped=slipped, laugh_rate=laugh_rate, prev_kind=self._prev_kind)
+        self.intents = split_intents(q, **ctxa)
+        self._retract_head = 0
+        if self.intents.retract:
+            # "ㅋㅋ 농담이고, 다음 주 편대 비행 언제로 잡을까?" → 앞 말을 농담으로 돌려놓고(부수 처리) 나머지를 본 질문으로
+            self._retract_head = self._retract_prev() + 1
+            q = self.intents.main_text(q)
+            turn.q = q
+            self.reg = read_register(q, **ctxa)
+            self.reg.signals.append("retract_head")
+        elif self.intents.multi and self.intents.primary and self.intents.primary.reg.kind in ("instruction", "question", "explain", "urgent") \
+                and self.reg.kind not in ("urgent", "instruction"):
+            # 감정·장난이 섞여 있어도 본 요청(지시·질문)으로 처리하고, 섞인 의도는 메모로 한마디 짚게 함
+            prim = self.intents.primary.reg
+            prim.signals.append(f"composite:{self.reg.kind}")
+            self.reg = prim
         self._model_read, self._read_notes, self._eve_invited = None, [], False
         self._plan_hit, self._choice, self._is_plan = None, None, False
         reaction = self.initiative.on_user(raw)
@@ -386,6 +429,8 @@ class Brain:
                 Reply("앗, 그럴 뻔했네요. 사실로는 안 적어 둘게요." if n else self.phrases.pick("ctx_retract"), intent="retract", origin=origin)
         if r is None and not self.reg.retract:
             r = await self._job_answer(q, origin)          # v0.8 작업 계획 승인·거부 (음성)
+        if r is None and len(getattr(self, "intents", None).commands if getattr(self, "intents", None) else []) >= 2:
+            r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
         r = r or self._context_answer(q, origin)          # v0.14 문맥형 결 (AI 가 없을 때의 답·사실 준비)
         r = r or (None if self.reg.kind in NOT_INSTRUCTION else self._statement_ack(q, origin))          # v0.11 결정·기술 문제·이름을 알려 준 말 → 기록하고 짧게 받음
         r = r or self._why_alert(q, origin, snap)        # v0.12 경고 원인 분석은 다른 해석보다 먼저
@@ -487,6 +532,7 @@ class Brain:
         t = self.cog.turn
         review = bool(t and (getattr(t.read, "asks_opinion", False) or (t.stance and (t.stance.options or t.stance.disagree))))
         self.router.task_hint = "review" if review else ""
+        self.router.plan(q, self.reg.kind)            # v0.15 난이도·예상 대기·준비 상태로 엔진 순서 결정
         routes = self.router.routes(q)
         if not routes:
             if self.kb and not self.facts_reply:     # AI 가 없어도 기술 기준 질문에는 내장 기술 지식으로
@@ -601,7 +647,8 @@ class Brain:
             try:
                 self.router.audit_send(rt, len(sys_prompt) + sum(len(m["content"]) for m in msgs))
                 rt.provider.turn_opts = self._gen_opts()
-                async for piece in rt.provider.stream(sys_prompt, msgs, stats):
+                deadline = self._first_deadline(rt, routes)
+                async for piece in _first_within(rt.provider.stream(sys_prompt, msgs, stats), deadline):
                     parts.append(piece)
                     vis = tf.feed(piece)
                     if vis and on_delta:
@@ -650,12 +697,13 @@ class Brain:
                     errors.append({"provider": "이브 검증", "kind": "fact_guard", "message": guard_note})
                     log.info("응답 검증: %s", guard_note)
                 model = getattr(rt.provider, "model", "") if rt.provider.name != "local" else \
-                    (self.router.engine.status().get("model_name") or "")
+                    (rt.provider.engine.status().get("model_name") or "")
                 where = "내장 AI" if rt.provider.name == "local" else rt.provider.label
                 self.router.last_route = {"where": rt.where, "reason": rt.reason, "provider": where, "model": model,
                                           "first_ms": stats.get("first_ms"), "tok_s": stats.get("tok_s"),
                                           "prompt_n": stats.get("prompt_n"), "cache_n": stats.get("cache_n"),
-                                          "prompt_ms": stats.get("prompt_ms"),
+                                          "prompt_ms": stats.get("prompt_ms"), "plan": dict(self.router.plan_info),
+                                          "engine_role": getattr(getattr(rt.provider, "engine", None), "ROLE", ""),
                                           "total_ms": round((time.time() - t0) * 1000), "errors": errors}
                 self.last_engine = f"llm:{rt.provider.name}"
                 r = Reply(text, intent="llm", engine=self.last_engine, origin=snap["origin"])
@@ -666,7 +714,7 @@ class Brain:
             except Exception as e:  # noqa: BLE001
                 if not isinstance(e, LLMError):
                     e = LLMError(f"{type(e).__name__}: {e}", "unknown")
-                if hasattr(rt.provider, "note_failure"):
+                if hasattr(rt.provider, "note_failure") and e.code != "slow_first":
                     rt.provider.note_failure(e)
                 errors.append({"provider": "내장 AI" if rt.provider.name == "local" else rt.provider.label,
                                **e.to_dict()})
@@ -681,6 +729,43 @@ class Brain:
         r = self._engine_down(q, r, mem, snap["origin"], errors) if errors else r
         self._fallback(r, "; ".join(f"{x['provider']} — {x['message']}" for x in errors), errors)
         return r
+
+    def _first_deadline(self, rt, routes) -> float | None:
+        """v0.15 큰 내장 모델이 첫 글자를 너무 늦게 내면(예: 12B CPU) 빠른 보조 엔진으로 넘김.
+        뒤에 빠른 엔진 경로가 있고 준비됐을 때만 — 없으면 기존처럼 끝까지 기다림"""
+        fast = getattr(self.router, "fast", None)
+        if fast is None or rt.provider is fast or not getattr(self.router, "fast_ready", lambda: False)():
+            return None
+        if not any(x.provider is fast for x in routes[routes.index(rt) + 1:]):
+            return None
+        return float((self.settings.get("ai") or {}).get("first_token_deadline_s") or 25)
+
+    VOICE_Q = re.compile(r"(목소리|음성|음색|윈터|winter|RVC)\S*\s*.{0,12}(왜|달라|다르|이상|바뀌|변했|어때|맞아|맞지|뭐|무슨|어떤|상태|적용|켜져|돼|되고)", re.I)
+
+    def _voice_self_check(self, q: str, origin: str) -> Reply | None:
+        """v0.15 '목소리 왜 달라?' — 실제 음성 상태로 답함 (모르는 건 모른다고)"""
+        if not self.VOICE_Q.search(q) or re.search(r"(말투|톤|빠르|느리|크게|작게|줄여|키워)", q):
+            return None
+        st = getattr(self.eve, "self_state", None)
+        if not st:
+            return None
+        v = st()["voice"]
+        if not v["enabled"]:
+            return Reply("지금은 Winter 음색 변환이 꺼져 있어서 기본 음성으로 말하고 있어요. 설정 > 음성 출력에서 켤 수 있어요.",
+                         intent="self_voice", origin=origin)
+        if v["state"] != "ready":
+            return Reply(f"Winter 음성 모델이 지금 준비되지 않았어요({v['detail'] or v['state']}). 그래서 제 목소리가 Winter 로 나가지 않아요. "
+                         "설정 > 음성 출력에서 모델 위치와 로딩 상태를 확인해 주세요.", intent="self_voice", origin=origin)
+        dev = {"cpu": "CPU", "cuda": "GPU(CUDA)", "dml": "GPU(DirectML)"}.get(str(v["device"] or "").split(":")[0], v["device"] or "-")
+        head = f"Winter 모델({v['model']}, 지문 {v['hash'] or '-'})이 {dev}에서 적용돼 있고"
+        head += ", 시작할 때 변환 점검도 통과했어요." if v["verify"] else ", 시작 점검 결과는 아직 없어요."
+        if v["last_voice"] and v["last_voice"] != "winter":
+            head += f" 다만 방금 말은 Winter 가 아닌 목소리로 나갔어요(이유: {v['last_why'] or '알 수 없음'})."
+        elif v["last_voice"] == "winter":
+            head += " 방금 말도 Winter 로 변환해서 냈어요."
+        if v["base_engine"] in ("os", "sapi") and not v["online_tts"]:
+            head += " 변환 전 기본 음성이 PC 내장 음성이라 발음·억양이 조금 딱딱하게 들릴 수 있어요."
+        return Reply(head, intent="self_voice", origin=origin)
 
     def _engine_down(self, q: str, r: Reply, mem: list, origin: str, errors: list) -> Reply:
         """AI 엔진이 실패했을 때 — 관계없는 기억을 늘어놓지 않고, 상황을 솔직히 말하고 확실한 것만 (v0.12)"""
@@ -875,7 +960,7 @@ class Brain:
             self._ctx = []
         k = self.reg.kind
         ai = self.llm_ok and not rules_only
-        small = ai and self._compact_for_local()    # 작은 내장 모델: 선택·지적·경험·기분·비꼼·자랑·관계 질문은 이브가 근거로 직접 (실측: 1.7B 가 흐리거나 지어냄)
+        small = ai and self._answering_small()      # 이번 턴에 답할 모델이 작은 모델이면: 선택·지적·경험·기분·비꼼·자랑·관계 질문은 이브가 근거로 직접 (실측: 1.7B 가 흐리거나 지어냄)
         if not rules_only:
             pf = getattr(self, "_pending_field", None)
             self._pending_field = None
@@ -892,6 +977,17 @@ class Brain:
                     return Reply(f"{val}, 기억해 둘게요.", intent="memory_profile", origin=origin)
         if self._plan_hit:
             self._ctx.append(self.plans.memo(self._plan_hit))
+        if not rules_only:
+            im = self.intents.memo() if getattr(self, "intents", None) else ""
+            if im:
+                self._ctx.append(im)
+            # v0.15 생략된 대상·이전 결과 — 지금 말과 관련된 계획 기록을 함께 줌 ("다음 주 편대 비행 언제로 잡지?" → 바람 때문에 미뤄졌던 기록)
+            if not self._plan_hit and is_question(q):
+                rel = self.plans.related(q)
+                if rel:
+                    self._ctx.append("관련 계획 기록: " + "; ".join(self.plans.describe(p) for p in rel))
+            if is_question(q) and re.search(r"(언제|날짜|날|잡|일정|괜찮을까|해도\s*될까)", q) and re.search(r"(비행|시험|테스트|실증|촬영|편대)", q):
+                self._ctx.append("이브는 실제 기상 예보·공역 정보에 접근할 수 없다 — 날짜나 날씨를 확정해 말하지 말고, 확인할 순서·조건을 제안할 것")
         self._is_plan = self.reg.literal and self.plans.looks_like_plan(q) and not is_question(q)
         if self._is_plan and k not in ("instruction", "urgent"):
             w = self.plans.when_text(q)
@@ -984,15 +1080,34 @@ class Brain:
                     "없으면 저장하지 않는다고 솔직히 말할 것 — 지어내지 말 것.")
             return Reply(say, intent="memory_feeling", origin=origin) if (not ai or small) else self._via_ai(
                 Reply(say, intent="memory_feeling", origin=origin), fact)
+        if (not ai or small) and is_question(q) and re.search(r"(언제|날짜|잡|일정)", q):
+            rel = self.plans.related(q)
+            moved = next((p for p in rel if p["status"] == "moved"), None)
+            opn = next((p for p in rel if p["status"] == "open"), None)
+            if moved or opn:
+                parts = []
+                if moved and moved.get("outcome_text"):
+                    why = re.sub(r"\s*(다음\s*주로|다음으로)?\s*(미뤘|미뤄졌|연기했|취소했)\S*.*$", "", moved["outcome_text"]).strip(" ,.")
+                    why = re.sub(r"^(아\s*)?(그거|그건)\s*", "", why).strip()
+                    parts.append(f"지난번엔 {why} 미뤄졌고" if why else "지난번에 한 번 미뤄졌고")
+                if opn:
+                    d = time.localtime(opn["due"])
+                    parts.append(f"지금 기록엔 {d.tm_mon}/{d.tm_mday}로 잡혀 있어요")
+                lead = ", ".join(parts)
+                return Reply(f"{lead}. 이번엔 기상 조건부터 확인하고 날짜를 확정하죠. 예보는 제가 직접 볼 수 없어서 날짜를 정해 드리진 못해요.",
+                             intent="plan_advice", origin=origin)
         if k == "emotional" and "mood" in self.reg.signals and (not ai or small):
             return Reply(self.phrases.pick("ctx_mood_pos" if self.reg.memory == "fact" else "ctx_mood_neg"), intent="mood", origin=origin)
         if k in ("tease", "joke", "nonsense", "irony", "exaggeration", "banter_reply") and not ai and not self.rules.active \
                 and not is_question(q):
             # AI 가 없을 때 장난에 '이해하지 못했어요'는 어색함 — 짧은 맞장구만 (미리 써 둔 농담 없음)
             return Reply(self.phrases.pick("backchannel"), intent="banter", origin=origin)
-        if self._plan_hit and not ai:
+        if self._plan_hit and (not ai or small):
             p = self._plan_hit
-            return Reply(f"{p.get('gist') or p['what'][:40]} 말씀이죠? 결과도 기록에 붙여 둘게요.", intent="plan_outcome", origin=origin)
+            lead = {"성공": "잘 됐네요.", "잘 안 됨": "아쉽네요.", "미뤄짐·취소": "미뤄졌군요."}.get(p["outcome"], "")
+            again = any(x["status"] == "open" and x is not p and x.get("gist") == p.get("gist") for x in self.plans.items)
+            return Reply(f"{p.get('gist') or p['what'][:40]} 말씀이죠? {lead} " + ("새 날짜로 다시 적어 둘게요." if again else "결과도 기록에 붙여 둘게요."),
+                         intent="plan_outcome", origin=origin)
         # 대화 중에 얹는 후속 질문 — 가벼운 대화·인사일 때만, 한도·반응 학습은 능동 대화와 같이
         if k in ("small_talk",) or self.turn_read.act in ("greeting", "smalltalk", "backchannel"):
             fu = self.plans.due_followups()
@@ -1009,6 +1124,28 @@ class Brain:
                         return Reply(f"{self.phrases.pick(time_greeting_key(time.localtime().tm_hour), addr=self.address())} 참, {d.tm_mon}/{d.tm_mday} {p.get('gist') or p['what'][:40]}, 어떻게 됐어요?",
                                      intent="followup", origin=origin)
         return None
+
+    async def _multi_commands(self, origin: str) -> Reply | None:
+        """v0.15 지시가 여러 개인 말 — 이브가 바로 실행할 수 있는 것(알림·할 일·기억·작업)은 각각 실행하고 결과를 함께.
+        바로 할 수 없는 것은 했다고 하지 않고 따로 말해 달라고 함. 하나도 못 하면 None(일반 처리로)"""
+        done, left = [], []
+        for p in self.intents.commands:
+            seg = p.text
+            seg2 = seg if re.search(r"(줘|주세요|해\s*놔|해\s*둬)\s*[.!?]?$", seg) else re.sub(r"고$", "", seg) + " 줘"
+            rr = self._reminder_cmd(seg2, origin) or self._memory_cmd(seg2, origin)
+            if rr is None:
+                try:
+                    rr = await self._work_cmd(seg2, origin)
+                except Exception:  # noqa: BLE001
+                    rr = None
+            rr = rr or self._builtin_command(seg2, origin)
+            (done if rr else left).append(rr.text if rr else seg)
+        if not done:
+            return None
+        txt = " ".join(done)
+        if left:
+            txt += " " + ", ".join(f"'{x[:30]}'" for x in left) + "는 제가 바로 처리할 수 있는 요청이 아니라 하지 않았어요. 따로 말씀해 주세요."
+        return Reply(txt, intent="multi", origin=origin)
 
     def _busy_reason(self) -> str:
         pr = getattr(self.eve, "proactive", None)
@@ -1420,7 +1557,9 @@ class Brain:
         prev_q = next((m["content"] for m in reversed(self.short) if m["role"] == "user"), "")
         pq2 = getattr(self, "_prev_cur_q", "")
         self._retracted |= {prev_q, pq2}
-        ids = list(dict.fromkeys(self._prev_saved + self._saved_by_q.get(prev_q, []) + self._saved_by_q.get(pq2, [])))
+        ids = list(dict.fromkeys(self._prev_saved + self._saved_by_q.get(prev_q, []) + self._saved_by_q.get(pq2, [])
+                                 + (self._turn_saved if getattr(self, "_retract_head", 0) == 0 and "retract_head" not in
+                                    getattr(self.reg, "signals", []) else [])))
         for mid in ids:
             m = self.memory.get(mid)
             if not m or m.get("kind") == "banter":
@@ -1674,6 +1813,9 @@ class Brain:
             if key == "role":
                 self._pending_field = ("role", time.time())
             return Reply("그건 아직 들은 적이 없어요. 알려 주시면 기억해 둘게요.", intent="memory_profile", origin=origin)
+        vr = self._voice_self_check(q, origin)
+        if vr:
+            return vr
         if re.search(r"(무슨|어떤|어느)\s*(모델|엔진|ai|AI|인공지능)|(모델|엔진)\s*(이름|뭐|뭐야|알려)|(gpt|챗gpt|큐웬|qwen|클로드|claude)(야|이야|지|냐|\?)", q, re.I):
             e = self.eve.engine_names()
             return Reply(f"저는 {self.name}예요. 지금 대화는 {e.get('llm', '-')} 위에서 만들고 있어요. 엔진이 바뀌어도 저는 같은 이브고요.",
@@ -1818,7 +1960,8 @@ class Brain:
         from ..ai.tiers import tier_of
         if rt is not None and rt.provider.name != "local":
             return "large"
-        st = self.router.engine.status()
+        eng = getattr(getattr(rt, "provider", None), "engine", None) if rt is not None else None
+        st = (eng or self.router.engine).status()
         name = st.get("model_name") or ""
         if not name and not str(st.get("model_id") or "").startswith("custom-"):
             name = st.get("model_id") or ""
@@ -1839,6 +1982,20 @@ class Brain:
         slow_prefill = bool(pts) and pts < 80                      # 문맥 1,000토큰 읽는 데 12초 이상
         slow_first = (st.get("n") or 0) >= 2 and (st.get("avg_first_ms") or 0) > 15000
         return slow_prefill or slow_first
+
+    def _answering_small(self) -> bool:
+        """v0.15 이번 턴에 실제로 답할 엔진이 작은 모델인가 (라우터 계획 기준: 빠른 모델 → 그 모델, 아니면 큰 모델)"""
+        try:
+            self.router.plan(self.cur_q or "", self.reg.kind)
+            if self.router.plan_info.get("pick") == "fast" and self.router.fast_ready():
+                class _F:
+                    provider = self.router.fast
+                return self._compact_for(_F)
+            if self.router.plan_info.get("pick") == "cloud":
+                return False
+        except Exception:  # noqa: BLE001
+            pass
+        return self._compact_for_local()
 
     def _compact_for_local(self) -> bool:
         class _R:
@@ -2210,6 +2367,10 @@ class Brain:
             if keep and len(keep) < len(sents):
                 ans = " ".join(keep)
         ans = _dedupe_sentences(ans)
+        # v0.15 말버릇 덜어내기 (매번 되묻기·AI 설명 반복·밋밋한 머리말) — 덧붙이지 않고 빼기만
+        ans, vn = tidy_variety(ans, self.cur_q or "", [m["content"] for m in self.short[-8:] if m["role"] == "assistant"],
+                               urgent=self.reg.kind == "urgent" or bool(self.rules.active))
+        self.variety_notes = vn
         # v0.11: 사용자 말을 그대로 되받아 적은 문장 빼기 (작은 모델이 질문을 복사해 답하는 경우 — 실측)
         uq = getattr(self, "cur_q", "") or ""
         if len(uq) >= 8:
@@ -2346,6 +2507,10 @@ class Brain:
 
         flying = any(v.get("armed") for v in vs)
         tr = self.turn_read
+        if not is_question(q) and PAST_NARRATIVE.search(q) and not self.rules.active and \
+                not re.search(r"(상태|어때|알려|보여|확인)", q):
+            # v0.15 "바람 너무 세서 다음 주로 미뤘어" 같은 지나간 일 이야기에 지금 풍속·배터리를 읽어 주지 않음 (AI 가 없을 때도)
+            return Reply(self.phrases.pick("ctx_exp"), intent="experience", origin=origin)
         # v0.7: 발화 종류·분위기에 맞춘 짧은 반응 (AI 엔진이 없을 때)
         if tr.act == "backchannel":
             return Reply(self.phrases.pick("backchannel"), intent="backchannel", origin=origin)

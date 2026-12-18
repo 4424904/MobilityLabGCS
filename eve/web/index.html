@@ -228,6 +228,11 @@
           <label class="row"><span>문맥 길이 (0=모델 권장)</span><select data-k="ai.ctx" data-num><option value="0">자동</option><option value="2048">2048</option><option value="4096">4096</option><option value="6144">6144</option><option value="8192">8192</option></select></label>
           <label class="row"><span>답을 문장 단위로 바로 말하기</span><input type="checkbox" data-k="ai.stream_speech"></label>
           <label class="row"><span>내장 AI 응답 제한 (초)</span><input type="range" min="15" max="180" step="5" data-k="ai.timeout_s" data-num><output></output></label>
+          <div class="group-h">엔진 선택(라우팅) <small>v0.15 · 질문 난이도·이 PC 의 실제 속도·준비 상태로 자동 선택</small></div>
+          <label class="row"><span>사용할 엔진</span><select data-k="ai.pin"><option value="auto">자동 (권장)</option><option value="main">항상 큰 내장 모델</option><option value="fast">항상 빠른 보조 모델</option><option value="cloud">항상 외부 AI (동의·한도 안에서)</option></select></label>
+          <label class="row"><span>빠른 보조 모델 (선택)</span><select data-k="ai.fast_model" id="fastModelSel"></select></label>
+          <div id="routeCard" class="hint"></div>
+          <p class="hint">보조 모델을 고르면 큰 모델과 함께 두 번째 내장 엔진이 뜹니다(메모리 여유가 있을 때만). 자동 모드에서 인사·짧은 확인은 큰 모델이 이 PC 에서 느릴 때 보조 모델이 바로 답하고, 기술 판단·분석·유머·관계 대화는 큰 모델이 맡습니다. 큰 모델이 시간 초과·실패하면 보조 모델이 이어 받습니다. 어떤 엔진이 답해도 같은 핵심 인격 카드·기억·검증을 씁니다.</p>
 
           <div class="group-h">외부 AI <small>Claude · OpenAI · Ollama — 개인정보 탭의 동의가 있어야 사용</small></div>
           <label class="row"><span>공급자</span><select data-k="llm.provider"><option value="none">사용 안 함</option><option value="anthropic">Claude API (Anthropic)</option><option value="openai">OpenAI API (또는 호환 서버)</option><option value="ollama">Ollama (별도 설치)</option></select></label>
@@ -238,6 +243,9 @@
           <label class="row" id="rowOaiUrl"><span>OpenAI 호환 주소</span><input data-k="llm.openai_base_url"></label>
           <label class="row" id="rowOllamaUrl"><span>Ollama 주소</span><input data-k="llm.ollama_url"></label>
           <label class="row"><span>외부 AI 응답 제한 (초)</span><input type="range" min="10" max="180" step="5" data-k="llm.timeout_s" data-num><output></output></label>
+          <label class="row"><span>외부 AI 하루 전송 한도 (글자, 0=없음)</span><input type="number" min="0" step="1000" data-k="ai.cloud_daily_chars" data-num></label>
+          <label class="row"><span>비용 추정 단가 (100만 토큰당 원·달러 등, 0=표시 안 함)</span><input type="number" min="0" step="0.1" data-k="ai.cloud_price_per_mtok" data-num></label>
+          <div id="cloudUsage" class="hint"></div>
           <div class="row-btns"><button id="llmTest" class="btn">연결 시험 (실제 요청)</button></div>
           <div id="llmState" class="card"></div>
           <p class="hint">연결 시험은 '준비됐어?' 한 문장을 실제로 보내 답을 받아 봅니다. 평소에는 비용이 들지 않는 모델 목록 조회로 키·권한을 확인합니다. 기체 제어 요청은 어떤 AI 를 쓰든 항상 거절됩니다.</p>

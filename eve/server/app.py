@@ -35,9 +35,9 @@ from ..proactive import Proactive
 from ..situation import SituationTracker
 from ..ai import hardware
 from ..avatar import AVATAR_API_VERSION, EMOTIONS, STATE_EMOTION, VISEMES, utterance as avatar_utterance
-from ..voice.pronounce import EMPHASIS, beat_before_next, pause_after, rate_for_chunk, speech_chunks
+from ..voice.pronounce import EMPHASIS, beat_before_next, first_chunks, pause_after, rate_for_chunk, speech_chunks
 from ..ai.catalog import CATALOG
-from ..ai.engine import LocalEngine
+from ..ai.engine import FastEngine, LocalEngine
 from ..ai.models import ModelManager
 from ..ai.router import AIRouter
 from ..audio.dsp import agc
@@ -155,7 +155,8 @@ class EVE:
         self.perms.listeners.append(lambda ev, data: self._threadsafe(self.broadcast, {"type": "approvals", "data": data}))
         self.models = ModelManager(on_change=lambda: self._threadsafe(self._push_ai))
         self.engine = LocalEngine(self.settings, self.models, on_change=lambda: self._threadsafe(self._push_ai))
-        self.ai = AIRouter(self, self.engine)
+        self.fast_engine = FastEngine(self.settings, self.models, on_change=lambda: self._threadsafe(self._push_ai))
+        self.ai = AIRouter(self, self.engine, self.fast_engine)
         self.work = WorkManager(self, user_dir() / "work")          # v0.8 업무 수행
         self.gcs = HubLink(self.hub)                                  # v0.8 GCS 연동 기반 (읽기 전용)
         self.flights = FlightRecorder()
@@ -215,6 +216,32 @@ class EVE:
         return {"llm": llm, "last_route": lr.get("provider"),
                 "tts": self.voice.last_engine, "stt": "Whisper (오프라인)" if self.voice.server_stt() else "-"}
 
+    def self_state(self) -> dict:
+        """v0.15 이브의 자기 점검 — 실제 상태 값만 (말로 답할 때·AI 문맥에 그대로 씀). 추측 없음"""
+        vc = self.settings.get("voice") or {}
+        rv = self.voice.rvc
+        lv = getattr(self, "last_voice", None) or {}
+        try:
+            info = rv.info or {}
+        except Exception:  # noqa: BLE001
+            info = {}
+        fe = getattr(self, "fast_engine", None)
+        snap = self.hub.snapshot() if getattr(self, "hub", None) else {}
+        return {
+            "voice": {"enabled": bool(vc.get("rvc_enabled")), "state": rv.state, "detail": rv.detail,
+                      "model": rv.model.name if getattr(rv, "model", None) else None, "hash": info.get("model_hash"),
+                      "device": info.get("device"), "verify": (info.get("verify") or {}).get("pass"),
+                      "last_voice": lv.get("voice"), "last_why": lv.get("why"), "base_engine": self.voice.last_engine,
+                      "online_tts": bool(vc.get("online_tts"))},
+            "ai": {"main": (self.engine.status().get("model_name") if self.engine.ready() else None),
+                   "main_state": getattr(self.engine, "state", ""),
+                   "fast": (fe.status().get("model_name") if fe is not None and fe.ready() else None),
+                   "cloud": self.ai.cloud.label if self.ai.cloud_ok else None,
+                   "last": (self.ai.last_route or {}).get("provider"), "last_model": (self.ai.last_route or {}).get("model")},
+            "data": {"origin": snap.get("origin"), "source": snap.get("source_detail"), "vehicles": len(snap.get("vehicles") or [])},
+            "control": "locked",
+        }
+
     def _threadsafe(self, coro_fn, *a):
         if self.loop and not self.loop.is_closed():
             self.loop.call_soon_threadsafe(lambda: asyncio.ensure_future(coro_fn(*a)))
@@ -255,6 +282,7 @@ class EVE:
         await self.brain.refresh_llm()
         if self.settings.get("ai", "local_enabled"):
             self.engine.start()                                  # 내장 AI 자동 시작 (백그라운드 로딩)
+            self._maybe_start_fast()
         self.voice.rvc.start()                                   # RVC 사전 로딩 (백그라운드)
         self._tasks += [asyncio.create_task(self._control_loop()),
                         asyncio.create_task(self.voice.prewarm_loop()),
@@ -292,6 +320,47 @@ class EVE:
             await self.source.stop()
         self.voice.close()
         self.engine.stop()                                       # 내장 AI 자동 종료
+        self.fast_engine.stop()
+
+    def fast_engine_ok(self) -> tuple[bool, str]:
+        """v0.15 보조(빠른) 모델을 함께 띄워도 되는가 — 모델을 골랐고, 메모리에 여유가 있을 때만"""
+        a = self.settings.get("ai") or {}
+        mid = a.get("fast_model") or ""
+        if not (a.get("local_enabled") and mid):
+            return False, "보조 모델을 고르지 않음"
+        if mid == (a.get("local_model") or ""):
+            return False, "큰 모델과 같은 모델"
+        p = self.models.path_of(mid)
+        if not p:
+            return False, "보조 모델이 설치되어 있지 않음"
+        try:
+            import psutil
+            need = p.stat().st_size / 2**30 + 1.0
+            avail = psutil.virtual_memory().available / 2**30
+            if avail < need + 2.0:
+                return False, f"메모리 부족 (여유 {avail:.1f}GB, 필요 약 {need + 2.0:.1f}GB)"
+        except Exception:  # noqa: BLE001
+            pass
+        return True, ""
+
+    def _maybe_start_fast(self):
+        """큰 모델이 다 올라온 뒤에 메모리를 보고 결정 (동시에 올리면 여유 메모리를 잘못 봄)"""
+        import threading
+
+        def go():
+            t0 = time.time()
+            while self.engine.state == "starting" and time.time() - t0 < 300:
+                time.sleep(1)
+            self._start_fast_now()
+        threading.Thread(target=go, daemon=True, name="eve-fast-start").start()
+
+    def _start_fast_now(self):
+        ok, why = self.fast_engine_ok()
+        if ok:
+            self.fast_engine.start()
+        else:
+            self.fast_engine.stop(wait=False)
+            self.fast_engine.detail = why
 
     async def _preload_stt(self):
         e = self.voice.server_stt()
@@ -681,6 +750,8 @@ class EVE:
         prosody = self.prosody(kind, register or (self.speech_register() if kind == "reply" else "normal"))
         # v0.9 인격 상태 + v0.11 말하기 방식 → 말 속도·문장 사이 쉼 (피치는 바꾸지 않음 — Winter 음색 유지)
 
+        first_done = [False]
+
         async def producer():
             while True:
                 sent = await q.get()
@@ -688,7 +759,13 @@ class EVE:
                     await tasks.put(None)
                     return
                 # 긴 문장은 쉼표·연결 어미에서 나눠 짧은 단위로 (첫 소리 빨라지고 음색 변환도 빠름)
-                chunks = speech_chunks(sent) if not urgent else [sent]
+                if urgent:
+                    chunks = [sent]
+                elif not first_done[0]:            # v0.15 답의 첫 문장은 첫 조각을 짧게 → 첫 소리 시간 단축
+                    chunks = first_chunks(sent)
+                    first_done[0] = True
+                else:
+                    chunks = speech_chunks(sent)
                 for i, ch in enumerate(chunks):
                     r_ = 0 if urgent else prosody["rate"]
                     if not urgent and prosody.get("register") in ("report", "explain") and len(re.findall(r"\d", ch)) >= 2:
@@ -745,6 +822,14 @@ class EVE:
                         r["pcm"] = np.concatenate([np.zeros(int(r["sr"] * 0.22), dtype=np.float32), r["pcm"]])  # 감정에는 한 박자 쉬고
                     n_said += 1
                     r["pcm"] = np.concatenate([r["pcm"], np.zeros(int(r["sr"] * gap), dtype=np.float32)])
+                if r["pcm"] is not None and n_said == 1:
+                    # v0.15 요청(문장 넣은 시각) → 첫 소리 준비까지. 답 전체 기준은 reply 경로에서 따로 기록
+                    self.voice.timing(first_audio_ms=(time.time() - t_req) * 1000)
+                    self.last_voice["first_audio_ms"] = int((time.time() - t_req) * 1000)
+                    if self._cur and rid == self._cur.get("id") and self._cur.get("t0"):
+                        qa = (time.time() - self._cur["t0"]) * 1000          # 질문 → 첫 소리 (사용자가 느끼는 시간)
+                        self.voice.timing(question_to_audio_ms=qa)
+                        self.last_voice["question_to_audio_ms"] = int(qa)
                 if r["pcm"] is not None and self.out.available:
                     self.out.play(r["pcm"], r["sr"], akind, meta)
                 elif r["pcm"] is not None:
@@ -805,7 +890,7 @@ class EVE:
         await self.broadcast({"type": "user", "text": text, "source": source})
         await self.set_state("analyzing")
         rid = uuid.uuid4().hex[:10]
-        cur = {"id": rid, "q": text, "parts": [], "said": [], "done": False, "text": ""}
+        cur = {"id": rid, "q": text, "parts": [], "said": [], "done": False, "text": "", "t0": time.time()}
         self._cur = cur
         stream_speech = speak and bool(self.settings.get("ai", "stream_speech"))
         sq: asyncio.Queue | None = None
@@ -1077,6 +1162,8 @@ class EVE:
                 self.engine.restart()
             else:
                 self.engine.stop()
+        if any(k in a for k in ("fast_model", "local_enabled")):
+            self._maybe_start_fast()
         if "ai" in patch or "privacy" in patch:
             self._threadsafe(self._push_ai)
         if "general" in patch:
@@ -1084,7 +1171,13 @@ class EVE:
 
     # ---------------- AI 엔진 상태·자원 ----------------
     def ai_status(self) -> dict:
-        return {**self.ai.status(), "engine": self.engine.status()}
+        try:
+            from ..ai import catalog as _cat
+            inst = [{"id": k, "name": (v or {}).get("name") or (_cat.get(k) or {}).get("name") or k}
+                    for k, v in self.models.installed().items()]
+        except Exception:  # noqa: BLE001
+            inst = []
+        return {**self.ai.status(), "engine": self.engine.status(), "installed": inst}
 
     async def _push_ai(self):
         e = self.engine
@@ -1092,6 +1185,12 @@ class EVE:
         if e.state == "ready" and key != getattr(self, "_primed", None):
             self._primed = key
             asyncio.ensure_future(self.brain.prime_local())
+        fe = getattr(self, "fast_engine", None)
+        if fe is not None and fe.state == "ready" and self.ai.fast is not None:
+            fkey = (fe.state, fe.model_id, fe.port)
+            if fkey != getattr(self, "_primed_fast", None):
+                self._primed_fast = fkey
+                asyncio.ensure_future(self.brain.prime_local(self.ai.fast))
         now = time.time()
         if now - self._ai_push_t < 0.4:
             return

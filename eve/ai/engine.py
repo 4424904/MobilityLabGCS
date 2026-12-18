@@ -119,6 +119,8 @@ def _linux_pdeathsig():
 
 class LocalEngine:
     """상태: off | starting | ready | error | no_model | no_runtime"""
+    PID = "llama.pid"
+    ROLE = "main"
 
     def __init__(self, settings, models, on_change=None):
         self.settings = settings
@@ -234,6 +236,22 @@ class LocalEngine:
                 break
         return mid, p
 
+    def kv_dir(self) -> Path | None:
+        """v0.15 문맥 캐시 저장 폴더. llama-server 가 Windows 에서 한글 경로를 못 다룰 수 있어 영문 경로일 때만 사용"""
+        if (self.cfg or {}).get("kv_persist", True) is False:
+            return None
+        p = user_dir() / "runtime" / "kv"
+        try:
+            str(p).encode("ascii")
+        except UnicodeEncodeError:
+            return None
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+    def kv_file(self) -> str:
+        import re as _re
+        return f"{self.ROLE}-{_re.sub(r'[^A-Za-z0-9._-]', '_', self.model_id or 'model')}.bin"
+
     # ---------------- 실행 ----------------
     def start(self, wait: bool = False):
         self._want = True
@@ -283,6 +301,9 @@ class LocalEngine:
         a = [exe, "-m", _arg_path(path), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(ctx),
              "-t", str(threads), "-np", "1", "--no-webui", "-cram", "256", "--reasoning", "off",
              "--log-disable"]
+        kv = self.kv_dir()
+        if kv:
+            a += ["--slot-save-path", str(kv)]            # v0.15 예열 문맥을 디스크에 저장 → 다시 켤 때 다시 계산하지 않음
         if kind == "cpu":
             a += ["-ngl", "0", "-dev", "none"]
         else:
@@ -339,7 +360,7 @@ class LocalEngine:
             self._job.add(self.proc.pid)
         try:
             (user_dir() / "runtime").mkdir(exist_ok=True)
-            (user_dir() / "runtime" / "llama.pid").write_text(str(self.proc.pid))
+            (user_dir() / "runtime" / self.PID).write_text(str(self.proc.pid))
         except OSError:
             pass
         import httpx
@@ -370,7 +391,7 @@ class LocalEngine:
             return ""
 
     def _cleanup_orphan(self):
-        pf = user_dir() / "runtime" / "llama.pid"
+        pf = user_dir() / "runtime" / self.PID
         if not pf.exists():
             return
         try:
@@ -395,7 +416,7 @@ class LocalEngine:
                     p.kill()
                 except Exception:  # noqa: BLE001
                     pass
-        (user_dir() / "runtime" / "llama.pid").unlink(missing_ok=True)
+        (user_dir() / "runtime" / self.PID).unlink(missing_ok=True)
 
     def stop(self, wait: bool = True):
         self._want = False
@@ -452,3 +473,30 @@ class LocalEngine:
 
 def dumps(x) -> str:
     return json.dumps(x, ensure_ascii=False)
+
+
+class FastEngine(LocalEngine):
+    """v0.15 보조(빠른) 내장 모델 — 큰 모델이 CPU 에서 느릴 때(예: 12B 첫 마디 1분 이상) 인사·짧은 질문·상태 확인은
+    작은 모델이 바로 답하고, 기술 판단·분석·유머·긴 기억 대화는 큰 모델이 맡게 하기 위한 두 번째 llama-server.
+    - 설정 ai.fast_model 이 비어 있으면 켜지지 않음(기본). 메모리가 모자라면 켜지 않음(라우터가 판단)
+    - 문맥 2048, 스레드는 큰 모델과 나눠 씀(코어의 1/3), 프로세스·pid 파일은 큰 모델과 따로"""
+    PID = "llama-fast.pid"
+    ROLE = "fast"
+
+    @property
+    def cfg(self) -> dict:
+        c = dict(self.settings.get("ai") or {})
+        phys = (hardware.detect().get("cpu") or {}).get("physical") or 2
+        c.update(ctx=int(c.get("fast_ctx") or 2048), threads=max(1, round(phys / 3)), gpu_layers=c.get("fast_gpu_layers", 0),
+                 accel=c.get("fast_accel", "cpu"), load_timeout_s=90)
+        return c
+
+    def _model_path(self):
+        mid = (self.settings.get("ai") or {}).get("fast_model") or ""
+        p = self.models.path_of(mid) if mid else None
+        return (mid, p) if p else ("", None)
+
+    def _order(self):
+        o = super()._order()
+        want = self.cfg.get("accel", "cpu")
+        return ["cpu"] if want == "cpu" and "cpu" in o else o

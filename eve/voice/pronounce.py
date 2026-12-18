@@ -234,6 +234,16 @@ def speech_chunks(sentence: str, max_chars: int = 32) -> list[str]:
     return speech_chunks(s[:best[1]], max_chars) + speech_chunks(s[best[1]:], max_chars)
 
 
+def first_chunks(sentence: str, max_chars: int = 32, first_max: int = 16) -> list[str]:
+    """v0.15 답의 첫 문장: 첫 조각만 더 짧게(쉼표·연결 어미 기준) 잘라 첫 소리를 빨리 냄.
+    억지로 자르지 않음 — 자연스러운 끊는 자리가 없으면 원래 단위 그대로"""
+    out = speech_chunks(sentence, max_chars)
+    if not out or len(out[0]) <= first_max:
+        return out
+    head = speech_chunks(out[0], first_max)
+    return head + out[1:]
+
+
 def pause_after(text: str, last_in_sentence: bool, rng=None) -> float:
     """말 사이 쉼(초) — 사람처럼 문장 끝·질문·쉼표에 따라 다르게, 약간의 변화"""
     import random

@@ -677,6 +677,15 @@ function renderAI() {
   }
   $("#privacyNote").innerHTML = settings.privacy.cloud_consent ? `<span class="mid">외부 전송 동의 켜짐.</span> 모드가 LOCAL 이면 그래도 외부로 보내지 않습니다.` : "외부 전송 동의 꺼짐 — 외부 AI 를 쓰지 않습니다.";
   renderModels();
+  const pl = ai.plan || {}, fe = ai.fast;
+  $("#routeCard").innerHTML = `빠른 보조 모델: ${fe && fe.model ? esc(fe.model) + " · " + esc(ENG_KO[fe.state] || fe.state) : esc((fe && fe.detail) || "사용 안 함")}` +
+    (pl.pick ? `<br>최근 판단: 난이도 ${esc({ fast: "짧은 말", normal: "일반", deep: "판단·분석·유머" }[pl.difficulty] || pl.difficulty)} → ${esc({ main: "큰 모델", fast: "빠른 모델", cloud: "외부 AI" }[pl.pick] || pl.pick)} (${esc(pl.why || "")})` +
+      `${pl.main_ms ? ` · 큰 모델 예상 첫 마디 ${(pl.main_ms / 1000).toFixed(1)}초` : ""}${pl.fast_ms ? ` · 빠른 모델 ${(pl.fast_ms / 1000).toFixed(1)}초` : ""}` : "");
+  const cu = ai.cloud_usage || {};
+  $("#cloudUsage").textContent = `오늘 외부 전송: ${cu.sends || 0}회 · ${(cu.chars || 0).toLocaleString()}자 (약 ${(cu.tokens_est || 0).toLocaleString()} 토큰)` +
+    (cu.cost_est != null ? ` · 추정 비용 ${cu.cost_est}` : "") + (cu.daily_cap_chars ? ` · 한도 ${cu.daily_cap_chars.toLocaleString()}자${cu.over_cap ? " — 도달, 오늘은 외부 AI 를 쓰지 않음" : ""}` : "");
+  const fs = $("#fastModelSel");
+  if (fs && ai.installed) { fs.innerHTML = `<option value="">사용 안 함</option>` + ai.installed.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(""); fs.value = settings.ai.fast_model || ""; }
 }
 function renderModels() {
   if (!$("#modelList")) return;
@@ -709,6 +718,15 @@ function renderHW() {
     <div style="margin-top:8px"><b>추천</b> · ${esc(r.reason)} 실행 방식: ${r.backend.toUpperCase()}</div>`;
   $("#diskFree").textContent = ai && ai.disk_free_gb ? `남은 디스크 ${ai.disk_free_gb} GB` : "";
   renderModels();
+  const pl = ai.plan || {}, fe = ai.fast;
+  $("#routeCard").innerHTML = `빠른 보조 모델: ${fe && fe.model ? esc(fe.model) + " · " + esc(ENG_KO[fe.state] || fe.state) : esc((fe && fe.detail) || "사용 안 함")}` +
+    (pl.pick ? `<br>최근 판단: 난이도 ${esc({ fast: "짧은 말", normal: "일반", deep: "판단·분석·유머" }[pl.difficulty] || pl.difficulty)} → ${esc({ main: "큰 모델", fast: "빠른 모델", cloud: "외부 AI" }[pl.pick] || pl.pick)} (${esc(pl.why || "")})` +
+      `${pl.main_ms ? ` · 큰 모델 예상 첫 마디 ${(pl.main_ms / 1000).toFixed(1)}초` : ""}${pl.fast_ms ? ` · 빠른 모델 ${(pl.fast_ms / 1000).toFixed(1)}초` : ""}` : "");
+  const cu = ai.cloud_usage || {};
+  $("#cloudUsage").textContent = `오늘 외부 전송: ${cu.sends || 0}회 · ${(cu.chars || 0).toLocaleString()}자 (약 ${(cu.tokens_est || 0).toLocaleString()} 토큰)` +
+    (cu.cost_est != null ? ` · 추정 비용 ${cu.cost_est}` : "") + (cu.daily_cap_chars ? ` · 한도 ${cu.daily_cap_chars.toLocaleString()}자${cu.over_cap ? " — 도달, 오늘은 외부 AI 를 쓰지 않음" : ""}` : "");
+  const fs = $("#fastModelSel");
+  if (fs && ai.installed) { fs.innerHTML = `<option value="">사용 안 함</option>` + ai.installed.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join(""); fs.value = settings.ai.fast_model || ""; }
 }
 async function loadAI(refresh) {
   try {

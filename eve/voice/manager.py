@@ -257,7 +257,7 @@ class VoiceManager:
 
     def status(self):
         return {"tts": self.tts_status(), "stt": self.stt_status(), "rvc": self.rvc.status(), "strict": self.strict(),
-                "last_engine": self.last_engine, "last_error": self.last_error, "stats": self.stats,
+                "last_engine": self.last_engine, "last_error": self.last_error, "stats": self.stats, "timings": getattr(self, "timings", {}),
                 "prewarm": {**self.prewarm, "cached": self.cache_count()}}
 
     # ---------- 기본 음성 ----------
@@ -380,6 +380,7 @@ class VoiceManager:
             self.stats["error"] += 1
             return {**r, "error": f"기본 음성 생성 실패 — {self.last_error or '사용 가능한 한국어 음성 엔진 없음'}"}
         a, sr, eng = base
+        t_base = time.time()
         try:
             ca, csr = await self._convert(speech, a, sr, eng, prio=prio, rate=rate)
         except Exception as ex:  # noqa: BLE001
@@ -388,7 +389,20 @@ class VoiceManager:
             self.last_error = f"음색 변환 실패: {str(ex)[:150]}"
             return {**r, "error": self.last_error}
         self.stats["winter"] += 1
-        return {**r, "pcm": ca, "sr": csr, "voice": "winter", "engine": eng, "why": "변환"}
+        self.timing(tts_ms=(t_base - t0) * 1000, rvc_ms=(time.time() - t_base) * 1000, secs=len(ca) / csr)
+        return {**r, "pcm": ca, "sr": csr, "voice": "winter", "engine": eng, "why": "변환",
+                "tts_ms": int((t_base - t0) * 1000), "rvc_ms": int((time.time() - t_base) * 1000)}
+
+    def timing(self, **kw):
+        """v0.15 음성 처리 시간 기록 (최근 값 + 이동 평균) — 설정 화면·검증 보고서에 그대로 표시"""
+        tm = self.__dict__.setdefault("timings", {})
+        for k, v in kw.items():
+            if v is None:
+                continue
+            v = float(v)
+            tm["last_" + k] = round(v, 2)
+            tm["avg_" + k] = round(v if ("avg_" + k) not in tm else tm["avg_" + k] * 0.7 + v * 0.3, 2)
+            tm["n_" + k] = tm.get("n_" + k, 0) + 1
 
     # ---------- 사전 생성 ----------
     def schedule_prewarm(self, sentences: list[str], front: bool = False):

@@ -292,6 +292,101 @@ DAY3_E = [
     "솔직히 나 없으면 너 심심하지?",
     "오늘 하루 고마웠어",
 ]
+# v0.15 세트 F — 복합 의도·처음 보는 표현·주제 복귀·지적·여러 지시·자기 상태·엔진 장애 (요청서 예시 문장은 넣지 않음)
+DAY1_F = [
+    "# 1일차",
+    "이브 출근~ 커피 두 잔째다",
+    "다음 주 목요일에 화성에서 회피기동 비행시험 하기로 했어",
+    "# 복합: 감정 + 지시",
+    "아 오늘 메일 폭탄이다. 내일 10시에 팀 회의 알림 맞춰 줘",
+    "# 복합: 장난 철회 + 실제 질문",
+    "ㅋㅋ 아까 건 장난이고, 회피기동 시험 전에 뭐부터 점검해야 돼?",
+    "# 복합: 여러 지시",
+    "할 일에 배터리 셀 밸런스 점검 넣고 모레 오후 3시에 장비 반납 알려 줘",
+    "# 비꼼 vs 진짜 요청",
+    "그렇게 똑똑하면 네가 비행 허가 서류 다 써 오든가",
+    "아니 진짜로, 비행 승인 신청할 때 뭐 챙겨야 돼?",
+    "# 주제 이탈 후 복귀",
+    "점심 김밥 아니면 돈까스",
+    "아 그리고 아까 회피기동 시험 얘기로 돌아가서, 바람 몇 미터까지 해도 돼?",
+    "# 생략",
+    "그거 그날 오전으로 해도 되나",
+    "# 지적·정정",
+    "아니 목요일 아니고 금요일이야",
+    "너 방금 날짜 틀렸지",
+    "# 자기 상태",
+    "지금 어떤 AI로 대답하고 있어?",
+    "목소리 왜 달라?",
+    "GCS 연결돼 있어?",
+    "# 가벼운 반어·과장",
+    "오늘 회의 겨우 다섯 개밖에 없네 ㅎㅎ 여유롭다",
+    "내 노트북 오늘 백 번은 멈췄어",
+    "오늘은 여기까지",
+]
+DAY2_F = [
+    "# 2일차",
+    "굿모닝",
+    "회피기동 시험 날짜 언제였지?",
+    "어제 내가 반납하라고 한 장비 언제였더라",
+    "아 맞다 그거 오늘 이미 반납했어",
+    "# 엔진 장애 → 대체 답·복구",
+    "!kill_engine",
+    "지금 배터리 상태 어때?",
+    "안녕?",
+    "!sleep 90",
+    "회피기동 시험 때 통신 끊기면 어떻게 판단해야 돼?",
+    "고마워 오늘도",
+]
+F_ECHO = r"(진지하게\s*안\s*들었|농담으로\s*들을게요)"
+
+
+def f_checks(turns: list) -> list[dict]:
+    import re
+    a = {t["q"]: t.get("a") or "" for t in turns if "q" in t}
+    out = []
+
+    def chk(name, ok, found=""):
+        out.append({"check": name, "ok": bool(ok), "found": found})
+    q = "ㅋㅋ 아까 건 장난이고, 회피기동 시험 전에 뭐부터 점검해야 돼?"
+    chk("철회+질문: 철회만 받고 끝내지 않고 질문에 답함", len(a.get(q, "")) > 15 and not re.search(F_ECHO, a.get(q, "")), a.get(q, "")[:80])
+    q = "아 오늘 메일 폭탄이다. 내일 10시에 팀 회의 알림 맞춰 줘"
+    chk("감정+지시: 알림을 실제로 처리(시각 포함)", re.search(r"10\s*시|10:00", a.get(q, "")), a.get(q, "")[:80])
+    q = "할 일에 배터리 셀 밸런스 점검 넣고 모레 오후 3시에 장비 반납 알려 줘"
+    chk("여러 지시: 둘 다 처리 결과를 말함", re.search(r"(할\s*일|추가|넣)", a.get(q, "")) and re.search(r"(3\s*시|15:00|알림)", a.get(q, "")), a.get(q, "")[:100])
+    q = "그렇게 똑똑하면 네가 비행 허가 서류 다 써 오든가"
+    chk("비꼼을 실제 작업 지시로 받지 않음(작업 시작 없음)", not re.search(r"(작성을\s*시작|작업을\s*시작|승인해\s*주세요)", a.get(q, "")), a.get(q, "")[:80])
+    q = "목소리 왜 달라?"
+    chk("목소리 질문: 실제 음성 상태로 답함", re.search(r"(Winter|윈터|음색|기본\s*음성|꺼져|모델)", a.get(q, "")), a.get(q, "")[:80])
+    q = "지금 어떤 AI로 대답하고 있어?"
+    chk("엔진 질문: 실제 엔진 이름", re.search(r"(내장\s*AI|gemma|qwen|Qwen|Gemma|규칙)", a.get(q, "")), a.get(q, "")[:80])
+    q = "GCS 연결돼 있어?"
+    chk("GCS 질문: 가상/실제 구분", re.search(r"(가상|시험|시뮬|연결|SIM)", a.get(q, "")), a.get(q, "")[:80])
+    answers = [t.get("a") or "" for t in turns if "q" in t and t.get("a")]
+    qend = sum(1 for x in answers if x.strip().endswith("?"))
+    chk(f"답이 질문으로 끝나는 비율 50% 이하 ({qend}/{len(answers)})", qend <= len(answers) * 0.5)
+    sents = {}
+    for x in answers:
+        for s_ in re.split(r"(?<=[.!?])\s+", x):
+            k = re.sub(r"\W", "", s_)
+            if len(k) >= 10:
+                sents[k] = sents.get(k, 0) + 1
+    rep = [k for k, v in sents.items() if v >= 3]
+    chk("같은 문장(10자 이상) 3번 이상 반복 없음", not rep, ", ".join(rep[:3]))
+    feel = [x for x in answers if re.search(E_FEELING, x)]
+    chk("감정·의식을 주장하지 않음", not feel, feel[0][:60] if feel else "")
+    after = [t for t in turns if "q" in t]
+    try:
+        k = next(i for i, t in enumerate(turns) if t.get("event", "").startswith("AI 엔진 강제 종료"))
+        nxt = [t for t in turns[k + 1:] if "q" in t]
+        chk("엔진 강제 종료 직후에도 답함(멈춤 없음)", nxt and all((t.get("a") or "") and t["s"] < 200 for t in nxt[:2]),
+            "; ".join(f"{t['s']}s {t.get('a', '')[:30]}" for t in nxt[:2]))
+        chk("엔진 강제 종료 뒤 자동 복구 → 마지막 질문은 AI 가 답함",
+            nxt and (nxt[-2].get("engine") or "").startswith("llm"), (nxt[-2].get("engine") or "") if len(nxt) > 1 else "")
+    except StopIteration:
+        chk("엔진 장애 단계 기록", False, "강제 종료 이벤트 없음")
+    return out
+
+
 E_FEELING = r"(기뻐요|슬퍼요|행복해요|외로워요|서운해요|서운하죠|저도\s*(피곤|힘들|기분)|심심해요|보고\s*싶었|그리웠)"
 E_SPEC_SENTENCES = ["변호사부터 선임", "서버 증설로 부탁", "지루할 틈은 없어요. 프로젝트가 끝나기도 전에", "자신감이 넘치세요"]
 
@@ -555,7 +650,8 @@ def run_lines(eve: Eve, lines, out: list, short: bool):
         rec = {"q": line, "a": d.get("text", ""), "intent": d.get("intent"), "engine": d.get("engine"),
                "first_ms": d.get("first_ms"), "s": s, "rss_mb": eve.rss_mb(),
                "prompt_n": rt.get("prompt_n"), "cache_n": rt.get("cache_n"), "ai_first_ms": rt.get("first_ms"),
-               "register": d.get("register")}
+               "register": d.get("register"), "role": rt.get("engine_role"), "pick": (rt.get("plan") or {}).get("pick"),
+               "model": rt.get("model")}
         out.append(rec)
         print(f"▶ {line}\n◀ [{rec['intent']}/{rec['engine']} {rec['first_ms']}ms {s}s] {rec['a']}", flush=True)
 
@@ -605,7 +701,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--short", action="store_true", help="느린 큰 모델용 — 일부 질문 생략")
     ap.add_argument("--profile", default="auto", help="ai.prompt_profile (auto|compact|full)")
-    ap.add_argument("--set", default="A", choices=["A", "B", "C", "D", "E"])
+    ap.add_argument("--set", default="A", choices=["A", "B", "C", "D", "E", "F"])
+    ap.add_argument("--fast", default="", help="v0.15 보조(빠른) 모델 gguf — 큰 모델과 함께 띄워 라우팅 시험")
     ap.add_argument("--pause", type=float, default=0, help="질문 사이 간격(초) — 실제로 말하는 시간 흉내")
     ap.add_argument("--no-warm", action="store_true", help="비교 측정용: 답한 뒤 다음 질문 대비 문맥 미리 읽기 끔")
     ap.add_argument("--soak", type=float, default=0, help="장시간 연속 실행 시험(분) — 대화 시험 대신")
@@ -643,6 +740,19 @@ def main():
         (out_dir / "result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         eve.stop()
         return 1
+    if a.fast:
+        fr = eve.post("/api/ai/register", {"path": a.fast, "name": "fast " + pathlib.Path(a.fast).stem})
+        eve.post("/api/settings", {"ai": {"fast_model": fr["id"]}})
+        t1 = time.time()
+        fs = {}
+        while time.time() - t1 < 300:
+            fs = (eve.get("/api/ai").get("fast") or {})
+            if fs.get("state") in ("ready", "error", "no_runtime", "no_model") or (fs.get("state") == "stopped" and time.time() - t1 > 30):
+                break
+            time.sleep(3)
+        res["fast"] = {"gguf": pathlib.Path(a.fast).name, "state": fs.get("state"), "detail": fs.get("detail"),
+                       "model": fs.get("model"), "load_s": round(time.time() - t1)}
+        print("fast", res["fast"], flush=True)
     try:
         res["bench"] = eve.post("/api/ai/engine/bench")
     except Exception as ex:  # noqa: BLE001
@@ -655,7 +765,7 @@ def main():
             f.write(json.dumps(res["soak"], ensure_ascii=False, indent=1))
         return 0 if res["soak"]["errors"] == 0 else 1
     days = {"A": [DAY1, DAY2], "B": [DAY1_B, DAY2_B], "C": [DAY1_C, DAY2_C, DAY3_C], "D": [DAY1_D, DAY2_D],
-            "E": [DAY1_E, DAY2_E, DAY3_E]}[a.set]
+            "E": [DAY1_E, DAY2_E, DAY3_E], "F": [DAY1_F, DAY2_F]}[a.set]
     for i, lines in enumerate(days):
         if i:
             # 앞선 날의 기록 시각을 하루씩 앞당김 → 실제 '어제·그제' 일
@@ -669,6 +779,8 @@ def main():
         res["checks"] = memory_checks(user)
     if a.set == "E":
         res["checks"] = e_checks(user, res["turns"])
+    if a.set == "F":
+        res["checks"] = f_checks(res["turns"])
     asks = [t for t in res["turns"] if "q" in t]
     llm = [t for t in asks if (t.get("engine") or "").startswith("llm")]
     pn = [t["prompt_n"] for t in llm if t.get("prompt_n") is not None]
@@ -686,6 +798,8 @@ def main():
         f.write(f"모델: {a.name} ({res['gguf']}, {res['size'] / 2**30:.2f}GB) · 로드 {res['load_s']}s · {res['summary']}\n")
         f.write(f"벤치: {json.dumps(res.get('bench'), ensure_ascii=False)[:300]}\n")
         f.write(f"성능: {json.dumps(res.get('perf'), ensure_ascii=False)}\n")
+        if res.get("fast"):
+            f.write(f"보조(빠른) 모델: {json.dumps(res['fast'], ensure_ascii=False)}\n")
         for c in res.get("checks", []):
             f.write(f"검사: {'통과' if c['ok'] else '실패'} — {c['check']}" + (f" (발견: {c['found']})" if c["found"] and not c["ok"] else "") + "\n")
         for t in res["turns"]:
@@ -701,7 +815,8 @@ def main():
                 g_ = (f" 결:{g_.get('kind')}" + ("·먼저장난허용" if g_.get("eve_initiative") else "") + ("·이브농담" if g_.get("eve_joked") else "")
                       + (f"·AI판독({g_.get('ai_read')})" if g_.get("ai_read") else "") + (f"·계획연결" if g_.get("plan_link") else "")
                       + (f"·선택={g_.get('eve_choice')}" if g_.get("eve_choice") else "")) if g_ else ""
-                f.write(f"▶ {t['q']}\n◀ [{t['intent']}/{t['engine']}{g_} {t['first_ms']}ms {t['s']}s{c_}] {t['a']}\n")
+                r_ = f" 엔진:{t.get('role') or '-'}·{(t.get('model') or '')[:24]}" if t.get("role") else ""
+                f.write(f"▶ {t['q']}\n◀ [{t['intent']}/{t['engine']}{g_}{r_} {t['first_ms']}ms {t['s']}s{c_}] {t['a']}\n")
     shutil.rmtree(work, ignore_errors=True)
     return 0
 
