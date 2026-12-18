@@ -1,4 +1,4 @@
-name: Voice base — new phrases (v1.3.17 pack v4.4) (Supertonic)
+name: Voice base — new phrases (v1.3.19 pack v4.5) (Supertonic)
 
 # Several noise seeds of every clip at the pace set below (speed 0.8 ≈ the v3 speaking rate, about
 # 4.8 syllables/s after trimming), so the clearest take can be chosen after offline voice conversion.
@@ -30,7 +30,7 @@ jobs:
           SPEED: '0.8'
         run: |
           for sd in 1 2 3 4 5; do
-            IDS=tools/voice/v44_ids.json SEED=$sd python tools/voice/make_base_supertonic.py tools/voice/phrases_st.json out/k$sd supertonic-3 F4 $SPEED 16 > /dev/null
+            IDS=tools/voice/v45_ids.json SEED=$sd python tools/voice/make_base_supertonic.py tools/voice/phrases_st.json out/k$sd supertonic-3 F4 $SPEED 16 > /dev/null
           done
           ls out/k1 | wc -l
       - name: Publish → voice-takes3

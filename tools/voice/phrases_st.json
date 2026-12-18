@@ -1522,6 +1522,294 @@
    "group": "general"
   },
   {
+   "id": "st_head",
+   "file": "st_head.wav",
+   "text": "기체 상태.",
+   "speak": "기체 상태.",
+   "en": "Vehicle status.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "st_head@1",
+   "file": "st_head@1.wav",
+   "text": "1번 기체 상태.",
+   "speak": "일번 기체 상태.",
+   "en": "Vehicle 1 status.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "st_head@2",
+   "file": "st_head@2.wav",
+   "text": "2번 기체 상태.",
+   "speak": "이번 기체 상태.",
+   "en": "Vehicle 2 status.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "st_head@3",
+   "file": "st_head@3.wav",
+   "text": "3번 기체 상태.",
+   "speak": "삼번 기체 상태.",
+   "en": "Vehicle 3 status.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "st_head@4",
+   "file": "st_head@4.wav",
+   "text": "4번 기체 상태.",
+   "speak": "사번 기체 상태.",
+   "en": "Vehicle 4 status.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "uav_n",
+   "file": "uav_n.wav",
+   "text": "기체.",
+   "speak": "기체.",
+   "en": "Vehicle.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "uav_n@1",
+   "file": "uav_n@1.wav",
+   "text": "1번 기체.",
+   "speak": "일번 기체.",
+   "en": "Vehicle 1.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "uav_n@2",
+   "file": "uav_n@2.wav",
+   "text": "2번 기체.",
+   "speak": "이번 기체.",
+   "en": "Vehicle 2.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "uav_n@3",
+   "file": "uav_n@3.wav",
+   "text": "3번 기체.",
+   "speak": "삼번 기체.",
+   "en": "Vehicle 3.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "uav_n@4",
+   "file": "uav_n@4.wav",
+   "text": "4번 기체.",
+   "speak": "사번 기체.",
+   "en": "Vehicle 4.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_batt",
+   "file": "w_batt.wav",
+   "text": "배터리",
+   "speak": "배터리",
+   "en": "battery",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_pct",
+   "file": "w_pct.wav",
+   "text": "퍼센트.",
+   "speak": "퍼센트.",
+   "en": "percent.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_alt",
+   "file": "w_alt.wav",
+   "text": "고도",
+   "speak": "고도",
+   "en": "altitude",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_m",
+   "file": "w_m.wav",
+   "text": "미터.",
+   "speak": "미터.",
+   "en": "meters.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_sats",
+   "file": "w_sats.wav",
+   "text": "위성",
+   "speak": "위성",
+   "en": "satellites",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_cnt",
+   "file": "w_cnt.wav",
+   "text": "개.",
+   "speak": "개.",
+   "en": ".",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_from_home",
+   "file": "w_from_home.wav",
+   "text": "이륙 지점에서",
+   "speak": "이륙 지점에서",
+   "en": "from the launch point",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_dist",
+   "file": "w_dist.wav",
+   "text": "거리",
+   "speak": "거리",
+   "en": "distance",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_nodata",
+   "file": "w_nodata.wav",
+   "text": "데이터 없음.",
+   "speak": "데이터 없음.",
+   "en": "no data.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_ground",
+   "file": "w_ground.wav",
+   "text": "지상.",
+   "speak": "지상.",
+   "en": "on the ground.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "dir_n",
+   "file": "dir_n.wav",
+   "text": "북쪽",
+   "speak": "북쪽",
+   "en": "north",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "dir_ne",
+   "file": "dir_ne.wav",
+   "text": "북동쪽",
+   "speak": "북동쪽",
+   "en": "north-east",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "dir_e",
+   "file": "dir_e.wav",
+   "text": "동쪽",
+   "speak": "동쪽",
+   "en": "east",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "dir_se",
+   "file": "dir_se.wav",
+   "text": "남동쪽",
+   "speak": "남동쪽",
+   "en": "south-east",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "dir_s",
+   "file": "dir_s.wav",
+   "text": "남쪽",
+   "speak": "남쪽",
+   "en": "south",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "dir_sw",
+   "file": "dir_sw.wav",
+   "text": "남서쪽",
+   "speak": "남서쪽",
+   "en": "south-west",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "dir_w",
+   "file": "dir_w.wav",
+   "text": "서쪽",
+   "speak": "서쪽",
+   "en": "west",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "dir_nw",
+   "file": "dir_nw.wav",
+   "text": "북서쪽",
+   "speak": "북서쪽",
+   "en": "north-west",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "brief_batt",
+   "file": "brief_batt.wav",
+   "text": "배터리 현황.",
+   "speak": "배터리 현황.",
+   "en": "Battery report.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "prox_warn",
+   "file": "prox_warn.wav",
+   "text": "주의. 기체 간격 좁음.",
+   "speak": "주의. 기체 간격 좁음.",
+   "en": "Caution. Vehicles close together.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "tpl_ready",
+   "file": "tpl_ready.wav",
+   "text": "예시 미션 준비 완료.",
+   "speak": "예시 미션 준비 완료.",
+   "en": "Example mission ready.",
+   "level": 0,
+   "group": "plan"
+  },
+  {
+   "id": "tpl_fail",
+   "file": "tpl_fail.wav",
+   "text": "주의. 예시 미션 전송 실패.",
+   "speak": "주의. 예시 미션 전송 실패.",
+   "en": "Caution. Example mission send failed.",
+   "level": 2,
+   "group": "plan"
+  },
+  {
    "id": "anomaly",
    "file": "anomaly.wav",
    "text": "위험. 비행 중 이상 감지.",
@@ -2942,6 +3230,987 @@
    "en": "Vehicle 4 mode changed.",
    "level": 1,
    "group": "mode"
+  },
+  {
+   "id": "num_0",
+   "file": "num_0.wav",
+   "text": "영",
+   "speak": "영",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_1",
+   "file": "num_1.wav",
+   "text": "일",
+   "speak": "일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_2",
+   "file": "num_2.wav",
+   "text": "이",
+   "speak": "이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_3",
+   "file": "num_3.wav",
+   "text": "삼",
+   "speak": "삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_4",
+   "file": "num_4.wav",
+   "text": "사",
+   "speak": "사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_5",
+   "file": "num_5.wav",
+   "text": "오",
+   "speak": "오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_6",
+   "file": "num_6.wav",
+   "text": "육",
+   "speak": "육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_7",
+   "file": "num_7.wav",
+   "text": "칠",
+   "speak": "칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_8",
+   "file": "num_8.wav",
+   "text": "팔",
+   "speak": "팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_9",
+   "file": "num_9.wav",
+   "text": "구",
+   "speak": "구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_10",
+   "file": "num_10.wav",
+   "text": "십",
+   "speak": "십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_11",
+   "file": "num_11.wav",
+   "text": "십일",
+   "speak": "십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_12",
+   "file": "num_12.wav",
+   "text": "십이",
+   "speak": "십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_13",
+   "file": "num_13.wav",
+   "text": "십삼",
+   "speak": "십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_14",
+   "file": "num_14.wav",
+   "text": "십사",
+   "speak": "십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_15",
+   "file": "num_15.wav",
+   "text": "십오",
+   "speak": "십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_16",
+   "file": "num_16.wav",
+   "text": "십육",
+   "speak": "십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_17",
+   "file": "num_17.wav",
+   "text": "십칠",
+   "speak": "십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_18",
+   "file": "num_18.wav",
+   "text": "십팔",
+   "speak": "십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_19",
+   "file": "num_19.wav",
+   "text": "십구",
+   "speak": "십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_20",
+   "file": "num_20.wav",
+   "text": "이십",
+   "speak": "이십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_21",
+   "file": "num_21.wav",
+   "text": "이십일",
+   "speak": "이십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_22",
+   "file": "num_22.wav",
+   "text": "이십이",
+   "speak": "이십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_23",
+   "file": "num_23.wav",
+   "text": "이십삼",
+   "speak": "이십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_24",
+   "file": "num_24.wav",
+   "text": "이십사",
+   "speak": "이십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_25",
+   "file": "num_25.wav",
+   "text": "이십오",
+   "speak": "이십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_26",
+   "file": "num_26.wav",
+   "text": "이십육",
+   "speak": "이십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_27",
+   "file": "num_27.wav",
+   "text": "이십칠",
+   "speak": "이십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_28",
+   "file": "num_28.wav",
+   "text": "이십팔",
+   "speak": "이십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_29",
+   "file": "num_29.wav",
+   "text": "이십구",
+   "speak": "이십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_30",
+   "file": "num_30.wav",
+   "text": "삼십",
+   "speak": "삼십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_31",
+   "file": "num_31.wav",
+   "text": "삼십일",
+   "speak": "삼십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_32",
+   "file": "num_32.wav",
+   "text": "삼십이",
+   "speak": "삼십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_33",
+   "file": "num_33.wav",
+   "text": "삼십삼",
+   "speak": "삼십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_34",
+   "file": "num_34.wav",
+   "text": "삼십사",
+   "speak": "삼십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_35",
+   "file": "num_35.wav",
+   "text": "삼십오",
+   "speak": "삼십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_36",
+   "file": "num_36.wav",
+   "text": "삼십육",
+   "speak": "삼십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_37",
+   "file": "num_37.wav",
+   "text": "삼십칠",
+   "speak": "삼십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_38",
+   "file": "num_38.wav",
+   "text": "삼십팔",
+   "speak": "삼십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_39",
+   "file": "num_39.wav",
+   "text": "삼십구",
+   "speak": "삼십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_40",
+   "file": "num_40.wav",
+   "text": "사십",
+   "speak": "사십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_41",
+   "file": "num_41.wav",
+   "text": "사십일",
+   "speak": "사십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_42",
+   "file": "num_42.wav",
+   "text": "사십이",
+   "speak": "사십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_43",
+   "file": "num_43.wav",
+   "text": "사십삼",
+   "speak": "사십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_44",
+   "file": "num_44.wav",
+   "text": "사십사",
+   "speak": "사십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_45",
+   "file": "num_45.wav",
+   "text": "사십오",
+   "speak": "사십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_46",
+   "file": "num_46.wav",
+   "text": "사십육",
+   "speak": "사십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_47",
+   "file": "num_47.wav",
+   "text": "사십칠",
+   "speak": "사십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_48",
+   "file": "num_48.wav",
+   "text": "사십팔",
+   "speak": "사십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_49",
+   "file": "num_49.wav",
+   "text": "사십구",
+   "speak": "사십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_50",
+   "file": "num_50.wav",
+   "text": "오십",
+   "speak": "오십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_51",
+   "file": "num_51.wav",
+   "text": "오십일",
+   "speak": "오십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_52",
+   "file": "num_52.wav",
+   "text": "오십이",
+   "speak": "오십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_53",
+   "file": "num_53.wav",
+   "text": "오십삼",
+   "speak": "오십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_54",
+   "file": "num_54.wav",
+   "text": "오십사",
+   "speak": "오십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_55",
+   "file": "num_55.wav",
+   "text": "오십오",
+   "speak": "오십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_56",
+   "file": "num_56.wav",
+   "text": "오십육",
+   "speak": "오십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_57",
+   "file": "num_57.wav",
+   "text": "오십칠",
+   "speak": "오십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_58",
+   "file": "num_58.wav",
+   "text": "오십팔",
+   "speak": "오십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_59",
+   "file": "num_59.wav",
+   "text": "오십구",
+   "speak": "오십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_60",
+   "file": "num_60.wav",
+   "text": "육십",
+   "speak": "육십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_61",
+   "file": "num_61.wav",
+   "text": "육십일",
+   "speak": "육십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_62",
+   "file": "num_62.wav",
+   "text": "육십이",
+   "speak": "육십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_63",
+   "file": "num_63.wav",
+   "text": "육십삼",
+   "speak": "육십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_64",
+   "file": "num_64.wav",
+   "text": "육십사",
+   "speak": "육십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_65",
+   "file": "num_65.wav",
+   "text": "육십오",
+   "speak": "육십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_66",
+   "file": "num_66.wav",
+   "text": "육십육",
+   "speak": "육십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_67",
+   "file": "num_67.wav",
+   "text": "육십칠",
+   "speak": "육십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_68",
+   "file": "num_68.wav",
+   "text": "육십팔",
+   "speak": "육십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_69",
+   "file": "num_69.wav",
+   "text": "육십구",
+   "speak": "육십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_70",
+   "file": "num_70.wav",
+   "text": "칠십",
+   "speak": "칠십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_71",
+   "file": "num_71.wav",
+   "text": "칠십일",
+   "speak": "칠십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_72",
+   "file": "num_72.wav",
+   "text": "칠십이",
+   "speak": "칠십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_73",
+   "file": "num_73.wav",
+   "text": "칠십삼",
+   "speak": "칠십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_74",
+   "file": "num_74.wav",
+   "text": "칠십사",
+   "speak": "칠십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_75",
+   "file": "num_75.wav",
+   "text": "칠십오",
+   "speak": "칠십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_76",
+   "file": "num_76.wav",
+   "text": "칠십육",
+   "speak": "칠십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_77",
+   "file": "num_77.wav",
+   "text": "칠십칠",
+   "speak": "칠십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_78",
+   "file": "num_78.wav",
+   "text": "칠십팔",
+   "speak": "칠십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_79",
+   "file": "num_79.wav",
+   "text": "칠십구",
+   "speak": "칠십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_80",
+   "file": "num_80.wav",
+   "text": "팔십",
+   "speak": "팔십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_81",
+   "file": "num_81.wav",
+   "text": "팔십일",
+   "speak": "팔십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_82",
+   "file": "num_82.wav",
+   "text": "팔십이",
+   "speak": "팔십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_83",
+   "file": "num_83.wav",
+   "text": "팔십삼",
+   "speak": "팔십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_84",
+   "file": "num_84.wav",
+   "text": "팔십사",
+   "speak": "팔십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_85",
+   "file": "num_85.wav",
+   "text": "팔십오",
+   "speak": "팔십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_86",
+   "file": "num_86.wav",
+   "text": "팔십육",
+   "speak": "팔십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_87",
+   "file": "num_87.wav",
+   "text": "팔십칠",
+   "speak": "팔십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_88",
+   "file": "num_88.wav",
+   "text": "팔십팔",
+   "speak": "팔십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_89",
+   "file": "num_89.wav",
+   "text": "팔십구",
+   "speak": "팔십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_90",
+   "file": "num_90.wav",
+   "text": "구십",
+   "speak": "구십",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_91",
+   "file": "num_91.wav",
+   "text": "구십일",
+   "speak": "구십일",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_92",
+   "file": "num_92.wav",
+   "text": "구십이",
+   "speak": "구십이",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_93",
+   "file": "num_93.wav",
+   "text": "구십삼",
+   "speak": "구십삼",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_94",
+   "file": "num_94.wav",
+   "text": "구십사",
+   "speak": "구십사",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_95",
+   "file": "num_95.wav",
+   "text": "구십오",
+   "speak": "구십오",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_96",
+   "file": "num_96.wav",
+   "text": "구십육",
+   "speak": "구십육",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_97",
+   "file": "num_97.wav",
+   "text": "구십칠",
+   "speak": "구십칠",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_98",
+   "file": "num_98.wav",
+   "text": "구십팔",
+   "speak": "구십팔",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_99",
+   "file": "num_99.wav",
+   "text": "구십구",
+   "speak": "구십구",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_100",
+   "file": "num_100.wav",
+   "text": "백",
+   "speak": "백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_200",
+   "file": "num_200.wav",
+   "text": "이백",
+   "speak": "이백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_300",
+   "file": "num_300.wav",
+   "text": "삼백",
+   "speak": "삼백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_400",
+   "file": "num_400.wav",
+   "text": "사백",
+   "speak": "사백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_500",
+   "file": "num_500.wav",
+   "text": "오백",
+   "speak": "오백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_600",
+   "file": "num_600.wav",
+   "text": "육백",
+   "speak": "육백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_700",
+   "file": "num_700.wav",
+   "text": "칠백",
+   "speak": "칠백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_800",
+   "file": "num_800.wav",
+   "text": "팔백",
+   "speak": "팔백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "num_900",
+   "file": "num_900.wav",
+   "text": "구백",
+   "speak": "구백",
+   "en": "",
+   "level": 0,
+   "group": "assist"
   }
  ]
 }

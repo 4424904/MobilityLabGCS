@@ -750,6 +750,17 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
     qCWarning(MLVoiceLog).noquote() << "MLVOICE queue" << key << "level" << level << (it.files.isEmpty() ? QStringLiteral("tts") : QStringLiteral("wav ") + QString::number(it.files.size()))
                                     << "demo" << demoPrefix;
 
+    if (level >= 2) {
+        _lastAlert = it;            // v1.3.19: "다시 듣기"
+        emit lastAlertChanged();
+    }
+    _insert(it);
+}
+
+void MLVoice::_insert(Item it)
+{
+    const QString key = it.id;
+    const int level = it.level;
     // emergency first: stop a lower announcement that is playing and drop the lower ones waiting
     if (level >= 4 && !_speakingId.isEmpty() && _cur.level < 4) {
         qCWarning(MLVoiceLog).noquote() << "MLVOICE interrupt" << _speakingId << "for" << key;
@@ -780,6 +791,59 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
     if (_speakingId.isEmpty()) {
         _next();
     }
+}
+
+// v1.3.19: an announcement made of several recorded parts ("1번 기체 상태." "배터리" "칠십육" "퍼센트" …).
+// The pack's clips when every part is recorded, otherwise the system voice reads text. force: no hold-off
+// (asked for by the operator).
+void MLVoice::sayParts(const QString &key, const QStringList &parts, int level, const QString &text, int sysid, bool force)
+{
+    if (!_enabled) return;
+    const QString k = key + QLatin1Char('@') + QString::number(sysid);
+    const qint64 now = _clock.elapsed();
+    if (!force && _lastSaid.contains(k) && now - _lastSaid.value(k) < (level >= 3 ? 15000 : 30000)) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE hold" << k;
+        return;
+    }
+    _lastSaid.insert(k, now);
+    Item it;
+    it.id = k;
+    it.level = level;
+    it.queuedAt = now;
+    if (!_packPath.isEmpty()) {
+        for (const QString &part : parts) {
+            const QString f = _packFiles.value(part);
+            if (f.isEmpty()) {
+                qCWarning(MLVoiceLog).noquote() << "MLVOICE pack has no" << part << "- system voice for" << key;
+                it.files.clear();
+                break;
+            }
+            it.files << f;
+        }
+    }
+    if (it.files.isEmpty()) {
+        if (text.isEmpty()) return;
+        it.text = text;
+    }
+    qCWarning(MLVoiceLog).noquote() << "MLVOICE queue" << k << "level" << level << (it.files.isEmpty() ? QStringLiteral("tts") : QStringLiteral("wav ") + QString::number(it.files.size()))
+                                    << "parts" << parts.join(QLatin1Char(' '));
+    if (level >= 2) {
+        _lastAlert = it;
+        emit lastAlertChanged();
+    }
+    _insert(it);
+}
+
+bool MLVoice::replayLast()
+{
+    if (!_enabled || (_lastAlert.files.isEmpty() && _lastAlert.text.isEmpty())) return false;
+    Item it = _lastAlert;
+    it.id = QStringLiteral("replay:") + _lastAlert.id;
+    it.slot.clear();
+    it.queuedAt = _clock.elapsed();
+    qCWarning(MLVoiceLog).noquote() << "MLVOICE replay" << _lastAlert.id;
+    _insert(it);
+    return true;
 }
 
 void MLVoice::_next()

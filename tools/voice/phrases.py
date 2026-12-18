@@ -63,6 +63,27 @@ P = [
     ("conn_net",        "네트워크로 연결.", "{n}번 기체, 네트워크로 연결.", 0, "general"),
     ("conn_unstable",   "주의. 통신 불안정.", "주의. {n}번 기체, 통신 불안정.", 2, "safety"),
     ("other_gcs",       "주의. 다른 관제 프로그램이 실행 중입니다.", None, 2, "general"),
+    # v1.3.19 voice assist (status read-out, battery briefing, spacing warning) and example missions
+    ("st_head",         "기체 상태.", "{n}번 기체 상태.", 0, "assist"),
+    ("uav_n",           "기체.", "{n}번 기체.", 0, "assist"),
+    ("w_batt",          "배터리", None, 0, "assist"),
+    ("w_pct",           "퍼센트.", None, 0, "assist"),
+    ("w_alt",           "고도", None, 0, "assist"),
+    ("w_m",             "미터.", None, 0, "assist"),
+    ("w_sats",          "위성", None, 0, "assist"),
+    ("w_cnt",           "개.", None, 0, "assist"),
+    ("w_from_home",     "이륙 지점에서", None, 0, "assist"),
+    ("w_dist",          "거리", None, 0, "assist"),
+    ("w_nodata",        "데이터 없음.", None, 0, "assist"),
+    ("w_ground",        "지상.", None, 0, "assist"),
+    ("dir_n",           "북쪽", None, 0, "assist"), ("dir_ne", "북동쪽", None, 0, "assist"),
+    ("dir_e",           "동쪽", None, 0, "assist"), ("dir_se", "남동쪽", None, 0, "assist"),
+    ("dir_s",           "남쪽", None, 0, "assist"), ("dir_sw", "남서쪽", None, 0, "assist"),
+    ("dir_w",           "서쪽", None, 0, "assist"), ("dir_nw", "북서쪽", None, 0, "assist"),
+    ("brief_batt",      "배터리 현황.", None, 0, "assist"),
+    ("prox_warn",       "주의. 기체 간격 좁음.", None, 3, "safety"),
+    ("tpl_ready",       "예시 미션 준비 완료.", None, 0, "plan"),
+    ("tpl_fail",        "주의. 예시 미션 전송 실패.", None, 2, "plan"),
     ("anomaly",         "위험. 비행 중 이상 감지.", "위험. {n}번 기체, 이상 감지.", 4, "safety"),
     ("operator_needed", "운용자 제어 필요.", None, 4, "safety"),
     ("collision_emerg", "위험. 근접 충돌 위험.", None, 4, "safety"),
@@ -99,6 +120,28 @@ for _id, _name, _lvl in MODES:
     P.append((_id, _name + " 모드.", "{n}번 기체, " + _name + " 모드.", _lvl, "mode"))
 P.append(("mode_termination", "위험. 비행 종료 모드.", "위험. {n}번 기체, 비행 종료 모드.", 4, "mode"))
 P.append(("mode_other", "비행 모드 변경.", "{n}번 기체, 비행 모드 변경.", 1, "mode"))
+
+
+_D = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"]
+
+
+def sino(n):
+    if n == 0:
+        return "영"
+    out = ""
+    if n >= 100:
+        out += ("" if n // 100 == 1 else _D[n // 100]) + "백"
+        n %= 100
+    if n >= 10:
+        out += ("" if n // 10 == 1 else _D[n // 10]) + "십"
+        n %= 10
+    return out + _D[n]
+
+
+for _n in range(0, 101):
+    P.append((f"num_{_n}", sino(_n), None, 0, "assist"))
+for _h in range(1, 10):
+    P.append((f"num_{_h * 100}", sino(_h * 100), None, 0, "assist")) if _h > 1 else None
 
 
 # how the TTS should read words it would otherwise spell oddly (display text keeps the original)
@@ -140,6 +183,11 @@ EN = {
     "conn_wifi": "Vehicle {n} connected over Wi-Fi.", "conn_usb": "Vehicle {n} connected over USB.",
     "conn_radio": "Vehicle {n} connected over the telemetry radio.", "conn_net": "Vehicle {n} connected over the network.",
     "conn_unstable": "Caution. Vehicle {n} link unstable.", "other_gcs": "Caution. Another ground control program is running.",
+    "st_head": "Vehicle {n} status.", "uav_n": "Vehicle {n}.", "w_batt": "battery", "w_pct": "percent.", "w_alt": "altitude",
+    "w_m": "meters.", "w_sats": "satellites", "w_cnt": ".", "w_from_home": "from the launch point", "w_dist": "distance",
+    "w_nodata": "no data.", "w_ground": "on the ground.", "dir_n": "north", "dir_ne": "north-east", "dir_e": "east", "dir_se": "south-east",
+    "dir_s": "south", "dir_sw": "south-west", "dir_w": "west", "dir_nw": "north-west", "brief_batt": "Battery report.",
+    "prox_warn": "Caution. Vehicles close together.", "tpl_ready": "Example mission ready.", "tpl_fail": "Caution. Example mission send failed.",
 }
 _MODE_EN = {"mode_manual": "Manual", "mode_stab": "Stabilize", "mode_acro": "Acro", "mode_althold": "Altitude hold", "mode_position": "Position",
             "mode_poshold": "Position hold", "mode_loiter": "Loiter", "mode_hold": "Hold", "mode_mission": "Mission", "mode_auto": "Auto",

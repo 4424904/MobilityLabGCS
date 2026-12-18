@@ -28,6 +28,8 @@ class MLVoice : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool         enabled     READ enabled    WRITE setEnabled    NOTIFY settingsChanged)
+    Q_PROPERTY(QString      lastAlertText READ lastAlertText NOTIFY lastAlertChanged)   // v1.3.19
+    Q_PROPERTY(bool         hasLastAlert  READ hasLastAlert  NOTIFY lastAlertChanged)
     Q_PROPERTY(bool         general     READ general    WRITE setGeneral    NOTIFY settingsChanged)
     Q_PROPERTY(bool         acact       READ acact      WRITE setAcact      NOTIFY settingsChanged)
     Q_PROPERTY(double       volume      READ volume     WRITE setVolume     NOTIFY settingsChanged)
@@ -83,12 +85,18 @@ public:
     /// play one phrase now regardless of the on/off switches (settings preview)
     Q_INVOKABLE void preview(const QString &id, int sysid = 0);
     Q_INVOKABLE void stop();
+    // v1.3.19 voice assist: several recorded parts in one announcement; replay the last warning
+    Q_INVOKABLE void sayParts(const QString &key, const QStringList &parts, int level, const QString &text, int sysid = 0, bool force = true);
+    Q_INVOKABLE bool replayLast();
+    QString lastAlertText() const { return _lastAlert.text.isEmpty() ? _lastAlert.id : _lastAlert.text; }
+    bool hasLastAlert() const { return !_lastAlert.files.isEmpty() || !_lastAlert.text.isEmpty(); }
     /// copy a voice pack folder (with voicepack.json) into the app's voice pack folder; returns "" or an error
     Q_INVOKABLE QString registerPack(const QString &folder);
     Q_INVOKABLE void rescan();
 
 signals:
     void settingsChanged();
+    void lastAlertChanged();
     void packsChanged();
     void demoChanged();
     void speakingChanged();
@@ -116,6 +124,7 @@ private:
     void _modeChanged(Vehicle *v, const QString &prev, const QString &mode);
     QString _clip(const QString &id, int sysid) const;
     void _next();
+    void _insert(Item it);
     void _playFile();
     void _finishItem();
     void _applyQgcMute();
@@ -152,6 +161,7 @@ private:
 
     QList<Item> _queue;
     Item _cur;
+    Item _lastAlert;          // v1.3.19: the last warning (level >= 2), for "다시 듣기"
     int _fileIdx = -1;
     QString _speakingId;
     QHash<QString, qint64> _lastSaid;           // id@sysid → ms
