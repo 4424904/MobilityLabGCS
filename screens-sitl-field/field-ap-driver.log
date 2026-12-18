@@ -1,0 +1,11 @@
+FC mode STABILIZE
+FC mode ALT_HOLD
+FC mode LOITER
+FC mode POSHOLD
+FC mode GUIDED
+FC mode BRAKE
+FC mode AUTO
+FC mode LAND
+FC mode RTL
+FC mode STABILIZE
+{"fw": "ap", "heartbeat": true, "requested": ["STABILIZE", "ALT_HOLD", "LOITER", "POSHOLD", "GUIDED", "BRAKE", "AUTO", "LAND", "RTL", "STABILIZE", "STABILIZE"], "reported": [[0.9, "STABILIZE"], [23.3, "ALT_HOLD"], [30.3, "LOITER"], [37.5, "POSHOLD"], [44.5, "GUIDED"], [51.5, "BRAKE"], [58.6, "AUTO"], [65.6, "LAND"], [72.7, "RTL"], [79.8, "STABILIZE"]], "gps_events": []}
