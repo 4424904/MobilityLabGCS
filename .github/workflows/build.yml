@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 env:
-  EVE_VERSION: "0.15.0"
+  EVE_VERSION: "0.16.0"
 jobs:
   windows:
     runs-on: windows-latest
@@ -124,7 +124,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: "MOBILITY LAB EVE v${{ env.EVE_VERSION }} (사전 배포)"
           prerelease: true
-          body: "MOBILITY LAB EVE v0.15.0 — Adaptive Intelligence & Natural Interaction Upgrade. Winter RVC 정상화: 시작할 때 실제 변환 점검(억양 추종·음높이·음색 변화)을 거쳐 통과해야 사용, GPU 점검 실패 시 CPU 로 자동 전환, 모델이 없거나 변환이 실패하면 조용히 다른 목소리로 바꾸지 않고 화면·기록에 분명히 알림, 새 포터블 폴더에서도 이전 EVE 폴더의 음성 모델을 찾아 가져옴, 설정에서 모델 지문·장치·처리 시간·RVC 적용 전후 비교. 지연: 답의 첫 구절부터 말하기, 문맥 캐시를 디스크에 저장해 재시작 직후 첫 응답 단축, 보조(빠른) 내장 모델을 함께 띄워 인사·짧은 질문은 빠른 모델, 판단·분석·유머는 큰 모델(큰 모델이 첫 글자를 늦게 내면 빠른 모델로 넘김), 엔진 고정·외부 AI 하루 사용량 상한. 복합 의도(철회+질문·감정+지시·여러 지시·주제 복귀·계획 날짜 정정)를 각각 처리. 매번 되묻기·AI 설명 반복 같은 말버릇 덜어내기. 목소리·GCS 연결·엔진을 물으면 실제 상태로 답함. 검증·미검증 구분은 docs/VERIFICATION_v0.15.md. 내장 AI 엔진(llama.cpp, MIT) 포함, AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음. 기체 제어 권한 없음(잠김 유지), GCS 연동 범위 확대 없음. 파일 삭제·임의 명령·관리자 권한 실행 없음."
+          body: "MOBILITY LAB EVE v0.16.0 — Cognitive Architecture & Personality Upgrade. 정보 부족 인식: 예보·이브가 보지 못한 일의 결과·근거 없는 사양 수치·인터넷 최신 정보·캘린더처럼 이브에게 없는 정보를 가려 지어내지 않고, 아는 것과 얻는 방법을 말함. 복잡한 요청은 단계로 나눠 답하고 '응'이면 실제로 할 일에 추가. 위험한 제안(부푼 배터리·금 간 프로펠러·GPS 불량 등)에는 동조하지 않고 밀어붙여도 근거가 같으면 입장 유지, 그 판단을 경험 기억으로 남김. 실제로 한 일은 권한 기록으로, 느린 원인은 측정값으로, 오류는 기록으로 답함. 기억 구조(단기·장기·경험·업무)와 반복 업무 패턴 정리·그 요일에 한 번 알림 제안. AI 대답만으로는 지켜지지 않는 작업 약속을 걸러냄. 음색 변환은 한 답의 조각을 만든 순서대로. 검증·미검증 구분은 docs/VERIFICATION_v0.16.md. 내장 AI 엔진(llama.cpp, MIT) 포함, AI 모델은 첫 실행 때 앱 안에서 내려받음. 음성 모델(.pth/.index)은 포함하지 않음. 기체 제어 권한 없음(잠김 유지). 파일 삭제·임의 명령·관리자 권한 실행 없음."
           files: rel/*
       - name: 태그·빌드 커밋 일치 확인
         env: { GH_TOKEN: "${{ github.token }}" }
