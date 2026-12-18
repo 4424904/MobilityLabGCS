@@ -936,7 +936,7 @@ bool MLVoice::_startClip(const QString &file)
             // read the whole clip into the output's buffer almost at once (Windows) — wait for the clip's own
             // length, not a fixed 120 ms, or the clip is cut ("관제시…")
             const qint64 left = _clipMs - _clipStart.elapsed();
-            const int wait = static_cast<int>(qBound<qint64>(120, left + 150, 12000));
+            const int wait = static_cast<int>(qBound(qint64(120), left + 150, qint64(12000)));
             QTimer::singleShot(wait, this, [this, gen]() { if (gen == _clipGen) _playFile(); });
         } else if (st == QAudio::StoppedState && _sink->error() != QAudio::NoError) {
             qCWarning(MLVoiceLog).noquote() << "MLVOICE error (audio output)" << int(_sink->error());
