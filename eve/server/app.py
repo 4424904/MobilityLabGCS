@@ -819,6 +819,13 @@ class EVE:
             reply = Reply("답을 만드는 데 너무 오래 걸려서 멈췄어요. AI 엔진이 바쁜 것 같아요 — 다시 말씀해 주세요."
                           if isinstance(e, asyncio.TimeoutError) else
                           "죄송합니다. 답변을 만드는 중 문제가 생겼습니다. 다시 말씀해 주세요.", intent="error")
+            if isinstance(e, asyncio.TimeoutError):
+                try:                      # v0.14 근거로 답할 수 있는 말(선택·계획·인사+후속 질문 등)이면 그 짧은 답으로
+                    alt = self.brain.fallback_reply()
+                    if alt:
+                        reply = alt
+                except Exception:  # noqa: BLE001
+                    pass
         if self._cur is not cur:          # 이미 다른 질문·끼어들기로 대체됨
             return reply.to_dict()
         cur["done"], cur["text"] = True, reply.text

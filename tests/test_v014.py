@@ -352,3 +352,15 @@ def test_more_claim_guards():
     from eve.dialog.brain import drop_body_claims, drop_feeling_claims
     assert drop_feeling_claims("알고 있었어요. 농담으로 넘어가니 마음이 편하네요.") == "알고 있었어요."
     assert drop_body_claims("라면이 낫겠네요. 오늘 같은 날엔 역시 매콤한 게 당기거든요.") == "라면이 낫겠네요."
+
+
+def test_engine_timeout_still_gives_grounded_short_answer():
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("짜장 짬뽕 뭐 먹지?"))
+    pick = b._choice["pick"]
+    from eve.mind.register import analyze as an
+    b.cur_q = "짬뽕이랑 짜장 중에 뭐가 나아?"
+    b.reg = an(b.cur_q)
+    b._choice = b.taste.choose(b.cur_q)
+    r = b.fallback_reply()
+    assert r and pick in r.text and "느려서" in r.text          # 12B CPU 시간 초과 실측

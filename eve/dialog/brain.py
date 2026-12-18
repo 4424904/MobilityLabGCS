@@ -695,6 +695,11 @@ class Brain:
         if (r.intent not in ("unknown", "memory_recall", "no_data") or RECALL_Q.search(q)) and r.text:
             return r
         state = getattr(self.router.engine, "state", "")
+        if engine_fail:
+            # v0.14 엔진이 응답하지 않아도 이브가 근거로 답할 수 있는 말(선택·계획·지적·기분·인사+후속 질문)은 짧게 답하고 사정을 덧붙임
+            rr = self.fallback_reply(q, origin)
+            if rr:
+                return rr
         if "unavailable" in codes and state == "starting":
             # 켜지는 중(처음 시작·자동 재시작 모두) — '응답 없음'이 아니라 준비 중
             say = "AI 엔진이 아직 준비 중이에요(켜지거나 다시 시작하는 중). 잠시 뒤에 다시 물어봐 주세요."
@@ -716,6 +721,26 @@ class Brain:
         if self.kb:
             say = " ".join(self.kb[:2]) + " 자세한 설명은 AI 엔진이 돌아오면 이어서 할게요."
         return Reply(say, intent="engine_down", engine="rules", origin=origin)
+
+    def fallback_reply(self, q: str | None = None, origin: str | None = None) -> Reply | None:
+        """v0.14 AI 엔진이 시간 초과·무응답일 때 쓸 이브의 근거 있는 짧은 답 (없으면 None). 서버의 전체 시간 초과에서도 사용"""
+        q = q if q is not None else (self.cur_q or "")
+        origin = origin or self.hub.snapshot()["origin"]
+        try:
+            rr = self._context_answer(q, origin, rules_only=True)
+        except Exception:  # noqa: BLE001
+            rr = None
+        fu = getattr(self, "_followup_asked", None)
+        if rr is None and self.turn_read.act == "greeting":
+            rr = Reply(self.phrases.pick(time_greeting_key(time.localtime().tm_hour), addr=self.address()), intent="greeting", origin=origin)
+        if rr is None:
+            return None
+        if fu and not any(w in rr.text for w in fu.get("terms") or []):
+            d = time.localtime(fu["due"])
+            rr.text += f" 참, {d.tm_mon}/{d.tm_mday} {fu.get('gist') or fu['what'][:40]}, 어떻게 됐어요?"
+        rr.text += " (AI 엔진이 지금 느려서 짧게 답했어요.)"
+        rr.engine = "rules"
+        return rr
 
     def _fallback(self, r: Reply, reason: str, errors: list):
         """내장 규칙 대화로 답한 이유를 정확히 기록 (화면에 표시)"""
