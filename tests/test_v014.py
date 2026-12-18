@@ -322,6 +322,7 @@ def test_followup_question_kept_even_if_ai_omits_it(tmp_path):
     assert "투자사 미팅" not in r.text                      # 한 번만
     from eve.dialog.brain import drop_feeling_claims
     assert drop_feeling_claims("그렇게 말씀하시니 기분 좋네요. 뭐 하셨어요?") == "뭐 하셨어요?"
+    assert drop_feeling_claims("그렇게 말씀하시니 기분은 좋네요. 어떤 분야예요?") == "어떤 분야예요?"   # 최종 E4B 실측
 
 
 def test_practice_disagreement_even_when_data_differs():
@@ -330,3 +331,24 @@ def test_practice_disagreement_even_when_data_differs():
     st = think("배터리 15%까지는 괜찮잖아 그치?", {"vehicles": vs}, [], None, None)
     out = post_check("그건 운용 계획에 따라 달라져요.", st)
     assert out.startswith("저는 반대예요.") and "98%" not in out
+
+
+def test_plan_kept_even_if_answer_fails():
+    b, _ = _brain("ground", t=5)
+
+    async def boom(*a, **k):
+        raise asyncio.TimeoutError()
+    b._context_answer = lambda q, origin, rules_only=False: None
+    b._statement_ack = lambda q, origin: None
+    b._ai_answer = boom
+    try:
+        asyncio.run(b.ask("내일 오후에 시흥 포동에서 편대 비행 테스트 해"))
+    except asyncio.TimeoutError:
+        pass
+    assert b.plans.items and "편대 비행" in b.plans.items[0]["what"]       # 12B 시간 초과 실측
+
+
+def test_more_claim_guards():
+    from eve.dialog.brain import drop_body_claims, drop_feeling_claims
+    assert drop_feeling_claims("알고 있었어요. 농담으로 넘어가니 마음이 편하네요.") == "알고 있었어요."
+    assert drop_body_claims("라면이 낫겠네요. 오늘 같은 날엔 역시 매콤한 게 당기거든요.") == "라면이 낫겠네요."

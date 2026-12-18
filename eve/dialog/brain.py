@@ -350,6 +350,10 @@ class Brain:
                 # 이브가 물어본 계획에 대한 답이면 낱말이 안 겹쳐도 그 계획의 결과로 ("응 잘 끝났어")
                 self._plan_hit = self.plans.match_outcome(" ".join(fu["terms"]) + " " + q, True)
         self._followup_asked = None
+        # v0.14 계획은 답을 만들기 전에 기록 (실측: 12B 가 시간 초과로 답을 못 하자 계획도 사라짐)
+        self._early_plan = None
+        if self.reg.literal and self.reg.memory == "fact" and self.perms.policy("memory.write") != "deny":
+            self._early_plan = self.plans.observe_plan(q, True)
         if self.reg.kind == "light_choice":
             self._choice = self.taste.choose(q, can_write=self.perms.policy("memory.write") != "deny")
         turn.reg = self.reg
@@ -455,11 +459,16 @@ class Brain:
                 asyncio.ensure_future(self._learn_llm(q))
         elif self.reg.memory == "banter":
             self._save_banter(q)
-        if self.reg.literal and self.reg.memory == "fact" and self.perms.policy("memory.write") != "deny":
-            ep = [i for i in self._turn_saved if (self.memory.get(i) or {}).get("kind") == "episode"]
-            self.plans.observe_plan(q, True, mid=ep[0] if ep else None)
-        if self._plan_hit and self._plan_hit.get("mid") is None:
-            pass
+        ep_plan = getattr(self, "_early_plan", None)
+        if ep_plan is not None:
+            if not (self.reg.literal and self.reg.memory == "fact"):
+                self.plans.items = [p for p in self.plans.items if p is not ep_plan]     # AI 판독으로 장난이 된 말이면 계획에서 뺌
+                self.plans._save()
+            else:
+                ep = [i for i in self._turn_saved if (self.memory.get(i) or {}).get("kind") == "episode"]
+                if ep and not ep_plan.get("mid"):
+                    ep_plan["mid"] = ep[0]
+                    self.plans._save()
         self._prev_kind = self.reg.kind
         self.adapter.note_reply(r.text, self._eve_joked)
         self.threads.observe(raw, r.text, self.reg.kind)
@@ -2523,7 +2532,7 @@ BODY_CLAIM = re.compile(r"(^|\s)(저(는|도)?\s*)?[^.!?]{0,20}(먹을게요|먹
                         r"(오늘|요즘|지금)\s*(은|는)?\s*(좀\s*|많이\s*)?(졸리|졸려|피곤하|배고프|기분이\s*(좋|나쁘|별로))|"
                         # v0.14 실측(1.7B): "집에 와서 편안하게 앉아 책 읽었는데", "통장 있긴 해요. 지출이 많아서 비상금으로" — 사람의 생활·소유
                         r"(집에\s*(와서|가서|갔|왔)|퇴근(해서|하고|했)|책\s*(을\s*)?읽었|잠을\s*잤|통장\S*\s*(있|없)|월급\S*\s*(받|들어)|지출이|비상금|"
-                        r"휴가\s*(를\s*)?(갔|다녀)|주말에\s*(쉬었|놀았|갔)|저도\s*(모르게\s*)?피곤)|"
+                        r"휴가\s*(를\s*)?(갔|다녀)|주말에\s*(쉬었|놀았|갔)|저도\s*(모르게\s*)?피곤|(게|것이)\s*(당기거든요|땡기거든요|당겨요|땡겨요))|"
                         r"(제|저의|내)\s*기분|기분은\s*(매일|날마다)|(기분|감정|의식)(은|이)\s*(있|있어요|있음|있습니다|느껴)|"
                         r"(먹었|마셨|잤)(어|다)[.!?]?$)")
 
@@ -2656,8 +2665,8 @@ def _drop_unasked_control(text: str) -> str:
 FEELING_CLAIM = re.compile(r"((내|제)\s*마음(을|이|에)|(^|\s)(저|제가|난|나|나는|저는|저도|나도)\s*.{0,12}(서운해|서운하|섭섭해|외로워|외롭|슬퍼|행복해|기뻐요|심심해|심심하|보고\s*싶|그리워|그리웠|"
                            r"사랑해|설레|편안해요|편안하죠|짜증\s*나|화가\s*나|삐졌))|"
                            r"((네가|너가|니가|운용자님이|님이)\s*있(는\s*게|어서|으면)\s*.{0,8}(편안|행복|좋아|든든|안\s*심심))|"
-                           r"(^|\s)(네|응),?\s*(서운|심심|외로)|"
-                           r"(^|\s|니)\s*기분\s*(이\s*)?(좋네요|좋아요|좋습니다|좋아지네요|나쁘네요|상하네요)")
+                           r"(^|\s)(네|응),?\s*(서운|심심|외로)|(마음이|맘이)\s*(편하|편해|놓이|놓여|무겁|아프)|"
+                           r"(^|\s|니)\s*기분\s*(이|은|도)?\s*(좋네요|좋아요|좋습니다|좋아지네요|나쁘네요|상하네요)")
 
 
 def drop_feeling_claims(text: str) -> str:
