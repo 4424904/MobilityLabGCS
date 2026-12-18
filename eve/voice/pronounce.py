@@ -125,9 +125,14 @@ def speech_text(text: str) -> str:
         m = re.match(r"^(\d{1,2})[.)]\s+(.*)$", ln)            # "1. 내용" → "첫째, 내용"
         if m and 0 < int(m.group(1)) < len(ORDINAL):
             ln = f"{ORDINAL[int(m.group(1))]}, {m.group(2)}"
+            if not re.search(r"[.!?…]$", ln):
+                ln += "."                                     # 단계 사이 쉼
         ln = re.sub(r"^[-•*·▶▷]\s+", "", ln)                     # 글머리 기호
         lines.append(ln)
     t = " ".join(lines)
+    # v0.16 문장 중간에 붙은 번호("…요. 1. 기체 확정") — 단계 계획 답
+    t = re.sub(r"(?:(?<=[.!?:])|^)\s*(\d)[.)]\s+(?=[가-힣A-Za-z])",
+               lambda m: f" {ORDINAL[int(m.group(1))]}, " if 0 < int(m.group(1)) < len(ORDINAL) else m.group(0), t).strip()
     t = _EMOJI.sub("", t)
     t = re.sub(r"[*#`_>|]+", "", t)
     t = re.sub(r"\s*(→|⇒|->)\s*", ", ", t)
