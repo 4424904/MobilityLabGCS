@@ -171,6 +171,7 @@ QtObject {
     property int  rcCheckVid: 0          // vehicle whose transmitter check is running (its RC alert is expected, not spoken)
     property var  rcChecks: ({})         // sysid → { ok, offSec, onSec, at (Date ms), reason }
     property bool paramCompareOpen: false
+    property bool connInfoOpen: false       // v1.3.17 연결 정보 (MLConnPanel)
     signal centerRequested(var coordinate)
     signal measureRequested(string kind)        // "distance" · "area" · ""
 

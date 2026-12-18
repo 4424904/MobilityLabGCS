@@ -123,6 +123,57 @@ if ph == "field4":
     res(lost_t > 0, "UAV 3 (the target) removed -> target change detected")
     if lost_t > 0:
         res(idx(r"MLVOICE queue (target_changed@3|tgt3|alert:tgt3)", lost_t) > 0 or idx(r"MLVOICE queue alert:tgt3", lost_t) > 0, "target change announced by voice")
+elif ph == "wifi2":
+    def conninfo(sid, last=False):
+        rows = [line for line in log if re.search(rf"MLCONNINFO {sid} ", line)]
+        if not rows:
+            return None
+        txt = rows[-1 if last else 0].split(f"MLCONNINFO {sid} ", 1)[1]
+        try:
+            return json.JSONDecoder().raw_decode(txt)[0]
+        except Exception as e:  # noqa: BLE001
+            print("INFO conninfo parse:", e, txt[:120])
+            return None
+    # before any vehicle: another ground-control program + nothing on UDP
+    c0 = conninfo(0)
+    keys0 = [p["key"] for p in (c0 or {}).get("problems", [])]
+    print("INFO problems before vehicles:", keys0)
+    res(idx(r"MLCONNPROG .*QGroundControl") > 0, "another ground-control program found (QGroundControl)")
+    res("otherGcs" in keys0, "... listed as a connection problem")
+    res(idx(r"MLVOICE queue (other_gcs|alert:ogcs)") > 0, "... announced by voice")
+    res("udpNoData" in keys0, "nothing on UDP 14550 -> 'no vehicle data over Wi-Fi/network' with the checks to do")
+    # both vehicles on one UDP link, announced as Wi-Fi
+    for sid in (1, 2):
+        res(queued("conn_wifi", sid) >= 1, f"UAV {sid} connected -> 'connected over Wi-Fi' announced")
+    res(count(r"MLDUP sysid") == 0, "no same-ID report (IDs 1 and 2)")
+    v1, v2 = conninfo(1), conninfo(2)
+    for sid, c, port in ((1, v1, 18570), (2, v2, 18571)):
+        veh = (c or {}).get("vehicle", {})
+        r = (veh.get("routes") or [{}])[0]
+        print(f"INFO UAV {sid} route", {k: r.get(k) for k in ("kind", "addr", "link", "detail")}, "firmware", veh.get("firmware"))
+        res(r.get("kind") == "wifi" and r.get("addr") == f"127.0.0.1:{port}", f"UAV {sid}: route Wi-Fi from its own sender 127.0.0.1:{port}")
+        eq = {e["key"]: e for e in veh.get("equipment", [])}
+        print(f"INFO UAV {sid} equipment", {k: (e["state"], e["detail"]) for k, e in eq.items()})
+        res(eq.get("gyro", {}).get("state") == "ok" and eq.get("gps", {}).get("state") == "ok" and "3D" in eq.get("gps", {}).get("detail", ""),
+            f"UAV {sid}: FC equipment read (gyro ok, GPS ok 3D)")
+        res(eq.get("rc", {}).get("state") == "ok", f"UAV {sid}: RC receiver ok while its transmitter is on")
+    if v1 and v2:
+        l1 = v1["vehicle"]["routes"][0]["link"]; l2 = v2["vehicle"]["routes"][0]["link"]
+        res(l1 == l2, f"both vehicles on the same link ({l1})")
+        links = [l for l in v1.get("links", []) if l["name"] == l1]
+        sids = sorted(x["sysid"] for x in (links[0]["senders"] if links else []))
+        res(sids == [1, 2], f"that link lists one sender per vehicle {sids}")
+    # UAV 2 drops three times
+    u = idx(r"MLCONNUNSTABLE 2 ")
+    res(u > 0, "UAV 2 telemetry dropping again and again -> 'unstable' reported")
+    res(u > 0 and (idx(r"MLVOICE queue (conn_unstable@2|alert:unst2)", u) > 0 or idx(r"MLVOICE queue (conn_unstable@2|alert:unst2)") > 0), "... announced once by voice")
+    res(count(r"MLVOICE queue (conn_unstable@2|alert:unst2)") <= 1, f"... not repeated ({count(r'MLVOICE queue (conn_unstable@2|alert:unst2)')})")
+    res(idx(r"MLCONNUNSTABLE 1 ") < 0, "UAV 1 not reported unstable")
+    e2 = conninfo(2, last=True)
+    if e2:
+        print("INFO UAV 2 at the end: drops", e2["vehicle"].get("drops"), "problems", [p["key"] for p in e2.get("problems", [])])
+        res(e2["vehicle"].get("drops", 0) >= 3, "UAV 2 drops counted (>= 3 in 2 min)")
+        res("otherGcs" not in [p["key"] for p in e2.get("problems", [])], "QGroundControl closed -> problem cleared")
 elif ph in ("dup2", "dupser", "dup1", "dupsync"):
     kind = "oneLink" if ph == "dup1" else "twoLinks"
     d = idx(r"MLDUP sysid 1 " + kind)

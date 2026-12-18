@@ -4,6 +4,7 @@
 #include "MLFlightRecords.h"
 #include "MLSystem.h"
 #include "MLLinkWatch.h"
+#include "MLConnInfo.h"
 #include "MLPlanEdit.h"
 #include "MLVoice.h"
 #include "MLCrash.h"
@@ -261,6 +262,7 @@ QQmlApplicationEngine *MLPlugin::createQmlApplicationEngine(QObject *parent)
     // backup / restore, diagnostics, abnormal-exit flag, update check
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlSystem"), new MLSystem(this));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlLinkWatch"), new MLLinkWatch(this));   // v1.3.15
+    _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlConnInfo"), new MLConnInfo(this));     // v1.3.17
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlPlanEdit"), new MLPlanEdit(this));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlVoice"), new MLVoice(this));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlCrash"), MLCrash::instance());

@@ -56,6 +56,13 @@ P = [
     ("rc_check_on",     "끊김 확인. 조종기를 켜세요.", "{n}번 기체, 끊김 확인. 조종기를 켜세요.", 1, "general"),
     ("rc_check_ok",     "조종기 점검 완료.", "{n}번 기체, 조종기 점검 완료.", 1, "general"),
     ("rc_check_fail",   "주의. 조종기 끊김 미감지.", "주의. {n}번 기체, 조종기 끊김 미감지.", 2, "safety"),
+    # v1.3.17 how a vehicle connected, telemetry dropping again and again, another ground-control program
+    ("conn_wifi",       "와이파이로 연결.", "{n}번 기체, 와이파이로 연결.", 0, "general"),
+    ("conn_usb",        "USB로 연결.", "{n}번 기체, USB로 연결.", 0, "general"),
+    ("conn_radio",      "무선 모뎀으로 연결.", "{n}번 기체, 무선 모뎀으로 연결.", 0, "general"),
+    ("conn_net",        "네트워크로 연결.", "{n}번 기체, 네트워크로 연결.", 0, "general"),
+    ("conn_unstable",   "주의. 통신 불안정.", "주의. {n}번 기체, 통신 불안정.", 2, "safety"),
+    ("other_gcs",       "주의. 다른 관제 프로그램이 실행 중입니다.", None, 2, "general"),
     ("anomaly",         "위험. 비행 중 이상 감지.", "위험. {n}번 기체, 이상 감지.", 4, "safety"),
     ("operator_needed", "운용자 제어 필요.", None, 4, "safety"),
     ("collision_emerg", "위험. 근접 충돌 위험.", None, 4, "safety"),
@@ -98,7 +105,7 @@ P.append(("mode_other", "비행 모드 변경.", "{n}번 기체, 비행 모드 �
 # vehicle numbers are read as Sino-Korean digits ("1번" → "일번"); a bare "1번" was read as "한번"
 # v1.3.1: MeloTTS softens a word-initial ㄱ ("기체" was heard as "비체", "경고" as "병고"); "일번기체" without the
 # space is read clearly (speech-recognition check, tools/voice/asr_check.py)
-SPEAK = [("ACACT", "에이캑트"), ("GPS", "지피에스"),
+SPEAK = [("ACACT", "에이캑트"), ("GPS", "지피에스"), ("USB", "유에스비"),
          ("1번 기체", "일번기체"), ("2번 기체", "이번기체"), ("3번 기체", "삼번기체"), ("4번 기체", "사번기체"),
          ("1번", "일번"), ("2번", "이번"), ("3번", "삼번"), ("4번", "사번")]
 
@@ -130,6 +137,9 @@ EN = {
     "dup_id": "Caution. Vehicle {n} ID used twice.", "target_changed": "Command target changed to vehicle {n}.",
     "rc_check_off": "Vehicle {n}, switch the transmitter off.", "rc_check_on": "Vehicle {n}, loss detected. Switch the transmitter on.",
     "rc_check_ok": "Vehicle {n} transmitter check complete.", "rc_check_fail": "Caution. Vehicle {n} RC loss not detected.",
+    "conn_wifi": "Vehicle {n} connected over Wi-Fi.", "conn_usb": "Vehicle {n} connected over USB.",
+    "conn_radio": "Vehicle {n} connected over the telemetry radio.", "conn_net": "Vehicle {n} connected over the network.",
+    "conn_unstable": "Caution. Vehicle {n} link unstable.", "other_gcs": "Caution. Another ground control program is running.",
 }
 _MODE_EN = {"mode_manual": "Manual", "mode_stab": "Stabilize", "mode_acro": "Acro", "mode_althold": "Altitude hold", "mode_position": "Position",
             "mode_poshold": "Position hold", "mode_loiter": "Loiter", "mode_hold": "Hold", "mode_mission": "Mission", "mode_auto": "Auto",

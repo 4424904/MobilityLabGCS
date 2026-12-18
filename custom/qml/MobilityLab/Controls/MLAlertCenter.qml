@@ -116,6 +116,18 @@ Item {
                 add("xtalk", 2, 0, qsTr("무선모뎀 간섭 의심"), qsTr("링크 %1가 같은 기체들을 함께 받음 — 모뎀 두 쌍이 같은 NETID").arg(mlLinkWatch.crosstalk),
                     qsTr("모뎀 쌍마다 NETID를 다르게 설정하거나 모뎀 한 쌍만 사용"))
         }
+        // v1.3.17: connection diagnosis (MLConnInfo) — another ground-control program, telemetry dropping again and again
+        if (typeof mlConnInfo !== "undefined" && mlConnInfo) {
+            var cp = mlConnInfo.problems
+            for (var c = 0; c < cp.length; c++) {
+                if (cp[c].key === "otherGcs")
+                    add("ogcs", cp[c].level, 0, cp[c].title, cp[c].detail, cp[c].fix)
+                else if (cp[c].key.indexOf("flap:") === 0) {
+                    var fid = Number(cp[c].key.substring(5))
+                    add("unst" + fid, 2, fid, qsTr("%1 통신 불안정").arg(MLTheme.uavName(fid)), cp[c].title + " — " + cp[c].detail, cp[c].fix)
+                }
+            }
+        }
         if (typeof mlMap !== "undefined" && mlMap.status === "error") add("map", 1, 0, qsTr("지도 표시 불가"), mlMap.statusText, qsTr("지도 도구 › 지도 공급자에서 대체 지도 선택"))
         a.sort(function(x, y) { return y.level - x.level })
         return a

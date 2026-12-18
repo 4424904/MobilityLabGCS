@@ -1,0 +1,104 @@
+diff --git a/src/Comms/UDPLink.cc b/src/Comms/UDPLink.cc
+index 1aba46a..a8c65f6 100644
+--- a/src/Comms/UDPLink.cc
++++ b/src/Comms/UDPLink.cc
+@@ -386,6 +386,7 @@ void UDPWorker::disconnectLink()
+     _socket->close();
+ 
+     _sessionTargets.clear();
++    _senderSysid.clear();
+ }
+ 
+ void UDPWorker::writeData(const QByteArray &data)
+@@ -473,11 +474,23 @@ void UDPWorker::_onSocketReadyRead()
+         const bool ipLocal = datagramIn.senderAddress().isLoopback() || _localAddresses.contains(datagramIn.senderAddress());
+         const QHostAddress senderAddress = ipLocal ? QHostAddress(QHostAddress::SpecialAddress::LocalHost) : datagramIn.senderAddress();
+ 
++        // MobilityLab: which vehicle this sender carries (first frame: v2 0xFD sysid at byte 5, v1 0xFE at byte 3)
++        const QByteArray mlData = datagramIn.data();
++        int mlSysid = 0;
++        if (mlData.size() >= 6 && static_cast<quint8>(mlData.at(0)) == 0xFD) {
++            mlSysid = static_cast<quint8>(mlData.at(5));
++        } else if (mlData.size() >= 4 && static_cast<quint8>(mlData.at(0)) == 0xFE) {
++            mlSysid = static_cast<quint8>(mlData.at(3));
++        }
++
+         QMutexLocker locker(&_sessionTargetsMutex);
+         if (!containsTarget(_sessionTargets, senderAddress, datagramIn.senderPort())) {
+             qCDebug(UDPLinkLog) << "UDP Adding target:" << senderAddress << datagramIn.senderPort();
+             _sessionTargets.append(std::make_shared<UDPClient>(senderAddress, datagramIn.senderPort()));
+         }
++        bool mlV4 = false;
++        const quint32 mlIp = senderAddress.toIPv4Address(&mlV4);
++        _senderSysid.insert(QStringLiteral("%1:%2").arg(mlV4 ? QHostAddress(mlIp).toString() : senderAddress.toString()).arg(datagramIn.senderPort()), mlSysid);
+         locker.unlock();
+     }
+ 
+@@ -547,6 +560,26 @@ UDPLink::~UDPLink()
+     qCDebug(UDPLinkLog) << this;
+ }
+ 
++QStringList UDPWorker::sessionTargetStrings()
++{
++    QStringList out;
++    QMutexLocker locker(&_sessionTargetsMutex);
++    for (auto it = _senderSysid.constBegin(); it != _senderSysid.constEnd(); ++it) {
++        out.append(QStringLiteral("%1 %2").arg(it.key()).arg(it.value()));
++    }
++    return out;
++}
++
++QStringList UDPLink::senderAddresses() const
++{
++    return _worker ? _worker->sessionTargetStrings() : QStringList();
++}
++
++quint16 UDPLink::localPort() const
++{
++    return _udpConfig ? _udpConfig->localPort() : 0;
++}
++
+ bool UDPLink::isConnected() const
+ {
+     return _worker && _worker->isConnected();
+diff --git a/src/Comms/UDPLink.h b/src/Comms/UDPLink.h
+index 37cebd0..00658a2 100644
+--- a/src/Comms/UDPLink.h
++++ b/src/Comms/UDPLink.h
+@@ -4,6 +4,8 @@
+ #include "LinkInterface.h"
+ 
+ #include <QtCore/QByteArray>
++#include <QtCore/QHash>
++#include <QtCore/QStringList>
+ #include <QtCore/QList>
+ #include <QtCore/QMutex>
+ #include <QtCore/QString>
+@@ -112,6 +114,9 @@ class UDPWorker : public QObject
+     virtual ~UDPWorker();
+ 
+     bool isConnected() const;
++    // MobilityLab: "ip:port sysid" of every sender heard on this link (sysid of the first MAVLink frame in its
++    // last datagram, 0 = not MAVLink); thread-safe, read-only
++    QStringList sessionTargetStrings();
+ 
+ public slots:
+     void setupSocket();
+@@ -138,6 +143,7 @@ private slots:
+     QUdpSocket *_socket = nullptr;
+     QMutex _sessionTargetsMutex;
+     QList<std::shared_ptr<UDPClient>> _sessionTargets;
++    QHash<QString, int> _senderSysid;   // MobilityLab: "ip:port" -> sysid of its last datagram (under _sessionTargetsMutex)
+     std::atomic<bool> _isConnected{false};
+     bool _errorEmitted = false;
+     QSet<QHostAddress> _localAddresses;
+@@ -158,6 +164,9 @@ class UDPLink : public LinkInterface
+     bool isConnected() const override;
+     void disconnect() override;
+     bool isSecureConnection() const override;
++    // MobilityLab: where this link's data comes from ("192.168.4.1:14555 2" = address:port and vehicle ID)
++    QStringList senderAddresses() const;
++    quint16 localPort() const;
+ 
+ protected:
+     bool _connect() override;

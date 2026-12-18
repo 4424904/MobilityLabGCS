@@ -388,6 +388,7 @@ Item {
     // v1.3.16: guided transmitter check · fleet safety-parameter comparison
     MLRcCheck { }
     MLParamCompare { }
+    MLConnPanel { }
     // v1.3.15: the command target went away (its link closed) — QGC moved the target to another vehicle: say so
     Connections {
         target: typeof mlLinkWatch !== "undefined" ? mlLinkWatch : null

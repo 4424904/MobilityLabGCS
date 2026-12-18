@@ -1290,6 +1290,240 @@
    "group": "safety"
   },
   {
+   "id": "conn_wifi",
+   "file": "conn_wifi.wav",
+   "text": "와이파이로 연결.",
+   "speak": "와이파이로 연결.",
+   "en": "Vehicle connected over Wi-Fi.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_wifi@1",
+   "file": "conn_wifi@1.wav",
+   "text": "1번 기체, 와이파이로 연결.",
+   "speak": "일번기체, 와이파이로 연결.",
+   "en": "Vehicle 1 connected over Wi-Fi.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_wifi@2",
+   "file": "conn_wifi@2.wav",
+   "text": "2번 기체, 와이파이로 연결.",
+   "speak": "이번기체, 와이파이로 연결.",
+   "en": "Vehicle 2 connected over Wi-Fi.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_wifi@3",
+   "file": "conn_wifi@3.wav",
+   "text": "3번 기체, 와이파이로 연결.",
+   "speak": "삼번기체, 와이파이로 연결.",
+   "en": "Vehicle 3 connected over Wi-Fi.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_wifi@4",
+   "file": "conn_wifi@4.wav",
+   "text": "4번 기체, 와이파이로 연결.",
+   "speak": "사번기체, 와이파이로 연결.",
+   "en": "Vehicle 4 connected over Wi-Fi.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_usb",
+   "file": "conn_usb.wav",
+   "text": "USB로 연결.",
+   "speak": "유에스비로 연결.",
+   "en": "Vehicle connected over USB.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_usb@1",
+   "file": "conn_usb@1.wav",
+   "text": "1번 기체, USB로 연결.",
+   "speak": "일번기체, 유에스비로 연결.",
+   "en": "Vehicle 1 connected over USB.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_usb@2",
+   "file": "conn_usb@2.wav",
+   "text": "2번 기체, USB로 연결.",
+   "speak": "이번기체, 유에스비로 연결.",
+   "en": "Vehicle 2 connected over USB.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_usb@3",
+   "file": "conn_usb@3.wav",
+   "text": "3번 기체, USB로 연결.",
+   "speak": "삼번기체, 유에스비로 연결.",
+   "en": "Vehicle 3 connected over USB.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_usb@4",
+   "file": "conn_usb@4.wav",
+   "text": "4번 기체, USB로 연결.",
+   "speak": "사번기체, 유에스비로 연결.",
+   "en": "Vehicle 4 connected over USB.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_radio",
+   "file": "conn_radio.wav",
+   "text": "무선 모뎀으로 연결.",
+   "speak": "무선 모뎀으로 연결.",
+   "en": "Vehicle connected over the telemetry radio.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_radio@1",
+   "file": "conn_radio@1.wav",
+   "text": "1번 기체, 무선 모뎀으로 연결.",
+   "speak": "일번기체, 무선 모뎀으로 연결.",
+   "en": "Vehicle 1 connected over the telemetry radio.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_radio@2",
+   "file": "conn_radio@2.wav",
+   "text": "2번 기체, 무선 모뎀으로 연결.",
+   "speak": "이번기체, 무선 모뎀으로 연결.",
+   "en": "Vehicle 2 connected over the telemetry radio.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_radio@3",
+   "file": "conn_radio@3.wav",
+   "text": "3번 기체, 무선 모뎀으로 연결.",
+   "speak": "삼번기체, 무선 모뎀으로 연결.",
+   "en": "Vehicle 3 connected over the telemetry radio.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_radio@4",
+   "file": "conn_radio@4.wav",
+   "text": "4번 기체, 무선 모뎀으로 연결.",
+   "speak": "사번기체, 무선 모뎀으로 연결.",
+   "en": "Vehicle 4 connected over the telemetry radio.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_net",
+   "file": "conn_net.wav",
+   "text": "네트워크로 연결.",
+   "speak": "네트워크로 연결.",
+   "en": "Vehicle connected over the network.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_net@1",
+   "file": "conn_net@1.wav",
+   "text": "1번 기체, 네트워크로 연결.",
+   "speak": "일번기체, 네트워크로 연결.",
+   "en": "Vehicle 1 connected over the network.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_net@2",
+   "file": "conn_net@2.wav",
+   "text": "2번 기체, 네트워크로 연결.",
+   "speak": "이번기체, 네트워크로 연결.",
+   "en": "Vehicle 2 connected over the network.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_net@3",
+   "file": "conn_net@3.wav",
+   "text": "3번 기체, 네트워크로 연결.",
+   "speak": "삼번기체, 네트워크로 연결.",
+   "en": "Vehicle 3 connected over the network.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_net@4",
+   "file": "conn_net@4.wav",
+   "text": "4번 기체, 네트워크로 연결.",
+   "speak": "사번기체, 네트워크로 연결.",
+   "en": "Vehicle 4 connected over the network.",
+   "level": 0,
+   "group": "general"
+  },
+  {
+   "id": "conn_unstable",
+   "file": "conn_unstable.wav",
+   "text": "주의. 통신 불안정.",
+   "speak": "주의. 통신 불안정.",
+   "en": "Caution. Vehicle link unstable.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "conn_unstable@1",
+   "file": "conn_unstable@1.wav",
+   "text": "주의. 1번 기체, 통신 불안정.",
+   "speak": "주의. 일번기체, 통신 불안정.",
+   "en": "Caution. Vehicle 1 link unstable.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "conn_unstable@2",
+   "file": "conn_unstable@2.wav",
+   "text": "주의. 2번 기체, 통신 불안정.",
+   "speak": "주의. 이번기체, 통신 불안정.",
+   "en": "Caution. Vehicle 2 link unstable.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "conn_unstable@3",
+   "file": "conn_unstable@3.wav",
+   "text": "주의. 3번 기체, 통신 불안정.",
+   "speak": "주의. 삼번기체, 통신 불안정.",
+   "en": "Caution. Vehicle 3 link unstable.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "conn_unstable@4",
+   "file": "conn_unstable@4.wav",
+   "text": "주의. 4번 기체, 통신 불안정.",
+   "speak": "주의. 사번기체, 통신 불안정.",
+   "en": "Caution. Vehicle 4 link unstable.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "other_gcs",
+   "file": "other_gcs.wav",
+   "text": "주의. 다른 관제 프로그램이 실행 중입니다.",
+   "speak": "주의. 다른 관제 프로그램이 실행 중입니다.",
+   "en": "Caution. Another ground control program is running.",
+   "level": 2,
+   "group": "general"
+  },
+  {
    "id": "anomaly",
    "file": "anomaly.wav",
    "text": "위험. 비행 중 이상 감지.",

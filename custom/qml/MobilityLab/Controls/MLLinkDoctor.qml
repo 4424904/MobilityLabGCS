@@ -17,6 +17,15 @@ Rectangle {
     readonly property var links: _has ? mlLinkWatch.links : []
     readonly property string cross: _has ? mlLinkWatch.crosstalk : ""
     readonly property var swaps: _has ? mlLinkWatch.swaps : []
+    // v1.3.17 connection routes and problems (MLConnInfo)
+    readonly property bool _ci: typeof mlConnInfo !== "undefined" && mlConnInfo !== null
+    readonly property var routes: _ci ? mlConnInfo.vehicles : []
+    readonly property int connProblems: _ci ? mlConnInfo.problems.length : 0
+    function kindLabel(k) {
+        return ({ wifi: qsTr("와이파이"), ethernet: qsTr("유선 네트워크"), network: qsTr("네트워크(UDP)"), udp: qsTr("UDP"),
+                  usb: qsTr("USB 직결"), radio: qsTr("무선 모뎀"), serial: qsTr("시리얼 장치"), tcp: "TCP",
+                  local: qsTr("이 PC 안 (시뮬레이션)"), demo: qsTr("데모"), other: qsTr("기타") })[k] || k
+    }
     readonly property bool problem: dups.length > 0 || cross !== ""
     property int diffCount: 0           // v1.3.16 differing safety parameters between vehicles
     property bool rcOpen: false
@@ -63,6 +72,12 @@ Rectangle {
         // v1.3.16 tools
         Flow {
             width: parent.width; spacing: 6 * doc.u
+            MLIconButton {
+                size: 22 * doc.u; label: doc.connProblems > 0 ? qsTr("연결 정보 · 확인 %1").arg(doc.connProblems) : qsTr("연결 정보")
+                tone: doc.connProblems > 0 ? MLTheme.caution : MLTheme.accent
+                tip: qsTr("기체별 통신 경로(와이파이·USB·모뎀), FC가 보고하는 장비 상태, 연결 문제 진단")
+                onClicked: MLState.connInfoOpen = true
+            }
             MLIconButton { size: 22 * doc.u; label: qsTr("설정 비교"); tip: qsTr("연결된 기체들의 페일세이프·ID·배터리 파라미터를 나란히 보기 (읽기 전용)"); onClicked: MLState.paramCompareOpen = true }
             MLIconButton {
                 size: 22 * doc.u; label: doc.rcOpen ? qsTr("닫기") : qsTr("조종기 점검")
@@ -107,6 +122,17 @@ Rectangle {
         }
         MLIconButton { visible: doc.swaps.length > 0; size: 20 * doc.u; label: qsTr("확인"); onClicked: mlLinkWatch.clearSwaps() }
 
+        // v1.3.17 how each vehicle is connected
+        Repeater {
+            model: doc.routes
+            MLText {
+                width: dcol.width; elide: Text.ElideRight; font.pixelSize: MLTheme.fsSmall
+                color: modelData.lost ? MLTheme.warning : MLTheme.text
+                text: MLTheme.uavName(modelData.sysid) + "  ←  " + (modelData.routes.length
+                      ? modelData.routes.map(function(r) { return doc.kindLabel(r.kind) + (r.addr ? " " + r.addr.split(":")[0] : (r.detail ? " " + r.detail : "")) }).join("  +  ")
+                      : qsTr("경로 확인 중")) + (modelData.lost ? "  ·  " + qsTr("두절") : "")
+            }
+        }
         Repeater {
             model: doc.links
             MLText {

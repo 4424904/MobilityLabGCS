@@ -13,6 +13,7 @@ Rectangle {
     color: MLTheme.tile
     border.color: MLTheme.line
     readonly property bool _has: typeof mlSystem !== "undefined" && !!mlSystem.serialPorts
+    readonly property bool _ci: typeof mlConnInfo !== "undefined" && mlConnInfo !== null
     property var ports: []
     property var ac: ({ pixhawk: true, sik: true, udp: true })
     property string note: ""
@@ -29,7 +30,33 @@ Rectangle {
         x: 10 * helper.u; y: 10 * helper.u
         width: parent.width - 20 * helper.u
         spacing: 6 * helper.u
-        MLText { text: qsTr("연결 도우미"); font.weight: Font.DemiBold; font.pixelSize: MLTheme.fsSmall }
+        Row {
+            spacing: 8 * helper.u
+            MLText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("연결 도우미"); font.weight: Font.DemiBold; font.pixelSize: MLTheme.fsSmall }
+            MLIconButton { visible: helper._ci; size: 22 * helper.u; label: qsTr("연결 정보"); onClicked: MLState.connInfoOpen = true }
+        }
+
+        // v1.3.17 why nothing connects (MLConnInfo): another ground-control program, a silent link, link errors
+        Repeater {
+            model: helper._ci ? mlConnInfo.problems : []
+            Column {
+                width: helpCol.width; spacing: 2 * helper.u
+                MLText { width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold
+                         color: modelData.level >= 3 ? MLTheme.warning : MLTheme.caution; text: modelData.title }
+                MLText { width: parent.width; visible: modelData.detail !== ""; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsSmall; text: modelData.detail }
+                MLText { width: parent.width; visible: modelData.fix !== ""; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsSmall; color: MLTheme.label; text: "→ " + modelData.fix }
+            }
+        }
+        // this PC's networks (Wi-Fi / wired) — is the PC on the aircraft's Wi-Fi?
+        MLText {
+            visible: helper._ci
+            width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; font.pixelSize: MLTheme.fsSmall; color: MLTheme.label
+            text: {
+                var n = helper._ci ? mlConnInfo.network : []
+                if (!n.length) return qsTr("이 PC 네트워크: 연결 없음 (와이파이 꺼짐)")
+                return qsTr("이 PC 네트워크: ") + n.map(function(x) { return (x.kind === "wifi" ? qsTr("와이파이") : x.kind === "ethernet" ? qsTr("유선") : qsTr("기타")) + " " + x.ips }).join("  ·  ")
+            }
+        }
 
         // auto-connect switched off (Application Settings › General) — the usual reason a USB FC is ignored
         Column {

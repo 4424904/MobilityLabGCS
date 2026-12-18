@@ -1,4 +1,5 @@
 #include "MLVoice.h"
+#include "MLConnInfo.h"
 
 #include "AppSettings.h"
 #include "AudioOutput.h"
@@ -56,6 +57,8 @@ QString phraseForAlert(const QString &key, int level)
     if (key.startsWith(QLatin1String("sens"))) return QStringLiteral("check_vehicle");
     if (key.startsWith(QLatin1String("dup"))) return QStringLiteral("dup_id");          // v1.3.16 (v1.3.15: check_vehicle)
     if (key.startsWith(QLatin1String("tgt"))) return QStringLiteral("target_changed");  // v1.3.16 command target moved
+    if (key.startsWith(QLatin1String("unst"))) return QStringLiteral("conn_unstable");  // v1.3.17 telemetry dropping again and again
+    if (key == QLatin1String("ogcs")) return QStringLiteral("other_gcs");               // v1.3.17 another ground-control program
     if (key.startsWith(QLatin1String("avoid"))) return QStringLiteral("acact_avoid");
     if (key.startsWith(QLatin1String("lock"))) return QStringLiteral("operator_ctrl");
     if (key.startsWith(QLatin1String("pair"))) return level >= 4 ? QStringLiteral("collision_emerg") : QStringLiteral("acact_risk");
@@ -199,7 +202,24 @@ MLVoice::MLVoice(QObject *parent)
     connect(mvm, &MultiVehicleManager::vehicleAdded, this, [this](Vehicle *v) {
         _attach(v);
         const int id = v->id();
-        QTimer::singleShot(1500, this, [this, id]() { event(QStringLiteral("connected"), id); });
+        // v1.3.17: say how it connected (Wi-Fi / USB / radio / network) when that is known for certain
+        QTimer::singleShot(1500, this, [this, id]() {
+            QString pid = QStringLiteral("connected");
+            if (MLConnInfo *ci = MLConnInfo::instance()) {
+                ci->refresh();
+                static const QHash<QString, QString> byKind = {
+                    {QStringLiteral("wifi"), QStringLiteral("conn_wifi")}, {QStringLiteral("usb"), QStringLiteral("conn_usb")},
+                    {QStringLiteral("radio"), QStringLiteral("conn_radio")}, {QStringLiteral("ethernet"), QStringLiteral("conn_net")},
+                    {QStringLiteral("network"), QStringLiteral("conn_net")}, {QStringLiteral("tcp"), QStringLiteral("conn_net")},
+                };
+                const QString k = byKind.value(ci->routeKind(id));
+                // a pack made before v4.4 has no such clip: its own "연결 완료" rather than the system voice
+                if (!k.isEmpty() && (_packPath.isEmpty() || !_clip(k, id).isEmpty())) {
+                    pid = k;
+                }
+            }
+            event(pid, id);
+        });
     });
     connect(mvm, &MultiVehicleManager::vehicleRemoved, this, [this](Vehicle *v) {
         const int id = v->id();
@@ -546,6 +566,8 @@ QString MLVoice::topicOf(const QString &id)
 {
     static const QHash<QString, QString> m = {
         {QStringLiteral("sys_start"), QStringLiteral("conn")}, {QStringLiteral("connected"), QStringLiteral("conn")},
+        {QStringLiteral("conn_wifi"), QStringLiteral("conn")}, {QStringLiteral("conn_usb"), QStringLiteral("conn")},
+        {QStringLiteral("conn_radio"), QStringLiteral("conn")}, {QStringLiteral("conn_net"), QStringLiteral("conn")},
         {QStringLiteral("disconnected"), QStringLiteral("conn")},
         {QStringLiteral("gps_ok"), QStringLiteral("arm")}, {QStringLiteral("preflight_ok"), QStringLiteral("arm")},
         {QStringLiteral("ready"), QStringLiteral("arm")}, {QStringLiteral("armed"), QStringLiteral("arm")},
@@ -640,6 +662,7 @@ void MLVoice::alert(const QString &key, int level, const QString &text, int sysi
         static const QHash<QString, QString> fallback = {
             {QStringLiteral("rc_lost"), QStringLiteral("check_vehicle")},
             {QStringLiteral("dup_id"), QStringLiteral("check_vehicle")},      // packs before v4.3
+            {QStringLiteral("conn_unstable"), QStringLiteral("check_vehicle")},   // packs before v4.4
         };
         const QString alt = fallback.value(id);
         if (!alt.isEmpty() && !_clip(alt, sysid).isEmpty()) {

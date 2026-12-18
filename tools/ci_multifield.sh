@@ -14,9 +14,13 @@
 #   dupsync  as dup2, both PX4 started within a second (similar boot clocks: found by position, v1.3.16)
 #   dup1     both SYSID 1 on ONE link (two air radios on one NETID)
 #   (field4 also runs the guided transmitter check on UAV 4 and reads the parameter comparison, v1.3.16)
+#   wifi2    v1.3.17: UAV 1 and 2 on ONE UDP link (like one Wi-Fi modem carrying both aircraft; ML_TEST_WIFI_NET makes
+#            the loopback senders count as Wi-Fi — real Wi-Fi interface detection is a field check). Before they start:
+#            a program named QGroundControl is running (another ground-control program) and nothing arrives on UDP.
+#            Then the connection info (route, sender per vehicle, FC equipment) and UAV 2's telemetry dropping 3 times.
 # Pass/fail per phase from the GCS log (tools/multifield_check.py). Screens and logs in <output-dir>.
 set -u
-APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 dup2 dupsync dup1}"
+APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 wifi2 dup2 dupsync dup1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 mkdir -p "$OUT"
@@ -71,7 +75,7 @@ gcs_start () {  # gcs_start <tag>
     Xvfb "$DISP" -screen 0 1920x1080x24 -nolisten tcp & XV=$!
     sleep 2
     CMDF="$WORK/cmd-$1.txt"; : > "$CMDF"      # test commands (MLTestCmd.qml): select / close a vehicle
-    sg dialout -c "DISPLAY='$DISP' QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 MLGCS_NO_ONBOARDING=1 ML_TEST_CMDFILE='$CMDF' QML_XHR_ALLOW_FILE_READ=1 nice -n 10 '$BIN' > '$OUT/$1-app.log' 2>&1" & APP=$!
+    sg dialout -c "DISPLAY='$DISP' ${GCS_ENV:-} QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 MLGCS_NO_ONBOARDING=1 ML_TEST_CMDFILE='$CMDF' QML_XHR_ALLOW_FILE_READ=1 nice -n 10 '$BIN' > '$OUT/$1-app.log' 2>&1" & APP=$!
     sleep 12
     DISPLAY="$DISP" xdotool search --onlyvisible --name ".*" 2>/dev/null | while read -r w; do
         DISPLAY="$DISP" xdotool windowmove "$w" 0 0 windowsize "$w" 100% 100% || true; done
@@ -123,6 +127,27 @@ for ph in $PHASES; do
         gcs_stop
         redirect D 1 14551; redirect D 2 14553; redirect D 3 14554
         ;;
+    wifi2)
+        seed "" ""
+        cp /bin/sleep "$WORK/QGroundControl"; "$WORK/QGroundControl" 75 & FAKE=$!     # another GCS program running
+        GCS_ENV="ML_TEST_WIFI_NET=127.0.0.0/8" gcs_start "$ph"; T0=$(date +%s)
+        at 25; echo "T+25 no vehicle yet, QGroundControl running" >> "$OUT/$ph-timeline.txt"; echo "1 conninfo 0" >> "$CMDF"
+        at 27; shot "$DISP" "$OUT/$ph-027-nothing-connects.png"
+        at 28; kill "$FAKE" 2>/dev/null; echo "T+28 QGroundControl closed" >> "$OUT/$ph-timeline.txt"
+        at 30; start_px4 0 1 126.8307462 "$ph"; start_px4 1 2 126.8309154 "$ph"     # both → UDP 14550: one link
+        echo "T+30 PX4 x2 started on one UDP link" >> "$OUT/$ph-timeline.txt"
+        at 50; for i in 0 1; do python3 "$HERE/rc_toggle.py" $i $((i + 1)) "on:1" > "$OUT/$ph-rc-$((i + 1)).log" 2>&1 & done
+        at 75; echo "2 conninfo 1" >> "$CMDF"; echo "3 conninfo 2" >> "$CMDF"; echo "4 connpanel 1" >> "$CMDF"
+        at 79; shot "$DISP" "$OUT/$ph-079-connection-info.png"; echo "5 connpanel 0" >> "$CMDF"
+        # UAV 2's telemetry drops three times (weak Wi-Fi): "unstable" once, UAV 1 unaffected
+        for k in 0 1 2; do
+            at $((85 + k * 16)); echo "T+$((85 + k * 16)) UAV2 telemetry cut" >> "$OUT/$ph-timeline.txt"; blockudp A 1
+            at $((93 + k * 16)); blockudp D 1
+        done
+        at 140; echo "6 conninfo 2" >> "$CMDF"; echo "7 conninfo 1" >> "$CMDF"
+        at 143; shot "$DISP" "$OUT/$ph-143-after-drops.png"
+        gcs_stop
+        ;;
     dup2)
         seed "14551" ""; redirect A 1 14551
         gcs_start "$ph"; T0=$(date +%s)
@@ -156,7 +181,7 @@ for ph in $PHASES; do
     python3 "$HERE/multifield_check.py" "$ph" "$OUT" || rc=1
     echo "--- $ph: timeline"; cat "$OUT/$ph-timeline.txt" 2>/dev/null
     echo "--- $ph: GCS link / target / voice log"
-    grep -haE "MLLINK|MLDUP|MLTARGET|MLVOICE (queue|play|say|hold|interrupt|stale|drop)" "$OUT/$ph-app.log" | grep -vE "gps_ok|sys_start|mode_" | sed -E 's/ - MobilityLab\.[A-Za-z]+ - .*//' | cut -c1-160 | head -n 120
+    grep -haE "MLLINK|MLDUP|MLTARGET|MLCONN(PROB|PROG|UNSTABLE|ERR| vehicle)|MLVOICE (queue|play|say|hold|interrupt|stale|drop)" "$OUT/$ph-app.log" | grep -vE "gps_ok|sys_start|mode_" | sed -E 's/ - MobilityLab\.[A-Za-z]+ - .*//' | cut -c1-160 | head -n 120
     echo "--- $ph: serial bridges / RC emulator"; tail -n 4 "$OUT"/socat-*.log 2>/dev/null; tail -n 8 "$OUT/$ph-rc-2.log" 2>/dev/null
     grep -haE "Opening port|Could not open|SerialLink" "$OUT/$ph-app.log" | cut -c1-160 | head -n 6
 done
