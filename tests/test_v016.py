@@ -93,3 +93,34 @@ def test_perf_question_routes_to_self_perf():
     b.eve.engine = b.router.engine
     r = asyncio.run(b.ask("이브 요즘 왜 이렇게 느려?"))
     assert r.intent == "self_perf"
+
+
+def test_work_pattern_found_from_weekly_repeats():
+    from eve.cog.consolidate import find_work_patterns
+    mon = time.mktime((2026, 12, 14, 9, 0, 0, 0, 0, -1))           # 월요일
+    ev = [(mon - 14 * 86400, "주간 보고 메일 보내기"), (mon - 7 * 86400, "주간 보고 메일 보내기"), (mon, "주간 보고 메일 보내기"),
+          (mon + 2 * 86400, "치과 예약")]
+    ps = find_work_patterns(ev, now=mon + 3600)
+    assert len(ps) == 1 and "매주 월요일" in ps[0]["text"] and "3주" in ps[0]["text"]
+
+
+def test_consolidate_adds_then_removes_pattern():
+    from eve.cog.consolidate import consolidate
+    b, _ = _brain("ground", t=5)
+    mem = b.memory
+    mon = time.mktime((2026, 12, 14, 9, 0, 0, 0, 0, -1))
+    for d in (14, 7, 0):
+        mem.add_reminder(mon - d * 86400, "주간 보고 메일 보내기") if hasattr(mem, "add_reminder") else None
+    r = consolidate(mem, None, now=mon + 3600)
+    assert r["added"] == 1 and any("업무 패턴" in m["text"] for m in mem.recent("work", 10))
+    r = consolidate(mem, None, now=mon + 60 * 86400)          # 6주 넘게 반복 없음
+    assert r["removed"] == 1
+
+
+def test_memory_layers():
+    from eve.cog.consolidate import layers
+    b, _ = _brain("ground", t=5)
+    b.memory.add("preference", "보고서는 표로 정리", 0.6)
+    b.memory.add("episode", "[결정] 오리건 실증은 X500 2대", 0.7)
+    ly = layers(b.memory)
+    assert ly["장기"]["count"] >= 1 and ly["경험"]["count"] >= 1 and "업무" in ly

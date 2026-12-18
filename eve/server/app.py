@@ -284,6 +284,7 @@ class EVE:
             self.engine.start()                                  # 내장 AI 자동 시작 (백그라운드 로딩)
             self._maybe_start_fast()
         self.voice.rvc.start()                                   # RVC 사전 로딩 (백그라운드)
+        asyncio.get_running_loop().run_in_executor(None, self.brain.consolidate)   # v0.16 반복 업무 패턴 정리
         self._tasks += [asyncio.create_task(self._control_loop()),
                         asyncio.create_task(self.voice.prewarm_loop()),
                         asyncio.create_task(self._mic_loop()),
@@ -1463,6 +1464,11 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
         return {"ok": True, "scenario": sc}
 
     # ---- 기억 관리 ----
+    @app.get("/api/memory/layers")
+    def memory_layers():
+        from ..cog.consolidate import layers
+        return {"layers": layers(eve.memory), "short_turns": len(eve.brain.short) // 2}
+
     @app.get("/api/memory")
     async def memory_list(kind: str | None = None, q: str | None = None, old: int = 0, project: str | None = None,
                           cat: str | None = None):

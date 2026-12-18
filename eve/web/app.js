@@ -546,6 +546,10 @@ async function loadMemory() {
   const d = await api(`/api/memory?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}&project=${encodeURIComponent(proj)}&cat=${encodeURIComponent(cat)}`);
   if ($("#memCat") && $("#memCat").options.length <= 1 && d.categories) $("#memCat").innerHTML = `<option value="">모든 분류</option>` + Object.entries(d.categories).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   memKinds = d.kinds;
+  api("/api/memory/layers").then((L) => {      // v0.16 기억 구조 (단기·장기·경험·업무)
+    const l = L.layers || {};
+    if ($("#memLayers")) $("#memLayers").textContent = `기억 구조 — 이번 대화(단기) ${L.short_turns}턴 · 장기(사용자·선호·사실) ${l["장기"]?.count ?? 0} · 경험(일·결정·요약) ${l["경험"]?.count ?? 0} · 업무(기록·문서·반복 패턴) ${l["업무"]?.count ?? 0}`;
+  }).catch(() => {});
   if ($("#memKind").options.length <= 1) $("#memKind").innerHTML = `<option value="">전체 (${d.count})</option>` + Object.entries(d.kinds).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   $("#memList").innerHTML = d.items.length ? d.items.map((m) => `<div class="mem ${m.pinned ? "pinned" : ""}" data-id="${m.id}">
       <span class="k"><select class="mcat" data-act="cat" title="분류 바꾸기">${Object.entries(d.categories || {}).map(([k, v]) => `<option value="${k}" ${k === m.category ? "selected" : ""}>${v}</option>`).join("")}</select><br>${esc(d.kinds[m.kind] || m.kind)} · ${esc((d.tiers || {})[m.tier] || "")}${m.project ? " · " + esc(m.project) : ""}${m.ref ? `<br><span title="${esc(m.ref)}">📄 ${esc(m.ref.split(/[\\/]/).pop())}</span>` : ""}<br>${new Date(m.updated * 1000).toLocaleDateString("ko-KR")}<br><span title="출처">${esc({ user: "사용자 말함", eve: "이브 정리", auto: "대화 추출", ai: "AI 추출" }[m.source] || m.source || "")}</span></span>

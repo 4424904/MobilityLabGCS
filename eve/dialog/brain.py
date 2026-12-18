@@ -2708,7 +2708,20 @@ class Brain:
         if not text:
             return None
         self.memory.add("summary", text[:300], 0.5, "auto")
+        self.consolidate()
         return text
+
+    def consolidate(self) -> dict | None:
+        """v0.16 반복 업무 패턴을 업무 기억으로 정리 (대화 마무리·실행 시작 때)"""
+        if self.perms.policy("memory.write") == "deny":
+            return None
+        try:
+            from ..cog.consolidate import consolidate
+            w = getattr(self.eve, "work", None)
+            return consolidate(self.memory, w.todos if w else None)
+        except Exception as e:  # noqa: BLE001
+            log.debug("기억 정리 실패: %s", e)
+            return None
 
     # ---------- 5. 내장 대화 ----------
     def greeting(self) -> str:
