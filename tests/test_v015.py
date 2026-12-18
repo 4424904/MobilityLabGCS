@@ -115,6 +115,41 @@ def test_plan_deep_stays_on_main_with_fast_fallback():
     assert rts[0].provider is r.local and rts[-1].provider is r.fast
 
 
+@pytest.mark.parametrize("q,kind", [("아 맞다 그거 오늘 이미 반납했어", "statement"), ("회피기동 시험 날짜 언제였지?", "question"),
+                                    ("그거 그날 오전으로 해도 되나", "statement"), ("점심 김밥 아니면 돈까스", "light_choice")])
+def test_fact_bearing_turns_stay_on_main(q, kind):
+    """v0.15 1차 CI 실측: 보조 1.7B 가 진술·일정 질문을 맡으면 없는 사실을 만듦 → 큰 모델"""
+    r = _router(_Eng(first_ms=30000, name="gemma-3-12b"), _Eng(first_ms=1500, name="qwen3-1.7b"))
+    assert r.plan(q, kind)["pick"] == "main"
+
+
+def test_priming_main_sends_small_talk_to_fast():
+    r = _router(_Eng(first_ms=2000), _Eng(first_ms=800))
+    loop = asyncio.new_event_loop()
+    r.local._priming = loop.create_future()
+    assert r.plan("커피 두 잔째다", "small_talk")["pick"] == "fast"
+    assert r.plan("편대 비행 중 통신 끊기면 원인을 어떻게 분석해?", "question")["pick"] == "main"
+    loop.close()
+
+
+def test_deadline_only_for_stalls():
+    b, _ = _brain("ground", t=5)
+    from eve.ai.router import AIRouter
+    r = AIRouter(b.eve, _Eng(first_ms=20000), _Eng(first_ms=800))
+    b.router = r
+    rts = r.routes("안녕")              # plan 없이: 기본 main + fast 대비
+    r.plan("편대 비행 중 통신 끊기면 원인을 어떻게 분석해?", "question")
+    assert b._first_deadline(rts[0], rts) is None              # 깊은 말: 기다림
+    r.plan("오늘 좀 춥네", "statement")
+    rts = r.routes("오늘 좀 춥네")
+    assert b._first_deadline(rts[0], rts) >= 60                 # 평균 20초의 2.5배 = 50 → 최소 60
+
+
+def test_drop_unasked_vehicle_start():
+    from eve.dialog.brain import _drop_unasked_control
+    assert "시작" not in _drop_unasked_control("1번과 2번 모두 대기 상태입니다. 우선 1번을 시작해 보죠.")
+
+
 def test_plan_main_not_ready_uses_fast():
     r = _router(_Eng(ok=False), _Eng(first_ms=1500))
     assert r.plan("편대 비행 원인 분석해 줘", "question")["pick"] == "fast"

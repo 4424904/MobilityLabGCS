@@ -63,13 +63,22 @@ TECH = re.compile(r"(배터리|모터|프로펠러|GPS|RTK|PX4|ArduPilot|ACACT|�
                   r"로그|파라미터|튜닝|PID|회피|편대|추력|탑재|중량|안전|위험|점검|정비|원인|분석|설계|계획|일정|보고서)", re.I)
 
 
+FAST_KINDS = {"small_talk", "greeting", "farewell", "thanks"}
+
+
 def difficulty(q: str, reg_kind: str = "", hint: str = "") -> str:
-    """v0.15 라우팅용 난이도. 유머·장난·관계·감정은 '깊은' 쪽 — 작은 모델은 이 결을 흐리게 받음(v0.14 실측)"""
+    """v0.15 라우팅용 난이도.
+    deep  — 유머·장난·관계·감정(작은 모델은 이 결을 흐리게 받음, v0.14 실측), 기술 판단·분석
+    fast  — 인사·가벼운 잡담처럼 사실·판단이 없는 짧은 말 (빠른 보조 모델이 맡아도 품질 차이가 작은 것)
+    normal— 나머지(질문·진술·생략된 말). v0.15 1차 CI 실측: 1.7B 보조 모델이 진술·일정 질문을 맡으면
+            '이미 반납되었어요'처럼 없는 사실을 만들어, 사실이 걸린 말은 큰 모델로"""
     if hint == "review" or task_kind(q, hint) == "review" or reg_kind in DEEP_KINDS:
         return "deep"
     if TECH.search(q) and len(q) > 14:
         return "deep"
-    if len(q) <= 18 and reg_kind in ("small_talk", "statement", "question", "light_choice", "") and not TECH.search(q):
+    if reg_kind in FAST_KINDS and len(q) <= 24 and not TECH.search(q):
+        return "fast"
+    if reg_kind == "question" and len(q) <= 10 and not TECH.search(q) and not re.search(r"(언제|날짜|몇|어디|누구|얼마)", q):
         return "fast"
     return "normal"
 
@@ -175,7 +184,9 @@ class AIRouter:
         d = difficulty(q, reg_kind, self.task_hint)
         main_ms = expected_first_ms(self.engine) if self.engine.ready() else None
         fast_ms = expected_first_ms(self.fast_engine) if self.fast_ready() else None
-        main_busy = bool(getattr(self.engine, "busy", 0))
+        pr = getattr(self.local, "_priming", None)
+        priming = pr is not None and not pr.done()
+        main_busy = bool(getattr(self.engine, "busy", 0)) or priming
         pick, why = "main", ""
         if pin in ("main", "fast", "cloud"):
             pick, why = pin, "사용자가 엔진을 고정함"
@@ -183,14 +194,13 @@ class AIRouter:
             pick, why = "main", "배경·문서 작업"
         elif fast_ms is not None and main_ms is None:
             pick, why = "fast", "큰 모델 준비 안 됨"
-        elif fast_ms is not None and main_busy and d != "deep":
-            pick, why = "fast", "큰 모델이 다른 일을 처리 중"
+        elif fast_ms is not None and main_busy and d == "fast":
+            pick, why = "fast", "큰 모델이 " + ("문맥을 미리 읽는 중" if priming else "다른 일을 처리 중")
         elif fast_ms is not None and d == "fast" and (main_ms or 0) > 3500:
             pick, why = "fast", f"짧은 말 — 큰 모델 예상 {(main_ms or 0) / 1000:.0f}초, 빠른 모델 {fast_ms / 1000:.0f}초"
-        elif fast_ms is not None and d == "normal" and (main_ms or 0) > 15000:
-            pick, why = "fast", f"일반 질문 — 큰 모델이 이 PC 에서 느림(예상 {(main_ms or 0) / 1000:.0f}초)"
         else:
-            pick, why = "main", {"deep": "판단·분석·유머·관계 — 성능 우선", "normal": "일반 대화", "fast": "짧은 말"}[d]
+            pick, why = "main", {"deep": "판단·분석·유머·관계 — 성능 우선", "normal": "사실·일정이 걸린 말 — 큰 모델",
+                                 "fast": "짧은 말"}[d]
         self.plan_info = {"difficulty": d, "pick": pick, "why": why, "pin": pin,
                           "main_ms": round(main_ms) if main_ms else None, "fast_ms": round(fast_ms) if fast_ms else None}
         return self.plan_info

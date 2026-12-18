@@ -586,7 +586,9 @@ class LocalProvider(LLMProvider):
         if not self.engine.ready() or self.engine.busy:
             return None
         t_r = time.time()
-        res = await self.kv_slot("restore")
+        proc = getattr(getattr(self.engine, "proc", None), "pid", None)     # 엔진을 다시 켜면 다시 복원
+        res = await self.kv_slot("restore") if not history and getattr(self, "_restored", None) != proc else {}
+        self._restored = proc
         if res:
             self.kv_info = {"restored_tokens": res.get("n_restored"), "restore_ms": round((time.time() - t_r) * 1000)}
             log.info("저장해 둔 문맥 복원: %s", self.kv_info)
@@ -602,7 +604,7 @@ class LocalProvider(LLMProvider):
                     async for _ in r.aiter_lines():
                         pass
             sec = round(time.time() - t0, 2)
-            sv = await self.kv_slot("save")
+            sv = await self.kv_slot("save") if not history else {}     # 시작 문맥만 저장(매 턴 수백 MB 쓰지 않음)
             if sv:
                 self.kv_info = {**(getattr(self, "kv_info", {}) or {}), "saved_tokens": sv.get("n_saved"), "prime_s": sec}
             return sec

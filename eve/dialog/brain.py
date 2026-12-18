@@ -663,7 +663,11 @@ class Brain:
                           else self._system_prompt(snap, mem if rt.scopes["memory"] else [], rt.scopes))
             hist = self._history() if rt.scopes["history"] else []
             if rt.provider.name == "local" and rt.scopes["history"] and not rt.redact:
-                self._last_local_sys = sys_prompt
+                # v0.15 큰 모델과 빠른 보조 모델은 문맥(긴/짧은)이 달라 따로 기억 — 섞이면 큰 모델 캐시가 매번 0이 됨(1차 CI 실측)
+                if rt.provider is getattr(self.router, "fast", None):
+                    self._last_fast_sys = sys_prompt
+                else:
+                    self._last_local_sys = sys_prompt
             user_q = redact(q) if rt.redact else q
             # 매번 바뀌는 상황·기억·답 방식은 마지막 질문 앞에 붙임 → 앞부분(성격·규칙·지난 대화)은 내장 AI 가 계산을 재사용
             memo = self._turn_memo(snap, mem if rt.scopes["memory"] else [], rt.scopes, compact=compact)
@@ -778,7 +782,13 @@ class Brain:
             return None
         if not any(x.provider is fast for x in routes[routes.index(rt) + 1:]):
             return None
-        return float((self.settings.get("ai") or {}).get("first_token_deadline_s") or 25)
+        # v0.15 1차 CI 실측: 25초 고정이면 E4B·12B 가 평소 속도(첫 글자 17~30초)로도 걸려 대부분 1.7B 답(품질 저하)이 됨
+        # → 멈춤·지연 이상만 잡음: 이 PC 에서 잰 평균의 2.5배(최소 설정값 60초). 판단·유머 같은 깊은 말에는 걸지 않음
+        if (self.router.plan_info or {}).get("difficulty") == "deep":
+            return None
+        from ..ai.router import expected_first_ms
+        exp = (expected_first_ms(getattr(rt.provider, "engine", None)) or 0) / 1000
+        return max(float((self.settings.get("ai") or {}).get("first_token_deadline_s") or 60), exp * 2.5)
 
     VOICE_Q = re.compile(r"(목소리|음성|음색|윈터|winter|RVC)\S*\s*.{0,12}(왜|달라|다르|이상|바뀌|변했|어때|맞아|맞지|뭐|무슨|어떤|상태|적용|켜져|돼|되고)", re.I)
 
@@ -2018,17 +2028,36 @@ class Brain:
     async def warm_next(self):
         """v0.12 다음 턴 예열: 답을 마친 뒤 '시스템 문맥 + 지난 대화'를 내장 AI 캐시에 미리 넣어 둠.
         다음 질문 때는 새 메모와 질문만 읽으면 됨(실측: 매 턴 지난 대화를 다시 읽고 있었음). 사용자가 말하기 시작하면 바로 양보."""
-        sp = getattr(self, "_last_local_sys", None)
-        if not sp or not self.router.engine.ready():
+        hist = self._history()
+        if not hist:
             return
-        try:
-            hist = self._history()
-            if hist:
-                sec = await self.router.local.prime(sp, hist)
+        # 큰 모델: 이번 턴을 빠른 모델이 답했어도 큰 모델 문맥(긴 문맥)으로 이어 둠 — 다음 깊은 질문에서 다시 읽지 않게
+        main_sp = getattr(self, "_last_local_sys", None)
+        if not main_sp and self.router.engine.ready():
+            try:
+                snap = self.hub.snapshot()
+
+                class _R:
+                    provider = self.router.local
+                sc = {k: True for k in ("telemetry", "memory", "profile", "situation", "history")}
+                main_sp = self._system_prompt_compact(snap, sc) if self._lean_for(_R) else self._system_prompt(snap, [])
+            except Exception:  # noqa: BLE001
+                main_sp = None
+        pairs = [(self.router.local, main_sp, self.router.engine)]
+        fast = getattr(self.router, "fast", None)
+        if fast is not None and getattr(self, "_last_fast_sys", None):
+            pairs.append((fast, self._last_fast_sys, self.router.fast_engine))
+        for prov, sp, eng in pairs:
+            if not sp or not eng.ready():
+                continue
+            try:
+                sec = await prov.prime(sp, hist)
                 if sec is not None:
-                    log.debug("다음 턴 예열 %.2f초", sec)
-        except Exception as e:  # noqa: BLE001
-            log.debug("다음 턴 예열 실패: %s", e)
+                    log.debug("다음 턴 예열(%s) %.2f초", getattr(eng, "ROLE", ""), sec)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001
+                log.debug("다음 턴 예열 실패: %s", e)
 
     def _history(self) -> list[dict]:
         """지난 대화: 12개를 넘으면 최근 6개만 남기고 이어 붙임 (매 턴 한 칸씩 밀지 않음 → 계산 재사용)"""
@@ -2943,7 +2972,8 @@ def _ss_past(m: re.Match) -> str:
 def _drop_unasked_control(text: str) -> str:
     """묻지 않았는데 '기체 제어 권한이 없다'를 끼워 넣는 문장 제거 (작은 모델의 지시문 따라 하기, v0.12 실측)"""
     parts = re.split(r"(?<=[.!?])\s+", text.strip())
-    keep = [p for p in parts if not re.search(r"(제어\s*권한|GCS\s*에서\s*직접|움직여\s*달라)", p)]
+    keep = [p for p in parts if not re.search(r"(제어\s*권한|GCS\s*에서\s*직접|움직여\s*달라)", p)
+            and not re.search(r"(\d번|기체|드론)\S*\s*(을|를|부터)?\s*(먼저\s*)?(시작|이륙|띄우|띄워|출발|시동|비행)\S*\s*(해\s*보죠|해\s*볼게요|할게요|하겠습니다|시킬게요|시켜\s*볼게요|하죠)", p)]
     out = " ".join(keep).strip()
     out = re.sub(r"^[^.!?]{0,30}권한\s*없으니,?\s*", "", out)
     return out or text
