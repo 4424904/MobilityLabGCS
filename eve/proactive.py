@@ -18,11 +18,16 @@ v0.8: 업무 능동 지원 (설정 > 능동 대화에서 범위별로 켜고 끔
 - 제안: 업무일지를 쓰던 시간대·다운로드 폴더가 많이 쌓였을 때 (각각 하루·일주일에 한 번)
 - 회의·발표 중(Zoom·Teams 회의 창, 슬라이드 쇼)이면 안전 경고 외에는 말하지 않음
 - 반복 방지 기록은 재시작 후에도 유지 (memory.db meta)
+
+v0.14: 사교 계층 (eve/mind/initiative.py) — 알려 준 계획의 결과 묻기, 하루 지난 기술 문제 재확인, 한가할 때 가벼운 한마디(높음).
+사용자가 근처에 있을 때(최근 30분 안에 대화)만, 방금 대화한 직후(3분)·바쁠 때·밤에는 하지 않음. 반응이 나쁘면 스스로 줄임.
+말은 AI 가 있으면 이브의 인격으로 한 문장 생성(근거 밖 사실 금지), 없으면 근거를 담은 짧은 문장.
 """
 from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import time
 from pathlib import Path
 
@@ -195,11 +200,83 @@ class Proactive:
                 self.eve.proactive_say("비행이 끝났네요. 이번 비행 결과를 기억해 둘까요?", "info")
         if not (self.flight_was and not flying and busy):     # 비행 직후 바쁘면 제안을 잠시 미룸
             self.flight_was = flying
+        # v0.14 사교 계층 (계획 후속·문제 재확인·가벼운 한마디) — 비행·경고·바쁨이 아닐 때만, 10초마다
+        if not flying and not alerts and now - getattr(self, "_social_t", 0) > 10:
+            self._social_t = now
+            try:
+                self._social(now, busy)
+            except Exception as e:  # noqa: BLE001
+                import logging
+                logging.getLogger("eve.proactive").debug("사교 능동 점검 오류: %s", e)
         # 조용한 비행 중 상황 요약 (high)
         if self.level >= 3 and flying and quiet > 300 and not alerts and not busy:
             if self._can("quiet", 3, 300):
                 self._say("quiet", "조용하니 짧게 보고드릴게요. " + self.eve.situation.summary(snap, alerts))
 
+
+    # ---------- v0.14 사교 계층 ----------
+    def _social(self, now: float, busy):
+        b = self.eve.brain
+        ini = getattr(b, "initiative", None)
+        if ini is None:
+            return
+        ini.tick(now)
+        since = now - (b.last_user_t or 0)
+        if not (180 <= since <= 1800) or getattr(self.eve, "state", "") == "speaking" or self.dnd():
+            return
+        reason = (self.busy_reason or "바쁨") if busy else self.focus_reason()
+        cands = []
+        for p in b.plans.due_followups(now):
+            cands.append(("plan_followup", f"plan:{p['id']}", p))
+        for m in ini.open_issues(now):
+            if not ini.was_said(f"issue:{m['id']}"):
+                cands.append(("issue_recheck", f"issue:{m['id']}", m))
+        if self.level >= 3 and since >= 900:
+            th = [t for t in b.threads.items if t.turns and t.kind not in ("joke", "nonsense", "tease", "retract")]
+            if th and not ini.was_said(f"topic:{th[-1].tid}:{time.strftime('%Y%m%d')}"):
+                cands.append(("topic", f"topic:{th[-1].tid}:{time.strftime('%Y%m%d')}", th[-1]))
+        for kind, key, item in cands:
+            ok, _why = ini.allowed(kind, now, reason or "")
+            if not ok:
+                continue
+            ini.mark(kind, key, key)
+            if kind == "plan_followup":
+                b.plans.mark_asked(item, now)
+                b._followup_asked = item
+            self._social_say(kind, item)
+            return
+
+    def _social_say(self, kind: str, item):
+        import asyncio
+        b = self.eve.brain
+        if kind == "plan_followup":
+            d = time.localtime(item["due"])
+            basis = f"사용자가 전에 '{item['what']}'라고 했고 예정일({d.tm_mon}/{d.tm_mday})이 지났는데 결과를 아직 못 들었다. 어떻게 됐는지 가볍게 묻기."
+            plain = f"{d.tm_mon}/{d.tm_mday} {item.get('gist') or item['what'][:40]}, 어떻게 됐어요?"
+        elif kind == "issue_recheck":
+            txt = re.sub(r"^\[[^\]]+\]\s*", "", item["text"])
+            txt = re.sub(r"\s*→ 이브:.*$", "", re.sub(r"^사용자:\s*", "", txt))[:60]
+            basis = f"하루 이상 전에 사용자가 말한 기술 문제: '{txt}'. 해결됐는지 한 번 확인하기."
+            plain = f"전에 말씀하신 '{txt[:40]}' 건, 해결됐어요?"
+        else:
+            u, e = item.best_turn()
+            basis = f"오늘 앞서 나눈 이야기: 사용자 '{u[:60]}' / 이브 '{e[:60]}'. 한가해 보이니 그 이야기를 이어 가볍게 한마디(업무 지시·새 사실 없이)."
+            plain = ""
+        if self.eve.settings.get("persona") and getattr(b, "llm_ok", False):
+            async def go():
+                text = await b.compose_initiative(basis)
+                text = text or plain
+                if text:
+                    self._emit_social(text)
+            asyncio.ensure_future(go())
+        elif plain:
+            self._emit_social(plain)
+
+    def _emit_social(self, text: str):
+        b = self.eve.brain
+        self.last_said = time.time()
+        b.short.append({"role": "assistant", "content": text})      # 사용자의 다음 말이 이 물음에 대한 답으로 이어지게
+        self.eve.proactive_say(text, "info")
 
     # ---------- v0.8 업무 능동 지원 ----------
     def _work_tick(self, now: float, busy: bool, an: dict):

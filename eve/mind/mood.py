@@ -120,4 +120,5 @@ def plan(read: TurnRead, situation: str, adapt: dict, persona: dict, reg=None) -
         out.append("사용자는 짧은 답을 좋아한다")
     elif verb == "detailed":
         out.append("사용자는 자세한 답을 좋아한다")
-    return "[이번 답 방식] " + ". ".join(out) + "."
+    out = [x for x in out if x]
+    return ("[이번 답 방식] " + ". ".join(out) + ".") if out else ""

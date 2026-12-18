@@ -195,9 +195,28 @@ LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
 _CUT = re.compile(r"(,\s+|(?:고|며|서|는데|지만|으면|니까|으나|거나|도록)\s+)")
 
 
+# v0.14 감탄사·머뭇거림 — 문장 앞의 짧은 소리를 따로 떼어 그 뒤에 사람 같은 틈을 둠
+HESITATE = re.compile(r"^(음+|흠+|글쎄요|그러게요|그게요|저기요|어디\s*보자|잠깐만요)\s*[,.…]*\s+")
+SURPRISE = re.compile(r"^(어|오|앗|아|어라|오호|와|헉|어머|아하|에이|이런)\s*[,.…!?~]+\s+")
+
+
+def interjection(sentence: str) -> tuple[str, str, str]:
+    """('hesitate'|'surprise'|'', 감탄사, 나머지)"""
+    s = sentence.strip()
+    for kind, pat in (("hesitate", HESITATE), ("surprise", SURPRISE)):
+        m = pat.match(s)
+        if m and len(s) - m.end() >= 4:
+            return kind, m.group(0).strip(), s[m.end():].strip()
+    return "", "", s
+
+
 def speech_chunks(sentence: str, max_chars: int = 32) -> list[str]:
     """긴 문장을 말하기 단위(약 5초 이하)로 나눔 — 쉼표·연결 어미에서만 자름.
-    짧은 단위로 나누면 첫 소리가 빨리 나오고 음색 변환도 빠르며 메모리도 적게 씀"""
+    짧은 단위로 나누면 첫 소리가 빨리 나오고 음색 변환도 빠르며 메모리도 적게 씀
+    v0.14: 문장 앞 감탄사·머뭇거림("음,", "어?")은 따로 떼어 그 뒤에 틈을 둠"""
+    kind, head, rest = interjection(sentence)
+    if kind:
+        return [head] + speech_chunks(rest, max_chars)
     s = sentence.strip()
     if len(s) <= max_chars:
         return [s] if s else []
@@ -220,6 +239,9 @@ def pause_after(text: str, last_in_sentence: bool, rng=None) -> float:
     import random
     r = (rng or random).uniform(-0.04, 0.05)
     t = text.rstrip()
+    kind, head, rest = interjection(t + " 0000")      # 감탄사만 있는 조각인가
+    if kind and rest == "0000":
+        return (0.32 if kind == "hesitate" else 0.16) + r / 2   # 머뭇거림은 길게, 놀람은 짧게 끊기
     if not last_in_sentence:
         return max(0.05, 0.1 + r / 2)          # 문장 안 쉼표 단위: 짧은 숨
     if t.endswith("?"):
@@ -232,7 +254,15 @@ def pause_after(text: str, last_in_sentence: bool, rng=None) -> float:
 
 
 # v0.13 강조·박자 ------------------------------------------------------------
-EMPHASIS = re.compile(r"(권하지\s*않|하지\s*마세요|멈추(시죠|세요)|위험|당장|반드시|절대|지금\s*바로|복귀하(시죠|세요))")
+EMPHASIS = re.compile(r"(권하지\s*않|하지\s*마세요|멈추(시죠|세요)|위험|당장|반드시|절대|지금\s*바로|복귀하(시죠|세요)|저는\s*반대)")
+
+
+def rate_for_chunk(chunk: str, base: int) -> int:
+    """v0.14 조각별 말 속도 보정: 머뭇거림은 조금 느리게, 놀람은 조금 빠르게 (피치는 그대로 — Winter 음색 유지)"""
+    kind, head, rest = interjection(chunk.strip() + " 0000")
+    if kind and rest == "0000":
+        return base - 6 if kind == "hesitate" else base + 4
+    return base
 
 
 def beat_before_next(register: str, sent: str, last_in_sentence: bool, n_said: int) -> float:

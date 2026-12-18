@@ -78,7 +78,8 @@ class Awareness:
         return ch if gap >= 20 or any(c.startswith(("새 경고", "새 주의", "해제됨")) for c in ch) else []
 
     # ---------- AI 에 넘기는 상황 문맥 ----------
-    def context_lines(self, eve, snap: dict, alerts: list, an: dict, changes: list[str], system: bool = False) -> str:
+    def context_lines(self, eve, snap: dict, alerts: list, an: dict, changes: list[str], system: bool = False,
+                      data: bool = True) -> str:
         """짧게 (토큰 수 = 첫 응답 시간): 시각·데이터 출처·변화. 시스템 정보는 물었을 때만"""
         now = dt.datetime.now()
         lines = [f"[지금] {now:%m/%d}({WEEK[now.weekday()]}) {now:%H:%M} {part_of_day(now.hour)}, 실행 {(time.time() - self.session_t0) / 60:.0f}분째"]
@@ -89,9 +90,13 @@ class Awareness:
             except Exception:  # noqa: BLE001
                 pass
         src = snap.get("origin")
-        if src == "SIM":
+        if not data:
+            src = None          # v0.14 일상·장난에는 데이터 출처 안내를 넣지 않음 (작은 모델이 '가상 데이터'를 끼워 넣는 문제·토큰 절약)
+        if src is None:
+            pass
+        elif src == "SIM":
             lines.append("[데이터] 가상(시험 시뮬레이터) — 답할 때 '가상 데이터'라고 밝힐 것. 풍속은 추정, 도달 시각은 예상치")
-        elif snap.get("vehicles"):
+        elif snap.get("vehicles") and data:
             lines.append("[데이터] 실측. 풍속은 추정, 도달 시각은 예상치라고 밝힐 것")
         if changes:
             lines.append("[지난 대화 이후 변화] " + "; ".join(changes[:5]) + " — 관련 있으면 먼저 짧게 언급")

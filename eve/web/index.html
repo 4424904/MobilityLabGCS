@@ -267,6 +267,7 @@
           <label class="row"><span>위트</span><select data-k="persona.humor" data-num><option value="0">없음</option><option value="1">가끔</option><option value="2">자주 (여유 있을 때)</option></select></label>
           <label class="row"><span>답변 길이</span><select data-k="persona.verbosity"><option value="short">아주 짧게</option><option value="normal">짧게</option><option value="detailed">필요하면 자세히</option></select></label>
           <label class="row"><span>의견 제시</span><input type="checkbox" data-k="persona.candor"></label>
+          <label class="row"><span>말의 결 자기 판독 (중·대형 AI 가 농담·비꼼·감정을 스스로 표시 — 기억 저장을 더 조심하는 데만 사용)</span><input type="checkbox" data-k="persona.self_read"></label>
           <p class="hint">켜면 운용자 판단이 데이터·안전 기준과 다를 때 이브가 분명히 반대 의견을 냅니다 (최종 결정은 운용자).</p>
           <div class="persona-card">
             <b>이브의 기본 성격</b><br>차분하고 지적이며 자신감 있는 관제 AI. 평소엔 친근하게, 비행 중엔 간결한 관제 보고, 경고 상황에선 단호하게. 모르는 건 모른다고 말하고, 가상 데이터와 실제 데이터를 구분합니다. 같은 뜻도 표현을 바꿔 가며 말하고, 대화가 쌓일수록(관계) 말투가 조금씩 편해집니다.
@@ -306,13 +307,21 @@
           <label class="row"><span>할 일 마감 알림</span><input type="checkbox" data-k="proactive.todo"></label>
           <label class="row"><span>업무 패턴 제안 (업무일지 시간·다운로드 폴더 정리)</span><input type="checkbox" data-k="proactive.suggest"></label>
           <label class="row"><span>회의·발표 중에는 말 걸지 않기 (Zoom·Teams 회의, 슬라이드 쇼)</span><input type="checkbox" data-k="proactive.respect_focus"></label>
+          <div class="group-h">먼저 말 걸기 (사교) <small>v0.14</small></div>
+          <label class="row"><span>알려 준 계획의 결과 묻기 · 하루 지난 기술 문제 재확인 · 한가할 때 가벼운 한마디(높음)</span><input type="checkbox" data-k="proactive.social"></label>
+          <label class="row"><span>하루 최대 횟수</span><select data-k="proactive.social_daily" data-num><option value="1">1번</option><option value="2">2번</option><option value="3">3번</option><option value="5">5번</option></select></label>
+          <p class="hint">빈도가 '보통' 이상일 때만, 최근 30분 안에 대화한 적이 있고 방금(3분 안) 대화하지 않았을 때만 말을 겁니다. 비행·경고·회의·방해 금지·밤(22~7시)에는 하지 않습니다. 같은 계획은 한 번만 묻고, "나중에/바빠"라고 하거나 답이 없으면 그 종류는 스스로 줄이거나 사흘 쉽니다.</p>
+          <div id="initStats" class="hint"></div>
           <p class="hint">회의 감지는 실행 중인 프로그램과(권한에서 허용한 경우) 활성 창 제목으로만 판단합니다. 같은 알림·제안은 재시작해도 반복하지 않습니다.</p>
           <p class="hint">안전 경고(배터리·통신·GPS·EKF·근접)는 이 설정과 상관없이 항상 안내합니다. 같은 내용은 반복하지 않고, 능동 발화 사이에 최소 간격(낮음 2분·보통 45초·높음 20초)을 둡니다.</p>
         </section>
         <section data-page="memory">
           <div id="memOverview" class="mem-overview"></div>
-          <div class="mem-tools"><select id="memProj"><option value="">모든 프로젝트</option></select><select id="memKind"><option value="">전체</option></select><input id="memQ" placeholder="검색"><button class="btn sm" id="memAddBtn">추가</button><button class="btn ghost sm" id="memClean">정리</button></div>
+          <div class="mem-tools"><select id="memProj"><option value="">모든 프로젝트</option></select><select id="memCat" title="v0.14 분류"><option value="">모든 분류</option></select><select id="memKind"><option value="">전체</option></select><input id="memQ" placeholder="검색"><button class="btn sm" id="memAddBtn">추가</button><button class="btn ghost sm" id="memClean">정리</button></div>
           <div id="memList" class="mem-list"></div>
+          <div class="group-h">알려 준 계획과 결과 <small>v0.14</small></div>
+          <div id="planList" class="mem-list"></div>
+          <p class="hint">"다음 주 화요일에 시험해"처럼 날짜가 있는 계획은 여기 남고, 나중에 "시험 끝났어"라고 하면 결과가 이어 붙습니다. 날짜가 지났는데 결과를 못 들었으면 한 번만 물어봅니다. 분류(사실·추정·농담·선호·경험·이브 자신)는 각 기억 왼쪽에서 바꿀 수 있습니다.</p>
           <div class="panel-h small" style="padding-left:0"><span>예정된 알림</span></div>
           <div id="remList" class="mem-list"></div>
           <div class="panel-h small" style="padding-left:0"><span>백업·복원</span><em>기억·할 일·작업 기록·설정 (API 키·음성 모델 제외)</em></div>

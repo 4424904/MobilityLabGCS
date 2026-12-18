@@ -57,7 +57,8 @@ DEFAULTS = {
     "persona": {"formality": "balanced",   # casual | balanced | formal
                 "humor": 1,                  # 0 없음 | 1 가끔 | 2 자주
                 "verbosity": "normal",       # short | normal | detailed
-                "candor": True},             # 사용자와 판단이 다르면 의견 제시
+                "candor": True,              # 사용자와 판단이 다르면 의견 제시
+                "self_read": True},          # v0.14 중·대형 AI 가 말의 결을 스스로 표시([[결: …]], 화면엔 안 나감)
     "proactive": {"level": "normal",         # off | low | normal | high
                   # v0.8 능동 제안 범위 (각각 켜고 끌 수 있음)
                   "briefing": True,          # 출근(그날 첫 실행) 브리핑
@@ -67,7 +68,9 @@ DEFAULTS = {
                   "respect_focus": True,     # 회의·발표·집중 중에는 말 걸지 않기
                   "briefing_hour": 6,        # 이 시각 이후 그날 첫 실행 때 브리핑
                   "wrapup_hour": 18,         # v0.10 이 시각 이후 '오늘 정리' 제안 (하루 한 번)
-                  "dnd_until": 0},           # v0.10 방해 금지 끝나는 시각 (말로 "1시간 동안 조용히")
+                  "dnd_until": 0,            # v0.10 방해 금지 끝나는 시각 (말로 "1시간 동안 조용히")
+                  "social": True,            # v0.14 사교 계층: 계획 결과 묻기·문제 재확인·가벼운 한마디 (단계 '보통' 이상)
+                  "social_daily": 3},        # v0.14 사교 발화 하루 최대 횟수 (반응이 나쁘면 스스로 더 줄임)
     "limits": {"profiles": {}, "assign": {}},   # v0.11 기체별 운용 한계 (eve/limits.py)
     "sim": {"scenario": "ground"},           # 시험 모드 시작 시나리오 (마지막으로 고른 것이 저장됨). 기본: 지상 대기
     "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)

@@ -26,7 +26,34 @@ from pathlib import Path
 
 KINDS = {"profile": "사용자 정보", "preference": "선호", "fact": "기억할 사실", "task": "업무·일정",
          "summary": "대화 요약", "flight": "비행 기록", "note": "메모",
-         "doc": "문서 요약", "work": "업무 기록", "banter": "농담(사실 아님)"}
+         "doc": "문서 요약", "work": "업무 기록", "banter": "농담(사실 아님)",
+         "episode": "경험·결정·일정", "self": "이브 자신(선택·실수)"}
+
+# v0.14 기억 분류 — 사용자가 보는 다섯(+1) 가지. 종류(kind)·출처·확신도에서 정해지고, 화면에서 바꿀 수 있음
+CATEGORIES = {"fact": "사실", "guess": "추정", "joke": "농담", "pref": "선호", "exp": "경험", "eve": "이브 자신"}
+
+
+def category(m: dict) -> str:
+    k = m.get("kind")
+    if k == "banter":
+        return "joke"
+    if k == "self":
+        return "eve"
+    if k == "preference":
+        return "pref"
+    if k in ("episode", "flight"):
+        return "exp"
+    conf = m.get("confidence")
+    if m.get("source") == "ai" or (conf is not None and conf < 0.7) or "추정" in (m.get("text") or ""):
+        return "guess"
+    return "fact"
+
+
+def category_patch(cat: str) -> dict:
+    """화면에서 분류를 바꿀 때 기억에 적용할 변경 (사용자가 직접 정한 것이므로 확신도는 사용자 기준)"""
+    return {"joke": {"kind": "banter", "confidence": 1.0}, "pref": {"kind": "preference", "confidence": 1.0},
+            "exp": {"kind": "episode", "confidence": 1.0}, "fact": {"kind": "fact", "confidence": 1.0},
+            "guess": {"confidence": 0.5}, "eve": {"kind": "self"}}.get(cat, {})
 
 
 def grams(text: str) -> set[str]:

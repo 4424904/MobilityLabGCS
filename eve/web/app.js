@@ -499,18 +499,31 @@ let memKinds = {};
 async function loadMemory() {
   const kind = $("#memKind").value, q = $("#memQ").value.trim();
   const proj = $("#memProj") ? $("#memProj").value : "";
-  const d = await api(`/api/memory?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}&project=${encodeURIComponent(proj)}`);
+  const cat = $("#memCat") ? $("#memCat").value : "";
+  const d = await api(`/api/memory?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q)}&project=${encodeURIComponent(proj)}&cat=${encodeURIComponent(cat)}`);
+  if ($("#memCat") && $("#memCat").options.length <= 1 && d.categories) $("#memCat").innerHTML = `<option value="">모든 분류</option>` + Object.entries(d.categories).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   memKinds = d.kinds;
   if ($("#memKind").options.length <= 1) $("#memKind").innerHTML = `<option value="">전체 (${d.count})</option>` + Object.entries(d.kinds).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
   $("#memList").innerHTML = d.items.length ? d.items.map((m) => `<div class="mem ${m.pinned ? "pinned" : ""}" data-id="${m.id}">
-      <span class="k">${esc(d.kinds[m.kind] || m.kind)} · ${esc((d.tiers || {})[m.tier] || "")}${m.project ? " · " + esc(m.project) : ""}${m.ref ? `<br><span title="${esc(m.ref)}">📄 ${esc(m.ref.split(/[\\/]/).pop())}</span>` : ""}<br>${new Date(m.updated * 1000).toLocaleDateString("ko-KR")}<br><span title="출처">${esc({ user: "사용자 말함", eve: "이브 정리", auto: "대화 추출", ai: "AI 추출" }[m.source] || m.source || "")}</span></span>
+      <span class="k"><select class="mcat" data-act="cat" title="분류 바꾸기">${Object.entries(d.categories || {}).map(([k, v]) => `<option value="${k}" ${k === m.category ? "selected" : ""}>${v}</option>`).join("")}</select><br>${esc(d.kinds[m.kind] || m.kind)} · ${esc((d.tiers || {})[m.tier] || "")}${m.project ? " · " + esc(m.project) : ""}${m.ref ? `<br><span title="${esc(m.ref)}">📄 ${esc(m.ref.split(/[\\/]/).pop())}</span>` : ""}<br>${new Date(m.updated * 1000).toLocaleDateString("ko-KR")}<br><span title="출처">${esc({ user: "사용자 말함", eve: "이브 정리", auto: "대화 추출", ai: "AI 추출" }[m.source] || m.source || "")}</span></span>
       <span class="t" contenteditable="true" spellcheck="false">${esc(m.text)}</span>
       <span class="a"><button data-act="pin" title="고정">${m.pinned ? "📌" : "📍"}</button><button data-act="del" title="삭제">✕</button></span></div>`).join("")
     : `<div class="empty">저장된 기억이 없습니다. 대화 중 "기억해 줘"라고 하거나 위의 '추가'를 누르세요.</div>`;
+  const PST = { open: "결과 기다림", done: "결과 들음", moved: "미뤄짐·취소", closed: "닫음" };
+  if ($("#planList")) $("#planList").innerHTML = (d.plans || []).length ? d.plans.slice().reverse().map((p) => `<div class="mem"><span class="k">${PST[p.status] || p.status}<br>예정 ${new Date(p.due * 1000).toLocaleDateString("ko-KR")}</span><span class="t">${esc(p.what)}${p.outcome ? ` <b>→ ${esc(p.outcome)}</b>` : ""}</span><span class="a"></span></div>`).join("")
+    : `<div class="empty">아직 기록된 계획이 없습니다</div>`;
+  if ($("#initStats") && d.initiative) { const s = d.initiative; $("#initStats").textContent = `오늘 먼저 건넨 말 ${s.today}/${s.cap}회` + (Object.keys(s.score).length ? ` · 반응 점수 ${Object.entries(s.score).map(([k, v]) => `${({ plan_followup: "계획 후속", issue_recheck: "문제 재확인", topic: "가벼운 한마디", greeting: "인사" })[k] || k} ${v > 0 ? "+" : ""}${v}`).join(", ")}` : "") + (Object.keys(s.rest).length ? " · 반응이 나빠 쉬는 중: " + Object.keys(s.rest).join(", ") : ""); }
   $("#remList").innerHTML = d.reminders.length ? d.reminders.map((r) => `<div class="mem" data-rid="${r.id}"><span class="k">${new Date(r.due * 1000).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span class="t">${esc(r.text)}</span><span class="a"><button data-act="rdel">✕</button></span></div>`).join("")
     : `<div class="empty">예정된 알림 없음</div>`;
 }
 $("#memKind").addEventListener("change", loadMemory);
+if ($("#memCat")) $("#memCat").addEventListener("change", loadMemory);
+$("#memList").addEventListener("change", async (e) => {
+  if (e.target.dataset.act !== "cat") return;
+  const id = e.target.closest(".mem").dataset.id;
+  await fetch(`/api/memory/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ category: e.target.value }) });
+  toast("분류를 바꿨습니다"); loadMemory();
+});
 $("#memQ").addEventListener("input", () => { clearTimeout(window._mq); window._mq = setTimeout(loadMemory, 250); });
 $("#memAddBtn").addEventListener("click", async () => {
   const t = prompt("기억할 내용을 입력하세요"); if (!t) return;
@@ -518,7 +531,7 @@ $("#memAddBtn").addEventListener("click", async () => {
 });
 $("#memClean").addEventListener("click", async () => { const r = await api("/api/memory/cleanup", {}); toast(`중복 ${r.merged}개 합침, 오래된 기억 ${r.removed}개 정리`); loadMemory(); });
 $("#memList").addEventListener("click", async (e) => {
-  const row = e.target.closest(".mem"); const act = e.target.dataset.act; if (!row || !act) return;
+  const row = e.target.closest(".mem"); const act = e.target.dataset.act; if (!row || !act || act === "cat") return;
   const id = row.dataset.id;
   if (act === "del") { if (!confirm("이 기억을 삭제할까요?")) return; await fetch(`/api/memory/${id}`, { method: "DELETE" }); }
   if (act === "pin") await fetch(`/api/memory/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pinned: row.classList.contains("pinned") ? 0 : 1 }) });

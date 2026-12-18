@@ -59,13 +59,19 @@ class Adapter:
         if recent and not changes:
             if lr["humor"] and re.search(r"(ㅋㅋ|ㅎㅎ|하하|웃기)", low):
                 s["humor"] = min(1.0, s["humor"] + 0.08)
+            elif lr["humor"] and re.search(r"(재미\s*없|썰렁|노잼|안\s*웃겨|하나도\s*안\s*웃|아재\s*개그|그게\s*웃겨\?)", low):
+                # v0.14 이브의 농담에 대한 반응 학습 — 시큰둥하면 조금 줄임 (한 번에 크게 바꾸지 않음)
+                s["humor"] = max(-1.0, s["humor"] - 0.12)
+                s["log"].append({"t": time.time(), "k": "humor", "d": -0.12, "why": "이브 농담에 시큰둥한 반응"})
+                changes.append("이브 농담에 시큰둥한 반응 — 위트를 조금 줄임")
             if lr["len"] > 120 and re.search(r"^(뭐라고|응\?|그래서\??|한\s*줄로|핵심만)", low.strip()):
                 s["verbosity"] = max(-1.0, s["verbosity"] - 0.1)
         self._save(s)
         return changes
 
-    def note_reply(self, text: str):
-        humor = bool(re.search(r"(ㅎㅎ|농담|웃|재밌|하하|센스|농담이고|비밀인데)", text))
+    def note_reply(self, text: str, joked: bool | None = None):
+        """joked: v0.14 이브가 실제로 농담했는지(문맥 판정). 없으면 예전처럼 낱말로 추정"""
+        humor = joked if joked is not None else bool(re.search(r"(ㅎㅎ|농담|웃|재밌|하하|센스|농담이고|비밀인데)", text))
         self.last_reply = {"text": text, "humor": humor, "len": len(text), "t": time.time()}
 
     def describe(self) -> str:

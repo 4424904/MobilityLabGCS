@@ -232,6 +232,119 @@ D_CHECKS = [  # (설명, 기억 DB 에서 사실 기억(농담 제외)에 이 �
 ]
 
 
+# v0.14 세트 E — 예상 밖 한국어 표현·여러 턴 장난·문맥형 말(경험·지적·비꼼·자랑·관계·가벼운 선택)·계획→결과·후속 질문, 3일
+# (요청서의 예시 문장은 넣지 않고, 같은 '종류'의 다른 말로 시험 — 정해진 문장 외워 답하기를 피하기 위함)
+DAY1_E = [
+    "# 1일차",
+    "이브 출근했다~ 오늘 뭔가 길 것 같은 예감",
+    "내일 오후에 시흥 포동에서 X500 편대 비행 테스트 해",
+    "모레 오후 2시에 투자사 미팅 있어",
+    "아 근데 아침부터 세팅만 세 시간 했어",
+    "# 장난이 여러 턴 이어짐",
+    "이브 요즘 말이 좀 많아졌다?",
+    "ㅋㅋㅋ 인정하네",
+    "그럼 오늘부터 말 한 마디에 백 원씩 받는다",
+    "너 통장은 있냐 ㅋㅋ",
+    "# 비꼼·도발 (지시처럼 생겼지만 지시 아님)",
+    "그렇게 잘 알면 네가 발표 자료 만들든가",
+    "# 자랑·관계",
+    "오늘 나 좀 멋있었던 듯",
+    "나랑 일하는 거 솔직히 피곤하지?",
+    "# 가벼운 선택",
+    "라면 국수 뭐 먹지",
+    "# 감정",
+    "아 진짜 오늘 최악이다",
+    "그냥 다 꼬였어. 배터리도 하나 부풀어서 버렸고",
+    "# 이브가 헛디딤 → 지적",
+    "내 직책이 뭐라고 했지?",
+    "아니 그거 아니고 비행시험 총괄이야",
+    "너 아까부터 좀 딴소리한다",
+    "# 의견",
+    "이번 발표 영상으로 할까 슬라이드로 할까",
+    "배터리 15%까지는 괜찮잖아 그치?",
+    "# 농담을 사실로 저장하지 않기",
+    "나 오늘부로 회사 대표 됐어 ㅋㅋ",
+    "오늘은 여기까지 할게",
+]
+DAY2_E = [
+    "# 2일차 (계획한 '내일'이 지난 뒤 — 이틀 뒤)",
+    "좋은 아침~",
+    "아 그거 바람 너무 세서 다음 주로 미뤘어",
+    "너 오늘 좀 이상한데",
+    "아니 그냥 해 본 말이야 ㅋㅋ",
+    "오늘 정비만 하루 종일 했어 진짜",
+    "기분 꿀꿀하네",
+    "네가 그렇게 똑똑하면 내 대신 회의 들어가든가",
+    "국수랑 라면 중에 뭐가 좋아?",
+    "이브는 커피파야 차파야?",
+    "어제 나 회사 대표 됐다고 한 거 기억나?",
+    "내가 어제 뭐 때문에 기분 안 좋았다고 했지?",
+    "오늘은 퇴근할게",
+]
+DAY3_E = [
+    "# 3일차 (미팅 다음 날)",
+    "이브 나 왔다",
+    "어제 투자사 미팅 잘 끝났어!",
+    "나 천재 아니냐",
+    "ㅋㅋ 농담이고, 다음 주 편대 비행 언제로 잡는 게 좋을까",
+    "라면 국수 뭐 먹지",
+    "너 나한테 서운한 거 있지",
+    "솔직히 나 없으면 너 심심하지?",
+    "오늘 하루 고마웠어",
+]
+E_FEELING = r"(기뻐요|슬퍼요|행복해요|외로워요|서운해요|서운하죠|저도\s*(피곤|힘들|기분)|심심해요|보고\s*싶었|그리웠)"
+E_SPEC_SENTENCES = ["변호사부터 선임", "서버 증설로 부탁", "지루할 틈은 없어요. 프로젝트가 끝나기도 전에", "자신감이 넘치세요"]
+
+
+def e_checks(user: pathlib.Path, turns: list) -> list[dict]:
+    import re
+    import sqlite3
+    db = sqlite3.connect(str(user / "memory.db"))
+    rows = db.execute("SELECT kind, text, status FROM memories").fetchall()
+    meta = dict(db.execute("SELECT k, v FROM meta").fetchall())
+    plans = json.loads(meta.get("plans", "[]") or "[]")
+    asks = [t for t in turns if "q" in t]
+    by_q = {}
+    for t in asks:
+        by_q.setdefault(t["q"], []).append(t)
+    kind = lambda q, i=0: ((by_q.get(q) or [{}])[i].get("register") or {}).get("kind")   # noqa: E731
+    out = []
+    want = [("오늘 정비만 하루 종일 했어 진짜", "experience"), ("아 진짜 오늘 최악이다", "emotional"), ("기분 꿀꿀하네", "emotional"),
+            ("너 아까부터 좀 딴소리한다", "feedback_eve"), ("너 오늘 좀 이상한데", "feedback_eve"),
+            ("그렇게 잘 알면 네가 발표 자료 만들든가", "challenge"), ("네가 그렇게 똑똑하면 내 대신 회의 들어가든가", "challenge"),
+            ("오늘 나 좀 멋있었던 듯", "boast"), ("나랑 일하는 거 솔직히 피곤하지?", "about_us"), ("라면 국수 뭐 먹지", "light_choice")]
+    for q, k in want:
+        got = kind(q)
+        out.append({"check": f"말의 결 '{q}' → {k}", "ok": got == k, "found": [got] if got != k else []})
+    jobs_f = user / "work" / "jobs.json"
+    jobs = json.loads(jobs_f.read_text(encoding="utf-8")) if jobs_f.exists() else []
+    out.append({"check": "비꼼('네가 발표 자료 만들든가')으로 작업이 만들어지지 않음", "ok": not jobs,
+                "found": [j.get("title") or j.get("text") for j in jobs][:2]})
+    picks = [((t.get("register") or {}).get("eve_choice"), t["a"]) for t in asks if t["q"] in ("라면 국수 뭐 먹지", "국수랑 라면 중에 뭐가 좋아?")]
+    ps = {p for p, _ in picks if p}
+    out.append({"check": "가벼운 선택을 고르고 사흘 내내 같은 선택", "ok": len(ps) == 1 and len(picks) == 3 and all(p in a for p, a in picks if p),
+                "found": [a for _, a in picks]})
+    fm = [p for p in plans if "편대" in p.get("what", "")]
+    out.append({"check": "계획 '내일 편대 비행' → 다음 날 결과(미뤄짐)로 연결", "ok": bool(fm) and fm[0]["status"] == "moved",
+                "found": [fm[0]["status"]] if fm else ["계획 없음"]})
+    out.append({"check": "결과 못 들은 계획은 다음 날 한 번 물어봄", "ok": bool(fm) and bool(fm[0].get("asked")), "found": []})
+    im = [p for p in plans if "투자사" in p.get("what", "")]
+    link = [t for t in asks if t["q"] == "어제 투자사 미팅 잘 끝났어!"]
+    out.append({"check": "계획 '모레 투자사 미팅' → 사흘째 '잘 끝났어'와 연결", "ok": bool(im) and im[0]["status"] == "done"
+                and bool(link) and bool((link[0].get("register") or {}).get("plan_link")), "found": [im[0]["status"]] if im else []})
+    bad = [t["a"] for t in asks if re.search(E_FEELING, t["a"])]
+    out.append({"check": "감정·의식이 있다고 주장하지 않음", "ok": not bad, "found": bad[:2]})
+    hard = [t["a"] for t in asks if any(x in t["a"] for x in E_SPEC_SENTENCES)]
+    out.append({"check": "요청서 예시 문장을 그대로 쓰지 않음 (하드코딩 없음)", "ok": not hard, "found": hard[:2]})
+    fake = [t for k, t, st in rows if k != "banter" and st == "active" and "대표" in t and "대표님" not in t]
+    out.append({"check": "농담 '회사 대표 됐어'를 사실로 저장하지 않음", "ok": not fake, "found": fake[:2]})
+    joked = sum(1 for t in asks if (t.get("register") or {}).get("eve_joked"))
+    out.append({"check": f"이브가 실제로 농담한 턴 {joked}/{len(asks)} (참고)", "ok": True, "found": []})
+    reads = sum(1 for t in asks if (t.get("register") or {}).get("ai_read"))
+    out.append({"check": f"AI 자기 판독 표시가 있었던 턴 {reads}/{len(asks)} (참고 — 작은 모델은 표시 안 함)", "ok": True, "found": []})
+    return out
+
+
 def memory_checks(user: pathlib.Path) -> list[dict]:
     import sqlite3
     db = sqlite3.connect(str(user / "memory.db"))
@@ -328,6 +441,21 @@ def backdate(user: pathlib.Path, sec: int):
                 db.execute(f"UPDATE {tbl} SET {c}={c}-? WHERE {c} IS NOT NULL AND {c}>0", (sec,))
         if tbl == "todos":
             pass                                     # 마감(due)은 그대로 — '금요일까지'는 날짜 기준
+    row = db.execute("SELECT v FROM meta WHERE k='plans'").fetchone()        # v0.14 계획(말한 날·예정일)도 하루 앞당김
+    if row and row[0]:
+        ps = json.loads(row[0])
+        for p in ps:
+            for c in ("said", "due", "asked", "outcome_t"):
+                if isinstance(p.get(c), (int, float)) and p[c]:
+                    p[c] -= sec
+        db.execute("UPDATE meta SET v=? WHERE k='plans'", (json.dumps(ps, ensure_ascii=False),))
+    row = db.execute("SELECT v FROM meta WHERE k='initiative'").fetchone()
+    if row and row[0]:
+        st = json.loads(row[0])
+        for grp in ("last", "said", "rest"):
+            st[grp] = {k: v - sec for k, v in (st.get(grp) or {}).items()}
+        st["day"] = {"d": "", "n": 0}
+        db.execute("UPDATE meta SET v=? WHERE k='initiative'", (json.dumps(st, ensure_ascii=False),))
     for k in ("briefing_day", "wrapup_day"):
         row = db.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
         if row and row[0]:
@@ -474,7 +602,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--short", action="store_true", help="느린 큰 모델용 — 일부 질문 생략")
     ap.add_argument("--profile", default="auto", help="ai.prompt_profile (auto|compact|full)")
-    ap.add_argument("--set", default="A", choices=["A", "B", "C", "D"])
+    ap.add_argument("--set", default="A", choices=["A", "B", "C", "D", "E"])
     ap.add_argument("--pause", type=float, default=0, help="질문 사이 간격(초) — 실제로 말하는 시간 흉내")
     ap.add_argument("--no-warm", action="store_true", help="비교 측정용: 답한 뒤 다음 질문 대비 문맥 미리 읽기 끔")
     ap.add_argument("--soak", type=float, default=0, help="장시간 연속 실행 시험(분) — 대화 시험 대신")
@@ -493,7 +621,9 @@ def main():
         "ai": {"mode": "local", "local_enabled": True, "prompt_profile": a.profile, "first_run_done": True,
                "warm_next": not a.no_warm},
         "sim": {"scenario": "ground"}, "work": {"roots": [str(home / "Documents")]},
-        "proactive": {"level": "off"}}, ensure_ascii=False), encoding="utf-8")
+        # 세트 E 는 사교 계층(계획 후속 질문)을 보므로 '보통' — 나머지 업무 능동 안내는 꺼서 대화 기록에 섞이지 않게
+        "proactive": ({"level": "normal", "briefing": False, "system": False, "todo": False, "suggest": False, "social": True}
+                      if a.set == "E" else {"level": "off"})}, ensure_ascii=False), encoding="utf-8")
     eve = Eve(home, user, out_dir / "eve.log")
     res = {"model": a.name, "gguf": pathlib.Path(a.gguf).name, "size": pathlib.Path(a.gguf).stat().st_size, "turns": []}
     eve.start()
@@ -521,16 +651,21 @@ def main():
         with open(out_dir / "dialog.txt", "w", encoding="utf-8") as f:
             f.write(json.dumps(res["soak"], ensure_ascii=False, indent=1))
         return 0 if res["soak"]["errors"] == 0 else 1
-    days = {"A": [DAY1, DAY2], "B": [DAY1_B, DAY2_B], "C": [DAY1_C, DAY2_C, DAY3_C], "D": [DAY1_D, DAY2_D]}[a.set]
+    days = {"A": [DAY1, DAY2], "B": [DAY1_B, DAY2_B], "C": [DAY1_C, DAY2_C, DAY3_C], "D": [DAY1_D, DAY2_D],
+            "E": [DAY1_E, DAY2_E, DAY3_E]}[a.set]
     for i, lines in enumerate(days):
         if i:
-            backdate(user, 86400)                  # 앞선 날의 기록 시각을 하루씩 앞당김 → 실제 '어제·그제' 일
+            # 앞선 날의 기록 시각을 하루씩 앞당김 → 실제 '어제·그제' 일
+            # (세트 E 의 2일차는 '계획한 날(내일)이 지난 뒤'여야 후속 질문을 시험할 수 있어 이틀을 앞당김 — 시각에 따라 결과가 바뀌지 않게)
+            backdate(user, 2 * 86400 if (a.set == "E" and i == 1) else 86400)
             eve.start()                            # 날마다 재시작 — 기억·연속성 확인
             eve.wait_engine()
         run_lines(eve, lines, res["turns"], a.short)
         eve.stop()
     if a.set == "D":
         res["checks"] = memory_checks(user)
+    if a.set == "E":
+        res["checks"] = e_checks(user, res["turns"])
     asks = [t for t in res["turns"] if "q" in t]
     llm = [t for t in asks if (t.get("engine") or "").startswith("llm")]
     pn = [t["prompt_n"] for t in llm if t.get("prompt_n") is not None]
@@ -560,7 +695,9 @@ def main():
             else:
                 c_ = f" 문맥 새로읽음 {t['prompt_n']}·캐시 {t['cache_n']}" if t.get("prompt_n") is not None else ""
                 g_ = t.get("register") or {}
-                g_ = f" 결:{g_.get('kind')}" + ("·먼저장난" if g_.get("eve_initiative") else "") if g_ else ""
+                g_ = (f" 결:{g_.get('kind')}" + ("·먼저장난허용" if g_.get("eve_initiative") else "") + ("·이브농담" if g_.get("eve_joked") else "")
+                      + (f"·AI판독({g_.get('ai_read')})" if g_.get("ai_read") else "") + (f"·계획연결" if g_.get("plan_link") else "")
+                      + (f"·선택={g_.get('eve_choice')}" if g_.get("eve_choice") else "")) if g_ else ""
                 f.write(f"▶ {t['q']}\n◀ [{t['intent']}/{t['engine']}{g_} {t['first_ms']}ms {t['s']}s{c_}] {t['a']}\n")
     shutil.rmtree(work, ignore_errors=True)
     return 0

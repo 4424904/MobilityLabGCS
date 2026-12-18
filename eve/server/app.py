@@ -35,7 +35,7 @@ from ..proactive import Proactive
 from ..situation import SituationTracker
 from ..ai import hardware
 from ..avatar import AVATAR_API_VERSION, EMOTIONS, STATE_EMOTION, VISEMES, utterance as avatar_utterance
-from ..voice.pronounce import EMPHASIS, beat_before_next, pause_after, speech_chunks
+from ..voice.pronounce import EMPHASIS, beat_before_next, pause_after, rate_for_chunk, speech_chunks
 from ..ai.catalog import CATALOG
 from ..ai.engine import LocalEngine
 from ..ai.models import ModelManager
@@ -388,11 +388,25 @@ class EVE:
             await self.broadcast({"type": "mic", "awake": False})
 
     def proactive_say(self, text: str, level: str = "info"):
-        """능동 발화 (인사·브리핑·리마인더·재알림·제안) — 대화 기록에 남기고 같은 목소리로 말함"""
+        """능동 발화 (인사·브리핑·리마인더·재알림·제안) — 대화 기록에 남기고 같은 목소리로 말함
+        v0.14: 같은(거의 같은) 안내를 10분 안에 또 말하지 않음 — 기록·화면에는 남기고 소리만 생략 (경고는 예외)"""
         self.history_add("eve", text, engine="proactive", origin=self.hub.origin(), intent="proactive")
         asyncio.ensure_future(self.broadcast({"type": "reply", "question": None, "data": {
             "text": text, "engine": "proactive", "origin": self.hub.origin(), "intent": "proactive"}}))
+        if level != "warning" and self._repeat_announcement(text):
+            return
         asyncio.ensure_future(self.speak(text, kind="system", level=level))
+
+    def _repeat_announcement(self, text: str, window: float = 600) -> bool:
+        from ..memory import similarity
+        now = time.time()
+        rec = getattr(self, "_ann", [])
+        rec = [(t, x) for t, x in rec if now - t < window]
+        dup = any(x == text or similarity(x, text) >= 0.85 for _, x in rec)
+        if not dup:
+            rec.append((now, text))
+        self._ann = rec[-30:]
+        return dup
 
     def set_scenario(self, sc: str) -> str:
         self.sim.set_scenario(sc)
@@ -631,6 +645,8 @@ class EVE:
                         r_ -= 3                 # 수치가 든 보고 문장은 조금 더 천천히
                     if not urgent and EMPHASIS.search(ch):
                         r_ = min(r_, 0) - 4     # v0.13 강조: 판단·경고 문장은 천천히 또박또박 (피치는 Winter 그대로)
+                    if not urgent:
+                        r_ = rate_for_chunk(ch, r_)      # v0.14 감탄사·머뭇거림 조각
                     await tasks.put((ch, i == len(chunks) - 1, asyncio.ensure_future(
                         self.voice.synth_sentence(ch, urgent=urgent, level=level, prio=prio, rate=r_))))
 
@@ -869,7 +885,19 @@ class EVE:
         if not stt:
             return
         a = agc(audio) if (self.settings.get("audio") or {}).get("agc", True) else audio
-        self._spec = (n, asyncio.ensure_future(asyncio.to_thread(stt.transcribe_array, a, False)))
+        fut = asyncio.ensure_future(asyncio.to_thread(stt.transcribe_array, a, False))
+        self._spec = (n, fut)
+
+        def hold_if_unfinished(f):
+            # v0.14 미리 인식한 말이 '…는데', '그리고' 처럼 이어질 끝맺음이면 조금 더 기다림 (말 끝 판단을 내용으로도)
+            try:
+                txt = (f.result() or "").strip().rstrip(".?! ")
+            except Exception:  # noqa: BLE001
+                return
+            if txt and re.search(r"(그리고|근데|그런데|그래서|그러니까|그러면|음|어|저|그게|만약|혹시|아니면|하고|인데|는데|지만|고|,|…)$", txt) \
+                    and self.mic.in_speech:
+                self.mic.hold_until = max(self.mic.hold_until, time.time() + 0.9)
+        fut.add_done_callback(hold_if_unfinished)
 
     async def _mic_loop(self):
         """실시간 자막: 말하는 중 1.2초마다 빠른 인식 결과를 보냄"""
@@ -1257,11 +1285,17 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
 
     # ---- 기억 관리 ----
     @app.get("/api/memory")
-    async def memory_list(kind: str | None = None, q: str | None = None, old: int = 0, project: str | None = None):
-        from ..memory import TIERS
-        return {"kinds": KINDS, "tiers": TIERS, "items": eve.memory.list(kind or None, q or None, include_old=bool(old),
-                                                                         project=project or None),
-                "count": eve.memory.count(), "reminders": eve.memory.reminders()}
+    async def memory_list(kind: str | None = None, q: str | None = None, old: int = 0, project: str | None = None,
+                          cat: str | None = None):
+        from ..memory import CATEGORIES, TIERS, category
+        items = eve.memory.list(kind or None, q or None, include_old=bool(old), project=project or None)
+        for m in items:
+            m["category"] = category(m)             # v0.14 사실·추정·농담·선호·경험·이브 자신
+        if cat:
+            items = [m for m in items if m["category"] == cat]
+        return {"kinds": KINDS, "tiers": TIERS, "categories": CATEGORIES, "items": items,
+                "count": eve.memory.count(), "reminders": eve.memory.reminders(),
+                "plans": eve.brain.plans.items[-20:], "initiative": eve.brain.initiative.stats()}
 
     @app.get("/api/memory/{mid}/history")
     async def memory_history(mid: int):
@@ -1282,7 +1316,10 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
             r = eve.memory.correct(mid, b["text"])          # 내용 수정은 이력을 남김 (이전 내용은 '대체됨')
             mid = r["id"]
             b = {k: v for k, v in b.items() if k != "text"}
-        r = eve.memory.update(mid, **{k: b[k] for k in ("importance", "pinned", "kind", "tier") if k in b})
+        if b.get("category"):                           # v0.14 분류 바꾸기 (예: 사실로 잘못 저장된 농담 → 농담)
+            from ..memory import category_patch
+            b = {**{k: v for k, v in b.items() if k != "category"}, **category_patch(b["category"])}
+        r = eve.memory.update(mid, **{k: b[k] for k in ("importance", "pinned", "kind", "tier", "confidence") if k in b})
         eve.perms.log("executed", "memory.write", {"id": mid, **b}, "사용자가 화면에서 수정", "user")
         return r or JSONResponse({"error": "없음"}, 404)
 

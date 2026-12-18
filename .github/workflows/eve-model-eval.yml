@@ -14,8 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.13 최종 시험(5차) — 마지막 코드 변경(AI 답 속 기억 표시도 말의 결·근거 확인) 뒤 세트 D 다시
-          - { key: q17-D,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set D --pause 3" }
+          # v0.14 1차 — 새 세트 E(3일: 예상 밖 표현·여러 턴 장난·문맥형 말·계획→결과·후속 질문·선택 일관성) + 기존 세트 D(회귀)
+          - { key: q17-E,   repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
+          - { key: e4b-E,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
+          - { key: g12-E,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set E --pause 3" }
           - { key: e4b-D,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set D --pause 3" }
     steps:
       - uses: actions/checkout@v4

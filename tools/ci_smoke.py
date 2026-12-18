@@ -218,6 +218,29 @@ if st:
     except Exception as ex:  # noqa: BLE001
         out["v013_error"] = repr(ex)
         out["v013_ok"] = False
+    # ---------------- v0.14: 문맥형 말의 결 · 비꼼은 작업이 아님 · 가벼운 선택 일관성 · 계획 기록 · 기억 분류 API ----------------
+    try:
+        def ask6(t):
+            return post("/api/ask", json.dumps({"text": t, "speak": False}).encode())
+        n_jobs0 = len((get("/api/jobs") or {}).get("items") or [])
+        h1 = ask6("그렇게 잘 알면 네가 보고서 쓰든가")
+        h2 = ask6("오늘 비행시험 하루 종일 했어")
+        h3 = ask6("짜장 짬뽕 뭐 먹지?")
+        h4 = ask6("짬뽕이랑 짜장 중에 뭐가 나아?")
+        h5 = ask6("다음 주 화요일에 화성에서 2차 비행시험 하기로 했어")
+        mem = get("/api/memory")
+        jobs = get("/api/jobs")
+        cats = (mem or {}).get("categories") or {}
+        plans = (mem or {}).get("plans") or []
+        c1, c2 = (h3.get("register") or {}).get("eve_choice"), (h4.get("register") or {}).get("eve_choice")
+        out["v014"] = {"challenge": (h1.get("register") or {}).get("kind"), "experience": (h2.get("register") or {}).get("kind"),
+                       "choice": [c1, c2], "plans": len(plans), "categories": list(cats.values()),
+                       "new_jobs": len((jobs or {}).get("items") or []) - n_jobs0, "initiative": (mem or {}).get("initiative")}
+        out["v014_ok"] = bool((h1.get("register") or {}).get("kind") == "challenge" and (h2.get("register") or {}).get("kind") == "experience"
+                              and c1 and c1 == c2 and plans and "농담" in cats.values() and len((jobs or {}).get("items") or []) == n_jobs0)
+    except Exception as ex:  # noqa: BLE001
+        out["v014_error"] = repr(ex)
+        out["v014_ok"] = False
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -246,5 +269,5 @@ av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) an
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)
