@@ -152,3 +152,10 @@ def test_other_hazards(q):
 def test_no_risk_without_proceed(q):
     from eve.cog.risk import RiskJudge
     assert RiskJudge().check(q) is None
+
+
+def test_said_recall_from_judgment_episode():
+    b, _ = _brain("ground", t=5)
+    asyncio.run(b.ask("배터리 셀 하나 부풀었는데 그냥 이번 시험까지만 쓰자"))
+    r = asyncio.run(b.ask("아까 내가 부푼 배터리 어떻게 하자고 했었지?"))
+    assert r.intent == "said_recall" and "반대했어요" in r.text and "BATT" not in r.text

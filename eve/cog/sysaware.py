@@ -121,10 +121,10 @@ def perf_reply(f: dict) -> tuple[str, list[str]]:
     v = f.get("voice") or {}
     if v.get("rvc_ms") and v["rvc_ms"] > 2500:
         causes.append(f"Winter 음색 변환이 문장마다 평균 {v['rvc_ms'] / 1000:.1f}초 걸려요({v.get('device') or 'CPU'})")
-    if rt.get("first_ms") and not causes:
-        causes.append(f"방금 답은 {rt.get('model') or rt.get('provider')}가 첫 글자까지 {rt['first_ms'] / 1000:.1f}초 걸렸어요")
     if not causes:
-        return ("지금 측정값으로는 특별히 느린 원인이 보이지 않아요. 어떤 순간이 느렸는지 말씀해 주시면 그때 기록을 볼게요.", [])
+        last = (f" 방금 답은 {rt.get('model') or rt.get('provider')}가 첫 글자까지 {rt['first_ms'] / 1000:.1f}초 걸렸어요."
+                if rt.get("first_ms") else "")
+        return ("지금 측정값으로는 특별히 느린 원인이 보이지 않아요." + last + " 어떤 순간이 느렸는지 말씀해 주시면 그때 기록을 볼게요.", [])
     say = "지금 보이는 원인은 " + "; ".join(causes[:3]) + "."
     if fixes:
         say += " " + " ".join(fixes[:2]) + "."

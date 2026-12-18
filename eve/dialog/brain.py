@@ -477,6 +477,7 @@ class Brain:
         if r is None and len(getattr(self, "intents", None).commands if getattr(self, "intents", None) else []) >= 2:
             r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
         r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
+        r = r or self._said_recall(q, origin)
         r = r or self._context_answer(q, origin)          # v0.14 문맥형 결 (AI 가 없을 때의 답·사실 준비)
         r = r or (None if self.reg.kind in NOT_INSTRUCTION else self._statement_ack(q, origin))          # v0.11 결정·기술 문제·이름을 알려 준 말 → 기록하고 짧게 받음
         r = r or self._why_alert(q, origin, snap)        # v0.12 경고 원인 분석은 다른 해석보다 먼저
@@ -808,6 +809,28 @@ class Brain:
 
     VOICE_Q = re.compile(r"(목소리|음성|음색|윈터|winter|RVC)\S*\s*.{0,12}(왜|달라|다르|이상|바뀌|변했|어때|맞아|맞지|뭐|무슨|어떤|상태|적용|켜져|돼|되고)", re.I)
 
+    def _said_recall(self, q: str, origin: str) -> Reply | None:
+        """v0.16 '어제 내가 부푼 배터리 어떻게 하자고 했었지?' — 사용자가 한 말·이브의 판단 기록(경험 기억)에서 찾음.
+        실측: 내장 지식(배터리 페일세이프 설명)이 대신 답함"""
+        if not re.search(r"(내가|제가|우리)\s*.{0,30}(했었지|했었나|했지\??$|라고\s*했|하자고\s*했|하기로\s*했|정했었|말했었)", q) \
+                or self.perms.policy("memory.read") != "allow" or self.reg.kind in ("joke", "tease", "nonsense"):
+            return None
+        hits = [m for m in self.memory.search(q, 4, kinds=("episode", "fact", "task", "work", "self"), min_score=0.12)
+                if not str(m.get("text", "")).startswith("[업무 패턴]")]
+        if not hits:
+            return None
+        m = hits[0]
+        txt = _mem_plain(m["text"])
+        j = re.match(r"\[판단\]\s*(\S+)\s*사용자가\s*'(.+?)'라고\s*함\s*→\s*이브는\s*(\S+)\((.+?):\s*(.+)\)$", m["text"])
+        if j:
+            say = f"{j.group(1)}에 '{j.group(2)}'라고 하셨고, 저는 {j.group(3).replace('반대', '반대했어요')} — {j.group(5).rstrip('.')}."
+        else:
+            say = f"기록에는 이렇게 남아 있어요. {txt}"
+        if not self.llm_ok or self._answering_small():
+            return Reply(say if len(say) < 200 else say[:200] + "…", intent="said_recall", origin=origin)
+        return self._via_ai(Reply(say, intent="said_recall", origin=origin),
+                            f"[기억 기록 — 이것만 근거로, 덧붙여 지어내지 말 것] {m['text']}")
+
     def _risk_and_gaps(self, q: str, origin: str, snap: dict) -> Reply | None:
         """v0.16 (1) 위험한 제안에는 동조하지 않음 — 판단은 이브가, 말은 AI 가 (2) 질문의 핵심 정보가 이브에게 없으면 지어내지 않고 그렇다고 답함.
         기체 데이터 읽기(배터리·바람)보다 먼저 봄 — 실측: '부푼 배터리 쓰자'에 잔량을, '모레 바람 어때'에 지금 풍속을 읽어 줌"""
@@ -818,6 +841,10 @@ class Brain:
             say = risk_say(rk)
             try:
                 self.cog.self.record_judgment(q, "no", rk["why"], kind="risk")
+                if rk["kind"] == "new" and self.perms.policy("memory.write") == "allow":
+                    # 경험 기억: 다음 날 "어제 그 배터리 어떻게 하자고 했지?"에 답할 수 있게 (사용자 말 + 이브 판단, 결과는 아직)
+                    self.memory.add("episode", f"[판단] {kt('%m/%d')} 사용자가 '{q[:60]}'라고 함 → 이브는 반대({rk['name']}: {rk['why'].split('. ')[0]})",
+                                    0.75, "eve", key=f"risk:{rk['name']}:{kt('%Y%m%d')}", confidence=1.0)
             except Exception:  # noqa: BLE001
                 pass
             if not ai or small:
