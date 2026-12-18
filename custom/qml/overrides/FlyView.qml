@@ -389,6 +389,8 @@ Item {
     MLRcCheck { }
     MLParamCompare { }
     MLConnPanel { }
+    MLMissionTplPanel { }
+    MLVoiceAssist { alertBanner: alertBanner }
     // v1.3.15: the command target went away (its link closed) — QGC moved the target to another vehicle: say so
     Connections {
         target: typeof mlLinkWatch !== "undefined" ? mlLinkWatch : null

@@ -1,0 +1,296 @@
+import QtQuick
+import QtQuick.Controls
+
+import QGroundControl
+
+// v1.3.19 예시 미션 — pick a ready-made mission for 1–4 vehicles, adjust it, check the paths, send it to the
+// vehicles (each read back), then start it with the same two-press commands as the fleet panel.
+// Every vehicle flies on its own altitude layer and comes back to land where it took off (MLMissionTemplates).
+Item {
+    id: root
+    anchors.fill: parent
+    z: 8800
+    visible: MLState.missionTplOpen
+    readonly property real u: MLTheme.u
+    readonly property bool have: typeof mlMissionTpl !== "undefined" && mlMissionTpl !== null
+    readonly property var mvm: QGroundControl.multiVehicleManager
+    readonly property bool acactRunning: typeof mlAcact !== "undefined" && mlAcact && mlAcact.running
+
+    property int count: 1
+    property var chosen: []          // sysids
+    property string tplId: ""
+    property real scale: 1.0
+    property real baseAlt: 12
+    property real altStep: 4
+    property real speed: 3
+    property real heading: 0
+    property var pv: ({})
+    property int _rev: 0
+
+    function connectedIds() {
+        var r = []
+        for (var i = 0; i < mvm.vehicles.count; i++) r.push(mvm.vehicles.get(i).id)
+        return r.sort(function(a, b) { return a - b })
+    }
+    function resetChoice() {
+        var ids = connectedIds()
+        chosen = ids.slice(0, count)
+        var l = have ? mlMissionTpl.templates(count) : []
+        if (!l.some(function(t) { return t.id === tplId })) tplId = l.length ? l[0].id : ""
+        refresh()
+    }
+    function params() { return { scale: scale, baseAlt: baseAlt, altStep: altStep, speed: speed, heading: heading } }
+    function refresh() {
+        pv = have && tplId !== "" ? mlMissionTpl.preview(tplId, params(), chosen) : ({})
+        _rev++
+        canvas.requestPaint()
+    }
+    function toggle(id) {
+        var c = chosen.slice()
+        var k = c.indexOf(id)
+        if (k >= 0) c.splice(k, 1); else c.push(id)
+        chosen = c.sort(function(a, b) { return a - b })
+        refresh()
+    }
+    function forChosen(fn) {
+        for (var i = 0; i < chosen.length; i++) {
+            var v = mvm.getVehicleById(chosen[i])
+            if (v && !v.vehicleLinkManager.communicationLost) fn(v)
+        }
+    }
+    function anyChosen(test) {
+        for (var i = 0; i < chosen.length; i++) { var v = mvm.getVehicleById(chosen[i]); if (v && test(v)) return true }
+        return false
+    }
+    function allSent() {
+        if (!have || chosen.length === 0) return false
+        for (var i = 0; i < chosen.length; i++) if (!mlMissionTpl.holdsSent(chosen[i])) return false
+        return true
+    }
+    function minutes(sec) { return sec >= 60 ? qsTr("약 %1분 %2초").arg(Math.floor(sec / 60)).arg(sec % 60) : qsTr("약 %1초").arg(sec) }
+
+    onVisibleChanged: if (visible) { count = Math.max(1, Math.min(4, connectedIds().length || 1)); resetChoice() }
+    onCountChanged: resetChoice()
+    Connections {
+        target: root.have ? mlMissionTpl : null
+        function onChanged() { root._rev++ }
+        function onAllSent(ok) {
+            if (typeof mlVoice !== "undefined") mlVoice.event(ok ? "tpl_ready" : "tpl_fail", 0)
+            root.refresh()
+        }
+    }
+    Timer { interval: 2000; running: root.visible; repeat: true; onTriggered: root.refresh() }
+
+    Rectangle { anchors.fill: parent; color: "#80000000"; MouseArea { anchors.fill: parent; onClicked: MLState.missionTplOpen = false } }
+    Rectangle {
+        id: card
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 30 * root.u, 1180 * root.u)
+        height: Math.min(parent.height - 30 * root.u, 760 * root.u)
+        radius: MLTheme.panelRadius
+        color: MLTheme.glassStrong
+        border.color: MLTheme.lineStrong
+        MouseArea { anchors.fill: parent }
+
+        // ---- header
+        Row {
+            id: head
+            x: 18 * root.u; y: 14 * root.u
+            spacing: 10 * root.u
+            MLText { text: qsTr("예시 미션"); font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold }
+            MLText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("기체 수"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall }
+            Repeater {
+                model: [1, 2, 3, 4]
+                MLIconButton { size: 26 * root.u; label: qsTr("%1대").arg(modelData); checked: root.count === modelData; onClicked: root.count = modelData }
+            }
+            MLText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("· 기체"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall }
+            Repeater {
+                model: { root._rev; return root.connectedIds() }
+                MLIconButton { size: 26 * root.u; label: MLTheme.uavName(modelData); checked: root.chosen.indexOf(modelData) >= 0; onClicked: root.toggle(modelData) }
+            }
+        }
+        MLIconButton { anchors.right: parent.right; anchors.rightMargin: 14 * root.u; y: 14 * root.u; size: 28 * root.u; label: qsTr("닫기"); onClicked: MLState.missionTplOpen = false }
+
+        // ---- template list
+        ListView {
+            id: list
+            x: 18 * root.u; y: head.y + head.height + 12 * root.u
+            width: 330 * root.u; height: card.height - y - 16 * root.u
+            clip: true; spacing: 6 * root.u
+            model: { root._rev; return root.have ? mlMissionTpl.templates(root.count) : [] }
+            ScrollBar.vertical: ScrollBar { }
+            delegate: Rectangle {
+                width: list.width - 8 * root.u
+                height: tcol.implicitHeight + 14 * root.u
+                radius: 6 * root.u
+                color: root.tplId === modelData.id ? MLTheme.alpha(MLTheme.accent, 0.18) : MLTheme.tile
+                border.color: root.tplId === modelData.id ? MLTheme.accent : MLTheme.line
+                Column {
+                    id: tcol
+                    x: 10 * root.u; y: 7 * root.u; width: parent.width - 20 * root.u; spacing: 2 * root.u
+                    MLText { text: modelData.title; font.weight: Font.DemiBold }
+                    MLText { width: parent.width; wrapMode: Text.WordWrap; text: modelData.desc; font.pixelSize: MLTheme.fsSmall; color: MLTheme.label }
+                }
+                MouseArea { anchors.fill: parent; onClicked: { root.tplId = modelData.id; root.refresh() } }
+            }
+            MLText { visible: list.count === 0; width: list.width; wrapMode: Text.WordWrap; text: qsTr("목록 없음"); color: MLTheme.dim }
+        }
+
+        // ---- right side
+        Column {
+            id: right
+            x: list.x + list.width + 16 * root.u; y: list.y
+            width: card.width - x - 18 * root.u
+            spacing: 8 * root.u
+
+            // parameters
+            component Choice: Row {
+                property string title
+                property var options: []
+                property real value
+                signal picked(real v)
+                spacing: 4 * root.u
+                MLText { width: 70 * root.u; anchors.verticalCenter: parent.verticalCenter; text: parent.title; font.pixelSize: MLTheme.fsSmall; color: MLTheme.dim }
+                Repeater {
+                    model: parent.options
+                    MLIconButton { size: 24 * root.u; label: modelData.t; checked: Math.abs(modelData.v - parent.value) < 0.001; onClicked: parent.picked(modelData.v) }
+                }
+            }
+            Flow {
+                width: right.width; spacing: 6 * root.u
+                Choice { title: qsTr("크기"); value: root.scale; options: [{ v: 0.5, t: "×0.5" }, { v: 0.75, t: "×0.75" }, { v: 1, t: "×1" }, { v: 1.5, t: "×1.5" }, { v: 2, t: "×2" }]; onPicked: (v) => { root.scale = v; root.refresh() } }
+                Choice { title: qsTr("기준 고도"); value: root.baseAlt; options: [{ v: 8, t: "8 m" }, { v: 10, t: "10 m" }, { v: 12, t: "12 m" }, { v: 15, t: "15 m" }, { v: 20, t: "20 m" }]; onPicked: (v) => { root.baseAlt = v; root.refresh() } }
+                Choice { visible: root.count > 1; title: qsTr("고도 간격"); value: root.altStep; options: [{ v: 3, t: "3 m" }, { v: 4, t: "4 m" }, { v: 5, t: "5 m" }, { v: 6, t: "6 m" }]; onPicked: (v) => { root.altStep = v; root.refresh() } }
+                Choice { title: qsTr("속도"); value: root.speed; options: [{ v: 2, t: "2 m/s" }, { v: 3, t: "3 m/s" }, { v: 5, t: "5 m/s" }, { v: 8, t: "8 m/s" }]; onPicked: (v) => { root.speed = v; root.refresh() } }
+                Choice { title: qsTr("방향"); value: root.heading; options: [{ v: 0, t: qsTr("북") }, { v: 45, t: qsTr("북동") }, { v: 90, t: qsTr("동") }, { v: 135, t: qsTr("남동") }, { v: 180, t: qsTr("남") }, { v: 225, t: qsTr("남서") }, { v: 270, t: qsTr("서") }, { v: 315, t: qsTr("북서") }]; onPicked: (v) => { root.heading = v; root.refresh() } }
+            }
+
+            // preview (north up)
+            Rectangle {
+                width: right.width; height: Math.max(220 * root.u, card.height - right.y - legend.height - checks.height - actions.height - 110 * root.u)
+                radius: 6 * root.u; color: MLTheme.tile; border.color: MLTheme.line
+                Canvas {
+                    id: canvas
+                    anchors.fill: parent; anchors.margins: 8 * root.u
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        ctx.reset()
+                        var vs = root.pv && root.pv.vehicles ? root.pv.vehicles : []
+                        var ext = 20
+                        for (var i = 0; i < vs.length; i++) for (var j = 0; j < vs[i].path.length; j++) ext = Math.max(ext, Math.abs(vs[i].path[j].x), Math.abs(vs[i].path[j].y))
+                        ext *= 1.12
+                        var cx = width / 2, cy = height / 2, k = Math.min(width, height) / 2 / ext
+                        // 10 m grid
+                        ctx.strokeStyle = MLTheme.alpha(MLTheme.text, 0.08); ctx.lineWidth = 1
+                        var step = ext > 120 ? 50 : 10
+                        for (var g = -Math.floor(ext / step) * step; g <= ext; g += step) {
+                            ctx.beginPath(); ctx.moveTo(cx + g * k, 0); ctx.lineTo(cx + g * k, height); ctx.stroke()
+                            ctx.beginPath(); ctx.moveTo(0, cy - g * k); ctx.lineTo(width, cy - g * k); ctx.stroke()
+                        }
+                        ctx.fillStyle = MLTheme.dim; ctx.font = Math.round(11 * root.u) + "px sans-serif"
+                        ctx.fillText(qsTr("N ↑  · 칸 %1 m").arg(step), 6, 14)
+                        for (i = 0; i < vs.length; i++) {
+                            var c = MLTheme.vehicleColor(vs[i].sysid)
+                            ctx.strokeStyle = c; ctx.lineWidth = 2.5
+                            ctx.beginPath()
+                            for (j = 0; j < vs[i].path.length; j++) {
+                                var px = cx + vs[i].path[j].x * k, py = cy - vs[i].path[j].y * k
+                                if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+                            }
+                            ctx.stroke()
+                            ctx.fillStyle = c
+                            for (j = 1; j < vs[i].path.length - 1; j++) { ctx.beginPath(); ctx.arc(cx + vs[i].path[j].x * k, cy - vs[i].path[j].y * k, 2.5, 0, 2 * Math.PI); ctx.fill() }
+                            var hx = cx + vs[i].home.x * k, hy = cy - vs[i].home.y * k
+                            ctx.fillRect(hx - 6, hy - 6, 12, 12)
+                            ctx.fillStyle = MLTheme.text
+                            ctx.fillText(("0" + vs[i].sysid).slice(-2) + " · " + vs[i].alt + " m", hx + 9, hy + 4)
+                        }
+                    }
+                }
+            }
+            // per vehicle
+            Column {
+                id: legend
+                width: right.width; spacing: 2 * root.u
+                Repeater {
+                    model: root.pv && root.pv.vehicles ? root.pv.vehicles : []
+                    Row {
+                        spacing: 8 * root.u
+                        Rectangle { width: 12 * root.u; height: 12 * root.u; radius: 2 * root.u; color: MLTheme.vehicleColor(modelData.sysid); anchors.verticalCenter: parent.verticalCenter }
+                        MLText {
+                            font.pixelSize: MLTheme.fsSmall
+                            text: { root._rev; var s = root.have ? mlMissionTpl.sent.filter(function(x) { return x.sysid === modelData.sysid }) : []
+                                    return qsTr("%1 · 고도 %2 m · 거리 %3 m · %4 · 경로점 %5개").arg(MLTheme.uavName(modelData.sysid)).arg(modelData.alt).arg(modelData.lengthM).arg(root.minutes(modelData.seconds)).arg(modelData.items)
+                                           + (s.length ? "  ·  " + (s[s.length - 1].ok ? "✓ " : "✗ ") + s[s.length - 1].message : "") }
+                            color: { root._rev; var s = root.have ? mlMissionTpl.sent.filter(function(x) { return x.sysid === modelData.sysid }) : []
+                                     return s.length ? (s[s.length - 1].ok ? MLTheme.ok : MLTheme.warning) : MLTheme.text }
+                        }
+                    }
+                }
+            }
+            // checks
+            Column {
+                id: checks
+                width: right.width; spacing: 2 * root.u
+                Repeater {
+                    model: root.pv && root.pv.errors ? root.pv.errors : []
+                    MLText { width: checks.width; wrapMode: Text.WordWrap; text: "✗ " + modelData; color: MLTheme.warning; font.pixelSize: MLTheme.fsSmall }
+                }
+                Repeater {
+                    model: root.pv && root.pv.warnings ? root.pv.warnings : []
+                    MLText { width: checks.width; wrapMode: Text.WordWrap; text: "! " + modelData; color: MLTheme.caution; font.pixelSize: MLTheme.fsSmall }
+                }
+                MLText {
+                    visible: root.acactRunning
+                    width: checks.width; wrapMode: Text.WordWrap; color: MLTheme.caution; font.pixelSize: MLTheme.fsSmall
+                    text: qsTr("ACACT 실행 중에는 예시 미션을 보낼 수 없습니다 (ACACT가 미션을 관리)")
+                }
+                MLText {
+                    width: checks.width; wrapMode: Text.WordWrap; color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                    text: qsTr("기체마다 고도 층을 따로 씁니다(낮은 ID가 아래). 각자 이륙 지점 위에서 이륙 → 경로 → 이륙 지점 위로 돌아와 그 자리에 착륙합니다. 지오펜스·파라미터는 바꾸지 않습니다. 실제 비행 전 지도에서 경로와 주변 장애물을 확인하세요.")
+                }
+            }
+            // actions
+            Flow {
+                id: actions
+                width: right.width; spacing: 8 * root.u
+                MLCommandButton {
+                    compact: true
+                    text: root.have && mlMissionTpl.busy !== "" ? mlMissionTpl.busy : qsTr("기체에 보내기")
+                    tone: "normal"
+                    available: root.have && mlMissionTpl.busy === "" && !!root.pv.ok && !root.acactRunning
+                    disabledReason: root.acactRunning ? qsTr("ACACT 실행 중") : (root.pv.ok ? qsTr("보내는 중") : qsTr("위의 ✗ 항목을 먼저 해결하세요"))
+                    onClicked: mlMissionTpl.send(root.tplId, root.params(), root.chosen)
+                }
+                MLCommandButton {
+                    compact: true
+                    text: qsTr("시동")
+                    tone: "normal"
+                    available: { root._rev; return root.allSent() && root.anyChosen(function(v) { return !v.armed && !v.flying }) }
+                    disabledReason: qsTr("미션을 보낸 뒤, 지상에서 시동이 꺼진 기체가 있을 때")
+                    onClicked: root.forChosen(function(v) { if (!v.armed && !v.flying) v.armed = true })
+                }
+                MLCommandButton {
+                    compact: true
+                    text: qsTr("미션 시작")
+                    tone: "go"
+                    available: { root._rev; return root.allSent() }
+                    disabledReason: qsTr("고른 기체 모두에 이 예시 미션을 보낸 뒤 시작할 수 있습니다")
+                    onClicked: root.forChosen(function(v) { v.startMission() })
+                }
+                MLCommandButton {
+                    compact: true
+                    text: qsTr("일시정지")
+                    tone: "caution"
+                    available: root.anyChosen(function(v) { return v.flying })
+                    disabledReason: qsTr("비행 중인 기체가 없습니다")
+                    onClicked: root.forChosen(function(v) { if (v.flying) v.pauseVehicle() })
+                }
+                MLText {
+                    text: root.pv && root.pv.seconds ? qsTr("전체 %1 · 중심에서 최대 %2 m").arg(root.minutes(root.pv.seconds)).arg(root.pv.extent) : ""
+                    color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                }
+            }
+        }
+    }
+}

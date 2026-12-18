@@ -137,6 +137,9 @@ QtObject {
         property alias gfxQuality:      root.gfxQuality
         property alias voiceAlerts:     root.voiceAlerts
         property alias voiceMinLevel:   root.voiceMinLevel
+        property alias briefMinutes:    root.briefMinutes
+        property alias proxWarn:        root.proxWarn
+        property alias proxDist:        root.proxDist
         property alias planAdvanced:    root.planAdvanced
         property alias planTakeoffAlt:  root.planTakeoffAlt
         property alias planReturnMode:  root.planReturnMode
@@ -172,6 +175,13 @@ QtObject {
     property var  rcChecks: ({})         // sysid → { ok, offSec, onSec, at (Date ms), reason }
     property bool paramCompareOpen: false
     property bool connInfoOpen: false       // v1.3.17 연결 정보 (MLConnPanel)
+    // v1.3.19 예시 미션 (MLMissionTplPanel) and voice assist (MLVoiceAssist)
+    property bool missionTplOpen: false
+    property int  briefMinutes: 2            // battery briefing while flying: 0 = off, 1 / 2 / 5 min
+    property bool proxWarn: true             // spacing warning between flying vehicles (advice only)
+    property int  proxDist: 8                // m, horizontal (and closer than 4 m in height)
+    signal statusRequested(int vid)          // read one vehicle's state aloud (F5–F8)
+    signal briefRequested()                  // battery briefing now (F9)
     signal centerRequested(var coordinate)
     signal measureRequested(string kind)        // "distance" · "area" · ""
 

@@ -173,6 +173,22 @@ Rectangle {
                 }
             }
             RowItem {
+                title: qsTr("배터리 현황 안내"); hint: qsTr("기체가 비행 중일 때 이 간격으로 기체별 배터리를 읽어 줍니다 (F9: 지금 듣기)")
+                Seg {
+                    value: String(MLState.briefMinutes)
+                    options: [{ k: "0", t: qsTr("끔") }, { k: "1", t: qsTr("1분") }, { k: "2", t: qsTr("2분") }, { k: "5", t: qsTr("5분") }]
+                    onPicked: (k) => MLState.briefMinutes = Number(k)
+                }
+            }
+            RowItem {
+                title: qsTr("기체 간격 경고"); hint: qsTr("비행 중인 두 기체가 이 거리보다 가깝고 높이 차가 4 m 미만이면 \"주의. 기체 간격 좁음\"과 거리를 알립니다. 알리기만 하고 기체를 움직이지 않습니다 (ACACT 실행 중에는 ACACT가 알림)")
+                Seg {
+                    value: !MLState.proxWarn ? "off" : String(MLState.proxDist)
+                    options: [{ k: "off", t: qsTr("끔") }, { k: "5", t: "5 m" }, { k: "8", t: "8 m" }, { k: "12", t: "12 m" }, { k: "20", t: "20 m" }]
+                    onPicked: (k) => { if (k === "off") MLState.proxWarn = false; else { MLState.proxWarn = true; MLState.proxDist = Number(k) } }
+                }
+            }
+            RowItem {
                 title: qsTr("음량"); hint: qsTr("음성팩 음량 · 시스템 음성 음량(QGC 설정)을 함께 바꿉니다")
                 Row {
                     spacing: 10 * MLTheme.u

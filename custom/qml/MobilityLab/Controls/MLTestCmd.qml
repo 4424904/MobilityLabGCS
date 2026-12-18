@@ -26,6 +26,24 @@ Item {
                     console.log("MLCONNINFO " + p[2] + " " + JSON.stringify({ vehicle: mlConnInfo.vehicle(Number(p[2])), problems: mlConnInfo.problems, links: mlConnInfo.links }))
                     continue
                 }
+                // v1.3.19: "<n> tpl <id> <sysids,> [scale] [baseAlt]" preview log, "tplsend" send it, "tplopen 1|0",
+                // "status <sysid>", "brief 0"
+                if (p[1] === "tpl" || p[1] === "tplsend") {
+                    var ids = p[3] ? p[3].split(",").map(Number) : []
+                    var prm = { scale: p[4] ? Number(p[4]) : 1, baseAlt: p[5] ? Number(p[5]) : 12, altStep: 4, speed: 3, heading: 0 }
+                    if (p[1] === "tpl") console.log("MLTPL " + p[2] + " " + JSON.stringify(mlMissionTpl.preview(p[2], prm, ids)))
+                    else console.log("MLTPLSEND " + p[2] + " " + mlMissionTpl.send(p[2], prm, ids))
+                    continue
+                }
+                if (p[1] === "tplopen") { MLState.missionTplOpen = Number(p[2]) > 0; continue }
+                if (p[1] === "tplstart") {         // the panel's two-press "미션 시작", as the operator would
+                    var sid = p[2].split(",").map(Number)
+                    for (var q = 0; q < sid.length; q++) { var vv = QGroundControl.multiVehicleManager.getVehicleById(sid[q]); if (vv && mlMissionTpl.holdsSent(sid[q])) vv.startMission() }
+                    console.log("MLTPLSTART " + p[2])
+                    continue
+                }
+                if (p[1] === "status") { MLState.statusRequested(Number(p[2])); continue }
+                if (p[1] === "brief") { MLState.briefRequested(); continue }
                 if (p[1] === "connpanel") { MLState.connInfoOpen = Number(p[2]) > 0; continue }
                 var v = QGroundControl.multiVehicleManager.getVehicleById(Number(p[2]))
                 console.log("MLTESTCMD " + p[1] + " " + p[2] + (v ? "" : " (no such vehicle)"))

@@ -293,6 +293,29 @@ MLPanel {
             }
         }
 
+        // v1.3.19: ready-made missions for 1–4 vehicles, and the voice read-outs
+        Flow {
+            width:      parent.width
+            spacing:    root._fw * 0.5
+            MLIconButton {
+                size: 26 * MLTheme.u; label: qsTr("예시 미션"); tip: qsTr("기체 1~4대용 예시 미션 고르기·보내기·시작 (Ctrl+Shift+M)")
+                onClicked: MLState.missionTplOpen = true
+            }
+            MLIconButton {
+                size: 26 * MLTheme.u; label: qsTr("배터리 듣기"); tip: qsTr("기체별 배터리를 읽어 줍니다 (F9)")
+                onClicked: MLState.briefRequested()
+            }
+            Repeater {
+                model: root._vehicles
+                MLIconButton {
+                    required property var object
+                    size: 26 * MLTheme.u; label: qsTr("%1 상태 듣기").arg(("0" + object.id).slice(-2))
+                    tip: object.id <= 4 ? qsTr("배터리·고도·위성·위치를 읽어 줍니다 (F%1)").arg(4 + object.id) : qsTr("배터리·고도·위성·위치를 읽어 줍니다")
+                    onClicked: MLState.statusRequested(object.id)
+                }
+            }
+        }
+
         Flow {
             width:      parent.width
             spacing:    root._fw * 0.5

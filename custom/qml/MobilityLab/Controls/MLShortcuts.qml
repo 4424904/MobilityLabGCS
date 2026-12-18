@@ -33,6 +33,13 @@ Item {
         { id: "theme.contrast", name: qsTr("고대비 (직사광선)"),          def: "Ctrl+Shift+H" },
         { id: "open.prefs",     name: qsTr("환경 설정"),                  def: "Ctrl+," },
         { id: "open.help",      name: qsTr("시작 안내 · 도움말"),         def: "Shift+F1" },
+        { id: "open.missions",  name: qsTr("예시 미션"),                  def: "Ctrl+Shift+M" },
+        { id: "voice.status1",  name: qsTr("1번 기체 상태 듣기"),         def: "F5" },
+        { id: "voice.status2",  name: qsTr("2번 기체 상태 듣기"),         def: "F6" },
+        { id: "voice.status3",  name: qsTr("3번 기체 상태 듣기"),         def: "F7" },
+        { id: "voice.status4",  name: qsTr("4번 기체 상태 듣기"),         def: "F8" },
+        { id: "voice.brief",    name: qsTr("배터리 현황 듣기"),           def: "F9" },
+        { id: "voice.replay",   name: qsTr("마지막 경고 다시 듣기"),      def: "F10" },
         { id: "close.overlay",  name: qsTr("열린 창 닫기 · 시연 종료"),   def: "Esc" }
     ]
 
@@ -53,6 +60,13 @@ Item {
 
     function run(id) {
         switch (id) {
+        case "open.missions":  MLState.missionTplOpen = !MLState.missionTplOpen; break
+        case "voice.status1":  MLState.statusRequested(1); break
+        case "voice.status2":  MLState.statusRequested(2); break
+        case "voice.status3":  MLState.statusRequested(3); break
+        case "voice.status4":  MLState.statusRequested(4); break
+        case "voice.brief":    MLState.briefRequested(); break
+        case "voice.replay":   if (typeof mlVoice !== "undefined") mlVoice.replayLast(); break
         case "mode.standard":  MLState.setUiMode("standard"); break
         case "mode.advanced":  MLState.setUiMode("advanced"); break
         case "mode.showcase":  MLState.setUiMode("showcase"); break

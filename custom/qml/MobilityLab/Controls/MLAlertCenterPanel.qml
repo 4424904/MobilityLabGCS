@@ -31,6 +31,13 @@ Popup {
             spacing: 4 * root.u
             MLIconButton { size: 26 * root.u; label: qsTr("현재 %1").arg(root.center ? root.center.alerts.length : 0); checked: !root.showHistory; onClicked: root.showHistory = false }
             MLIconButton { size: 26 * root.u; label: qsTr("이력 %1").arg(root.center ? root.center.history.count : 0); checked: root.showHistory; onClicked: root.showHistory = true }
+            // v1.3.19: the last warning spoken again (F10)
+            MLIconButton {
+                size: 26 * root.u; label: qsTr("다시 듣기")
+                visible: typeof mlVoice !== "undefined" && mlVoice.hasLastAlert
+                tip: typeof mlVoice !== "undefined" ? qsTr("마지막 음성 경고: %1 (F10)").arg(mlVoice.lastAlertText) : ""
+                onClicked: mlVoice.replayLast()
+            }
         }
         ListView {
             visible: root.showHistory

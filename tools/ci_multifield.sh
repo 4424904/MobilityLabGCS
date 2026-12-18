@@ -19,9 +19,12 @@
 #            Wi-Fi — real Wi-Fi interface detection is a field check). Before they start:
 #            a program named QGroundControl is running (another ground-control program) and nothing arrives on UDP.
 #            Then the connection info (route, sender per vehicle, FC equipment) and UAV 2's telemetry dropping 3 times.
+#   tpl2     v1.3.19: example mission "교차 경로" for UAV 1 and 2 (altitude step 3 m so they pass within the spacing
+#            warning), checked, sent (read back), started with the panel's start command, flown and landed; status
+#            read-out and battery briefing while flying; the spacing warning when their paths cross.
 # Pass/fail per phase from the GCS log (tools/multifield_check.py). Screens and logs in <output-dir>.
 set -u
-APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 wifi2 dup2 dupsync dup1}"
+APP_IN="$1"; OUT="$2"; PX4="$3"; PHASES="${4:-field4 wifi2 tpl2 dup2 dupsync dup1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 mkdir -p "$OUT"
@@ -154,6 +157,21 @@ for ph in $PHASES; do
         at 143; shot "$DISP" "$OUT/$ph-143-after-drops.png"
         gcs_stop; kill "$BR" 2>/dev/null; redirect D 0 14560; redirect D 1 14560; tail -n 3 "$OUT/$ph-bridge.log"
         ;;
+    tpl2)
+        seed "" ""
+        gcs_start "$ph"; T0=$(date +%s)
+        start_px4 0 1 126.8307462 "$ph"; start_px4 1 2 126.8309154 "$ph"
+        at 8; for i in 0 1; do python3 "$HERE/rc_toggle.py" $i $((i + 1)) "on:1" > "$OUT/$ph-rc-$((i + 1)).log" 2>&1 & done
+        at 45; echo "1 tpl t2_cross 1,2 1 10 3" >> "$CMDF"; echo "2 tplsend t2_cross 1,2 1 10 3" >> "$CMDF"
+        echo "T+45 example mission t2_cross sent to UAV 1, 2" >> "$OUT/$ph-timeline.txt"
+        at 58; echo "3 tplopen 1" >> "$CMDF"
+        at 61; shot "$DISP" "$OUT/$ph-061-example-missions.png"; echo "4 tplopen 0" >> "$CMDF"
+        at 64; echo "5 tplstart 1,2" >> "$CMDF"; echo "T+64 mission start (UAV 1, 2)" >> "$OUT/$ph-timeline.txt"
+        at 95; echo "6 status 1" >> "$CMDF"
+        at 100; echo "7 brief 0" >> "$CMDF"; shot "$DISP" "$OUT/$ph-100-flying.png"
+        at 215; shot "$DISP" "$OUT/$ph-215-landed.png"
+        gcs_stop
+        ;;
     dup2)
         seed "14551" ""; redirect A 1 14551
         gcs_start "$ph"; T0=$(date +%s)
@@ -187,7 +205,7 @@ for ph in $PHASES; do
     python3 "$HERE/multifield_check.py" "$ph" "$OUT" || rc=1
     echo "--- $ph: timeline"; cat "$OUT/$ph-timeline.txt" 2>/dev/null
     echo "--- $ph: GCS link / target / voice log"
-    grep -haE "MLLINK|MLDUP|MLTARGET|MLCONN(PROB|PROG|UNSTABLE|ERR| vehicle)|MLVOICE (queue|play|say|hold|interrupt|stale|drop)" "$OUT/$ph-app.log" | grep -vE "gps_ok|sys_start|mode_" | sed -E 's/ - MobilityLab\.[A-Za-z]+ - .*//' | cut -c1-160 | head -n 120
+    grep -haE "MLLINK|MLDUP|MLTARGET|MLCONN(PROB|PROG|UNSTABLE|ERR| vehicle)|MLMISSION|MLTPL|MLASSIST|MLVOICE (queue|play|say|hold|interrupt|stale|drop)" "$OUT/$ph-app.log" | grep -vE "gps_ok|sys_start|mode_" | sed -E 's/ - MobilityLab\.[A-Za-z]+ - .*//' | cut -c1-160 | head -n 120
     echo "--- $ph: serial bridges / RC emulator"; tail -n 4 "$OUT"/socat-*.log 2>/dev/null; tail -n 8 "$OUT/$ph-rc-2.log" 2>/dev/null
     grep -haE "Opening port|Could not open|SerialLink" "$OUT/$ph-app.log" | cut -c1-160 | head -n 6
 done
