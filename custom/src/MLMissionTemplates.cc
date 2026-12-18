@@ -707,12 +707,12 @@ void MLMissionTemplates::_sendNext(QList<int> queue, bool ok)
     for (const Wp &w : pv->path) {
         double lat, lon;
         _toLatLon(_sending, w.x, w.y, _sendHeading, &lat, &lon);
-        if (_sending.timed && &w == &pv->path.first()) {
-            _start.insert(sid, Start{seq, lat, lon, pv->alt + w.dz});
-        }
         if (w.speed > 0) {      // formation: this vehicle's speed for the leg into this keyframe
             items << new MissionItem(seq++, MAV_CMD_DO_CHANGE_SPEED, MAV_FRAME_MISSION, 1, w.speed, -1, 0, 0, 0, 0, true, false);
             speedChanged = true;
+        }
+        if (_sending.timed && &w == &pv->path.first()) {    // the start waypoint itself (after any speed item)
+            _start.insert(sid, Start{seq, lat, lon, pv->alt + w.dz});
         }
         items << new MissionItem(seq++, MAV_CMD_NAV_WAYPOINT, MAV_FRAME_GLOBAL_RELATIVE_ALT, w.hold, 0, 0, qQNaN(), lat, lon, pv->alt + w.dz, true, false);
     }
@@ -772,7 +772,13 @@ QVariantMap MLMissionTemplates::formationState() const
             else st = QStringLiteral("moving");
         }
         if (st != QLatin1String("waiting")) ready = false;
-        vs.append(QVariantMap{{QStringLiteral("sysid"), sid}, {QStringLiteral("state"), st}, {QStringLiteral("dist"), dist}});
+        QVariantMap row{{QStringLiteral("sysid"), sid}, {QStringLiteral("state"), st}, {QStringLiteral("dist"), dist}};
+        if (v && _start.contains(sid)) {    // what the check looked at, for the log and the test
+            row.insert(QStringLiteral("cur"), v->missionManager()->currentIndex());
+            row.insert(QStringLiteral("startSeq"), _start.value(sid).seq);
+            row.insert(QStringLiteral("dAlt"), v->altitudeRelative()->rawValue().toDouble() - _start.value(sid).alt);
+        }
+        vs.append(row);
     }
     return QVariantMap{{QStringLiteral("active"), !_formationIds.isEmpty()}, {QStringLiteral("ready"), ready}, {QStringLiteral("vehicles"), vs}};
 }
