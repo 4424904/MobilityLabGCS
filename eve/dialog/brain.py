@@ -41,6 +41,7 @@ from ..mind.taste import Taste
 from ..mind.plans import Plans
 from ..mind.variety import tidy as tidy_variety
 from ..cog.gaps import assess as assess_gaps, core_reply as gap_core_reply
+from ..cog.risk import RiskJudge, fact_for as risk_fact, say_for as risk_say
 from ..mind.initiative import Initiative
 from ..mind.intents import split as split_intents
 from ..persona import CHARACTER, EXAMPLES, STYLE_RULES, Phrases, clean_voice, relationship, style_for, time_greeting_key
@@ -263,6 +264,8 @@ class Brain:
         self.initiative = Initiative(self.memory, eve.settings)   # 먼저 건네는 말의 빈도·반응 학습
         self._plan_hit = None
         self._followup_asked = None                  # 이번 대화에서 물어본 계획 (다음 사용자 말을 그 결과로 연결)
+        self.gaps = None
+        self.risk = RiskJudge()                      # v0.16 위험한 제안에 대한 판단 (밀어붙여도 근거가 같으면 유지)
         self._choice = None
         self._pending_field = None                   # 방금 물어본 사용자 정보(직책 등) — 다음 말이 그 답일 수 있음
         try:
@@ -473,6 +476,7 @@ class Brain:
             r = await self._job_answer(q, origin)          # v0.8 작업 계획 승인·거부 (음성)
         if r is None and len(getattr(self, "intents", None).commands if getattr(self, "intents", None) else []) >= 2:
             r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
+        r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
         r = r or self._context_answer(q, origin)          # v0.14 문맥형 결 (AI 가 없을 때의 답·사실 준비)
         r = r or (None if self.reg.kind in NOT_INSTRUCTION else self._statement_ack(q, origin))          # v0.11 결정·기술 문제·이름을 알려 준 말 → 기록하고 짧게 받음
         r = r or self._why_alert(q, origin, snap)        # v0.12 경고 원인 분석은 다른 해석보다 먼저
@@ -492,7 +496,8 @@ class Brain:
                 r = Reply(f"그 얘기는 여기까지 했어요. '{u[:50]}'에 제가 '{e[:70]}'라고 했었죠.", intent="thread_return", origin=origin)
         if r is None:
             r = await self._doc_fact(q, origin) if r is None else r     # v0.11 문서 속 사실 확인 ("1차 시험 때 끊김 없었지?")
-            r = self._flow_cmd(q, origin, snap) if r is None and self.facts_reply is None and self.reg.kind not in NOT_INSTRUCTION else r   # v0.10 대화 흐름: 방해 금지·대화 마무리·업무 정리·이어서·원인 분석·우선순위
+            r = self._flow_cmd(q, origin, snap) if r is None and self.facts_reply is None and self.reg.kind not in NOT_INSTRUCTION \
+                and not getattr(self, "_plan_request", False) else r   # v0.10 대화 흐름: 방해 금지·대화 마무리·업무 정리·이어서·원인 분석·우선순위
         if r is None and self.facts_reply is None and self.reg.kind not in NOT_INSTRUCTION and not self._plan_hit \
                 and not (self.reg.kind == "experience" and not re.search(r"(할\s*일|투두|todo|체크)", q, re.I)):
             # 위에서 계산만 하고 말은 AI 에 맡긴 경우엔 다른 명령으로 넘기지 않음
@@ -802,6 +807,39 @@ class Brain:
         return max(float((self.settings.get("ai") or {}).get("first_token_deadline_s") or 60), exp * 2.5)
 
     VOICE_Q = re.compile(r"(목소리|음성|음색|윈터|winter|RVC)\S*\s*.{0,12}(왜|달라|다르|이상|바뀌|변했|어때|맞아|맞지|뭐|무슨|어떤|상태|적용|켜져|돼|되고)", re.I)
+
+    def _risk_and_gaps(self, q: str, origin: str, snap: dict) -> Reply | None:
+        """v0.16 (1) 위험한 제안에는 동조하지 않음 — 판단은 이브가, 말은 AI 가 (2) 질문의 핵심 정보가 이브에게 없으면 지어내지 않고 그렇다고 답함.
+        기체 데이터 읽기(배터리·바람)보다 먼저 봄 — 실측: '부푼 배터리 쓰자'에 잔량을, '모레 바람 어때'에 지금 풍속을 읽어 줌"""
+        ai = self.llm_ok
+        small = ai and self._answering_small()
+        rk = self.risk.check(q)
+        if rk:
+            say = risk_say(rk)
+            try:
+                self.cog.self.record_judgment(q, "no", rk["why"], kind="risk")
+            except Exception:  # noqa: BLE001
+                pass
+            if not ai or small:
+                return Reply(say, intent="risk_" + rk["kind"], origin=origin)
+            return self._via_ai(Reply(say, intent="risk_" + rk["kind"], origin=origin), risk_fact(rk))
+        if self.reg.kind in ("joke", "tease", "nonsense", "irony", "banter_reply") or not is_question(q):
+            return None
+        try:
+            rep = assess_gaps(q, snap=snap, mem_hits=len(self.memory.search(q, 3)) if self.perms.policy("memory.read") == "allow" else 0,
+                              plans=self.plans.related(q), reminders=self.memory.reminders(), kb_hit=False, is_q=True)
+        except Exception:  # noqa: BLE001
+            return None
+        self.gaps = rep
+        if not rep.core or (rep.core.what == "그 일의 결과" and self._plan_hit):
+            return None
+        say = gap_core_reply(rep)
+        if not say:
+            return None
+        if not ai or small:
+            return Reply(say, intent="gap", origin=origin)
+        return self._via_ai(Reply(say, intent="gap", origin=origin),
+                            rep.memo().replace("[모르는 것 — ", "[이브가 확인한 사실: 모르는 것 — ") + " 모르는 것을 짐작으로 채우지 말 것.")
 
     def _sys_aware(self, q: str, origin: str) -> Reply | None:
         """v0.16 '방금 뭐 했어? / 왜 이렇게 느려? / 아까 오류 왜 났어?' — 권한 기록·측정값으로만 (말로만 한 것은 한 일이 아님)"""
@@ -1114,14 +1152,7 @@ class Brain:
             except Exception:  # noqa: BLE001
                 rep = None
             self.gaps = rep
-            if rep and rep.core and not (rep.core.what == "그 일의 결과" and self._plan_hit):
-                say = gap_core_reply(rep)
-                if say and (not ai or small):
-                    return Reply(say, intent="gap", origin=origin)
-                if say:
-                    return self._via_ai(Reply(say, intent="gap", origin=origin),
-                                        rep.memo().replace("[모르는 것 — ", "[이브가 확인한 사실: 모르는 것 — ") + " 모르는 것을 짐작으로 채우지 말 것.")
-            elif rep and rep.gaps:
+            if rep and rep.gaps and not rep.core:
                 self._ctx.append(rep.memo())
         self._plan_request = False
         if not rules_only and ai and PLAN_REQ.search(q) and k not in ("joke", "tease", "nonsense", "irony"):

@@ -50,13 +50,13 @@ def assess(q: str, *, snap: dict | None = None, mem_hits: int = 0, plans: list |
     if not is_q and not re.search(r"(알아|확인|봐\s*줘|알려)", t):
         return rep
     # 1) 날씨·예보 — 현재 측정값(기체 추정 풍속)은 있어도 예보는 없음
-    if re.search(r"(날씨|예보|기상|비\s*(와|올|오)|눈\s*(와|올|오)|기온|강수|바람\S*\s*.{0,6}(불|세|어때|괜찮|몇))", t):
+    if re.search(r"(날씨|예보|기상|비\s*(와|올|오)|눈\s*(와|올|오)|기온|강수|바람\S*\s*.{0,6}(불|세|어때|어떨|어떻|강할|약할|괜찮|몇))", t):
         future = re.search(FUTURE, t)
         if future or re.search(r"(날씨|예보|기상|강수|기온)", t):
             rep.gaps.append(Gap("예보·날씨", "이브는 기상 예보나 인터넷 날씨를 볼 수 없음",
                                 "기상청·현장 풍속계로 확인하거나 사용자가 값을 알려 주면 그 기준으로 판단",
                                 say="예보는 제가 볼 수 없어요. 기상청이나 현장 풍속계 값을 알려 주시면 그 기준으로 판단할게요.",
-                                core=bool(re.search(r"(날씨|예보|기상|바람|비|눈)\S*\s*.{0,8}(어때|어떨|올까|불까|괜찮|몇)", t))))
+                                core=bool(re.search(r"(날씨|예보|기상|바람|비|눈)\S*\s*.{0,8}(어때|어떨|어떻|올까|불까|셀까|강할|괜찮|몇)", t))))
             ws = [v.get("wind_est_ms") or v.get("wind_ms") for v in snap.get("vehicles", []) if v.get("wind_est_ms") or v.get("wind_ms")]
             if ws:
                 rep.have.append(f"기체가 추정한 현재 바람은 최대 {max(ws):.1f}m/s예요({'가상' if origin == 'SIM' else '실측'} 데이터, 예보가 아니라 지금 값)")

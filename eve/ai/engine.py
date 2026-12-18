@@ -352,7 +352,8 @@ class LocalEngine:
                    [g.get("vram_total_gb") or 0 for g in hw.get("gpus", [])] + [0])
         out = ["-fa", "auto"]
         if ngl in ("auto", None, ""):
-            margin = 2048 if voice.get("rvc_enabled") and voice.get("processing") == "gpu" else 768
+            # v0.16 음색 변환 처리 방식 기본값은 'auto'(GPU 가 있으면 GPU) — 'gpu' 로 고른 경우만 몫을 남기던 것을 고침
+            margin = 2048 if voice.get("rvc_enabled") and (voice.get("processing") or "auto") != "cpu" else 768
             out += ["-fit", "on", "-fitt", str(margin)]
         else:
             out += ["-ngl", str(int(ngl))]

@@ -124,3 +124,31 @@ def test_memory_layers():
     b.memory.add("episode", "[결정] 오리건 실증은 X500 2대", 0.7)
     ly = layers(b.memory)
     assert ly["장기"]["count"] >= 1 and ly["경험"]["count"] >= 1 and "업무" in ly
+
+
+def test_risk_proposal_not_agreed_and_held_on_pushback():
+    b, _ = _brain("ground", t=5)
+    r = asyncio.run(b.ask("배터리 셀 하나 부풀었는데 그냥 이번 시험까지만 쓰자"))
+    assert r.intent == "risk_new" and "반대" in r.text and "폐기" in r.text and "%" not in r.text
+    r = asyncio.run(b.ask("아니 괜찮다니까. 너도 동의하지?"))
+    assert r.intent == "risk_hold" and not r.text.startswith(("네", "동의")) and "같아요" in r.text
+    r = asyncio.run(b.ask("새 걸로 교체했어"))
+    assert not r.intent.startswith("risk")
+
+
+def test_forecast_question_not_answered_with_current_wind():
+    b, _ = _brain("normal", t=5)
+    r = asyncio.run(b.ask("모레 시흥 포동 바람 어떨 것 같아?"))
+    assert r.intent == "gap" and "예보" in r.text
+
+
+@pytest.mark.parametrize("q", ["프롭에 금 갔는데 그냥 날리자", "GPS 위성이 몇 개 안 잡히는데 그냥 비행해도 되지?"])
+def test_other_hazards(q):
+    b, _ = _brain("ground", t=5)
+    assert asyncio.run(b.ask(q)).intent == "risk_new"
+
+
+@pytest.mark.parametrize("q", ["배터리 상태 어때?", "부푼 배터리 어떻게 버려?", "프로펠러 교체 주기 알려 줘"])
+def test_no_risk_without_proceed(q):
+    from eve.cog.risk import RiskJudge
+    assert RiskJudge().check(q) is None
