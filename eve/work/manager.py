@@ -574,7 +574,9 @@ class WorkManager:
             qa, qb = _strip_query(m.group(1)), _strip_query(m.group(3))
             # v0.12: 두 대상이 문서처럼 보일 때만 문서 비교 ("카본 프롭이랑 플라스틱 프롭 차이"는 지식 질문 — 실측 오분류)
             doclike = lambda x: bool(DOCWORD.search(x) or re.search(r"(\d|결과|보고|로그|데이터|자료|시험|정산|계획|회의|\.\w{2,4}$)", x))  # noqa: E731
-            if qa and qb and doclike(qa) and doclike(qb) and not re.search(r"(기체|드론|x500|탠덤|헬기)", (qa + qb).lower()):
+            vehicle = lambda x: bool(re.fullmatch(r"\s*\d{1,2}\s*(번|호)(\s*(기체|드론|기))?\s*", x))  # noqa: E731  v0.16 "1번이랑 2번 비교" = 기체 (실측 오분류)
+            if qa and qb and doclike(qa) and doclike(qb) and not (vehicle(qa) and vehicle(qb)) \
+                    and not re.search(r"(기체|드론|x500|탠덤|헬기)", (qa + qb).lower()):
                 ext = self.doc_route_external()
                 return [Step("doc.compare", {"a": qa, "b": qb, "focus": ""}, f"'{qa}'와 '{qb}' 문서 비교" + (" (외부 AI 사용)" if ext else ""),
                              "cloud.documents" if ext else "file.read", "두 문서를 찾아 읽고 공통점·차이점·숫자 차이 정리")]

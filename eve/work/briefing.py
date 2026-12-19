@@ -42,6 +42,9 @@ def briefing(eve, work, morning: bool = False) -> str:
         j = sorted(un, key=lambda x: -x.created)[0]
         why = {"interrupted": "EVE 가 꺼지면서 멈춘", "awaiting": "승인을 기다리던", "failed": "도중에 실패한"}[j.status]
         parts.append(f"{why} 작업 '{j.title}'이 있어요. 다시 할지 말씀해 주세요")
+    if not (td["overdue"] or td["today"] or td["undated"] or rem or un):
+        # v0.16 할 일이 없을 때 '시험 모드예요'·'지난번에는 …'만 말하던 것(장시간 실행 실측) — 없다는 사실을 먼저
+        parts.append("오늘은 등록된 할 일이나 일정이 없어요")
     th = recent_threads(eve, 3)
     if th:
         parts.append("최근에 정하거나 겪은 일은 " + "; ".join(th[:3]) + "예요")
@@ -54,8 +57,6 @@ def briefing(eve, work, morning: bool = False) -> str:
     src = eve.hub.source_kind
     if src == "sim":
         parts.append("기체 데이터는 지금 시험 모드(가상)예요")
-    if len(parts) <= (1 if morning else 0):
-        parts.append("오늘은 등록된 할 일이나 일정이 없어요. 할 일이 생기면 말로 알려 주세요")
     return ". ".join(parts) + "."
 
 

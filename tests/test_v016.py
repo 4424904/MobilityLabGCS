@@ -279,3 +279,53 @@ def test_perf_reply_names_slow_last_answer_even_if_average_ok():
     say2, c2 = perf_reply({"engine": {"state": "ready", "backend": "cpu", "avg_first_ms": 3000},
                            "route": {"model": "Qwen3 1.7B", "first_ms": 2300}, "cpu": 30, "ram_used": 50})
     assert not c2 and "2.3초" in say2
+
+
+def test_soak_found_intent_fixes():
+    """v0.16 장시간 실행 대화에서 찾은 오해 — '배터리 얼마나 남았어?'(기준 지식으로 답함), '1번이랑 2번 비교'(문서 비교),
+    '방금 뭐라고 했지?'(실제로 한 일 목록)"""
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("low_battery", 60)
+    r = asyncio.run(b.ask("배터리 얼마나 남았어?"))
+    assert r.intent == "battery" and "%" in r.text and "BATT_" not in r.text
+    r = asyncio.run(b.ask("1번이랑 2번 비교해줘"))
+    assert r.intent == "vehicle_compare" and "1번 / 2번" in r.text and "배터리" in r.text and "경고" in r.text
+    prev = r.text
+    r = asyncio.run(b.ask("방금 뭐라고 했지?"))
+    assert r.intent == "repeat" and prev[:20] in r.text
+    r = asyncio.run(b.ask("LiPo 보관 전압 얼마야?"))
+    assert r.intent == "knowledge"
+    from eve.cog.sysaware import ACT_Q
+    assert not ACT_Q.search("방금 뭐라고 했지?") and ACT_Q.search("방금 뭐 했어?")
+
+
+def test_vehicle_numbers_are_not_documents(tmp_path):
+    import re as _re
+    src = open("eve/work/manager.py", encoding="utf-8").read()
+    assert "vehicle(qa) and vehicle(qb)" in src
+    vehicle = lambda x: bool(_re.fullmatch(r"\s*\d{1,2}\s*(번|호)(\s*(기체|드론|기))?\s*", x))  # noqa: E731
+    assert vehicle("1번") and vehicle("2번 기체") and not vehicle("1번 보고서") and not vehicle("3월 시험 결과")
+
+
+def test_soak_found_fixes_2():
+    import asyncio
+    from tests.test_eve import _brain
+    b, _ = _brain("normal", 30)
+    r = asyncio.run(b.ask("왜 경고 떴어?"))
+    assert r.intent != "knowledge" and "PX4" not in r.text and "BAT_" not in r.text
+    # AI 가 실패해도 기체 수치 질문은 데이터로
+    from eve.dialog.brain import Reply
+    rr = b._engine_down("지금 기체 상태 어때?", Reply("", intent="unknown", origin="SIM"), [], "SIM", [{"code": "fact_guard"}])
+    assert rr.intent == "status" and "배터리" in rr.text
+
+
+def test_briefing_says_no_todos_first(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from tests.test_v010 import _app
+    app = _app(tmp_path, monkeypatch)
+    with TestClient(app):
+        eve = app.state.eve
+        from eve.work.briefing import briefing
+        txt = briefing(eve, eve.work)
+        assert "할 일이나 일정이 없어요" in txt

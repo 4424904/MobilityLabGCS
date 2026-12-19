@@ -540,7 +540,10 @@ class Brain:
                 mem = self.cog.recall(q, mem)                 # 경험·프로젝트·자기·절차 기억 회상
             # v0.10 기술 지식: 운용·정비 기준을 묻는 질문이면 내장 기술 지식을 근거로 (작은 모델이 수치를 지어내지 않게)
             self.kb = []
-            if not self.facts and KNOW_Q.search(q) and not (self.turn_read.act == "data_question" and re.search(r"(어때|몇\s*이야|얼마야|상태)\s*\??$", q)):
+            # v0.16 "배터리 얼마나 남았어?"는 지금 값 질문 — 기준 지식(페일세이프 설정)으로 답하던 것(장시간 실행 실측 10/10)을 막음
+            live_q = bool(re.search(r"(얼마나\s*남|남았|남은\s*거|지금\s*(몇|얼마)|현재\s*(몇|얼마)|왜\s*.{0,6}(경고|알림|경보)\s*.{0,4}(떴|났|울|나와))", q)) and \
+                not re.search(r"(기준|보관|권장|설정|파라미터|몇\s*[vV]|볼트|전압|규정|해야)", q)
+            if not self.facts and not live_q and KNOW_Q.search(q) and not (self.turn_read.act == "data_question" and re.search(r"(어때|몇\s*이야|얼마야|상태)\s*\??$", q)):
                 from ..cog.knowledge import lookup
                 self.kb = lookup(q)
                 if self.kb and not self.facts:
@@ -999,6 +1002,15 @@ class Brain:
             r = Reply("", intent="unknown", origin=origin)        # 엔진 문제면 그 사실을 말함 (실측: 12B CPU 예열 중 엉뚱한 농담)
         if (r.intent not in ("unknown", "memory_recall", "no_data") or RECALL_Q.search(q)) and r.text:
             return r
+        if self.turn_read.act == "data_question" or re.search(r"(기체|드론|배터리|고도|gps|위성|통신|바람|풍속|경고)", q, re.I):
+            # v0.16 AI 가 실패해도 기체 수치 질문은 데이터로 답함 (장시간 실행 실측: '지금 기체 상태 어때?'에 '확실한 답을 못 만들었다')
+            try:
+                rr = self._rules_answer(q, self.hub.snapshot(), mem)
+                if rr.text and rr.intent in ("status", "battery", "altitude", "speed", "gps", "link", "wind", "position", "return",
+                                             "alerts", "mode"):
+                    return rr
+            except Exception:  # noqa: BLE001
+                pass
         state = getattr(self.router.engine, "state", "")
         if engine_fail:
             # v0.14 엔진이 응답하지 않아도 이브가 근거로 답할 수 있는 말(선택·계획·지적·기분·인사+후속 질문)은 짧게 답하고 사정을 덧붙임
@@ -1973,6 +1985,9 @@ class Brain:
             res = self.perms.request("settings.change", {"proactive.level": lv}, f"능동 대화 빈도 → {ko}",
                                      lambda: self.settings.update({"proactive": {"level": lv}}) and f"능동 대화를 '{ko}'(으)로 바꿨어요.")
             return Reply(self._perm_msg(res) if res["status"] != "done" else res["result"], intent="settings", origin=origin)
+        vc = self._vehicle_compare(q, snap, origin)
+        if vc:
+            return vc
         if re.search(r"(뭐가|무엇이|뭐)\s*(달라|바뀌|변했)|변화|아까랑|아까와|지난번이랑|비교해", q):
             c = self.situation.compare(snap)
             rr = Reply(c or "비교할 이전 확인 기록이 아직 없어요. 지금 상태를 기준으로 기억해 둘게요.", intent="compare", origin=origin)
@@ -2103,6 +2118,13 @@ class Brain:
             if key == "role":
                 self._pending_field = ("role", time.time())
             return Reply("그건 아직 들은 적이 없어요. 알려 주시면 기억해 둘게요.", intent="memory_profile", origin=origin)
+        if re.search(r"^\s*(방금|아까|금방)\s*(뭐라고|뭐라|무슨\s*말)\s*(했|그랬|하셨)|^\s*(다시|한\s*번\s*더)\s*(말해|얘기해)|^\s*못\s*들었", q):
+            # v0.16 "방금 뭐라고 했지?" = 내가 한 말을 다시 (실측: '실제로 한 일' 목록으로 답함)
+            if last:
+                body = re.sub(r"\s+", " ", last).strip()
+                return Reply(("방금은 이렇게 말했어요. " + body) if len(body) < 400 else ("방금 말의 앞부분이에요. " + body[:380] + "…"),
+                             intent="repeat", origin=origin)
+            return Reply("이번 대화에서는 아직 드린 말이 없어요.", intent="repeat", origin=origin)
         vr = self._voice_self_check(q, origin) or self._link_self_check(q, origin) or self._reminder_recall(q, origin) \
             or self._reminder_already_done(q, origin) or self._sys_aware(q, origin)
         if vr:
@@ -2864,6 +2886,48 @@ class Brain:
         if rel["gap_h"] and rel["gap_h"] > 72:
             return self.phrases.pick("greet_back_long", addr=addr, days=int(rel["gap_h"] // 24))
         return self.phrases.pick(time_greeting_key(hour), addr=addr)
+
+    def _vehicle_compare(self, q: str, snap: dict, origin: str) -> Reply | None:
+        """v0.16 "1번이랑 2번 비교해줘" = 두 기체를 지금 값으로 나란히 (실측: 문서 비교 작업·'이전 기록과 비교'로 오해).
+        차이가 나는 항목을 먼저, 판단은 데이터가 말하는 만큼만"""
+        ids = [int(x) for x in re.findall(r"(\d{1,2})\s*(?:번|호)(?!\s*(?:째|문서|파일|보고))", q)]
+        if len(set(ids)) < 2 or not re.search(r"(비교|차이|다른\s*점|어느\s*(쪽|기체)|뭐가\s*(더|나아))", q):
+            return None
+        vs = {v.get("vid"): v for v in snap.get("vehicles", [])}
+        pick = [vs.get(i) for i in dict.fromkeys(ids)][:2]
+        if not all(pick):
+            have = ", ".join(f"{k}번" for k in sorted(vs)) or "없음"
+            return Reply(f"말씀하신 기체 중 연결된 게 없는 쪽이 있어요. 지금 보이는 기체: {have}.", intent="vehicle_compare", origin=origin)
+        a, b = pick
+        rows = []
+        def num(k, unit, fmt="{:.0f}", tol=0.0):
+            x, y = a.get(k), b.get(k)
+            if x is None or y is None:
+                return
+            rows.append((abs(x - y) > tol, f"{unit[0]} {fmt.format(x)}{unit[1]} / {fmt.format(y)}{unit[1]}"))
+        if a.get("mode") != b.get("mode"):
+            rows.append((True, f"모드 {a.get('mode')} / {b.get('mode')}"))
+        num("battery_pct", ("배터리", "%"), tol=5)
+        num("alt_m", ("고도", "m"), tol=3)
+        num("satellites", ("위성", "개"), tol=3)
+        num("link_pct", ("통신", "%"), tol=10)
+        num("wind_ms", ("풍속(추정)", "m/s"), "{:.1f}", tol=1)
+        num("home_dist_m", ("이륙지점거리", "m"), tol=30)
+        al = {vid: [x.text for x in self.rules.active.values() if vid in (getattr(x, "vids", None) or [])] for vid in (a["vid"], b["vid"])}
+        diff = [t for d, t in rows if d]
+        same = [t for d, t in rows if not d]
+        pre = "가상 데이터 기준으로, " if origin == "SIM" else ""
+        txt = f"{pre}{a['vid']}번 / {b['vid']}번 순서예요. "
+        if diff:
+            txt += "눈에 띄는 차이는 " + ", ".join(diff) + ". "
+            if same:
+                txt += "나머지(" + ", ".join(t.split(" ")[0] for t in same[:4]) + ")는 비슷해요. "
+        else:
+            txt += "큰 차이는 없어요 — " + ", ".join(same[:4]) + ". "
+        for vid, ts in al.items():
+            if ts:
+                txt += f"{vid}번에는 경고가 있어요({ts[0].rstrip('.')}). "
+        return Reply(txt.strip(), intent="vehicle_compare", origin=origin)
 
     def _rules_answer(self, q: str, snap: dict, mem: list) -> Reply:
         low = q.lower().replace(" ", "")
