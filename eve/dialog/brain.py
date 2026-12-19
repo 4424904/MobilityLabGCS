@@ -3257,7 +3257,7 @@ class Brain:
         r = self._rules_answer_base(q, snap, mem)
         if r.intent == "status" and re.search(r"(한\s*줄|짧게|간단히|요약|한마디|핵심만)", q) and snap.get("vehicles"):
             r = Reply(self._status_oneline(snap), intent="status", origin=snap["origin"])   # v0.17 "한 줄로만" (세트 H 실측: 긴 두 줄)
-        if getattr(self, "_self_ctrl", False) and r.intent in self.VEHICLE_INTENTS:
+        if getattr(self, "_self_ctrl", False) and (r.intent in self.VEHICLE_INTENTS or r.intent == "unknown"):
             return Reply("네, GCS 에서 직접 하시면 돼요. 바꾼 뒤 모드가 제대로 들어갔는지는 제가 같이 볼게요."
                          if "모드" in q else "네, 직접 하시면 돼요. 하고 나서 상태는 제가 같이 볼게요.",
                          intent="self_act_ack", origin=snap["origin"])     # v0.17 '내가 1번 모드 바꿔 볼게' — 명령도, 수치 질문도 아님

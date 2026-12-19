@@ -254,3 +254,14 @@ def test_attr_role_and_partial_subject():
     asyncio.run(b.ask("아니다, 반출 담당은 이 대리로 바뀌었어"))
     r = asyncio.run(b.ask("장비 반출 담당 누구였지?"))
     assert "이 대리" in r.text
+
+
+def test_h4_findings_generalized():
+    from eve.cog.frame import read_frame
+    from eve.cog.risk import RiskJudge
+    from eve.mind.register import analyze
+    f = read_frame("GPS 얘기 그만하고, 커피 한 잔 골라 줘")
+    assert f.shift and f.exclude == ["GPS"]
+    assert read_frame("내가 1번 복귀시킬게").self_act
+    assert RiskJudge().check("모터에서 삐 소리가 나는데 그냥 날릴게")["kind"] == "uncertain"
+    assert analyze("저녁 메뉴 하나 추천해 줘").kind == "light_choice"

@@ -72,7 +72,7 @@ ABOUT_US = re.compile(r"(나|저)(하고|랑|와|이랑)\s*(일하는|같이\s*�
                       r"(너|넌|이브)\S*\s*.{0,6}(나한테|나에게|저한테)\s*.{0,6}(서운|불만|화났|삐졌|섭섭)|(나|저)\s*없으면\s*.{0,8}(심심|외롭|허전|어떡)|"
                       r"(우리|나랑\s*너)\s*(사이|케미|호흡|팀워크)|(나|저)\s*(어떤\s*사람|어때\s*보여)")
 LIGHT_CHOICE = re.compile(r"(\S+)\s*(이랑|랑|하고|vs|VS|아니면|or)\s*(\S+)\s*(중에?|중\s*에)?\s*(뭐|어느|어떤)\s*(먹|마시|골라|할까|가|게\s*나|나아|좋)|"
-                          r"(뭐\s*먹지|뭐\s*먹을까|뭐\s*마실까|골라\s*줘|정해\s*줘|추천\s*좀|뭐가\s*나아)|"
+                          r"(뭐\s*먹지|뭐\s*먹을까|뭐\s*마실까|골라\s*줘|정해\s*줘|추천\s*좀|뭐가\s*나아|(메뉴|간식|야식|음료)\S*\s*(하나\s*)?(추천|골라|정해))|"
                           r"^\S+\s+(마실까|먹을까|할까|갈까|볼까)\s+\S+\s+(마실까|먹을까|할까|갈까|볼까)|"
                           r"\S+파(야|냐|예요|에요)\s*\S+파(야|냐|예요|에요)")
 QUESTION = re.compile(r"(\?|까\s*$|니\s*$|나요|어\s*\?|야\s*\?|뭐|어떻|왜|언제|어디|누가|몇|무슨|어느)")
@@ -179,7 +179,8 @@ def analyze(text: str, *, last_eve: str = "", eve_joked: bool = False, alerts: i
     if "about_us" in has:
         r.kind, r.literal, r.memory, r.tone, r.length, r.confidence = "about_us", True, "skip", "playful", "short", 0.7
         return _context(r, alerts, flight)
-    if "light_choice" in has and "work" not in has and "instruction" not in has:
+    if "light_choice" in has and "work" not in has and ("instruction" not in has or
+                                                         re.search(r"(메뉴|간식|야식|음료|먹|마실)\S*\s*(하나\s*)?(추천|골라|정해)", t)):
         r.kind, r.literal, r.memory, r.tone, r.length, r.confidence = "light_choice", True, "skip", "playful", "one", 0.65
         return _context(r, alerts, flight)
     if "experience" in has and "activity" not in has and "question" not in has and (last_eve or "").rstrip().endswith("?") \
