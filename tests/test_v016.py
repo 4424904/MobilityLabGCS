@@ -183,11 +183,11 @@ def test_proactive_work_pattern_suggestion(tmp_path, monkeypatch):
     app = _app(tmp_path, monkeypatch)
     with TestClient(app) as c:
         eve = app.state.eve
-        now = time.time()
+        t = time.localtime()
+        now = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 12, 0, 0, 0, 0, -1))   # 낮 12시로 고정 (밤 시간 제한·시간대와 무관하게)
         lt = time.localtime(now)
-        if lt.tm_hour >= 23:
-            pytest.skip("자정 직전에는 '그 시간 전' 조건을 만들 수 없음")
-        h = lt.tm_hour + 1
+        h = 13
+        eve.proactive.focus_reason = lambda: ""
         eve.memory.add("work", f"[업무 패턴] 매주 X요일 {h}시 무렵 '주간 보고 메일 보내기' (최근 3주 반복, 기록에서 찾음)", 0.6, "derived",
                        key=f"pattern:주간 보고 메일:{lt.tm_wday}", confidence=0.7)
         said = []
