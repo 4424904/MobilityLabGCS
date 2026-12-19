@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.16 최종(2) — 최종(1)(88d3c64) 뒤 바뀐 것: 대상 없는 '뭐부터 할까?'는 단계 계획이 아니라 할 일 우선순위(Windows 스모크에서 발견).
+          # v0.16 최종(2) — 최종(1)(88d3c64) 뒤 바뀐 것: 대상 없는 '뭐부터 할까?'는 할 일 우선순위(Windows 스모크에서 발견), 단계 생성이 대화 문맥 캐시를 재사용.
           # 12B·장시간 실행·v0.15 비교는 최종(1) 실행 결과를 씀
           - { key: q17-G,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set G --pause 3" }
           - { key: e4b-G,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3" }

@@ -2220,8 +2220,12 @@ class Brain:
                  "확인되지 않은 정보가 필요하면 그 단계는 '~ 확인하기'로 쓴다. 날짜·수치를 지어내지 않는다.")
         user = f"요청: {q}\n이미 아는 것: {known}" + (f"\n모르는 것: {gaps}" if gaps else "")
         for rt in routes[:2]:
+            # 내장 큰 모델은 대화용 시스템 문맥을 그대로 두고 지시를 사용자 메시지에 넣음 — 미리 계산해 둔 문맥(캐시)을 다시 읽지 않게
+            # (최종 CI: 별도 시스템 문맥이면 그 턴과 다음 턴이 문맥을 새로 읽어 느려짐)
+            base_sys = getattr(self, "_last_local_sys", None) if rt.provider is self.router.local else None
+            sp, um = (base_sys, "[이번에는 대화가 아니라 단계 목록만 출력]\n" + sys_p + "\n\n" + user) if base_sys else (sys_p, user)
             try:
-                ans = await asyncio.wait_for(rt.provider.chat(sys_p, [{"role": "user", "content": user}]), 150)
+                ans = await asyncio.wait_for(rt.provider.chat(sp, [{"role": "user", "content": um}]), 150)
             except Exception as e:  # noqa: BLE001
                 log.info("단계 생성 실패(%s): %s", rt.provider.name, e)
                 continue
