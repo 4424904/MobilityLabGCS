@@ -306,3 +306,9 @@ def test_prompt_has_no_phrase_to_echo():
     """작은 모델은 금지하려고 적은 낱말도 그대로 따라 함(최종(6) 원문: '주말에 뭐 해?' → '취향 차이로 생각하시면 돼요')"""
     from eve.mind import character
     assert "취향 차이" not in " ".join(str(v) for v in vars(character).values() if isinstance(v, (str, list, tuple)))
+
+
+def test_fixed_agree_fact_has_no_old_reason():
+    from eve.cog.risk import fact_for
+    f = fact_for({"name": "나침반 점검 없음", "why": "", "kind": "agree", "fixed": True})
+    assert "다시 말하지 말 것" in f and "나침반" not in f

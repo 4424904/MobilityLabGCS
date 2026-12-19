@@ -829,7 +829,7 @@ class Brain:
                     if c_ and c_.get("pick") and self.reg.kind == "light_choice":
                         # v0.17 이브가 고른 메뉴 뒤에 AI 가 다른 메뉴를 또 권하는 문장은 뺌 (실측: '국밥 어때요? 김치찌개 어때요?')
                         sents = re.split(r"(?<=[.!?])\s+", body)
-                        body = " ".join(x for x in sents if not (re.search(r"(어때요|추천|드세요|먹자|좋겠어요)", x) and c_["pick"] not in x)).strip()
+                        body = " ".join(x for x in sents if not (re.search(r"(어때요|추천|드세요|먹자|좋겠어요|사요|사\s*드세요|먹어요|드시면)", x) and c_["pick"] not in x)).strip()
                     text = f"{lead} {body}".strip()
                 if self.facts_reply and self.facts_reply.intent == "memory_banter" and not re.search(r"(농담|장난|웃자고)", text):
                     text = self.facts_reply.text    # v0.13 실측(E4B): '농담으로 기억'이라고 알려 줘도 "과제를 맡으셨다고 하셨어요"라고 답함 → 기록대로
