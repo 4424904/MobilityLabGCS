@@ -765,6 +765,8 @@ class EVE:
         # v0.9 인격 상태 + v0.11 말하기 방식 → 말 속도·문장 사이 쉼 (피치는 바꾸지 않음 — Winter 음색 유지)
 
         first_done = [False]
+        from ..voice.manager import LevelMatcher
+        lm = LevelMatcher() if (self.settings.get("voice") or {}).get("level_match", True) and not urgent else None
 
         async def producer():
             while True:
@@ -823,6 +825,8 @@ class EVE:
                     await self.broadcast({"type": "voice_error", "text": sent, "error": r["error"], "kind": akind})
                     self.history_add("voice", f"[음성 출력 안 됨] {sent}", error=r["error"])
                     continue
+                if r["pcm"] is not None and lm is not None and r.get("voice") in ("winter", "base"):
+                    r["pcm"] = lm.apply(r["pcm"], r["sr"])          # v0.17 문장마다 소리 크기 맞춤
                 if r["pcm"] is not None:
                     import numpy as np
                     if self.avatar_clients:        # 아바타 립싱크·표정용 (말소리 부분만으로 계산)

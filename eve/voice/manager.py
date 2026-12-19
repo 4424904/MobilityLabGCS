@@ -67,6 +67,33 @@ def fade(a: np.ndarray, sr: int, ms: int = 12) -> np.ndarray:
     return a
 
 
+def speech_db(a: np.ndarray) -> float:
+    """말소리 부분의 크기(dBFS) — 쉼 구간은 빼고 잼"""
+    if a is None or len(a) == 0:
+        return -90.0
+    v = a[np.abs(a) > 0.01]
+    if len(v) < 200:
+        v = a
+    return float(20 * np.log10(np.sqrt(np.mean(v.astype(np.float64) ** 2)) + 1e-9))
+
+
+class LevelMatcher:
+    """v0.17 한 답 안의 문장(조각)별 소리 크기를 맞춤 — 음색 변환은 조각마다 따로라 문장마다 크기가 들쭉날쭉했음.
+    목표는 지금 Winter 출력 평균(약 -16 dBFS, 개발 PC 측정)으로 두고 조각마다 이득을 ±4 dB 안에서만 조정(속삭임·강조 같은 차이는 남김), 클리핑 방지"""
+    def __init__(self, target_db: float = -16.0, max_gain_db: float = 4.0):
+        self.target, self.max_gain = target_db, max_gain_db
+
+    def apply(self, a: np.ndarray, sr: int = 0) -> np.ndarray:
+        if a is None or len(a) == 0:
+            return a
+        g_db = max(-self.max_gain, min(self.max_gain, self.target - speech_db(a)))
+        out = a.astype(np.float32) * float(10 ** (g_db / 20))
+        peak = float(np.abs(out).max()) if len(out) else 0.0
+        if peak > 0.98:
+            out *= 0.98 / peak
+        return out
+
+
 def beep(level: str = "warning") -> tuple[np.ndarray, int]:
     """모든 음성 경로가 실패했을 때의 최후 경보음 (경고 누락 방지)"""
     sr = 24000

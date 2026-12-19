@@ -677,6 +677,15 @@ class Brain:
         # v0.9 독립적 판단: 사용자 말이 데이터와 다르면 정정 문장을 먼저 말하고(스트리밍 첫 마디), AI 는 그 뒤를 이어 말함
         st = self.cog.turn.stance if self.cog.turn else None
         lead = st.lead() if st else ""
+        c = getattr(self, "_choice", None)
+        if not lead and c and c.get("pick") and self.reg.kind == "light_choice":
+            # v0.17 이브가 고른 걸 이브가 먼저 말하고 AI 는 이유 한마디만 (E4B 실측: '부대찌개'로 정했는데 '파스타'라고 함)
+            from ..cog.attrs import has_batchim
+            lead = (f"오늘 {c['open']}은 {c['pick']} 어때요?" if c.get("open") else
+                    f"저는 {c['pick']}{'이요' if has_batchim(c['pick']) else '요'}.")
+            if not hasattr(self, "_ctx"):
+                self._ctx = []
+            self._ctx.append(f"이브가 이미 '{lead}'라고 말했다. 다른 메뉴를 말하지 말고, 그 이유나 한마디만 짧게 이어서.")
         lead_sent = False
         if routes and self._compact_for(routes[0]) and self.facts_reply is not None and \
                 self.facts_reply.intent in ("diagnose", "priority", "wrapup", "continue", "analysis", "compare", "self", "disagree",
@@ -904,6 +913,14 @@ class Brain:
         j = re.match(r"\[판단\]\s*(\S+)\s*사용자가\s*'(.+?)'라고\s*함\s*→\s*이브는\s*(\S+)\((.+?):\s*(.+)\)$", m["text"])
         if j:
             say = f"{j.group(1)}에 '{j.group(2)}'라고 하셨고, 저는 {j.group(3).replace('반대', '반대했어요')} — {j.group(5).rstrip('.')}."
+            # v0.17 그 뒤에 사용자가 내린 결정(쓰지 않기로·처리함)이 있으면 함께 — 최신 결정을 빠뜨리지 않음
+            hz = j.group(4).strip()
+            later = [x for x in self.memory.list("episode", limit=60)
+                     if x["text"].startswith("[결정]") and hz in x["text"] and (x.get("created") or 0) >= (m.get("created") or 0)]
+            if later:
+                d = later[0]["text"]
+                what = "이미 처리하셨다고" if "처리함" in d else "쓰지 않기로 하셨다고"
+                say += f" 그 뒤에 {what} 말씀하셨어요."
         else:
             say = f"기록에는 이렇게 남아 있어요. {txt}"
         if not self.llm_ok or self._answering_small():
@@ -1118,7 +1135,7 @@ class Brain:
             self.facts = (self.facts + " " if self.facts else "") + note
             return None
         if f.subject == "eve" and f.person_state and not f.shift and is_question(q) and \
-                re.search(r"(괜찮|상태|컨디션|어때|피곤|힘들|아파)", q) and not re.search(r"(기분|감정|마음|좋아|싫어)", q):
+                re.search(r"(괜찮|상태|컨디션|어때|피곤|힘들|아파|지쳐|지치|졸려|배고파)", q) and not re.search(r"(기분|감정|마음|좋아|싫어)", q):
             r = self._self_state_reply(origin)
             self._no_vehicle = True
             return r if not self.llm_ok or self._answering_small() else self._via_ai(r, "이브의 실제 상태(바꾸지 말 것): " + r.text +
