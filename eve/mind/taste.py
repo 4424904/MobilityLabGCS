@@ -49,6 +49,9 @@ def options(text: str) -> list[str]:
     parts = [re.sub(r"^(이브는|너는|넌|이브)\s*", "", p) for p in parts]
     parts = [re.sub(r"(이|가|을|를|은|는)$", "", p) if len(p) > 2 else p for p in parts]
     parts = [p for p in parts if 1 <= len(p) <= 12]
+    # v0.17 '배고프다, 간식 뭐 먹지?' — 쉼표 앞 혼잣말·때 낱말은 선택지가 아님 (H4 실측: "저는 배고프다요")
+    parts = [p for p in parts if not re.search(r"(다|네|지|까|어|아|야|죠|요)$", p) or p in ("짜장", "피자", "파스타", "라자냐", "소바", "우동")]
+    parts = [p for p in parts if p not in ("간식", "점심", "저녁", "아침", "야식", "오늘", "내일", "메뉴", "뭐", "음료")]
     return parts[:4] if 2 <= len(parts) <= 4 else []
 
 

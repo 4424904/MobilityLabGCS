@@ -275,3 +275,28 @@ def test_anaphoric_remember_really_saves():
     assert r.text.startswith("기록했어요") and b.memory.search("GPS 튀었어", k=3)
     from eve.dialog.brain import drop_work_promises
     assert "정리할게요" not in drop_work_promises("착륙 확인했어요. 로그를 정리할게요.")
+
+
+def test_drop_english_fragments():
+    from eve.dialog.brain import drop_stray_english as d
+    out = d("오늘은 좀 쉬세요. 배터리 once. It's fine. Let's go.")
+    assert "It's" not in out and "once" not in out and out.startswith("오늘은 좀 쉬세요.")
+    assert "flight.log" in d("로그는 flight.log 에 있어요.") and "GPS" in d("GPS 위성은 18개예요.")
+
+
+def test_choice_and_day_schedule_no_invention():
+    from eve.mind.taste import options
+    assert options("졸리다, 커피 뭐 마시지?") == []          # 혼잣말은 선택지가 아님 → 이브가 하나 고름
+    assert options("짜장 짬뽕 뭐 먹지?") == ["짜장", "짬뽕"]
+    b, _ = _brain()
+    r = asyncio.run(b.ask("그나저나 다음 주 수요일에 뭐 있었지?"))
+    assert r.intent == "schedule" and "없어요" in r.text      # 기록이 없으면 지어내지 않음
+
+
+def test_weekday_reminder_date():
+    import datetime as dt
+    from eve.memory import parse_reminder
+    now = time.mktime((2026, 12, 19, 16, 0, 0, 0, 0, -1))        # 토요일 오후
+    due, text = parse_reminder("목요일 오후 2시에 배터리 점검 알림 맞춰 줘", now)
+    d = dt.datetime.fromtimestamp(due)
+    assert (d.month, d.day, d.hour, d.weekday()) == (12, 24, 14, 3) and "목요일" not in text

@@ -651,8 +651,23 @@ def parse_reminder(text: str, now: float | None = None) -> tuple[float, str] | N
             lt = time.localtime(now)
             dm = re.search(r"(내일|모레|글피)", t)
             off = {"내일": 1, "모레": 2, "글피": 3}[dm.group(1)] if dm else 0      # v0.15 '내일 9시' → 내일 오전 9시
+            wk = re.search(r"(다음\s*주\s*|이번\s*주\s*|담주\s*)?([월화수목금토일])요일", t)
+            if wk and not dm:
+                # v0.17 '금요일 오후 3시에 알림' — 요일을 무시하고 오늘·내일로 잡던 것(최종 점검 실측)
+                tgt = "월화수목금토일".index(wk.group(2))
+                wd = lt.tm_wday
+                if wk.group(1) and re.match(r"(다음|담)", wk.group(1)):
+                    off = 7 - wd + tgt
+                elif wk.group(1):
+                    off = tgt - wd
+                else:
+                    off = (tgt - wd) % 7
+                if off == 0 and time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, h, mi, 0, 0, 0, -1)) < now:
+                    off = 7
+                if off < 0:
+                    return None                      # 이번 주의 이미 지난 요일 — 날짜를 짐작하지 않음
             due = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + off, h, mi, 0, 0, 0, -1))
-            if not off:
+            if not off and not (wk and not dm):
                 if not m.group(1) and due < now and h < 12:
                     due += 12 * 3600
                 if due < now:
@@ -660,7 +675,7 @@ def parse_reminder(text: str, now: float | None = None) -> tuple[float, str] | N
     if due is None:
         return None
     body = re.sub(r"(\d+\s*(분|시간|초)\s*(뒤|후|있다가)(에)?|(오전|오후)?\s*\d{1,2}\s*시\s*((\d{1,2})\s*분|반)?\s*(에)?)", "", t)
-    body = re.sub(r"(내일|모레|글피)\s*", "", body)
+    body = re.sub(r"(내일|모레|글피|((다음|이번|담)\s*주\s*)?[월화수목금토일]요일(에|에는)?)\s*", "", body)
     body = re.sub(r"\s*(알림|알람)\s*(좀\s*)?(맞춰|설정해|잡아|걸어|등록해)\s*(줘|주세요|줄래)?[.!?]*", " ", body)
     body = re.sub(r"\s*(알려\s*줘|알려\s*주세요|알림|깨워\s*줘?|리마인드\s*해?\s*줘?|말해\s*줘)[.!?]*", " ", body)
     body = re.sub(r"^(이브야?|저기|그리고|그럼|아|참|근데|또)\s+", "", body.strip()).strip(" ,.")

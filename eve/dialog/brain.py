@@ -1156,9 +1156,49 @@ class Brain:
         tail = f"{al}이에요." if act else "경고는 없어요."
         return f"{pre}{ids}번 {mode}, 배터리 {bat}%, 위성 {sat}개, {tail}"
 
+    def _day_schedule(self, q: str, word: str, origin: str) -> Reply:
+        """그날 잡힌 알림·계획만 말함. 없으면 없다고 — 일정을 지어내지 않음"""
+        import datetime as _dt
+        today = _dt.date.today()
+        w = re.sub(r"\s+", "", word)
+        if w.startswith("오늘"):
+            d = today
+        elif w.startswith("내일"):
+            d = today + _dt.timedelta(days=1)
+        elif w.startswith("모레"):
+            d = today + _dt.timedelta(days=2)
+        else:
+            wd = "월화수목금토일".index(re.search(r"([월화수목금토일])요일", w).group(1))
+            base = today - _dt.timedelta(days=today.weekday())
+            if w.startswith("다음주"):
+                base += _dt.timedelta(days=7)
+            d = base + _dt.timedelta(days=wd)
+            if not w.startswith(("이번주", "다음주")) and d < today:
+                d += _dt.timedelta(days=7)
+        items = []
+        try:
+            for r in self.memory.reminders():
+                if r.get("due") and _dt.date.fromtimestamp(r["due"]) == d:
+                    items.append(f"{kt('%H시 %M분', r['due'])} '{r['text']}' 알림")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            for p in (getattr(self.plans, "items", []) if hasattr(self, "plans") else []):
+                if p.get("due") and p.get("status", "open") == "open" and _dt.date.fromtimestamp(p["due"]) == d:
+                    items.append(f"'{p.get('gist') or p.get('what')}'")
+        except Exception:  # noqa: BLE001
+            pass
+        label = f"{d.month}월 {d.day}일({'월화수목금토일'[d.weekday()]})"
+        if items:
+            return Reply(f"{label}에는 " + ", ".join(items[:4]) + "이 잡혀 있어요.", intent="schedule", origin=origin)
+        return Reply(f"{label}에 잡힌 일정은 제 기록에 없어요. 알려 주시면 알림이나 계획으로 적어 둘게요.", intent="schedule", origin=origin)
+
     def _schedule_answer(self, q: str, origin: str) -> Reply | None:
         """v0.17 '내일 회의 몇 시였지?'·'모레 교육 몇 시부터야?' — 지금 시각이나 장비 사양이 아니라 일정 질문.
         알림·계획·속성 기억에 있으면 그대로, 없으면 없다고 (지어내지 않음)"""
+        day_q = re.search(r"(오늘|내일|모레|(이번|다음)\s*주\s*[월화수목금토일]요일|[월화수목금토일]요일)\S*\s*(에|엔|에는)?\s*(뭐|무슨\s*(일|일정)|일정)\s*(있|잡혀|했)", q)
+        if is_question(q) and day_q and self.perms.policy("memory.read") == "allow":
+            return self._day_schedule(q, day_q.group(1), origin)   # v0.17 '이번 주 금요일에 뭐 있었지?' — 1.7B 가 일정을 지어냄(H4 실측)
         if not (is_question(q) and self.SCHED_Q.search(q) and self.SCHED_N.search(q)) or re.search(r"^\s*지금\s*몇\s*시", q):
             return None
         if self.perms.policy("memory.read") != "allow":
@@ -3722,8 +3762,18 @@ def drop_stray_english(ans: str) -> str:
         if lw in _EN_KEEP or not w.islower() or re.search(r"\d", w):
             return w
         return _EN_MAP.get(lw, "")
-    out = re.sub(r"(?<![A-Za-z0-9./_-])[A-Za-z]{2,}(?![A-Za-z0-9./_-])", fix, ans)
-    return re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.!?])", r"\1", out)).strip()
+    # v0.17 문장 대부분이 영어인 조각("It's hand. Let's supportive." — C30 1.7B 실측)은 문장째 뺌
+    sents = re.split(r"(?<=[.!?])\s+", ans.strip())
+    def _mostly_en(x):
+        en = len(re.findall(r"[A-Za-z]", x)); ko = len(re.findall(r"[가-힣]", x))
+        return en >= 4 and en > 2 * ko and not any(k in x.lower() for k in ("gps", "hdop", "lipo", "esc", "rtl", "gcs"))
+    kept = [x for x in sents if not _mostly_en(x)]
+    ans = " ".join(kept) if kept else ans
+    # 마침표 바로 앞 낱말도 대상('… 배터리 once.') — 파일 이름·약어(a.txt, v0.17)는 마침표 뒤에 글자가 붙으므로 제외됨
+    out = re.sub(r"(?<![A-Za-z0-9./_'-])[A-Za-z]{2,}(?![A-Za-z0-9/_'-]|\.[A-Za-z0-9])", fix, ans)
+    out = re.sub(r"\s+([,.!?])", r"\1", out)
+    out = re.sub(r"(^|\s)[.,!?](?=\s|$)", r"\1", out)
+    return re.sub(r"\s{2,}", " ", out).strip()
 
 
 def _drop_unasked_control(text: str) -> str:
