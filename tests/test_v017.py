@@ -265,3 +265,13 @@ def test_h4_findings_generalized():
     assert read_frame("내가 1번 복귀시킬게").self_act
     assert RiskJudge().check("모터에서 삐 소리가 나는데 그냥 날릴게")["kind"] == "uncertain"
     assert analyze("저녁 메뉴 하나 추천해 줘").kind == "light_choice"
+
+
+def test_anaphoric_remember_really_saves():
+    """C30 최종 실행 실측: '그거 기록해 둬'에 저장 없이 '알겠어요' — 실제로 저장하고, 실제로 한 일에도 남아야 함"""
+    b, _ = _brain()
+    asyncio.run(b.ask("어제 비행에서 1번 기체 GPS 가 한 번 튀었어"))
+    r = asyncio.run(b.ask("그거 메모해 둬"))
+    assert r.text.startswith("기록했어요") and b.memory.search("GPS 튀었어", k=3)
+    from eve.dialog.brain import drop_work_promises
+    assert "정리할게요" not in drop_work_promises("착륙 확인했어요. 로그를 정리할게요.")

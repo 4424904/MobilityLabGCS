@@ -532,6 +532,7 @@ class Brain:
             r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
         r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
         r = r or self._said_recall(q, origin)
+        r = r or self._remember_prev(q, origin)         # v0.17 '그거 기록해 둬' — 앞 말을 실제로 저장(저장하지 않고 '알겠어요'만 하던 실측)
         r = r or self._attr_memory(q, origin)           # v0.17 '무엇은 어떻다'·'~로 바뀌었어'·'~ 무슨 요일이었지?' — 주제 열쇠로 기억·정정·회상
         r = r or self._person_state(q, origin)          # v0.17 사용자·이브의 상태 이야기 — 기체 데이터로 답하지 않게
         r = r or self._context_answer(q, origin)          # v0.14 문맥형 결 (AI 가 없을 때의 답·사실 준비)
@@ -1045,6 +1046,27 @@ class Brain:
                       (f"다만 30분 안에 오류가 {len(recent)}건 있었어요." if recent else "지금 오류 기록도 없어요.") +
                       ("" if st in ("ready", "", None) else " 대화 엔진은 다시 준비하는 중이에요.")),
                      intent="self_state", origin=origin)
+
+    def _remember_prev(self, q: str, origin: str) -> Reply | None:
+        """'그거 기록해 둬'·'방금 거 기억해 줘' — 대상이 앞 말인 저장 지시. 실제로 저장한 뒤에만 '기록했어요'라고 답함 (C30 실측:
+        E4B '알겠어요. 필요한 경우 언제든 확인하실 수 있어요' — 저장하지 않았는데 한 것처럼)"""
+        if not re.match(r"^(그거|그것|그건|이거|그\s*내용|방금\s*(거|말|그거)|그\s*얘기)?\s*(도\s*)?(꼭\s*)?(기록|기억|메모|저장|적어)\S*\s*(해\s*)?(둬|줘|놔|주세요|둘래|줄래|두자)?[.!~ ]*$", q.strip()):
+            return None
+        prev = next((m["content"] for m in reversed(self.short) if m["role"] == "user"), "")
+        if len(prev) < 4 or is_question(prev):
+            return None
+        if self.perms.policy("memory.write") == "deny":
+            return Reply("기억 저장이 꺼져 있어서 기록하지 못했어요. 설정 > 권한에서 켤 수 있어요.", intent="noted", origin=origin)
+        before = len(self._turn_saved)
+        try:
+            self._save_memory({"kind": "fact", "text": prev.rstrip(".!~ "), "importance": 0.8, "evidence": q}, source="user")
+        except Exception:  # noqa: BLE001
+            pass
+        if len(self._turn_saved) == before and not self.memory.search(prev, k=1):
+            return Reply("기록하려 했는데 저장이 되지 않았어요. 다시 말씀해 주시겠어요?", intent="noted", origin=origin)
+        g = prev.rstrip(".!~ ")
+        g = g if len(g) <= 40 else g[:38] + "…"
+        return Reply(f"기록했어요. '{g}'", intent="noted", origin=origin)
 
     def _attr_memory(self, q: str, origin: str) -> Reply | None:
         """v0.17 속성 기억 (eve/cog/attrs.py). 사용자 말은 사용자 출처로, 바뀌면 예전 값은 '대체됨'으로 남기고 최신을 답함"""
@@ -3529,7 +3551,7 @@ BODY_CLAIM = re.compile(r"(^|\s)(저(는|도)?\s*)?[^.!?]{0,20}(먹을게요|먹
 
 
 _PROMISE = re.compile(r"(정리|작성|요약|찾아|보내|공유|만들어|준비|검토|확인|조사|알아보|살펴|분석|계획을\s*세워)\S*\s*(해\s*)?(서\s*)?(\S+\s*)?"
-                      r"(드릴게요|드리겠습니다|드릴께요|둘게요|놓을게요|볼게요|보겠습니다)[.!]?$")
+                      r"(드릴게요|드리겠습니다|드릴께요|둘게요|놓을게요|볼게요|보겠습니다|할게요|하겠습니다)[.!]?$")   # v0.17 '로그를 정리할게요'(C30 실측)
 # v0.17 이브가 할 수 없는 몸 쓰는 일('폐기 처리하겠습니다' — 30분 대화 실측 E4B)
 _PHYS_PROMISE = re.compile(r"(폐기|교체|수리|설치|운반|옮기|충전|분해|조립|가져다|갖다|버리)\S*\s*(처리\s*)?(하겠습니다|할게요|해\s*둘게요|해\s*드릴게요|하겠어요)[.!]?$")
 

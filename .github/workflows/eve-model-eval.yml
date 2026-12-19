@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.17 최종(4) — H4 첫 실행 뒤 고친 최종 코드(주제 전환 '그만하고'·'착륙시킬게'·'삑 소리'·'메뉴 추천'): 모든 세트 다시(H4·H3·H2 는 고치는 데 썼음·참고), 30분 대화(v0.16 비교 포함)
+          # v0.17 최종(5) — 최종(4) 30분 대화에서 찾은 '그거 기록해 둬'(저장 없이 알겠어요)·'로그를 정리할게요'(못 하는 약속) 고친 최종 코드로 모두 다시
           - { key: e4b-H4, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h4_last.txt --pause 2" }
           - { key: q17-H4, repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", opt: "--script tools/eval_sets/h4_last.txt --pause 2" }
           - { key: e4b-H3, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h3_final.txt --pause 2" }
