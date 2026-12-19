@@ -364,7 +364,8 @@ class LocalEngine:
         out = ["-fa", "auto"]
         if ngl in ("auto", None, ""):
             # v0.16 음색 변환 처리 방식 기본값은 'auto'(GPU 가 있으면 GPU) — 'gpu' 로 고른 경우만 몫을 남기던 것을 고침
-            margin = 2048 if voice.get("rvc_enabled") and (voice.get("processing") or "auto") != "cpu" else 768
+            from .gpu_profile import rvc_margin_mb
+            margin = rvc_margin_mb(hw, voice)              # v0.17 8GB 는 1.5GB (2GB 를 남기면 E4B 일부가 CPU 로 밀림)
             out += ["-fit", "on", "-fitt", str(margin)]
         else:
             out += ["-ngl", str(int(ngl))]

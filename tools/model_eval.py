@@ -949,7 +949,8 @@ def main():
                       + (f"·선택={g_.get('eve_choice')}" if g_.get("eve_choice") else "")) if g_ else ""
                 r_ = f" 엔진:{t.get('role') or '-'}·{(t.get('model') or '')[:24]}" if t.get("role") else ""
                 f.write(f"▶ {t['q']}\n◀ [{t['intent']}/{t['engine']}{g_}{r_} {t['first_ms']}ms {t['s']}s{c_}] {t['a']}\n")
-    shutil.rmtree(work, ignore_errors=True)
+    if not os.environ.get("EVE_KEEP_EVAL"):
+        shutil.rmtree(work, ignore_errors=True)
     return 0
 
 

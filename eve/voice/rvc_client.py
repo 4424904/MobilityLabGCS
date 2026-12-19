@@ -45,15 +45,37 @@ def worker_cmd() -> list[str]:
     return [sys.executable, "-m", "eve.voice.rvc_worker"]
 
 
+AMBIGUOUS = ""                    # v0.17 모델을 정하지 못한 이유 (여러 개라서 등) — 상태 표시용
+
+
 def resolve_model(name: str) -> Path | None:
+    """v0.17 정확한 모델 매칭 — 설정된 이름의 파일만 씀. 설정이 비어 있을 때는 음성 폴더에 모델이 딱 하나일 때만 그걸 씀.
+    (이전에는 이름순 첫 번째 .pth 를 골라, 모델이 여러 개면 Winter 가 아닌 다른 음성이 자동 선택될 수 있었음)"""
+    global AMBIGUOUS
+    AMBIGUOUS = ""
     if not name:
-        # 사용자 음성 폴더에 모델이 하나라도 있으면 자동 사용
         c = sorted(voices_dir().glob("*.pth"))
-        return c[0] if c else None
+        if len(c) == 1:
+            return c[0]
+        if len(c) > 1:
+            AMBIGUOUS = "음성 모델이 여러 개라 자동으로 고르지 않았어요: " + ", ".join(p.name for p in c[:6]) + " — 설정 > 음성에서 하나를 고르세요"
+        return None
     p = Path(name)
     if not p.is_absolute():
         p = voices_dir() / name
     return p if p.exists() else None
+
+
+def _index_for(model: Path, folder: Path) -> Path | None:
+    """모델의 짝 .index — 이름에 모델 이름(stem)이 든 것만. 폴더에 모델·index 가 하나씩뿐일 때만 이름이 달라도 짝으로 봄"""
+    st = model.stem.lower()
+    ix = [p for p in sorted(folder.glob("*.index")) if st in p.name.lower()]
+    if ix:
+        return ix[0]
+    allix, allpth = sorted(folder.glob("*.index")), sorted(folder.glob("*.pth"))
+    if len(allix) == 1 and len(allpth) == 1:
+        return allix[0]
+    return None
 
 
 def find_existing_models() -> list[Path]:
@@ -92,9 +114,9 @@ def import_model(src: Path) -> Path | None:
         dst = voices_dir() / src.name
         if not dst.exists():
             shutil.copy2(src, dst)
-        ix = sorted(src.parent.glob(src.stem + "*.index")) or sorted(src.parent.glob("*.index"))
-        if ix and not (voices_dir() / ix[0].name).exists():
-            shutil.copy2(ix[0], voices_dir() / ix[0].name)
+        ix = _index_for(src, src.parent)
+        if ix and not (voices_dir() / ix.name).exists():
+            shutil.copy2(ix, voices_dir() / ix.name)
         return dst
     except OSError as e:
         log.warning("음성 모델 가져오기 실패: %s", e)
@@ -107,8 +129,7 @@ def resolve_index(model: Path | None, name: str) -> Path | None:
         p = p if p.is_absolute() else voices_dir() / name
         return p if p.exists() else None
     if model:
-        c = sorted(model.parent.glob(model.stem + "*.index")) or sorted(model.parent.glob("*.index"))
-        return c[0] if c else None
+        return _index_for(model, model.parent)
     return None
 
 
@@ -196,6 +217,7 @@ class RVCClient:
         self.warm = {"done": 0, "total": 0}
         self.verified: dict = {}
         self.imported = ""
+        self._force_cpu = False              # v0.17 GPU 메모리 부족을 겪은 뒤에는 이번 실행 동안 CPU
 
     def status(self) -> dict:
         return {"state": self.state, "detail": self.detail, "model": self.model.name if self.model else None,
@@ -212,8 +234,18 @@ class RVCClient:
         if not v.get("rvc_enabled"):
             return "사용 안 함 (설정에서 켜기)"
         self.model = resolve_model(v.get("rvc_model") or "")
+        if not self.model and AMBIGUOUS:
+            return AMBIGUOUS
+        if self.model and not v.get("rvc_model"):
+            try:                                   # v0.17 처음 쓴 모델을 설정에 고정 — 나중에 모델을 더 넣어도 바뀌지 않게
+                self.settings.update({"voice": {"rvc_model": self.model.name}})
+            except Exception:  # noqa: BLE001
+                pass
         if not self.model and not v.get("rvc_model"):
             found = find_existing_models()
+            if found and len({p.name for p in found}) > 1:
+                return ("이전 EVE 폴더에 음성 모델이 여러 개 있어 자동으로 가져오지 않았어요: "
+                        + ", ".join(sorted({p.name for p in found})[:6]) + " — 설정 > 음성에서 고르세요")
             if found:
                 got = import_model(found[0])
                 if got:
@@ -221,6 +253,8 @@ class RVCClient:
                     self.imported = f"이전 EVE 폴더에서 음성 모델을 가져왔습니다: {found[0]}"
                     log.info(self.imported)
         self.index = resolve_index(self.model, v.get("rvc_index") or "")
+        if not self.model and v.get("rvc_model"):
+            return f"설정된 음성 모델 '{v.get('rvc_model')}' 파일이 없어요 — 다른 모델로 바꾸지 않았어요 (보관 위치: {voices_dir()})"
         if not self.model:
             return f"음성 모델(.pth) 없음 — 설정 > 음성 > 음성 모델 추가 (보관 위치: {voices_dir()})"
         base = models_dir() / "rvcbase"
@@ -242,7 +276,7 @@ class RVCClient:
             self.state, self.detail = "loading", f"모델 불러오는 중: {self.model.name}"
             try:
                 proc = self.settings.get("voice", "processing") or "auto"
-                want_gpu = proc == "gpu" or (proc == "auto" and gpu_candidate())
+                want_gpu = (proc == "gpu" or (proc == "auto" and gpu_candidate())) and not self._force_cpu
                 r = self._spawn_and_load(gpu=want_gpu)
                 dv = r.get("device", "")
                 gpu = "cuda" in dv or "DirectML" in dv
@@ -276,7 +310,9 @@ class RVCClient:
                 self.info["mode"] = "빠른 모드" if self._fast else "메모리 절약 모드"
                 if self._fast:
                     threading.Thread(target=self._warm_buckets, daemon=True, name="eve-rvc-warm").start()
-                if proc == "gpu" and not gpu:
+                if self._force_cpu:
+                    self.detail += " (GPU 메모리 부족으로 CPU 사용 — 다시 켜면 GPU 를 다시 시도)"
+                elif proc == "gpu" and not gpu:
                     self.detail += " (GPU 요청했으나 사용 가능한 GPU 없음 → CPU)"
             except Exception as e:  # noqa: BLE001
                 self.state, self.detail = "error", f"음색 변환 준비 실패: {e}"
@@ -400,6 +436,12 @@ class RVCClient:
                 threading.Thread(target=self._start, daemon=True).start()
                 raise
             if not r.get("ok"):
+                if str(r.get("error", "")).startswith("gpu_oom") and not self._force_cpu:
+                    # v0.17 AI 엔진과 GPU 메모리를 나눠 쓰다 모자람 → 같은 모델을 CPU 로 다시 올림(다른 모델로 바꾸지 않음)
+                    log.warning("음색 변환 GPU 메모리 부족 → CPU 로 전환")
+                    self._force_cpu = True
+                    self.state, self.detail = "loading", "GPU 메모리가 부족해 음색 변환을 CPU 로 옮기는 중"
+                    threading.Thread(target=self._start, daemon=True).start()
                 raise RuntimeError(r.get("error", "변환 실패"))
             self.last_ms = int((time.time() - t0) * 1000)
             out, osr = sf.read(dst, dtype="float32")
@@ -418,6 +460,7 @@ class RVCClient:
         self.proc = None
 
     def restart(self):
+        self._force_cpu = False
         self.start()
 
     def close(self):

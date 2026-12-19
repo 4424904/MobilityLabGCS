@@ -721,7 +721,9 @@ function renderHW() {
   const gpus = [...(h.nvidia || []).map((g) => `${g.name} · VRAM ${g.vram_total_gb} GB`), ...(h.gpus || []).map((g) => g.name + (g.vram_total_gb ? ` · ${g.vram_total_gb} GB` : ""))];
   $("#hwCard").innerHTML = `<b>이 PC 사양</b><div class="kvs"><div><span>CPU</span> ${esc(h.cpu.name)}</div><div><span>코어</span> ${h.cpu.physical} / ${h.cpu.logical}${h.cpu.avx2 === false ? " (AVX2 없음)" : ""}</div>
     <div><span>RAM</span> ${h.ram.total_gb} GB (여유 ${h.ram.available_gb})</div><div><span>GPU</span> ${esc(gpus.join(", ") || "없음 (CPU 실행)")}</div></div>
-    <div style="margin-top:8px"><b>추천</b> · ${esc(r.reason)} 실행 방식: ${r.backend.toUpperCase()}</div>`;
+    <div style="margin-top:8px"><b>추천</b> · ${esc(r.reason)} 실행 방식: ${r.backend.toUpperCase()}</div>` +
+    (hwInfo.gpu_profile && hwInfo.gpu_profile.class !== "cpu" ? `<div class="hint" style="margin-top:6px"><b>GPU ${hwInfo.gpu_profile.vram_gb} GB 권장 설정</b><br>` +
+      (hwInfo.gpu_profile.warnings || []).map((w) => "⚠ " + esc(w)).concat((hwInfo.gpu_profile.items || []).map((x) => "· " + esc(x))).join("<br>") + `</div>` : "");
   $("#diskFree").textContent = ai && ai.disk_free_gb ? `남은 디스크 ${ai.disk_free_gb} GB` : "";
   renderModels();
   const pl = ai.plan || {}, fe = ai.fast;

@@ -110,3 +110,31 @@ def test_latest_memory_wins_on_word_change():
            {"id": 2, "text": "다음 시험 장소는 시흥 포동", "created": 200.0, "kind": "fact"}]
     b._mark_superseded(mem)
     assert b._superseded == {1}
+
+
+def test_voice_model_exact_matching(tmp_path, monkeypatch):
+    from eve.voice import rvc_client as rc
+    monkeypatch.setattr(rc, "voices_dir", lambda: tmp_path)
+    (tmp_path / "winter.pth").write_bytes(b"x")
+    assert rc.resolve_model("") == tmp_path / "winter.pth"                   # 하나뿐이면 그것
+    (tmp_path / "added_IVF256_Flat_nprobe_1_winter_v2.index").write_bytes(b"x")
+    (tmp_path / "other.pth").write_bytes(b"x")
+    (tmp_path / "other.index").write_bytes(b"x")
+    assert rc.resolve_model("") is None and "여러 개" in rc.AMBIGUOUS        # 여러 개면 자동 선택 안 함
+    assert rc.resolve_model("winter.pth") == tmp_path / "winter.pth"
+    assert rc.resolve_model("missing.pth") is None                          # 없는 모델 대신 다른 걸 쓰지 않음
+    assert rc.resolve_index(tmp_path / "winter.pth", "").name.endswith("winter_v2.index")
+    assert rc.resolve_index(tmp_path / "other.pth", "").name == "other.index"
+    (tmp_path / "third.pth").write_bytes(b"x")
+    assert rc.resolve_index(tmp_path / "third.pth", "") is None             # 짝 없는 모델에 남의 index 를 붙이지 않음
+
+
+def test_gpu_profile_8gb():
+    from eve.ai.gpu_profile import recommend, rvc_margin_mb
+    hw = {"nvidia": [{"name": "NVIDIA GeForce RTX 5060", "vram_total_gb": 7.96}], "gpus": []}
+    v = {"rvc_enabled": True, "processing": "auto"}
+    r = recommend(hw, v, "Gemma 4 12B", 6.6)
+    assert r["class"] == "8gb" and any("E4B" in x for x in r["items"]) and r["warnings"]
+    assert rvc_margin_mb(hw, v) == 1536 and rvc_margin_mb(hw, {"rvc_enabled": True, "processing": "cpu"}) == 768
+    assert rvc_margin_mb({"nvidia": [{"vram_total_gb": 16}]}, v) == 2048
+    assert recommend({"nvidia": [], "gpus": []}, v)["class"] == "cpu"

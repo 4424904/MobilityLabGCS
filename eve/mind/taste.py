@@ -66,10 +66,34 @@ class Taste:
         except ValueError:
             return {}
 
+    # v0.17 보기 없이 "점심 뭐 먹지?" — 작은 모델은 고르지 못하고 답 방식 지시를 옮겨 적음(실측). 이브가 하나를 고름:
+    # 같은 날 같은 끼니는 같은 선택(물어볼 때마다 바뀌지 않게), 최근에 사용자가 먹었다고 한 건 피함
+    MEALS = {"아침": ["토스트", "김밥", "샌드위치", "누룽지", "요거트에 과일"],
+             "점심": ["김치찌개", "국밥", "비빔밥", "칼국수", "제육볶음", "돈가스", "쌀국수", "냉면"],
+             "저녁": ["삼겹살", "된장찌개", "초밥", "닭갈비", "짬뽕", "순대국", "파스타", "부대찌개"],
+             "간식": ["커피 한 잔", "붕어빵", "과일", "떡볶이", "아이스크림"]}
+
+    def _open_choice(self, text: str) -> dict | None:
+        if not re.search(r"(먹|메뉴|식사|배고|간식|야식)", text):
+            return None
+        hour = time.localtime().tm_hour
+        meal = next((m for m in ("아침", "점심", "저녁", "간식") if m in text), None) or \
+            ("간식" if "간식" in text or "야식" in text else ("아침" if hour < 10 else "점심" if hour < 15 else "저녁"))
+        cands = list(self.MEALS[meal])
+        try:
+            recent = " ".join(m["text"] for m in self.memory.recent("fact", 20) + self.memory.recent("episode", 20)
+                              if time.time() - (m.get("created") or 0) < 2 * 86400)
+            cands = [c for c in cands if c not in recent] or cands
+        except Exception:  # noqa: BLE001
+            pass
+        day = time.strftime("%Y%m%d")
+        h = int(hashlib.sha1(f"{day}:{meal}".encode()).hexdigest(), 16)
+        return {"options": [], "pick": cands[h % len(cands)], "why": "", "again": False, "open": meal}
+
     def choose(self, text: str, can_write: bool = True) -> dict | None:
         opts = options(text)
         if not opts:
-            return None
+            return self._open_choice(text)
         k = _key(opts)
         store = self._load()
         prev = store.get(k)

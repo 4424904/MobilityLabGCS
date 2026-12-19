@@ -238,7 +238,22 @@ class Engine:
         if sr != 16000:
             import librosa
             audio = librosa.resample(audio, orig_sr=sr, target_sr=16000)
-        opt = self._convert_array(audio, pitch, index_rate, protect, rms_mix)
+        try:
+            opt = self._convert_array(audio, pitch, index_rate, protect, rms_mix)
+        except RuntimeError as e:
+            # v0.17 GPU 메모리 부족(내장 AI 와 함께 쓰는 8GB GPU 등) — 캐시를 비우고 한 번 더, 그래도 안 되면 알림(클라이언트가 CPU 로 옮김)
+            low = str(e).lower()
+            if not any(k in low for k in ("out of memory", "could not allocate", "failed to allocate", "887a0005", "887a0006")):
+                raise
+            try:
+                import torch
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                import gc
+                gc.collect()
+                opt = self._convert_array(audio, pitch, index_rate, protect, rms_mix)
+            except RuntimeError as e2:
+                return {"ok": False, "error": f"gpu_oom: {str(e2)[:120]}"}
         sf.write(dst, opt, self.vc.tgt_sr, subtype="PCM_16")
         return {"ok": True, "ms": int((time.time() - t0) * 1000), "sr": int(self.vc.tgt_sr)}
 

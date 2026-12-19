@@ -1625,7 +1625,15 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
     @app.get("/api/ai/hardware")
     async def ai_hardware(refresh: bool = False):
         hw = await asyncio.to_thread(hardware.detect, refresh)
-        return {"hardware": hw, "recommend": hardware.recommend(hw, CATALOG)}
+        from ..ai.gpu_profile import recommend as gpu_recommend
+        st = eve.engine.status() or {}
+        try:
+            mp = eve.models.path_of(eve.engine.model_id) if eve.engine.model_id else None
+            mgb = round(mp.stat().st_size / 2**30, 1) if mp else 0.0
+        except Exception:  # noqa: BLE001
+            mgb = 0.0
+        return {"hardware": hw, "recommend": hardware.recommend(hw, CATALOG),
+                "gpu_profile": gpu_recommend(hw, eve.settings.get("voice") or {}, st.get("model_name") or "", mgb)}
 
     @app.post("/api/ai/models/{mid}/{action}")
     async def ai_model(mid: str, action: str):

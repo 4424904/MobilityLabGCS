@@ -726,6 +726,11 @@ class Brain:
             sys_prompt = (self._system_prompt_compact(snap, rt.scopes) if compact
                           else self._system_prompt(snap, mem if rt.scopes["memory"] else [], rt.scopes))
             hist = self._history() if rt.scopes["history"] else []
+            fr = getattr(self, "frame", None)
+            if hist and fr is not None and fr.shift:
+                hist = []                            # v0.17 주제를 바꾼 말 — 앞 주제가 새 답에 끼어들지 않게 (1.7B 실측: 점심 얘기에 '펌웨어')
+            elif hist and compact and (self._no_vehicle or self.reg.kind in NON_WORK_KINDS):
+                hist = hist[-2:]                     # 작은 모델은 일상·사람 이야기에 앞의 기술 얘기를 끌어옴 → 바로 앞 한 번만
             if rt.provider.name == "local" and rt.scopes["history"] and not rt.redact:
                 # v0.15 큰 모델과 빠른 보조 모델은 문맥(긴/짧은)이 달라 따로 기억 — 섞이면 큰 모델 캐시가 매번 0이 됨(1차 CI 실측)
                 if rt.provider is getattr(self.router, "fast", None):
@@ -733,6 +738,8 @@ class Brain:
                 else:
                     self._last_local_sys = sys_prompt
             user_q = redact(q) if rt.redact else q
+            if compact and fr is not None and fr.plain and not rt.redact:
+                user_q = fr.plain                    # v0.17 작은 모델은 비유("배터리 방전")를 기계 이야기로 받음 → 같은 뜻의 평범한 말로
             # 매번 바뀌는 상황·기억·답 방식은 마지막 질문 앞에 붙임 → 앞부분(성격·규칙·지난 대화)은 내장 AI 가 계산을 재사용
             memo = self._turn_memo(snap, mem if rt.scopes["memory"] else [], rt.scopes, compact=compact)
             self._last_memo = memo
@@ -965,9 +972,11 @@ class Brain:
             return None
         if f.subject == "user" and f.person_state:
             self._no_vehicle = True
-            note = "사용자가 자기 몸·기분 상태를 말했다 — 기체 이야기가 아니다. 기체 수치·배터리 잔량을 말하지 말 것."
-            if f.metaphor:
-                note += f" 기계 말로 비유한 것: {f.metaphor}."
+            note = ("사용자 본인의 기분·몸 상태 이야기다. 친한 동료에게 하듯 한두 문장으로 공감하거나 맞장구칠 것."
+                    if self._answering_small() else
+                    "사용자가 자기 몸·기분 상태를 말했다 — 기체 이야기가 아니다. 기체 수치·배터리 잔량을 말하지 말 것.")
+            if f.metaphor and not self._answering_small():
+                note += f" 기계 말로 비유한 것: {f.metaphor}."   # 작은 모델은 이 설명을 그대로 읽어서 넣지 않음(실측) — 대신 말을 평범하게 바꿔 넘김
             if is_question(q) and re.search(r"(보여|보이|어때|같아)", q):
                 note += " 이브는 사용자의 얼굴·모습을 볼 수 없다 — 본 것처럼 말하지 말고, 오늘 대화에서 느낀 것만."
             self.facts = (self.facts + " " if self.facts else "") + note
@@ -1372,10 +1381,16 @@ class Brain:
         if k == "light_choice" and self._choice:
             c = self._choice
             self._ctx.append(f"이브의 선택(고정 — 바꾸지 말 것): {c['pick']}" + (f" (기준: {c['why']})" if c["why"] else "")
+                             + (f" — 사용자가 {c['open']} 메뉴를 물었고 이브가 오늘은 이걸 고름" if c.get("open") else "")
                              + (" — 전에도 같은 걸 골랐다" if c["again"] else "") + ". 분석·'취향 차이' 없이 하나를 골라 한 줄로.")
             if not ai or small:
                 why = f" {c['why'].rstrip('쪽').strip()} 쪽이라서요." if c["why"] else ""
-                return Reply(f"저는 {c['pick']}요.{why}" + (" 지난번에도 그랬잖아요." if c["again"] else ""), intent="choice", origin=origin)
+                p = c["pick"]
+                last = (p or " ")[-1]
+                yo = "이요" if ("가" <= last <= "힣" and (ord(last) - 0xAC00) % 28) else "요"
+                if c.get("open"):
+                    return Reply(f"오늘 {c['open']}은 {p} 어때요? 저라면 그걸로 할게요.", intent="choice", origin=origin)
+                return Reply(f"저는 {p}{yo}.{why}" + (" 지난번에도 그랬잖아요." if c["again"] else ""), intent="choice", origin=origin)
             return None
         if k == "feedback_eve":
             mk = self.cog.self.recent_mistakes(2)
