@@ -32,7 +32,8 @@ jobs:
           pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt
           pip install torch-directml==0.2.5.dev240914 || echo "torch-directml 설치 실패 - GPU(DirectML) 없이 빌드"
-      - run: python -m pytest -q
+      - run: python -m pytest -q -o faulthandler_timeout=180
+        timeout-minutes: 15
       - name: build
         run: pyinstaller --noconfirm eve.spec
       - name: assemble
@@ -84,7 +85,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q -o faulthandler_timeout=180
+        timeout-minutes: 15
       - run: pyinstaller --noconfirm eve.spec
       - name: assemble
         run: |

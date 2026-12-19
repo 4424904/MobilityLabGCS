@@ -320,12 +320,14 @@ def test_soak_found_fixes_2():
     assert rr.intent == "status" and "배터리" in rr.text
 
 
-def test_briefing_says_no_todos_first(tmp_path, monkeypatch):
-    from fastapi.testclient import TestClient
-    from tests.test_v010 import _app
-    app = _app(tmp_path, monkeypatch)
-    with TestClient(app):
-        eve = app.state.eve
-        from eve.work.briefing import briefing
-        txt = briefing(eve, eve.work)
-        assert "할 일이나 일정이 없어요" in txt
+def test_briefing_says_no_todos_first():
+    from types import SimpleNamespace as NS
+    from eve.work.briefing import briefing
+    mem = NS(reminders=lambda: [], list=lambda kind, limit=200: [], recent=lambda kind, n: [])
+    eve = NS(memory=mem, hub=NS(source_kind="sim"), db_check={}, prev_crash=None)
+    work = NS(todos=NS(today=lambda: {"overdue": [], "today": [], "undated": []}), store=NS(unfinished=lambda: []),
+              sys=NS(anomalies=lambda: []), files=None)
+    txt = briefing(eve, work)
+    assert txt.startswith("오늘은 등록된 할 일이나 일정이 없어요") and "시험 모드" in txt
+    work.todos = NS(today=lambda: {"overdue": [], "today": [], "undated": [{"text": "보고서 쓰기", "due": None}]})
+    assert "없어요" not in briefing(eve, work).split(".")[0]
