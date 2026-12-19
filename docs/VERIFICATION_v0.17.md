@@ -3,7 +3,7 @@
 검증 환경
 - 개발 PC: Ubuntu, CPU 2코어, **GPU 없음, 마이크·스피커 없음**, 내장 모델 Qwen3 1.7B. 실제 `winter.pth` 는 이 PC 에만 있음(배포본에 없음).
 - GitHub Actions: 대화 시험은 Ubuntu 4 vCPU·16GB·**GPU 없음**, 패키지 빌드·스모크는 Windows·Ubuntu.
-- **릴리스 코드 = eb56c63.** 마지막 CI 대화 평가(모든 세트)는 **6d91004**(eval run 50487463635). 둘의 차이는 두 곳뿐입니다:
+- **릴리스 앱 코드 = eb56c63** (릴리스 태그 eve-v0.17.0 의 커밋은 여기에 문서만 더한 것). 마지막 CI 대화 평가(모든 세트)는 **6d91004**(eval run 50487463635). 둘의 차이는 두 곳뿐입니다:
   ① '고친 뒤 진행'("프롭 새 걸로 바꾸고 띄울게")일 때 AI 문맥에서 앞의 다른 위험 근거를 빼기, ② 이브가 고른 간식 뒤에 AI 가 붙인 다른 메뉴 문장 거르기('사요·먹어요').
   이 두 곳은 단위 테스트와 개발 PC 1.7B 로 H4 세트를 다시 돌려(23/23) 확인했습니다.
 - 대화 원문: [DIALOG_LOG_v0.17.txt](DIALOG_LOG_v0.17.txt) · 대화 품질: [QUALITY_v0.17.md](QUALITY_v0.17.md) · 속도: [PERFORMANCE_v0.16_vs_v0.17.md](PERFORMANCE_v0.16_vs_v0.17.md) · GPU: [GPU_8GB.md](GPU_8GB.md)
