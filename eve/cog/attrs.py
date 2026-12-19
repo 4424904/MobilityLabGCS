@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-VALUE = (r"(매주|매일|매달|격주|주마다|평일|주말|\S*요일|오전|오후|\d{1,2}\s*시|\d{1,2}\s*월|\d{1,2}\s*일|\d+\s*층|"
+VALUE = (r"(매주|매일|매달|매월|격주|주마다|평일|주말|\S*요일|오전|오후|\d{1,2}\s*시|\d+\s*층|"
          r"\S+에서|\S+실|\S+호|\S+팀|\S+님|\d+\s*(분|시간|개|대|명|원|%))")
 DECL = re.compile(r"^(?:아\s*)?(?P<subj>[가-힣A-Za-z0-9 ]{2,18}?)(?:은|는)\s+(?P<val>.{2,40}?)\s*(?:이야|야|예요|이에요|입니다|이다|이고|임|으로\s*정했어|로\s*정했어|으로\s*하기로\s*했어|로\s*하기로\s*했어)?[.!~ ]*$")
 CHANGE2 = re.compile(r"^(?:아\s*)?(?:아니(?:다|야)?\s*[,.]?\s*)(?P<val>.{1,20}?)\s*(?:말고|아니고)\s+(?P<new>.{1,20}?)(?:였다|이었다|였어|이었어|야|이야|예요|이에요)[.!~ ]*$")
@@ -46,6 +46,8 @@ def read_decl(q: str) -> dict | None:
     subj, val = norm_subj(m.group("subj")), m.group("val").strip()
     if len(val.split()) > 5:
         return None
+    if re.search(r"(까지|부터|마감|기한|\d{1,2}\s*월\s*\d{1,2}\s*일|내일|모레|다음\s*주)", val):
+        return None                     # 마감·특정 날짜 일정은 계획 기록(plans)이 맡음 — 속성은 반복·고정 사실(요일·층·장소)
     if subj in STOP_SUBJ or len(subj) < 2 or PROFILE_SUBJ.search(subj) or not _valueish(val, subj):
         return None
     return {"subj": subj, "value": clean_value(val)}
