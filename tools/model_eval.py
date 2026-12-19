@@ -736,14 +736,26 @@ SOAK_Q = ["지금 기체 상태 어때?", "배터리 얼마나 남았어?", "오
           "다음에 뭐 하면 돼?", "고마워", "오늘 업무 정리해줘", "LiPo 보관 전압 얼마야?"]
 
 
-def soak(eve: Eve, minutes: float, out: list) -> dict:
+def soak(eve: Eve, minutes: float, out: list, kill_at: float = 0) -> dict:
     """장시간 연속 실행: 질문·시나리오 변경을 계속 섞으며 오류·응답 시간·메모리(EVE+AI 엔진) 추이를 기록"""
     scen = ["normal", "low_battery", "gps_degraded", "link_loss", "ground"]
     t_end = time.time() + minutes * 60
     i, errors, slow = 0, 0, 0
     rss = []
     t0 = time.time()
+    kill = {"at_min": kill_at, "done": False}
+    base_engine = None
     while time.time() < t_end:
+        if kill_at and not kill["done"] and time.time() - t0 >= kill_at * 60:
+            # v0.16 자동 복구 시험: 내장 AI 엔진(llama-server) 프로세스를 강제로 끝냄 → 다시 AI 답이 나올 때까지 시간
+            try:
+                import psutil
+                ks = [c for c in psutil.Process(eve.p.pid).children(recursive=True) if "llama" in c.name().lower()]
+                for c in ks:
+                    c.kill()
+                kill.update(done=True, t=time.time(), killed=[c.pid for c in ks], base_engine=base_engine)
+            except Exception as ex:  # noqa: BLE001
+                kill.update(done=True, error=repr(ex))
         if i % 12 == 0:
             eve.post("/api/sim/scenario", {"scenario": scen[(i // 12) % len(scen)]})
         q = SOAK_Q[i % len(SOAK_Q)]
@@ -757,10 +769,17 @@ def soak(eve: Eve, minutes: float, out: list) -> dict:
             d = {}
         dt_ = time.time() - s0
         slow += dt_ > 60
+        eng = d.get("engine")
+        if not kill["done"] and eng and d.get("intent") not in ("error",) and "규칙" not in str(eng):
+            base_engine = eng
+        if kill.get("t") and "recovered_s" not in kill and eng and eng == kill.get("base_engine"):
+            kill["recovered_s"] = round(time.time() - kill["t"], 1)
+            kill["turns_until"] = sum(1 for o in out if o.get("after_kill"))
+        out.append({"q": q, "a": (d.get("text") or "")[:120], "intent": d.get("intent"), "engine": eng,
+                    "first_ms": d.get("first_ms"), "s": round(dt_, 1), "rss_mb": rss[-1][1] if rss else None,
+                    "after_kill": bool(kill.get("t")) and "recovered_s" not in kill})
         if i % 5 == 0:
             rss.append((round((time.time() - t0) / 60, 1), eve.rss_mb()))
-        out.append({"q": q, "a": (d.get("text") or "")[:120], "intent": d.get("intent"), "engine": d.get("engine"),
-                    "first_ms": d.get("first_ms"), "s": round(dt_, 1), "rss_mb": rss[-1][1] if rss else None})
         i += 1
     st = eve.get("/api/status")
     vals = [r for _, r in rss if r]
@@ -778,7 +797,8 @@ def soak(eve: Eve, minutes: float, out: list) -> dict:
     return {"minutes": minutes, "turns": i, "errors": errors, "slow_over_60s": slow, "rss_series": rss,
             "rss_first_mb": vals[0] if vals else None, "rss_last_mb": vals[-1] if vals else None,
             "rss_max_mb": max(vals) if vals else None, "status_errors": st.get("errors", [])[-5:] if isinstance(st, dict) else None,
-            "engine_state": (eve.get("/api/ai").get("engine") or {}) if True else None, "log_tails": tails}
+            "engine_state": (eve.get("/api/ai").get("engine") or {}) if True else None, "log_tails": tails,
+            "kill_test": kill if kill_at else None}
 
 
 def main():
@@ -793,6 +813,7 @@ def main():
     ap.add_argument("--fast", default="", help="v0.15 보조(빠른) 모델 gguf — 큰 모델과 함께 띄워 라우팅 시험")
     ap.add_argument("--pause", type=float, default=0, help="질문 사이 간격(초) — 실제로 말하는 시간 흉내")
     ap.add_argument("--no-warm", action="store_true", help="비교 측정용: 답한 뒤 다음 질문 대비 문맥 미리 읽기 끔")
+    ap.add_argument("--kill-at", type=float, default=0, help="v0.16 장시간 시험 중 이 시각(분)에 내장 AI 엔진을 강제 종료 → 자동 복구 시간 측정")
     ap.add_argument("--soak", type=float, default=0, help="장시간 연속 실행 시험(분) — 대화 시험 대신")
     a = ap.parse_args()
     global PAUSE
@@ -846,7 +867,7 @@ def main():
     except Exception as ex:  # noqa: BLE001
         res["bench"] = {"error": repr(ex)}
     if a.soak:
-        res["soak"] = soak(eve, a.soak, res["turns"])
+        res["soak"] = soak(eve, a.soak, res["turns"], a.kill_at)
         eve.stop()
         (out_dir / "result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         with open(out_dir / "dialog.txt", "w", encoding="utf-8") as f:

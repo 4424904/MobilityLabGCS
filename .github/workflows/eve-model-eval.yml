@@ -35,6 +35,37 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # v0.16 최종(3) — 최종(2)(ccc57f9) 뒤 바뀐 것: 내장 AI 연결 실패 반복 시 엔진 재시작(감시). 주요 대화 시험 재실행 +
+          # 장시간 60분 실행 중 30분에 엔진 프로세스를 강제로 끝내 자동 복구 시간 측정
+          - { key: q17-G,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set G --pause 3" }
+          - { key: e4b-G,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3" }
+          - { key: e4b-F,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
+          - { key: e4b-E,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
+          - { key: q17-E,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
+          - { key: soak-e4b-kill, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 60 --kill-at 30" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.10" }
+      - name: melo
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libsndfile1 ffmpeg > /dev/null
+          python -m pip install -q --upgrade pip
+          python -m pip install -q torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q "git+https://github.com/myshell-ai/MeloTTS.git@209145371cff8fc3bd60d7be902ea69cbdb7965a" edge-tts huggingface_hub librosa soundfile
+          python -m unidic download > /dev/null 2>&1 || true
+          python tools/voice_prep.py voice-prep
+          du -sh voice-prep/* || true
+      - uses: actions/upload-artifact@v4
+        with: { name: voice-prep, path: voice-prep, retention-days: 3 }
+  eval:
+    if: ${{ !contains(github.event.head_commit.message, '[voice-prep]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           # v0.16 진단 — 1차 장시간 실행(E4B)에서 내장 AI 가 처음부터 응답 불가(연결 오류)였던 원인: 문맥 저장·복원 / --swa-full / 둘 다 끔
           - { key: soak-e4b,        repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 25" }
           - { key: soak-e4b-nokv,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 25 --ai kv_persist=False" }
