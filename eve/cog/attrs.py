@@ -12,7 +12,8 @@ from __future__ import annotations
 import re
 
 VALUE = (r"(매주|매일|매달|매월|격주|주마다|평일|주말|\S*요일|오전|오후|\d{1,2}\s*시|\d+\s*층|"
-         r"\S+에서|\S+실|\S+호|\S+팀|\S+님|\d+\s*(분|시간|개|대|명|원|%))")
+         r"\S+에서|\S+실|\S+호|\S+팀|\S+님|\S+\s*(대리|과장|차장|부장|이사|팀장|주임|사원|교수|선배|님)|\d+\s*(분|시간|개|대|명|원|%)|\d+\s*번\S*|"
+         r"\S*(캐비닛|캐비넷|선반|서랍|창고|박스|상자|책상|사무실|랙|칸|보관함))")
 DECL = re.compile(r"^(?:아\s*)?(?P<subj>[가-힣A-Za-z0-9 ]{2,18}?)(?:은|는)\s+(?P<val>.{2,40}?)\s*(?:이야|야|예요|이에요|입니다|이다|이고|임|으로\s*정했어|로\s*정했어|으로\s*하기로\s*했어|로\s*하기로\s*했어)?[.!~ ]*$")
 CHANGE2 = re.compile(r"^(?:아\s*)?(?:아니(?:다|야)?\s*[,.]?\s*)(?P<val>.{1,20}?)\s*(?:말고|아니고)\s+(?P<new>.{1,20}?)(?:였다|이었다|였어|이었어|야|이야|예요|이에요)[.!~ ]*$")
 ASK = re.compile(r"(?P<subj>[가-힣A-Za-z0-9 ]{2,18}?)(?:은|는|이|가)?\s*(?:무슨|몇|어느|어디|언제|뭐)\s*(?:요일|시|층|날|곳|였|이었|라고|더라|야|지)")
@@ -25,8 +26,8 @@ def norm_subj(s: str) -> str:
     return s.strip(" ,.")
 
 
-SLOT_NOUN = re.compile(r"(장소|위치|곳|시간|시각|날짜|요일|일정|담당자|번호|주소|회의실|방|층|마감|기한|주기|모델|기종)")
-PROFILE_SUBJ = re.compile(r"((내|제|나의|저의)\s*)?(이름|호칭|직책|직함|직급|역할|담당|나이|생일|소속)$")
+SLOT_NOUN = re.compile(r"(장소|위치|곳|보관함|보관\s*장소|자리|시간|시각|날짜|요일|일정|담당자|번호|주소|회의실|방|층|마감|기한|주기|모델|기종)")
+PROFILE_SUBJ = re.compile(r"^((내|제|나의|저의)\s*)?(이름|호칭|직책|직함|직급|역할|담당|나이|생일|소속)$")   # '드론 정비 담당'은 업무 속성, '내 담당'만 프로필
 
 
 def _valueish(v: str, subj: str = "") -> bool:
@@ -54,7 +55,7 @@ def read_decl(q: str) -> dict | None:
 
 
 CHANGE_TAIL = re.compile(r"^(?P<head>.+?)\s*(?:으로|로)\s*(?:바뀌었|바뀜|바뀐대|변경됐|변경되었|변경|옮겼|바꿨|미뤄졌|당겨졌)\S*[.!~ ]*$")
-LEAD = re.compile(r"^(?:아\s*)?(?:아니(?:다|야|고)?|아\s*참|정정할게|잘못\s*말했(?:네|어))?\s*[,.]?\s*")
+LEAD = re.compile(r"^(?:아(?!니)\s*)?(?:아니(?:다|야|고)?|아\s*참|정정할게|잘못\s*말했(?:네|어))?\s*[,.]?\s*")
 
 
 def read_change(q: str, last_subj: str = "") -> dict | None:
@@ -71,7 +72,9 @@ def read_change(q: str, last_subj: str = "") -> dict | None:
             old = mo.group(1)
             head = re.sub(r"\s*\S+\s*(?:말고|아니고|에서)\s+", " ", " " + head).strip()
         toks = head.split()
-        idx = next((i for i, w in enumerate(toks) if i > 0 and re.search(VALUE, w)), None)
+        idx = next((i - 1 for i, w in enumerate(toks) if i > 1 and re.fullmatch(r"(대리|과장|차장|부장|이사|팀장|주임|사원|교수|선배|님)", w)), None) or \
+            next((i for i, w in enumerate(toks) if i > 0 and re.search(r"(\d|요일|오전|오후|매주|매일|격주)", w)), None) or \
+            next((i for i, w in enumerate(toks) if i > 0 and re.search(VALUE, w)), None)   # 숫자·요일 값을 먼저('보관함 5번 캐비닛' — 보관함은 주제)
         if idx is None and len(toks) >= 2:
             idx = len(toks) - 1
         if idx:

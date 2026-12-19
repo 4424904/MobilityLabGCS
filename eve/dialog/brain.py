@@ -454,6 +454,7 @@ class Brain:
             self.reg.signals.append("composite:instruction_only")
         # v0.17 말의 틀: 누가(사용자·이브·기체)·하려는지/안 하려는지·주제 전환 — 다른 판단들이 함께 씀
         self.frame = read_frame(q)
+        self._self_ctrl = False
         self._no_vehicle = self.frame.subject == "user" and self.frame.person_state
         st0 = getattr(turn, "stance", None)
         if st0 is not None and st0.disagree and self._no_vehicle:
@@ -1033,12 +1034,14 @@ class Brain:
                 body = "맞아요. " + body                   # v0.17 맞는 기준을 확인받을 때는 먼저 맞다고
         return body + tail
 
-    def _self_state_reply(self, origin: str) -> Reply:
+    def _self_state_reply(self, origin: str, q: str = "") -> Reply:
         """v0.17 '너 괜찮아? / 너 상태 어때?' — 이브의 실제 상태(최근 오류·엔진)만, 짧게"""
         errs = getattr(self.eve, "errors", []) or []
         recent = [e for e in errs if time.time() - (e.get("t") or 0) < 1800]
         st = getattr(getattr(self.router, "engine", None), "state", "")
-        return Reply(("저는 괜찮아요. 피곤하거나 아픈 건 없고, " +
+        lead = ("저는 쉬어야 회복되는 몸이 아니라서 괜찮아요. " if re.search(r"(쉬고|자고|놀고)", q) else
+                "저는 괜찮아요. 피곤하거나 아픈 건 없고, ")
+        return Reply((lead +
                       (f"다만 30분 안에 오류가 {len(recent)}건 있었어요." if recent else "지금 오류 기록도 없어요.") +
                       ("" if st in ("ready", "", None) else " 대화 엔진은 다시 준비하는 중이에요.")),
                      intent="self_state", origin=origin)
@@ -1082,6 +1085,22 @@ class Brain:
         hit = ch or dc
         if not hit:
             return None
+        if ch:
+            # '정비 담당 → 최 과장' 은 앞서 저장한 '드론 정비 담당' 을 고치는 말 — 저장된 주제 중 그 말로 끝나는(포함하는) 것을 고름
+            try:
+                with self.memory.lock:
+                    keys = [r[0] for r in self.memory.db.execute(
+                        "SELECT key FROM memories WHERE key LIKE 'attr:%' AND status='active'").fetchall()]
+                sn = re.sub(r"\s+", "", hit["subj"])
+                full = [k for k in keys if k[5:] != sn and k[5:].endswith(sn)]
+                if len(full) == 1:
+                    with self.memory.lock:
+                        r0 = self.memory.db.execute("SELECT text FROM memories WHERE key=? AND status='active'", (full[0],)).fetchone()
+                    m0 = re.match(r"^(.+?)(은|는)\s", r0[0] if r0 else "")
+                    if m0:
+                        hit = dict(hit, subj=m0.group(1))
+            except Exception:  # noqa: BLE001
+                pass
         key = A.key_for(hit["subj"])
         text = A.fact_text(hit["subj"], hit["value"])
         try:
@@ -1159,8 +1178,8 @@ class Brain:
             self.facts = (self.facts + " " if self.facts else "") + note
             return None
         if f.subject == "eve" and f.person_state and not f.shift and is_question(q) and \
-                re.search(r"(괜찮|상태|컨디션|어때|피곤|힘들|아파|지쳐|지치|졸려|배고파)", q) and not re.search(r"(기분|감정|마음|좋아|싫어)", q):
-            r = self._self_state_reply(origin)
+                re.search(r"(괜찮|상태|컨디션|어때|피곤|힘들|아파|지쳐|지치|졸려|배고파|쉬고\s*싶|자고\s*싶)", q) and not re.search(r"(기분|감정|마음|좋아|싫어)", q):
+            r = self._self_state_reply(origin, q)
             self._no_vehicle = True
             return r if not self.llm_ok or self._answering_small() else self._via_ai(r, "이브의 실제 상태(바꾸지 말 것): " + r.text +
                                                                                    " 짧게, 기체 이야기 없이.")
@@ -1412,6 +1431,10 @@ class Brain:
             m = None                               # "영상이 가끔 멈춰" 는 기체 명령이 아님 (v0.12)
         fr = getattr(self, "frame", None)
         if m and fr is not None and fr.self_act and not re.search(r"(해|시켜|띄워|날려|올려|내려|바꿔)\s*(줘|주세요|줄래|봐)", low):
+            if not is_question(q):
+                self._self_ctrl = True             # 규칙 답이 모드·상태 수치만 읽지 않게(아래 _rules_answer), AI 에는 누가 하는지 알려 줌
+                self.facts = (self.facts + " " if self.facts else "") + \
+                    "사용자가 GCS 에서 직접 하겠다는 말이다 — 이브에게 내린 명령이 아니고 이브는 기체를 조작하지 않는다. 짧게 받고, 하고 나서 확인할 것 하나만."
             return None                            # v0.17 "일단 띄워볼게" = 사용자가 스스로 하겠다는 말 (명령 아님) → 위험 판단·조언으로
         if m:
             question = ("?", "어떻게", "방법", "절차", "언제", "왜", "가능", "까", "했어", "했나", "했니",
@@ -3234,6 +3257,10 @@ class Brain:
         r = self._rules_answer_base(q, snap, mem)
         if r.intent == "status" and re.search(r"(한\s*줄|짧게|간단히|요약|한마디|핵심만)", q) and snap.get("vehicles"):
             r = Reply(self._status_oneline(snap), intent="status", origin=snap["origin"])   # v0.17 "한 줄로만" (세트 H 실측: 긴 두 줄)
+        if getattr(self, "_self_ctrl", False) and r.intent in self.VEHICLE_INTENTS:
+            return Reply("네, GCS 에서 직접 하시면 돼요. 바꾼 뒤 모드가 제대로 들어갔는지는 제가 같이 볼게요."
+                         if "모드" in q else "네, 직접 하시면 돼요. 하고 나서 상태는 제가 같이 볼게요.",
+                         intent="self_act_ack", origin=snap["origin"])     # v0.17 '내가 1번 모드 바꿔 볼게' — 명령도, 수치 질문도 아님
         eve_about = ("feeling", "self", "intro", "help")
         f0 = getattr(self, "frame", None)
         if not getattr(self, "_no_vehicle", False) or (r.intent not in self.VEHICLE_INTENTS and r.intent != "unknown"

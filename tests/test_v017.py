@@ -224,3 +224,33 @@ def test_h2_findings_generalized():
     b, _ = _brain()
     r1 = asyncio.run(b.ask("오늘 내 체력 배터리 10% 남았다"))
     assert "하셨지만 데이터는" not in r1.text and "%" not in r1.text            # 사람 이야기를 기체 데이터로 반박하지 않음
+
+
+def test_h3_findings_generalized():
+    """세트 H3 첫 실행에서 찾은 것 — 다른 문장으로 확인 (H3 문장 자체를 답으로 넣지 않음)"""
+    from eve.cog.risk import RiskJudge
+    from eve.cog.attrs import read_decl, read_change
+    from eve.cog.knowledge import lookup, claim_conflict
+    from eve.cog.frame import stance_of
+    r = RiskJudge()
+    assert r.check("프롭 돌릴 때 뻑뻑한데 그냥 날릴게")["kind"] == "uncertain"
+    assert r.check("전원선 피복이 까졌는데 오늘만 쓰자")["kind"] == "new"
+    assert r.check("빗속에 그냥 띄울게")["kind"] == "new"
+    assert stance_of("프롭 갈아 끼우고 띄울게") == "refrain"
+    assert stance_of("점검 없이 바로 띄울게") == "proceed"
+    assert read_decl("충전기 보관함은 2번 선반이야")["value"].startswith("2번")
+    assert read_change("충전기 보관함 4번 선반으로 옮겼어")["subj"] == "충전기 보관함"
+    q = "셀 2.8V까지 써도 되잖아"
+    assert claim_conflict(q, lookup(q, min_score=0.05))
+
+
+def test_attr_role_and_partial_subject():
+    from eve.cog.attrs import read_decl, read_change
+    assert read_decl("장비 반출 담당은 김 주임이야") == {"subj": "장비 반출 담당", "value": "김 주임"}
+    assert read_decl("내 담당은 정비야") is None                       # 본인 프로필은 속성 기억이 아님
+    assert read_change("아니다, 반출 담당은 이 대리로 바뀌었어")["value"] == "이 대리"
+    b, _ = _brain()
+    asyncio.run(b.ask("장비 반출 담당은 김 주임이야"))
+    asyncio.run(b.ask("아니다, 반출 담당은 이 대리로 바뀌었어"))
+    r = asyncio.run(b.ask("장비 반출 담당 누구였지?"))
+    assert "이 대리" in r.text
