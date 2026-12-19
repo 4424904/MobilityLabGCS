@@ -35,14 +35,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.16 최종(6) — 자동 복구가 재시작을 겹겹이 쌓던 문제(최종(5) 60분 실행에서 엔진 강제 종료 뒤 끝내 복구 안 됨) 고침 + 최종(5): 장시간 실행 대화에서 찾은 오해 고침('배터리 얼마나 남았어?'→기준 지식, '1번이랑 2번 비교'→문서 비교,
-          # '방금 뭐라고 했지?'→한 일 목록, 할 일 없을 때 브리핑, AI 실패 시 기체 수치 질문). 주요 대화 시험 전부 + 60분 실행·강제 종료 복구
-          - { key: q17-G,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set G --pause 3" }
+          # v0.17 1차 — 처음 보는 문장 세트 H(행동 검사), 30분 연속 대화(C30), 기존 회귀(E·F·G) + v0.16 앱 비교(H·C30)
+          - { key: q17-H,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--script tools/eval_sets/h_unseen.txt --pause 2" }
+          - { key: e4b-H,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h_unseen.txt --pause 2" }
+          - { key: v016-e4b-H,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h_unseen.txt --pause 2", app_ref: "eve-v0.16.0" }
+          - { key: q17-C30,     repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--script tools/eval_sets/c30_workday.txt --pause 20" }
+          - { key: e4b-C30,     repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c30_workday.txt --pause 10" }
+          - { key: v016-e4b-C30, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c30_workday.txt --pause 10", app_ref: "eve-v0.16.0" }
           - { key: e4b-G,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3" }
-          - { key: e4b-F,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
           - { key: e4b-E,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
-          - { key: q17-E,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
-          - { key: soak-e4b-kill, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 60 --kill-at 30" }
+          - { key: e4b-F,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
+          - { key: q17-G,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set G --pause 3" }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ matrix.ref || github.sha }}", fetch-depth: 0 }
