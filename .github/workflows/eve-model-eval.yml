@@ -35,16 +35,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.16 최종 — 최종 코드(릴리스와 문서만 다름). v015-*: v0.15.0 앱 코드로 같은 시험 도구 — 같은 날·같은 종류 실행기에서 비교
+          # v0.16 최종(2) — 최종(1)(88d3c64) 뒤 바뀐 것: 대상 없는 '뭐부터 할까?'는 단계 계획이 아니라 할 일 우선순위(Windows 스모크에서 발견).
+          # 12B·장시간 실행·v0.15 비교는 최종(1) 실행 결과를 씀
           - { key: q17-G,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set G --pause 3" }
           - { key: e4b-G,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3" }
-          - { key: v015-e4b-G,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3", app_ref: "eve-v0.15.0" }
-          - { key: g12+q17-G,   repo: "unsloth/gemma-4-12b-it-GGUF", name: "Gemma 4 12B", opt: "--set G --pause 3", fast: "unsloth/Qwen3-1.7B-GGUF" }
           - { key: e4b-F,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
           - { key: e4b-E,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
-          - { key: v015-e4b-E,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3", app_ref: "eve-v0.15.0" }
           - { key: q17-E,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
-          - { key: e4b-soak,    repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 150" }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ matrix.ref || github.sha }}", fetch-depth: 0 }

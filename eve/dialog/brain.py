@@ -187,6 +187,18 @@ SC_WORDS = [("꺼", "off"), ("끄", "off"), ("없애", "off"), ("지상", "groun
 KO_NUM = {"일": 1, "이": 2, "삼": 3, "사": 4, "한": 1, "두": 2, "세": 3, "네": 4}
 PLAN_REQ = re.compile(r"(뭐부터\s*(해야|하지|할까|하면)|어떻게\s*(준비|진행)|(준비|진행|대비|마무리)\S*\s*.{0,8}(순서|단계|계획|뭐가\s*필요|뭘\s*해야|어떻게\s*해야)|"
                       r"단계별로|순서대로\s*(정리|알려|짜)|계획\s*(좀\s*)?(세워|짜)|체크리스트\s*(만들어|짜|정리))")
+def is_plan_request(q: str) -> bool:
+    """단계 계획을 청하는 말인가 — '오리건 실증 준비 뭐부터 해야 돼?'는 계획, 대상 없는 '뭐부터 할까?'는 지금 할 일 우선순위(v0.10 기능)"""
+    m = PLAN_REQ.search(q)
+    if not m:
+        return False
+    if re.search(r"(준비|진행|대비|마무리|단계별|순서대로|계획|체크리스트)", q):
+        before = q[:m.start()] if "뭐부터" in m.group(0) else q
+        topic = re.sub(r"(오늘|이제|지금|그럼|그러면|우리|일단|먼저|나|내가|저|제가|할\s*일|일|은|는|이|가|을|를|\s)+", "", before)
+        return len(topic) >= 2 or "뭐부터" not in m.group(0)
+    return False
+
+
 YES = re.compile(r"^(응|네|예|그래|좋아|부탁해|해\s*줘|승인|그렇게\s*해|오케이|ok|웅|어\s*그래|저장해|지워)", re.I)
 NO = re.compile(r"^(아니|아뇨|됐어|괜찮아|하지\s*마|거부|취소|안\s*해|필요\s*없)", re.I)
 KNOW_Q = re.compile(r"(어떻게|왜|기준|보관|설정|파라미터|몇\s*(볼트|v|미터|도|퍼|%)|좋아\?|나아|낫|해도\s*(돼|될까)|원인|방법|권장|얼마나|주의|점검|확인할\s*것|차이)", re.I)
@@ -1210,7 +1222,7 @@ class Brain:
             if rep and rep.gaps and not rep.core:
                 self._ctx.append(rep.memo())
         self._plan_request = False
-        if not rules_only and ai and PLAN_REQ.search(q) and k not in ("joke", "tease", "nonsense", "irony"):
+        if not rules_only and ai and is_plan_request(q) and k not in ("joke", "tease", "nonsense", "irony"):
             # v0.16 복잡한 요청 → 단계 계획. 근거(열린 계획·할 일·기억)는 이브가 모아 주고, 단계는 AI 가 상황에 맞게
             self._plan_request = True
             known = []

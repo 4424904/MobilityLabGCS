@@ -55,11 +55,11 @@ def test_plan_steps_become_todos_on_yes():
 
 
 def test_plan_request_pattern():
-    from eve.dialog.brain import PLAN_REQ
-    for q in ["오리건 실증 준비 뭐부터 해야 돼?", "투자사 미팅 어떻게 준비하면 좋을까", "이번 주 마무리 순서 좀 정리해 줘", "체크리스트 만들어 줘"]:
-        assert PLAN_REQ.search(q), q
-    for q in ["배터리 어때?", "오늘 뭐 먹지"]:
-        assert not PLAN_REQ.search(q)
+    from eve.dialog.brain import is_plan_request
+    for q in ["오리건 실증 준비 뭐부터 해야 돼?", "투자사 미팅 어떻게 준비하면 좋을까", "이번 주 마무리 순서 좀 정리해 줘", "전시회 체크리스트 만들어 줘"]:
+        assert is_plan_request(q), q
+    for q in ["배터리 어때?", "오늘 뭐 먹지", "뭐부터 할까?", "오늘 뭐부터 해야 돼?", "이제 뭐부터 하지"]:   # 대상 없는 '뭐부터'는 할 일 우선순위
+        assert not is_plan_request(q), q
 
 
 def test_actions_reply_from_audit():
