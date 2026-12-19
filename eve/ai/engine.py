@@ -140,6 +140,10 @@ class LocalEngine:
                       "avg_first_ms": None, "avg_tok_s": None}
         self.load_s = None
         self._want = False
+        # v0.16 자동 복구 상태 — 같은 장애로 재시작이 겹겹이 쌓이지 않게 (CI 60분 실행 실측: 재시작이 4초마다 쌓여 끝내 다시 켜지지 못함)
+        self._recover_pending = False
+        self._recoveries: list[float] = []
+        self._ready_t = 0.0
         # 실행·중지는 항상 같은 상주 스레드에서 처리 (Linux 의 '부모 종료 시 함께 종료' 신호가
         # 프로세스를 띄운 스레드 기준이라, 잠깐 쓰고 끝나는 스레드에서 띄우면 바로 종료됨)
         import queue
@@ -152,7 +156,10 @@ class LocalEngine:
             cmd, ev = self._cmdq.get()
             try:
                 if cmd == "start":
-                    self._start()
+                    try:
+                        self._start()
+                    finally:
+                        self._recover_pending = False
                 elif cmd == "stop":
                     with self._lock:
                         self._stop_proc()
@@ -266,6 +273,8 @@ class LocalEngine:
 
     def _start(self):
         with self._lock:
+            # 끄는 동안에도 '준비됨'으로 보이면 그 사이 요청이 연결 오류를 내고 또 재시작을 부름 → 먼저 '시작 중'으로
+            self._set("starting", (self.detail or "") if self.state == "starting" else "다시 시작하는 중")
             self._stop_proc()
             self._cleanup_orphan()
             mid, path = self._model_path()
@@ -287,6 +296,7 @@ class LocalEngine:
                                           avg_first_ms=None, avg_tok_s=None)
                     self.backend, self.model_id = kind, mid
                     self.load_speed()
+                    self._ready_t = time.time()
                     return self._set("ready", f"{m.get('name', mid)} · {kind.upper()}")
                 last_err = err
                 log.warning("내장 AI %s 실행 실패 → 다음 방식 시도: %s", kind, err)
@@ -459,11 +469,32 @@ class LocalEngine:
     def restart(self):
         self.start()
 
+    def recover(self, why: str = "") -> bool:
+        """v0.16 장애 자동 복구 — 이미 다시 켜는 중이거나 방금 켜졌으면 또 재시작하지 않음, 반복되면 간격을 늘림(30초→최대 5분).
+        반환: 실제로 재시작을 걸었는지"""
+        if not self._want or not self.cfg.get("auto_restart", True):
+            return False
+        now = time.time()
+        if self._recover_pending or self.state == "starting":
+            return False
+        alive = bool(self.proc and self.proc.poll() is None)
+        if alive and now - self._ready_t < 20:
+            return False                                    # 막 켜진 엔진 — 첫 요청이 늦는 건 장애가 아님
+        recent = [t for t in self._recoveries if now - t < 900]
+        if recent and now - recent[-1] < min(300, 30 * 2 ** (len(recent) - 1)):
+            return False
+        self._recoveries = recent + [now]
+        self._recover_pending = True
+        log.warning("내장 AI 자동 복구(%d번째, 15분 안): %s", len(self._recoveries), why)
+        self.start()
+        return True
+
     def ready(self) -> bool:
         if self.state == "ready" and self.proc and self.proc.poll() is not None:
             self._set("error", f"내장 AI 가 예기치 않게 종료되었습니다 — {self._tail()}")
-            if self._want and self.cfg.get("auto_restart", True):
-                self.start()
+            self.recover("프로세스 종료")
+        elif self.state == "error" and self._want and not self._recover_pending:
+            self.recover("오류 상태")                       # 간격 제한 안에서 다시 시도 (이전에는 오류 상태면 계속 꺼진 채)
         return self.state == "ready"
 
     # ---------------- 통계·자원 ----------------

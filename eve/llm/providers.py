@@ -557,9 +557,9 @@ class LocalProvider(LLMProvider):
             self._conn_fail = [t for t in self._conn_fail if now - t < 60] + [now]
             if len(self._conn_fail) >= 3 and getattr(self.engine, "_want", True):
                 self._conn_fail = []
-                log.warning("내장 AI 연결 실패 반복 → 엔진 다시 시작")
                 try:
-                    self.engine.restart()
+                    if self.engine.recover("연결 실패 반복"):
+                        log.warning("내장 AI 연결 실패 반복 → 엔진 다시 시작")
                 except Exception as ex:  # noqa: BLE001
                     log.warning("엔진 재시작 실패: %s", ex)
 
@@ -677,9 +677,9 @@ class LocalProvider(LLMProvider):
                 if alive and e.code == "timeout":
                     log.warning("내장 AI 가 느리지만 응답은 살아 있어 재시작하지 않습니다: %s", e)
                 else:
-                    log.warning("내장 AI 가 연속으로 응답하지 않아 다시 시작합니다: %s", e)
                     try:
-                        await asyncio.to_thread(self.engine.restart)
+                        if await asyncio.to_thread(self.engine.recover, f"연속 무응답: {e}"):
+                            log.warning("내장 AI 가 연속으로 응답하지 않아 다시 시작합니다: %s", e)
                     except Exception:  # noqa: BLE001
                         pass
             raise

@@ -259,8 +259,9 @@ def test_local_provider_restarts_engine_after_repeated_connect_errors():
         _want = True
         n = 0
 
-        def restart(self):
+        def recover(self, why=""):
             self.n += 1
+            return True
     e = E()
     p = LocalProvider.__new__(LocalProvider)
     p.engine, p._conn_fail, p.last_error, p._check = e, [], None, None
@@ -331,3 +332,27 @@ def test_briefing_says_no_todos_first():
     assert txt.startswith("오늘은 등록된 할 일이나 일정이 없어요") and "시험 모드" in txt
     work.todos = NS(today=lambda: {"overdue": [], "today": [], "undated": [{"text": "보고서 쓰기", "due": None}]})
     assert "없어요" not in briefing(eve, work).split(".")[0]
+
+
+def test_engine_recover_does_not_stack_restarts(monkeypatch):
+    """v0.16 CI 60분 실행: 엔진을 강제로 끝낸 뒤 연결 오류마다 재시작이 쌓여(4초 간격) 끝내 다시 켜지지 못함 → 한 번만, 간격을 두고"""
+    import time as _t
+    from eve.ai.engine import LocalEngine as LlamaEngine
+    e = LlamaEngine.__new__(LlamaEngine)
+    e.settings = {"ai": {"auto_restart": True}}
+    e._want, e.state, e.proc = True, "error", None
+    e._recover_pending, e._recoveries, e._ready_t = False, [], 0.0
+    calls = []
+    e.start = lambda wait=False: calls.append(1)
+    assert e.recover("x") is True and len(calls) == 1
+    for _ in range(20):                                   # 다시 켜는 중에 쏟아지는 오류
+        assert e.recover("x") is False
+    e._recover_pending = False                            # 다시 켜기가 끝났는데 또 실패
+    assert e.recover("x") is False                        # 30초 안에는 재시도 안 함
+    e._recoveries = [_t.time() - 31]
+    assert e.recover("x") is True and len(calls) == 2
+    e._recover_pending, e._recoveries = False, [_t.time() - 40, _t.time() - 35]
+    assert e.recover("x") is False                        # 두 번째 뒤에는 60초
+    e.state = "starting"
+    e._recoveries = []
+    assert e.recover("x") is False                        # 이미 켜는 중
