@@ -846,8 +846,10 @@ class Brain:
                         if checked and not self.facts_reply:
                             if len(checked) < 40 or re.match(r"(이는|이건|이것은|그건|그것은|그래서|따라서)", checked):
                                 checked = ""                 # 수치를 빼고 나니 뜻이 남지 않음 → 솔직하게
-                            else:
-                                checked += " 구체적인 수치는 확인된 자료가 없어 말씀드리지 않았어요."
+                            elif re.search(r"(몇|얼마|수치|숫자|퍼센트|%|기준|사양|한계|최대|최소|\d)", q):
+                                checked += " 구체적인 수치는 확인된 자료가 없어 말씀드리지 않았어요."   # 숫자를 묻지 않은 말(인사)엔 붙이지 않음(세트 E 실측)
+                        if not checked and not self.facts_reply and getattr(self, "_kb_contra", None):
+                            checked = "그건 아니에요. " + self._kb_contra      # v0.17 틀린 기준 주장 — AI 답이 걸러져도 이견과 근거는 남김(H3 실측)
                         if not checked and not self.facts_reply:
                             if re.search(r"(몇|얼마|수치|숫자|퍼센트|%|기준|사양|한계|최대|최소|\d)", q):
                                 checked = "그건 확인된 자료 없이 숫자로 말씀드리긴 어려워요. 사양서나 자료를 주시면 그걸 기준으로 답할게요."
@@ -1644,7 +1646,7 @@ class Brain:
             c = self._choice
             self._ctx.append(f"이브의 선택(고정 — 바꾸지 말 것): {c['pick']}" + (f" (기준: {c['why']})" if c["why"] else "")
                              + (f" — 사용자가 {c['open']} 메뉴를 물었고 이브가 오늘은 이걸 고름" if c.get("open") else "")
-                             + (" — 전에도 같은 걸 골랐다" if c["again"] else "") + ". 분석·'취향 차이' 없이 하나를 골라 한 줄로.")
+                             + (" — 전에도 같은 걸 골랐다" if c["again"] else "") + ". 분석하거나 판단을 미루지 말고 하나를 골라 한 줄로.")
             if not ai or small:
                 why = f" {c['why'].rstrip('쪽').strip()} 쪽이라서요." if c["why"] else ""
                 p = c["pick"]

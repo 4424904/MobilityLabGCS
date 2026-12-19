@@ -300,3 +300,9 @@ def test_weekday_reminder_date():
     due, text = parse_reminder("목요일 오후 2시에 배터리 점검 알림 맞춰 줘", now)
     d = dt.datetime.fromtimestamp(due)
     assert (d.month, d.day, d.hour, d.weekday()) == (12, 24, 14, 3) and "목요일" not in text
+
+
+def test_prompt_has_no_phrase_to_echo():
+    """작은 모델은 금지하려고 적은 낱말도 그대로 따라 함(최종(6) 원문: '주말에 뭐 해?' → '취향 차이로 생각하시면 돼요')"""
+    from eve.mind import character
+    assert "취향 차이" not in " ".join(str(v) for v in vars(character).values() if isinstance(v, (str, list, tuple)))
