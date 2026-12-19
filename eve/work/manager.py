@@ -765,6 +765,16 @@ class WorkManager:
 
     async def _report(self, job: Job, text: str):
         lvl = "info" if job.status in ("done", "cancelled") else "caution"
+        # v0.17 실제 작업 결과를 사용자 말·이브 판단과 따로 기억 (출처 'result') — "그 비교 어떻게 됐지?"에 실제 결과로
+        try:
+            st = {"done": "완료", "failed": "실패", "cancelled": "취소", "interrupted": "중단"}.get(job.status)
+            if st and self.eve.perms.policy("memory.write") != "deny":
+                from ..timefmt import kt
+                body = re.sub(r"\s+", " ", text or "")[:140]
+                self.eve.memory.add("work", f"[작업 결과] {kt('%m/%d %H:%M')} '{job.title}' {st}: {body}",
+                                    0.5, "result", key=f"job:{job.id}", confidence=1.0)
+        except Exception as e:  # noqa: BLE001
+            log.debug("작업 결과 기억 실패: %s", e)
         await self.eve.job_report(job, text, lvl)
 
     def start(self):

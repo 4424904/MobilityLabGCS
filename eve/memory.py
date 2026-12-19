@@ -70,7 +70,7 @@ def grams(text: str) -> set[str]:
     return out
 
 
-SOURCE_CONF = {"user": 1.0, "eve": 0.85, "auto": 0.75, "ai": 0.6}
+SOURCE_CONF = {"user": 1.0, "result": 1.0, "eve": 0.85, "auto": 0.75, "ai": 0.6}
 TIERS = {"core": "핵심", "important": "중요", "casual": "일상"}
 _CORE = re.compile(r"(이름|호칭|직책|직함|역할|담당|소속|회사|부르|생일|싫어|선호|원함|알레르기)")
 _IMPORTANT = re.compile(r"(일정|예정|회의|마감|약속|결정|비행|시험|점검|출장|보고|제출|해야|프로젝트|과제|기체|배터리|규칙|기준)")

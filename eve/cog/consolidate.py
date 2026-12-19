@@ -18,12 +18,34 @@ import re
 import time
 
 WEEK = "월화수목금토일"
-STOP = {"알림", "할", "일", "하기", "준비", "오늘", "내일", "모레", "확인", "정리", "보내기"}
+
+
+TIME_WORDS = {"오늘", "내일", "모레", "매주", "이번", "다음", "주", "오전", "오후", "아침", "저녁", "알림", "할", "일"}
+
+
+def _toks(text: str) -> set[str]:
+    """v0.17 내용 낱말 전체(동작 말 포함). v0.16 은 앞 세 낱말만 보고 '준비·확인·정리·보내기'를 빼서
+    '보고 자료 준비'와 '보고 자료 확인'처럼 다른 일을 같은 패턴으로 묶을 수 있었음"""
+    out = set()
+    for w in re.findall(r"[가-힣A-Za-z0-9]{1,}", text or ""):
+        w = re.sub(r"(하기|하고|해야|하자|해서|을|를|은|는|이|가|에|의|로|으로|까지)$", "", w)
+        if len(w) >= 2 and w not in TIME_WORDS or re.fullmatch(r"\d+", w):
+            out.add(w)
+    return out
 
 
 def _key(text: str) -> str:
-    words = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", text) if w not in STOP]
-    return " ".join(words[:3])
+    return " ".join(sorted(_toks(text)))[:60]
+
+
+def _same_work(a: set, b: set) -> bool:
+    """같은 일인지 — 낱말이 거의 같고(자카드 0.75 이상) 숫자(기체 번호·차수)가 같을 때만"""
+    if not a or not b:
+        return False
+    na, nb = {w for w in a if re.search(r"\d", w)}, {w for w in b if re.search(r"\d", w)}
+    if na != nb:
+        return False
+    return len(a & b) / len(a | b) >= 0.75
 
 
 def layers(memory) -> dict:
@@ -41,28 +63,30 @@ def layers(memory) -> dict:
 
 
 def find_work_patterns(events: list[tuple[float, str]], now: float | None = None, weeks: int = 6) -> list[dict]:
-    """events: (시각, 내용). 같은 요일에 서로 다른 2주 이상 나온 같은 일 → 패턴"""
+    """events: (시각, 내용). 같은 일(낱말·숫자가 같음)이 같은 요일·비슷한 시각(±2시간)에 서로 다른 2주 이상 → 패턴"""
     now = now or time.time()
-    by = {}
-    for t, text in events:
+    clusters: list[dict] = []
+    for t, text in sorted(events):
         if t < now - weeks * 7 * 86400 or t > now + 14 * 86400:
             continue
-        k = _key(text)
-        if not k:
+        tk = _toks(text)
+        if not tk:
             continue
         d = dt.datetime.fromtimestamp(t)
-        by.setdefault((k, d.weekday()), {"weeks": set(), "text": text, "n": 0, "hours": []})
-        g = by[(k, d.weekday())]
-        g["weeks"].add(d.isocalendar()[:2])
-        g["n"] += 1
-        g["hours"].append(d.hour)
+        c = next((c for c in clusters if c["wd"] == d.weekday() and abs(c["hour"] - d.hour) <= 2 and _same_work(c["toks"], tk)), None)
+        if c is None:
+            c = {"wd": d.weekday(), "hour": d.hour, "toks": tk, "text": text, "weeks": set(), "hours": []}
+            clusters.append(c)
+        c["weeks"].add(d.isocalendar()[:2])
+        c["hours"].append(d.hour)
     out = []
-    for (k, wd), g in by.items():
-        if len(g["weeks"]) >= 2:
-            hrs = sorted(g["hours"])
+    for c in clusters:
+        if len(c["weeks"]) >= 2:
+            hrs = sorted(c["hours"])
             h = hrs[len(hrs) // 2]
-            out.append({"key": f"pattern:{k}:{wd}", "weekday": wd, "n": len(g["weeks"]),
-                        "text": f"[업무 패턴] 매주 {WEEK[wd]}요일 {h}시 무렵 '{re.sub(r'[.!?]$', '', g['text'])[:40]}' (최근 {len(g['weeks'])}주 반복, 기록에서 찾음)"})
+            out.append({"key": f"pattern:{_key(c['text'])}:{c['wd']}", "weekday": c["wd"], "n": len(c["weeks"]),
+                        "text": f"[업무 패턴] 매주 {WEEK[c['wd']]}요일 {h}시 무렵 '{re.sub(r'[.!?]$', '', c['text'])[:40]}' "
+                                f"(최근 {len(c['weeks'])}주 반복, 기록에서 찾음)"})
     return out
 
 

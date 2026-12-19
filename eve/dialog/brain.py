@@ -2655,7 +2655,10 @@ class Brain:
 
     def _mem_tag(self, m: dict) -> str:
         """기억의 종류·중요도·출처·시점 표시 → AI 가 확실한 기억과 추정을 구분해 쓰도록"""
-        src = {"user": "사용자 말함", "eve": "이브 정리", "auto": "대화에서 추출", "ai": "AI 추출·미확인"}.get(m.get("source"), "")
+        src = {"user": "사용자가 말함", "eve": "이브의 판단·정리", "result": "실제 작업 결과", "auto": "대화에서 추출",
+               "ai": "AI 추출·미확인", "derived": "기록에서 찾은 추정"}.get(m.get("source"), "")
+        if m.get("source") == "eve" and str(m.get("text", "")).startswith("[판단]"):
+            src = "이브의 판단(사용자 말 아님)"
         days = (time.time() - (m.get("created") or time.time())) / 86400
         age = "오늘" if days < 1 else (f"{int(days)}일 전" if days < 30 else f"{int(days // 30)}달 전")
         tier = TIERS.get(m.get("tier") or "", "")
@@ -2669,9 +2672,13 @@ class Brain:
         sup = set()
         for i, a in enumerate(mem):
             for b in mem[i + 1:]:
-                if similarity(a["text"], b["text"]) >= 0.45:
+                sim = similarity(a["text"], b["text"])
+                if sim >= 0.3:
                     na, nb = set(re.findall(r"\d+(?:\.\d+)?", a["text"])), set(re.findall(r"\d+(?:\.\d+)?", b["text"]))
-                    if na and nb and na != nb:
+                    ta, tb = _content_toks(a["text"]), _content_toks(b["text"])
+                    # v0.17 숫자뿐 아니라 값 낱말 하나만 바뀐 경우도("회의는 화요일" → "회의는 목요일") 최신을 따름
+                    word_change = 0 < len(ta - tb) <= 2 and 0 < len(tb - ta) <= 2 and len(ta & tb) >= 2
+                    if (sim >= 0.45 and na and nb and na != nb) or word_change:
                         sup.add(a["id"] if (a.get("created") or 0) < (b.get("created") or 0) else b["id"])
         self._superseded = sup
 
@@ -3436,6 +3443,11 @@ _EN_KEEP = {"lipo", "lihv", "gps", "rtk", "esc", "px4", "ardupilot", "qgc", "qgr
             "winter", "eve", "gcs", "cpu", "gpu", "ram", "vram", "usb", "wifi", "gemma", "qwen", "llama", "cuda", "vulkan", "rvc",
             "pdf", "excel", "word", "hwp", "ok", "km", "kg", "mah", "wh", "ms", "hz", "khz", "db", "ekf", "imu", "pwm", "ai"}
 _EN_MAP = {"battery": "배터리", "drone": "드론", "okay": "알겠어요", "sorry": "죄송해요", "yes": "네", "thanks": "고마워요"}
+
+
+def _content_toks(text: str) -> set:
+    from ..cog.consolidate import _toks
+    return {w for w in _toks(re.sub(r"^\[[^\]]*\]\s*", "", text or "")) if not re.fullmatch(r"\d+/\d+", w)}
 
 
 def drop_stray_english(ans: str) -> str:

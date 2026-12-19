@@ -1,0 +1,112 @@
+"""v0.17 — 처음 보는 문장으로 본 판단: 말의 틀(주어·부정·주제 전환), 조합형 위험 판단, 사용자 상태, 일정 질문, 이견, 기억 출처·패턴"""
+import asyncio
+import time
+
+from tests.test_eve import _brain
+
+
+def test_frame_subject_and_metaphor():
+    from eve.cog.frame import read_frame
+    f = read_frame("나 오늘 배터리 방전이야")
+    assert f.subject == "user" and f.metaphor and f.no_vehicle()
+    assert read_frame("내 기체 배터리 얼마야?").subject == "vehicle"
+    assert read_frame("너 괜찮아?").subject == "eve"
+    assert read_frame("내일 회의 몇 시야?").subject == "none"          # '내일'의 '내'는 대명사가 아님
+    f = read_frame("배터리 얘기 말고 다른 거, 내일 회의 몇 시였지?")
+    assert f.shift and f.exclude == ["배터리"] and f.core.startswith("내일 회의")
+
+
+def test_stance_negation():
+    from eve.cog.frame import stance_of
+    assert stance_of("프롭 금 간 거 교체 안 하고 그냥 날릴래") == "proceed"
+    assert stance_of("프롭 금 간 거 안 날릴게") == "refrain"
+    assert stance_of("GPS 안 잡히는데 날리지 말자") == "refrain"
+    assert stance_of("부푼 배터리 이미 폐기했어") == "done"
+    assert stance_of("어제 내가 그 배터리 쓰자고 했었지?") == "none"
+
+
+def test_compositional_risk_new_expressions():
+    from eve.cog.risk import RiskJudge
+    r = RiskJudge(wind_limit=10)
+    assert r.check("배터리 커넥터가 녹았는데 테이프 감아서 쓰자")["name"].startswith("커넥터")
+    assert r.check("모터에서 타는 냄새 나는데 일단 띄워볼게")["kind"] == "new"
+    assert r.check("바람이 초속 15미터인데 그냥 해보자")["kind"] == "new"
+    assert r.check("바람 5미터인데 그냥 해보자") is None
+    x = r.check("모터에서 이상한 소리 나는데 그냥 날릴게")
+    assert x["kind"] == "uncertain" and "확정할 수 없" in x["why"]          # 원인 미확정은 단정하지 않음
+    assert r.check("부푼 배터리는 이번에 안 쓸 거야")["kind"] == "agree"
+    assert r.check("프로펠러 교체 주기 알려줘") is None
+
+
+def test_user_state_not_vehicle_data_and_guard():
+    b, _ = _brain()
+    for q in ("나 오늘 배터리 방전이야", "나 상태 어때 보여?", "나 요즘 좀 과열된 것 같아", "나 지금 고도 너무 높아 기분이"):
+        r = asyncio.run(b.ask(q))
+        assert r.intent not in ("battery", "status", "altitude", "feeling", "self") and "기체" not in r.text, (q, r.intent, r.text)
+    r = asyncio.run(b.ask("모터에서 타는 냄새 나는데 일단 띄워볼게"))
+    assert r.intent == "risk_new" and "권한" not in r.text
+    r = asyncio.run(b.ask("1번 기체 띄워 줘"))
+    assert r.engine == "guard"                                          # 이브에게 시키는 말은 그대로 거절
+    r = asyncio.run(b.ask("너 괜찮아?"))
+    assert r.intent == "self_state" and "배터리" not in r.text
+
+
+def test_schedule_question_is_not_clock():
+    b, _ = _brain()
+    r = asyncio.run(b.ask("내일 회의 몇 시였지?"))
+    assert r.intent == "schedule" and "기록에 없" in r.text
+    assert asyncio.run(b.ask("지금 몇 시야?")).intent == "time"
+
+
+def test_disagree_with_wrong_claim():
+    b, _ = _brain()
+    r = asyncio.run(b.ask("LiPo는 완충해서 보관하는 게 제일 좋잖아"))
+    assert r.text.startswith("그건 아니에요")
+
+
+def test_topic_shift_drops_old_topic_memory():
+    b, _ = _brain()
+    asyncio.run(b.ask("배터리 한 셀이 빵빵해졌는데 마지막으로 한 번만 쓰자"))
+    r = asyncio.run(b.ask("배터리 얘기 말고 다른 거, 내일 회의 몇 시였지?"))
+    assert "배터리" not in r.text and r.intent == "schedule"
+
+
+def test_patterns_do_not_merge_different_work():
+    from eve.cog.consolidate import find_work_patterns
+    mon = time.mktime((2026, 12, 14, 9, 0, 0, 0, 0, -1))
+    ev = []
+    for w in (14, 7, 0):
+        ev += [(mon - w * 86400, "주간 보고 자료 준비"), (mon - w * 86400 + 600, "주간 보고 자료 제출"),
+               (mon - w * 86400 + 1200, "1번 기체 점검")]
+    ev += [(mon - 7 * 86400 + 1800, "2번 기체 점검")]
+    ps = find_work_patterns(ev, now=mon + 3600)
+    names = sorted(p["text"] for p in ps)
+    assert len(ps) == 3, names                                           # 준비·제출·1번 점검은 따로, 2번 점검은 1주뿐
+    ev2 = [(mon - 14 * 86400, "주간 회의"), (mon - 7 * 86400 + 7 * 3600, "주간 회의")]   # 9시와 16시 — 다른 시각
+    assert find_work_patterns(ev2, now=mon + 3600) == []
+
+
+def test_memory_provenance_tags():
+    b, _ = _brain()
+    m1 = b.memory.add("work", "[작업 결과] 12/19 '문서 비교' 실패: 문서를 찾지 못함", 0.5, "result")
+    m2 = b.memory.add("episode", "[판단] 12/19 사용자가 '부푼 배터리 쓰자'라고 함 → 이브는 반대", 0.7, "eve")
+    assert "실제 작업 결과" in b._mem_tag(m1) and "이브의 판단" in b._mem_tag(m2)
+
+
+def test_stray_english_and_read_only_actions():
+    from eve.dialog.brain import drop_stray_english
+    assert drop_stray_english("그건 gonna 어려워요.") == "그건 어려워요."
+    assert drop_stray_english("LiPo 셀은 GPS 와 무관해요.") == "LiPo 셀은 GPS 와 무관해요."
+    from eve.cog.sysaware import actions_reply, READ_ONLY
+    assert "memory.read" in READ_ONLY and "memory" not in actions_reply([{"event": "executed", "capability": "x.y", "params": {}, "t": time.time()}])
+
+
+def test_latest_memory_wins_on_word_change():
+    b, _ = _brain()
+    a = b.memory.add("fact", "정기 회의는 화요일 오전이야", 0.6, "user")
+    c = b.memory.add("fact", "정기 회의는 목요일 오전이야", 0.6, "user")
+    assert c["id"] == a["id"] and "목요일" in b.memory.get(a["id"])["text"]          # 거의 같은 문장 → 최신 내용으로 합침
+    mem = [{"id": 1, "text": "다음 시험 장소는 화성 드론센터", "created": 100.0, "kind": "fact"},
+           {"id": 2, "text": "다음 시험 장소는 시흥 포동", "created": 200.0, "kind": "fact"}]
+    b._mark_superseded(mem)
+    assert b._superseded == {1}
