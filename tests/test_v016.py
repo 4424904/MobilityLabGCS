@@ -250,3 +250,22 @@ def test_drop_work_promises():
     from eve.dialog.brain import drop_work_promises
     assert drop_work_promises("먼저 프로토콜 검토가 필요해요. 체크리스트를 정리해서 공유해 드릴게요.") == "먼저 프로토콜 검토가 필요해요."
     assert drop_work_promises("제가 한번 볼게요.") == "제가 한번 볼게요."
+
+
+def test_local_provider_restarts_engine_after_repeated_connect_errors():
+    from eve.llm.providers import LLMError, LocalProvider
+
+    class E:
+        _want = True
+        n = 0
+
+        def restart(self):
+            self.n += 1
+    e = E()
+    p = LocalProvider.__new__(LocalProvider)
+    p.engine, p._conn_fail, p.last_error, p._check = e, [], None, None
+    for _ in range(2):
+        p.note_failure(LLMError("내장 AI 서버에 연결할 수 없음 (ConnectError)", "network"))
+    assert e.n == 0
+    p.note_failure(LLMError("내장 AI 서버에 연결할 수 없음 (ConnectError)", "network"))
+    assert e.n == 1

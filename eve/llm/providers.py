@@ -547,8 +547,25 @@ class LocalProvider(LLMProvider):
     """EVE 내장 AI 엔진 (llama.cpp llama-server, 127.0.0.1 전용) — 외부 전송 없음"""
     name, label, kind = "local", "내장 AI (오프라인)", "local"
 
+    def note_failure(self, e: "LLMError"):
+        """v0.16 엔진이 '준비됨'인데 연결이 계속 안 되면(프로세스는 살아 있는데 포트가 죽음 등) 다시 켬.
+        1차 장시간 시험(E4B 150분)에서 내장 AI 가 연결 오류만 내고 복구되지 않은 일이 있어 추가 — 1분에 3번 연결 실패면 재시작"""
+        super().note_failure(e)
+        msg = str(e)
+        if e.code in ("network", "connect", "unavailable") or "연결할 수 없음" in msg or "ConnectError" in msg:
+            now = time.time()
+            self._conn_fail = [t for t in self._conn_fail if now - t < 60] + [now]
+            if len(self._conn_fail) >= 3 and getattr(self.engine, "_want", True):
+                self._conn_fail = []
+                log.warning("내장 AI 연결 실패 반복 → 엔진 다시 시작")
+                try:
+                    self.engine.restart()
+                except Exception as ex:  # noqa: BLE001
+                    log.warning("엔진 재시작 실패: %s", ex)
+
     def __init__(self, engine, timeout: float = 60):
         super().__init__({}, timeout)
+        self._conn_fail: list[float] = []
         self.engine = engine
         self._priming = None          # 예열(시스템 문맥 미리 계산) 진행 중이면 그 Future
 
