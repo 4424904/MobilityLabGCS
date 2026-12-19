@@ -21,7 +21,13 @@ ERR_Q = re.compile(r"(오류|에러|문제|고장)\S*\s*.{0,10}(왜|뭐|났|생�
 
 CAP_NAME = {"memory.write": "기억 저장", "reminder.create": "알림", "todo.write": "할 일", "file.read": "파일 읽기",
             "file.write": "파일 저장", "draft.write": "초안", "app.launch": "프로그램 실행", "cloud.send": "외부 AI 전송",
-            "vehicle.command": "기체 제어 요청", "memory.delete": "기억 삭제", "todo.delete": "할 일 삭제"}
+            "vehicle.command": "기체 제어 요청", "memory.delete": "기억 삭제", "todo.delete": "할 일 삭제",
+            "settings.change": "설정 변경", "history.export": "기록 내보내기", "file.organize": "폴더 정리",
+            "cloud.documents": "외부 AI 문서 처리", "reminder.delete": "알림 삭제"}
+
+
+# v0.17 기억 읽기·시스템 조회는 '한 일'로 세지 않음 (장시간 실행 실측: "실제로 한 일: memory.read, memory.read …")
+READ_ONLY = {"memory.read", "system.read", "telemetry.read", "history.read"}
 
 
 def recent_actions(audit_path, window_s: float = 3 * 3600, now: float | None = None) -> list[dict]:
@@ -34,7 +40,8 @@ def recent_actions(audit_path, window_s: float = 3 * 3600, now: float | None = N
                     r = json.loads(line)
                 except ValueError:
                     continue
-                if r.get("t", 0) >= now - window_s and r.get("event") in ("executed", "failed", "denied", "rejected", "requested"):
+                if r.get("t", 0) >= now - window_s and r.get("event") in ("executed", "failed", "denied", "rejected", "requested") \
+                        and r.get("capability") not in READ_ONLY:
                     out.append(r)
     except OSError:
         return []
@@ -52,7 +59,7 @@ def actions_reply(acts: list[dict]) -> str:
     wait = [r for r in acts if r["event"] == "requested"]
 
     def one(r):
-        name = CAP_NAME.get(r.get("capability"), r.get("capability"))
+        name = CAP_NAME.get(r.get("capability"), "기타 작업")
         p = r.get("params") or {}
         if isinstance(p.get("steps"), list):
             what = f" {len(p['steps'])}개 추가({', '.join(str(x)[:14] for x in p['steps'][:3])}{'…' if len(p['steps']) > 3 else ''})"

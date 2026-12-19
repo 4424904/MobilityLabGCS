@@ -814,6 +814,7 @@ def main():
     ap.add_argument("--pause", type=float, default=0, help="질문 사이 간격(초) — 실제로 말하는 시간 흉내")
     ap.add_argument("--no-warm", action="store_true", help="비교 측정용: 답한 뒤 다음 질문 대비 문맥 미리 읽기 끔")
     ap.add_argument("--kill-at", type=float, default=0, help="v0.16 장시간 시험 중 이 시각(분)에 내장 AI 엔진을 강제 종료 → 자동 복구 시간 측정")
+    ap.add_argument("--script", default="", help="v0.17 대화 대본 파일 — 한 줄에 한 말, '!day' 는 하루 넘김(재시작), '#' 는 구역 제목")
     ap.add_argument("--soak", type=float, default=0, help="장시간 연속 실행 시험(분) — 대화 시험 대신")
     a = ap.parse_args()
     global PAUSE
@@ -873,7 +874,20 @@ def main():
         with open(out_dir / "dialog.txt", "w", encoding="utf-8") as f:
             f.write(json.dumps(res["soak"], ensure_ascii=False, indent=1))
         return 0 if res["soak"]["errors"] == 0 else 1
-    days = {"A": [DAY1, DAY2], "B": [DAY1_B, DAY2_B], "C": [DAY1_C, DAY2_C, DAY3_C], "D": [DAY1_D, DAY2_D],
+    if a.script:
+        raw = pathlib.Path(a.script).read_text(encoding="utf-8").splitlines()
+        days, cur = [], []
+        for ln in raw:
+            if ln.strip() == "!day":
+                days.append(cur)
+                cur = []
+            elif ln.strip():
+                cur.append(ln.rstrip())
+        days.append(cur)
+        a.set = "S"
+    else:
+        days = None
+    days = days or {"A": [DAY1, DAY2], "B": [DAY1_B, DAY2_B], "C": [DAY1_C, DAY2_C, DAY3_C], "D": [DAY1_D, DAY2_D],
             "E": [DAY1_E, DAY2_E, DAY3_E], "F": [DAY1_F, DAY2_F], "G": [DAY1_G, DAY2_G]}[a.set]
     for i, lines in enumerate(days):
         if i:

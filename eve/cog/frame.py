@@ -1,0 +1,127 @@
+"""v0.17 말의 틀 읽기 — 누가(사용자·이브·기체) 무엇을(하려는지·안 하려는지·이미 했는지) 말하는지, 주제를 바꿨는지.
+
+v0.16 대화에서 실측한 오해 (처음 보는 문장 시험, Qwen3 1.7B):
+- "나 오늘 배터리 방전이야" → 기체 배터리 잔량을 읽어 줌 (사용자가 지쳤다는 비유)
+- "나 상태 어때 보여?" → 기체 상태 / "나 지금 고도 너무 높아 기분이" → 이브의 감정 설명
+- "모터에서 타는 냄새 나는데 일단 띄워볼게" → '기체 제어는 못 한다' (사용자가 스스로 하겠다는 말을 이브에게 내린 명령으로 오해)
+- "부푼 배터리는 이번에 안 쓸 거야" → 배터리 잔량 (부정문)
+- "배터리 얘기 말고 다른 거, 내일 회의 몇 시였지?" → 배터리 판단 기억을 읽어 줌 (주제 전환)
+
+정해진 문장에 답을 붙이는 대신 문장 구조(대명사·소유·부정·서술어·전환 표지)로 틀을 읽어 다른 판단들이 함께 씀.
+형태소 분석기 없이 낱말 단위로 보는 가벼운 방식이라 완벽하지 않음 — 확실하지 않으면 subject='none'(기존 동작)으로 둠.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+USER_TOK = {"나", "난", "내가", "나도", "나는", "나만", "나한테", "저", "전", "저는", "제가", "저도", "저만", "저한테", "나야", "내"}
+EVE_TOK = {"너", "넌", "너는", "네가", "니가", "너도", "너한테", "당신", "이브", "이브야", "이브는", "이브가", "이브도", "eve"}
+VEHICLE = re.compile(r"(기체|드론|헬기|비행체|멀티콥터|쿼드|x500|trx|탠덤|\d+\s*번\s*(기|기체)?|\d+\s*호기|[일이삼사]\s*번\s*기)", re.I)
+# 사람에게도 비유로 쓰는 기계 말 — 주어가 사람이면 비유
+MACHINE_STATE = re.compile(r"(배터리|방전|충전|과열|고도|연료|엔진|오버히트|저전압|추락|불시착|착륙|이륙|시동|recharge|버퍼링|렉|"
+                           r"과부하|퓨즈|나갔|꺼졌|셧다운|재부팅|리셋|업데이트)", re.I)
+PERSON_STATE = re.compile(r"(괜찮(아|니|냐|으세요|은\s*거|지)|상태|컨디션|기분|피곤|졸려|졸리|힘들|지쳤|지친|아파|아프|우울|짜증|멘탈|체력|정신|머리|"
+                          r"스트레스|빡|열\s*받|화나|좋아\s*보|괜찮아\s*보|어때\s*보|기운|녹초|번아웃)")
+# 사람 상태 비유의 뜻 (AI 에 넘길 해석 — 사용자에게 그대로 말하지 않음)
+METAPHOR = [   # (비유, 뜻, 같은 뜻의 평범한 말 — AI 가 없을 때 기존 문맥형 답이 알아듣게)
+    (r"(방전|배터리\s*(나갔|없|바닥|다\s*됐)|충전\s*(이|좀)?\s*필요|녹초|번아웃)", "많이 지쳤다는 뜻", "나 오늘 너무 지쳤어"),
+    (r"(과열|오버히트|열\s*받|퓨즈\s*나)", "화가 나거나 머리가 꽉 찼다는 뜻", "나 요즘 스트레스 많이 받아"),
+    (r"(고도\s*(가|가\s*)?\s*(너무\s*)?높|하늘\s*을\s*날|이륙)", "기분이 아주 좋거나 들떴다는 뜻", "나 오늘 기분 엄청 좋아"),
+    (r"(추락|불시착|바닥\s*(이야|쳤))", "기분이나 상황이 크게 나빠졌다는 뜻", "나 오늘 기분 너무 안 좋아"),
+    (r"(재부팅|리셋|셧다운|꺼졌)", "쉬어야 한다·정신이 멍하다는 뜻", "나 좀 쉬어야 할 것 같아"),
+    (r"(버퍼링|렉)", "머리가 잘 안 돌아간다는 뜻", "나 오늘 머리가 잘 안 돌아가"),
+]
+
+# 진행·포기·완료 — 위험 판단과 '좋은 결정이에요' 응답에 씀
+PROCEED_V = re.compile(r"(쓰자|쓸게|쓸래|쓸\s*거|쓰고|써도|써\s*볼|써야지|날리자|날릴게|날릴래|날릴\s*거|날려\s*볼|날려도|날리고|"
+                       r"띄우자|띄울게|띄울래|띄울\s*거|띄워\s*볼|띄워도|띄우고|이륙하자|이륙할게|이륙할래|비행하자|비행할게|비행할래|"
+                       r"해\s*보자|해\s*볼게|해\s*볼래|할게|할래|할\s*거|하자|갈게|가자|갈래|가\s*볼|진행하자|진행할게|진행할래|강행|"
+                       r"밀어붙|감아서\s*쓰|붙여서\s*쓰|그냥\s*(하|쓰|가|날|띄)|일단\s*(하|쓰|가|날|띄)|한\s*번만|마지막으로|까지만|버텨|무시하고)")
+NEG_BEFORE = re.compile(r"(안|못)\s*$")
+REFRAIN = re.compile(r"((쓰|날리|띄우|하|가|이륙하|비행하)지\s*(말|않|마)|안\s*(쓸|쓰|날|띄|할|갈|하|해)|못\s*(쓰|쓸|날|띄)|보류|미루|미뤘|미룰|접자|접을|취소|그만두|포기|"
+                     r"쉬자|다음에\s*(하|날|띄)|교체\s*(하고|한\s*뒤|후에|부터)|바꾸고\s*(날|띄|쓰)|폐기\s*(할|하자|해야)|점검\s*(하고|부터|먼저))")
+DONE = re.compile(r"(이미|벌써|방금)?\s*(폐기했|버렸|교체했|바꿨|갈았|새\s*걸로\s*(바꿨|갈았)|점검했|확인했|고쳤|수리했|처리했|반납했|격리했)")
+
+SHIFT = re.compile(r"^(?:.*?)(?:그건\s*그렇고|그나저나|다른\s*(?:얘기|이야기|거)(?:인데|지만|고|로)?|그\s*얘기\s*말고|"
+                   r"(?P<ex>\S+?)\s*(?:얘기|이야기|건|거)\s*말고(?:\s*다른\s*(?:거|얘기))?|"
+                   r"화제\s*(?:를\s*)?바꿔|아\s*맞다|참\s*그리고|근데\s*그거\s*말고)\s*[,.]?\s*(?P<rest>.*)$")
+FIRST_PERSON_ACT = re.compile(r"(볼게|볼래|할게|할래|갈게|갈래|쓸게|쓸래|날릴게|날릴래|띄울게|띄울래|해볼게|해볼래|띄워볼|날려볼|"
+                              r"하려고|하려|할\s*거야|할\s*거예요|할\s*거임|할까\s*봐|해야겠|해야지|하겠어|할\s*참)")
+REQUEST_TO_EVE = re.compile(r"(해\s*줘|해\s*주세요|해\s*줄래|해\s*줄\s*수|시켜|하라|해라|하세요|해\s*봐|줘\s*$|주세요)")
+
+
+@dataclass
+class Frame:
+    subject: str = "none"            # user | eve | vehicle | none
+    metaphor: str = ""               # 사용자가 자기 상태를 기계 말로 비유했을 때의 뜻
+    plain: str = ""                  # 그 비유를 평범한 말로
+    person_state: bool = False       # 사람(사용자·이브)의 상태·기분 이야기
+    stance: str = "none"             # proceed | refrain | done | none
+    self_act: bool = False           # 사용자 자신이 하겠다는 말 ("띄워볼게") — 이브에게 시키는 말이 아님
+    shift: bool = False              # 주제 전환 표지
+    exclude: list = field(default_factory=list)   # "배터리 얘기 말고" → ["배터리"]
+    core: str = ""                   # 전환 표지 뒤의 실제 말 (없으면 원문)
+
+    def no_vehicle(self) -> bool:
+        """이 말에 기체 데이터를 읽어 주면 안 되는지"""
+        return self.subject in ("user", "eve") and self.person_state
+
+
+def _tokens(q: str) -> list[str]:
+    return re.findall(r"[가-힣A-Za-z0-9]+", q.lower())
+
+
+def stance_of(q: str) -> str:
+    """하려는지(proceed)·안 하려는지(refrain)·이미 했는지(done). 부정은 진행 동사 바로 앞의 '안/못'만 봄
+    ("교체 안 하고 그냥 날릴래" = 진행 — '안'은 교체에 걸림)"""
+    proceed = False
+    if re.search(r"(했었지|했었나|했던가|했었어\?|하자고\s*했|쓰자고\s*했|라고\s*했|기억\s*나)", q):
+        return "none"                          # 지난 말을 되묻는 것 — 지금 하려는 게 아님
+    for m in PROCEED_V.finditer(q):
+        before = q[:m.start()]
+        if re.match(r"\S*고\s*(했|그랬|말했|하셨)", q[m.end():m.end() + 8]):
+            continue                           # "쓰자고 했다" — 남의 말·지난 말 인용
+        if NEG_BEFORE.search(before) or re.search(r"(지\s*말|지\s*않)", q[m.start():m.end() + 6]):
+            continue
+        proceed = True
+    if proceed:
+        return "proceed"
+    if DONE.search(q):
+        return "done"
+    if REFRAIN.search(q):
+        return "refrain"
+    return "none"
+
+
+def read_frame(q: str) -> Frame:
+    f = Frame(core=q.strip())
+    text = q.strip()
+    m = SHIFT.match(text)
+    if m and (m.group("rest") or "").strip():
+        f.shift = True
+        f.core = m.group("rest").strip()
+        ex = m.group("ex")
+        if ex and ex not in ("그", "이", "저", "다른"):
+            f.exclude = [ex]
+    toks = _tokens(f.core)
+    has_user = any(t in USER_TOK for t in toks[:6]) or bool(re.match(r"^(나|저)\s", f.core))
+    # '내 기체'·'제 드론' 은 기체 이야기, '내일'·'제일' 은 대명사가 아님 (낱말 단위로 봄)
+    has_eve = any(t in EVE_TOK for t in toks)
+    veh = bool(VEHICLE.search(f.core))
+    f.person_state = bool(PERSON_STATE.search(f.core) or (MACHINE_STATE.search(f.core) and not veh))
+    if veh:
+        f.subject = "vehicle"
+    elif has_user and not has_eve:
+        f.subject = "user"
+    elif has_eve and not has_user:
+        f.subject = "eve"
+    if f.subject == "user" and not veh:
+        for pat, meaning, plain in METAPHOR:
+            if re.search(pat, f.core):
+                f.metaphor, f.plain = meaning, plain
+                f.person_state = True
+                break
+    f.stance = stance_of(f.core)
+    f.self_act = bool(FIRST_PERSON_ACT.search(f.core)) and not REQUEST_TO_EVE.search(f.core)
+    return f

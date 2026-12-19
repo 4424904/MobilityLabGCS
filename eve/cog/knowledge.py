@@ -84,3 +84,29 @@ def lookup(q: str, k: int = 2, min_score: float = 0.12) -> list[str]:
         top = scored[0][0]
         scored = [x for x in scored if x[0] >= 0.6 * top]       # 1등보다 한참 약한 항목은 섞지 않음
     return [t for _, t in scored[:k]]
+
+
+# v0.17 사용자가 틀린 기준을 '~잖아·~맞지?'로 확인받으려 할 때 — 내장 지식과 부딪히는지 (처음 보는 문장 시험:
+# "LiPo는 완충해서 보관하는 게 제일 좋잖아" 에 기준 문장만 읽어 주고 '아니다'라고 말하지 않음)
+ASSERT = re.compile(r"(잖아|잖아요|맞지|맞죠|거지\??$|그렇지\??$|아니야\??$|아냐\??$|지\?$|게\s*(제일\s*)?(좋|낫|맞)|해야\s*(돼|하|지)|라며|라던데|라고\s*하던데)")
+NEG_CUE = re.compile(r"(줄|짧아|위험|손상|망가|나빠|부풀|않|안\s|금지|피하|피해|하지\s*마|말아야|아니|떨어|열화|발화|불량)")
+_STOP = {"보관", "하는", "게", "제일", "좋잖아", "배터리", "그거", "이거", "때는", "할", "때", "것", "거"}
+
+
+def claim_conflict(q: str, kb: list[str]) -> str | None:
+    """사용자가 확인을 구하는 주장(q)의 핵심어가 내장 지식에서 '하면 안 되는 것' 쪽 문장에 나오면 그 문장을 돌려줌. 확실치 않으면 None"""
+    if not kb or not ASSERT.search(q):
+        return None
+    words = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q) if w not in _STOP]
+    stems = {re.sub(r"(해서|하고|하면|으로|에서|에는|해야|이야|이에요|은|는|이|가|을|를|도|만)$", "", w) for w in words}
+    stems = {w for w in stems if len(w) >= 2}
+    for para in kb:
+        for sent in re.split(r"(?<=[.!?요])\s+", para):
+            hits = [w for w in stems if w in sent]
+            if not hits:
+                continue
+            for h in hits:
+                i = sent.find(h)
+                if NEG_CUE.search(sent[i:i + 40]):
+                    return sent.strip()
+    return None

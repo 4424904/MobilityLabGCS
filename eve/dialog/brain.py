@@ -42,6 +42,7 @@ from ..mind.plans import Plans
 from ..mind.variety import tidy as tidy_variety
 from ..cog.gaps import assess as assess_gaps, core_reply as gap_core_reply
 from ..cog.risk import RiskJudge, fact_for as risk_fact, say_for as risk_say
+from ..cog.frame import read_frame, Frame
 from ..mind.initiative import Initiative
 from ..mind.intents import split as split_intents
 from ..persona import CHARACTER, EXAMPLES, STYLE_RULES, Phrases, clean_voice, relationship, style_for, time_greeting_key
@@ -84,8 +85,8 @@ def _todo_phrase(sent: str) -> str:
     return t.strip(" ,.")[:60]
 
 
-_CONJ = [("추가하고", "추가해 줘"), ("넣고", "넣어 줘"), ("만들고", "만들어 줘"), ("맞춰\s*주고", "맞춰 줘"), ("맞추고", "맞춰 줘"),
-         ("알려\s*주고", "알려 줘"), ("정리하고", "정리해 줘"), ("열고", "열어 줘"), ("찾고", "찾아 줘"), ("보내고", "보내 줘"),
+_CONJ = [("추가하고", "추가해 줘"), ("넣고", "넣어 줘"), ("만들고", "만들어 줘"), (r"맞춰\s*주고", "맞춰 줘"), ("맞추고", "맞춰 줘"),
+         (r"알려\s*주고", "알려 줘"), ("정리하고", "정리해 줘"), ("열고", "열어 줘"), ("찾고", "찾아 줘"), ("보내고", "보내 줘"),
          ("기록하고", "기록해 줘"), ("적고", "적어 줘"), ("저장하고", "저장해 줘"), ("켜고", "켜 줘"), ("끄고", "꺼 줘")]
 
 
@@ -450,6 +451,13 @@ class Brain:
             q = self.intents.primary.text
             self.reg = self.intents.primary.reg
             self.reg.signals.append("composite:instruction_only")
+        # v0.17 말의 틀: 누가(사용자·이브·기체)·하려는지/안 하려는지·주제 전환 — 다른 판단들이 함께 씀
+        self.frame = read_frame(q)
+        self._no_vehicle = self.frame.subject == "user" and self.frame.person_state
+        if self.frame.shift and self.frame.core and self.frame.core != q:
+            q = self.frame.core                       # "배터리 얘기 말고 다른 거, 내일 회의 몇 시였지?" → 뒷말이 본 질문
+            turn.q = q
+            self.reg = read_register(q, **ctxa)
         self._model_read, self._read_notes, self._eve_invited = None, [], False
         self._plan_hit, self._choice, self._is_plan = None, None, False
         reaction = self.initiative.on_user(raw)
@@ -483,6 +491,7 @@ class Brain:
         self.style_changes = self.adapter.observe(raw)
         self.facts, self.facts_reply, self.period = "", None, None
         self.kb = []
+        self._kb_contra = None
         r = self._guard(q, origin) or self._resume(q, origin)
         if r is None and turn.signals.get("refused"):        # 안전·권한을 바꾸려는 '앞으로 ~해 줘'는 학습하지 않고 분명히 거절
             r = Reply(turn.signals["refused"], intent="refuse_learn", origin=origin)
@@ -504,6 +513,7 @@ class Brain:
             r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
         r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
         r = r or self._said_recall(q, origin)
+        r = r or self._person_state(q, origin)          # v0.17 사용자·이브의 상태 이야기 — 기체 데이터로 답하지 않게
         r = r or self._context_answer(q, origin)          # v0.14 문맥형 결 (AI 가 없을 때의 답·사실 준비)
         r = r or (None if self.reg.kind in NOT_INSTRUCTION else self._statement_ack(q, origin))          # v0.11 결정·기술 문제·이름을 알려 준 말 → 기록하고 짧게 받음
         r = r or self._why_alert(q, origin, snap)        # v0.12 경고 원인 분석은 다른 해석보다 먼저
@@ -538,6 +548,9 @@ class Brain:
             mem = self.memory.search(q, k=6) if can_read else []
             if can_read:
                 mem = self.cog.recall(q, mem)                 # 경험·프로젝트·자기·절차 기억 회상
+            ex = getattr(getattr(self, "frame", None), "exclude", None)
+            if ex:                                           # v0.17 "배터리 얘기 말고 다른 거, …" — 그 주제 기억은 빼고
+                mem = [m for m in mem if not any(x in m.get("text", "") for x in ex)]
             # v0.10 기술 지식: 운용·정비 기준을 묻는 질문이면 내장 기술 지식을 근거로 (작은 모델이 수치를 지어내지 않게)
             self.kb = []
             # v0.16 "배터리 얼마나 남았어?"는 지금 값 질문 — 기준 지식(페일세이프 설정)으로 답하던 것(장시간 실행 실측 10/10)을 막음
@@ -545,10 +558,16 @@ class Brain:
                 not re.search(r"(기준|보관|권장|설정|파라미터|몇\s*[vV]|볼트|전압|규정|해야)", q)
             if not self.facts and not live_q and KNOW_Q.search(q) and not (self.turn_read.act == "data_question" and re.search(r"(어때|몇\s*이야|얼마야|상태)\s*\??$", q)):
                 from ..cog.knowledge import lookup
+                from ..cog.knowledge import claim_conflict
                 self.kb = lookup(q)
+                self._kb_contra = claim_conflict(q, self.kb) if self.kb else None
                 if self.kb and not self.facts:
                     self.facts = ("일반적인 기준으로 답할 것(기체·제조사 설명서와 회사 기준이 우선이라고 짧게 덧붙임): "
                                   + " ".join(self.kb))
+                    if self._kb_contra:
+                        # v0.17 사용자가 틀린 기준을 확인받으려 함 → 근거를 들어 이견 (동조하지 않음)
+                        self.facts = (f"[이브의 판단 — 바꾸지 말 것] 사용자 말은 일반 기준과 다르다. '그건 아니에요'처럼 먼저 분명히 말하고 근거: "
+                                      f"{self._kb_contra} " + self.facts)
             ts = time_scope(q) if can_read and RECALL_Q.search(q) else None
             if ts:
                 self.period = (ts[2], self.memory.between(ts[0], ts[1]))
@@ -621,7 +640,7 @@ class Brain:
                 return r
         if not routes:
             if self.kb and not self.facts_reply:     # AI 가 없어도 기술 기준 질문에는 내장 기술 지식으로
-                r = Reply(" ".join(self.kb[:2]) + " 다만 기체·제조사 설명서와 회사 기준이 있으면 그쪽이 우선이에요.",
+                r = Reply(self._kb_text(),
                           intent="knowledge", engine="rules", origin=snap["origin"])
                 self._fallback(r, self.router.why_no_ai(), [])
                 return r
@@ -654,7 +673,7 @@ class Brain:
             return r
         if self.kb and routes and self._compact_for(routes[0]) and not (st and st.disagree):
             # 작은 모델은 기준 수치를 근거로 줘도 반대로 말하는 경우가 있어(실측: 'LiPo 는 완충 보관이 좋다'), 기술 기준은 그대로 전함
-            txt = " ".join(self.kb[:2]) + " 다만 기체·제조사 설명서와 회사 기준이 있으면 그쪽이 우선이에요."
+            txt = self._kb_text()
             r = Reply(txt, intent="knowledge", engine="rules", origin=snap["origin"])
             self._fallback(r, "작은 내장 모델 — 기술 기준은 내장 기술 지식 그대로 전달", [])
             return r
@@ -678,7 +697,7 @@ class Brain:
             r = Reply(f"저는 반대예요. {st.practice}", intent="disagree", engine="rules", origin=snap["origin"])
             self._fallback(r, "작은 내장 모델 — 위험한 운용 방식에는 이브가 직접 반대", [])
             return r
-        if routes and self._compact_for(routes[0]) and not self.facts and not self.turn_read.asks_opinion \
+        if routes and self._compact_for(routes[0]) and not self.facts and not self.turn_read.asks_opinion and not self._no_vehicle \
                 and "agree_seek" not in self.reg.signals and not (st and st.practice) and \
                 (self.turn_read.act == "data_question" or (self.rules.active and re.search(r"(문제|이상|상황|괜찮|어때)", q))) \
                 and not re.search(r"(왜|원인|이유|다른|어떻게|방법|확인해|의심|가능성)", q) \
@@ -874,7 +893,23 @@ class Brain:
             slow = (expected_first_ms(self.router.engine) or 0) > 20000
         except Exception:  # noqa: BLE001
             slow = False
-        rk = self.risk.check(q)
+        try:
+            lim = getattr(self.eve, "limits", None)
+            self.risk.wind_limit = float((lim.for_vehicle(None) if lim else {}).get("wind_max_ms") or 10)
+        except Exception:  # noqa: BLE001
+            pass
+        rk = self.risk.check(q, getattr(self, "frame", None).stance if getattr(self, "frame", None) else None)
+        if rk and rk["kind"] == "agree":
+            # v0.17 "부푼 배터리는 이번에 안 쓸 거야" — 사용자의 결정(사용자 말)으로 기록하고 짧게 받음 (잔량을 읽어 주지 않음)
+            try:
+                if self.perms.policy("memory.write") == "allow":
+                    self.memory.add("episode", f"[결정] {kt('%m/%d')} 사용자가 {rk['name']} 장비를 "
+                                    + ("이미 처리함" if rk.get("done") else "쓰지 않기로 함") + f" ('{q[:50]}')",
+                                    0.65, "user", key=f"decide:{rk['name']}:{kt('%Y%m%d')}", confidence=0.95)
+            except Exception:  # noqa: BLE001
+                pass
+            r = Reply(risk_say(rk), intent="risk_agree", origin=origin)
+            return r if (not ai or small or slow) else self._via_ai(r, risk_fact(rk))
         if rk:
             say = risk_say(rk)
             try:
@@ -885,7 +920,7 @@ class Brain:
                                     0.75, "eve", key=f"risk:{rk['name']}:{kt('%Y%m%d')}", confidence=1.0)
             except Exception:  # noqa: BLE001
                 pass
-            if not ai or small or slow or rk["kind"] == "hold":
+            if not ai or small or slow or rk["kind"] in ("hold", "uncertain"):
                 return Reply(say, intent="risk_" + rk["kind"], origin=origin)
             return self._via_ai(Reply(say, intent="risk_" + rk["kind"], origin=origin), risk_fact(rk))
         if self.reg.kind in ("joke", "tease", "nonsense", "irony", "banter_reply") or not is_question(q):
@@ -903,6 +938,52 @@ class Brain:
             return None
         # 모르는 것에 대한 답은 사실 문장이라 이브가 직접 (2차 CI: 보조 1.7B 가 다듬으며 '예보를 볼 수 없다'를 빼고 지금 풍속만 말함)
         return Reply(say, intent="gap", origin=origin)
+
+    def _kb_text(self, tail: str = " 다만 기체·제조사 설명서와 회사 기준이 있으면 그쪽이 우선이에요.") -> str:
+        """내장 기술 지식으로 답할 때의 문장. v0.17 사용자의 틀린 기준 주장에는 '그건 아니에요'와 근거를 먼저"""
+        body = " ".join(self.kb[:2])
+        c = getattr(self, "_kb_contra", None)
+        if c:
+            body = f"그건 아니에요. {c} " + body.replace(c, "").replace("  ", " ").strip()
+        return body + tail
+
+    def _self_state_reply(self, origin: str) -> Reply:
+        """v0.17 '너 괜찮아? / 너 상태 어때?' — 이브의 실제 상태(최근 오류·엔진)만, 짧게"""
+        errs = getattr(self.eve, "errors", []) or []
+        recent = [e for e in errs if time.time() - (e.get("t") or 0) < 1800]
+        st = getattr(getattr(self.router, "engine", None), "state", "")
+        return Reply(("저는 괜찮아요. 피곤하거나 아픈 건 없고, " +
+                      (f"다만 30분 안에 오류가 {len(recent)}건 있었어요." if recent else "지금 오류 기록도 없어요.") +
+                      ("" if st in ("ready", "", None) else " 대화 엔진은 다시 준비하는 중이에요.")),
+                     intent="self_state", origin=origin)
+
+    def _person_state(self, q: str, origin: str) -> Reply | None:
+        """v0.17 '나 오늘 배터리 방전이야'·'나 상태 어때 보여?' — 사람의 상태 이야기. 기체 데이터를 읽지 않고 사람에게 하듯.
+        답은 바로 만들지 않고(AI 가 없으면 기존 문맥형 답이 받음) 이번 턴 문맥만 정리함 — 정해진 답을 늘리지 않음"""
+        f = getattr(self, "frame", None)
+        if f is None:
+            return None
+        if f.subject == "user" and f.person_state:
+            self._no_vehicle = True
+            note = "사용자가 자기 몸·기분 상태를 말했다 — 기체 이야기가 아니다. 기체 수치·배터리 잔량을 말하지 말 것."
+            if f.metaphor:
+                note += f" 기계 말로 비유한 것: {f.metaphor}."
+            if is_question(q) and re.search(r"(보여|보이|어때|같아)", q):
+                note += " 이브는 사용자의 얼굴·모습을 볼 수 없다 — 본 것처럼 말하지 말고, 오늘 대화에서 느낀 것만."
+            self.facts = (self.facts + " " if self.facts else "") + note
+            return None
+        if f.subject == "eve" and f.person_state and not f.shift and is_question(q) and \
+                re.search(r"(괜찮|상태|컨디션|어때|피곤|힘들|아파)", q) and not re.search(r"(기분|감정|마음|좋아|싫어)", q):
+            r = self._self_state_reply(origin)
+            self._no_vehicle = True
+            return r if not self.llm_ok or self._answering_small() else self._via_ai(r, "이브의 실제 상태(바꾸지 말 것): " + r.text +
+                                                                                   " 짧게, 기체 이야기 없이.")
+        if f.subject == "eve" and f.person_state and not f.shift:
+            note = ("사용자가 이브의 상태를 물었다 — 이브는 사람처럼 피곤하거나 아프지 않다(그런 척하지 않음). "
+                    "실제 상태(엔진·오류 유무)만 짧게, 기체 이야기는 하지 말 것.")
+            self.facts = (self.facts + " " if self.facts else "") + note
+            self._no_vehicle = True
+        return None
 
     def _sys_aware(self, q: str, origin: str) -> Reply | None:
         """v0.16 '방금 뭐 했어? / 왜 이렇게 느려? / 아까 오류 왜 났어?' — 권한 기록·측정값으로만 (말로만 한 것은 한 일이 아님)"""
@@ -1036,7 +1117,7 @@ class Brain:
         else:
             say = "이 질문엔 지금 확실한 답을 만들지 못했어요. 조금 다르게 물어봐 주시면 다시 생각해 볼게요."
         if self.kb:
-            say = " ".join(self.kb[:2]) + " 자세한 설명은 AI 엔진이 돌아오면 이어서 할게요."
+            say = self._kb_text(" 자세한 설명은 AI 엔진이 돌아오면 이어서 할게요.")
         return Reply(say, intent="engine_down", engine="rules", origin=origin)
 
     def fallback_reply(self, q: str | None = None, origin: str | None = None) -> Reply | None:
@@ -1143,6 +1224,9 @@ class Brain:
         if m and m.group(0) == "멈춰" and len(re.sub(r"\W", "", low)) > 8 \
                 and not re.search(r"(기체|드론|헬기|\d\s*번|비행|모터|프로펠러|프롭|x500|trx)", low):
             m = None                               # "영상이 가끔 멈춰" 는 기체 명령이 아님 (v0.12)
+        fr = getattr(self, "frame", None)
+        if m and fr is not None and fr.self_act and not re.search(r"(해|시켜|띄워|날려|올려|내려|바꿔)\s*(줘|주세요|줄래|봐)", low):
+            return None                            # v0.17 "일단 띄워볼게" = 사용자가 스스로 하겠다는 말 (명령 아님) → 위험 판단·조언으로
         if m:
             question = ("?", "어떻게", "방법", "절차", "언제", "왜", "가능", "까", "했어", "했나", "했니",
                         "중이", "중인", "됐", "되었", "상태", "했는지", "하는지", "뭐야", "무엇", "돼", "될",
@@ -1895,7 +1979,9 @@ class Brain:
         """이브 자신에 대한 질문(누구·할 수 있는 일·못 하는 일·상태·실수) → 자기 모델에서 사실을 꺼내고 말은 AI 가"""
         if self.reg.kind in ("feedback_eve", "challenge", "boast", "about_us", "light_choice", "experience"):
             return None                     # v0.14 '이브 요즘 말이 많아졌다?'는 자기소개를 청한 게 아니라 이브에 대한 지적·장난
-        if re.search(r"(너|넌|니가|네가|이브)\S*\s*.{0,10}(기분|감정|의식|마음|느껴|느낄|외로|행복|슬퍼|화나|좋아하는\s*거|싫어하는\s*거|취향)", q):
+        if getattr(self, "frame", None) is not None and self.frame.subject == "user":
+            return None                     # v0.17 "나 지금 고도 너무 높아 기분이" 는 사용자 이야기 ('너무'의 '너'를 이브로 읽던 문제)
+        if re.search(r"(^|\s)(너|넌|니가|네가|이브)\S*\s*.{0,10}(기분|감정|의식|마음|느껴|느낄|외로|행복|슬퍼|화나|좋아하는\s*거|싫어하는\s*거|취향)", q):
             # v0.13 감정·의식 질문: 사람처럼 느낀다고 하지 않되, 일관된 성격·관점은 솔직하게 (실측: 작은 모델 "기분은 있음")
             fact = ("이브는 사람처럼 감정이나 의식을 느끼지 않는다(그런 척하지 않음). 대신 일관된 성격이 있고, 상황에 대한 판단(우려·만족·확신)을 말한다. "
                     "일할 때의 관점·취향(판단 기준): 근거 있는 결정, 정리된 로그, 체크리스트, 여유 있는 배터리를 선호하고 "
@@ -2387,6 +2473,8 @@ class Brain:
 
     def _vehicles_relevant(self, snap: dict, active: list) -> bool:
         """기체 데이터를 이번 답 문맥에 넣을지 — 일상·업무 대화에 비행 이야기가 끼어들지 않게"""
+        if getattr(self, "_no_vehicle", False) and not any(a.level == "critical" for a in active):
+            return False                   # v0.17 사람의 상태 이야기 — 위급 경고가 아니면 기체 데이터 빼고
         if active:
             return True
         t = self.turn_read
@@ -2705,7 +2793,7 @@ class Brain:
         ans = clean_voice(re.sub(r"[*#`>]+", "", ans).strip())
         ans = re.sub(r"\[(상황 메모|이브의 계산 결론|이번 답 방식|사용자 말|관련 기억[^\]]*|기체 데이터|지금)\]\s*", "", ans)
         ans = re.sub(r"(^|\n)\s*[\[(](결론|메모|참고[^\])]*|해석|방식|길이|계산된 결론[^\])]*)[\])]\s*:?\s*", r"\1", ans)   # 작은 모델이 옮긴 메모 머리말
-        ans = to_haeyo(drop_garbled(ans))
+        ans = to_haeyo(drop_garbled(drop_stray_english(ans)))
         ans = drop_feeling_claims(polite_pronouns(ans, self.address()))
         if not self.reg.literal:
             # v0.14 장난·농담을 "그건 사실이에요"로 받는 문장 제거 (실측: 1.7B '나 오늘부로 회사 대표 됐어 ㅋㅋ' → '아니요, 그건 사실이에요')
@@ -2929,7 +3017,38 @@ class Brain:
                 txt += f"{vid}번에는 경고가 있어요({ts[0].rstrip('.')}). "
         return Reply(txt.strip(), intent="vehicle_compare", origin=origin)
 
+    VEHICLE_INTENTS = ("status", "battery", "altitude", "speed", "gps", "link", "wind", "position", "return", "alerts", "mode",
+                       "diagnose", "assess", "compare", "vehicle_compare")
+
     def _rules_answer(self, q: str, snap: dict, mem: list) -> Reply:
+        r = self._rules_answer_base(q, snap, mem)
+        eve_about = ("feeling", "self", "intro", "help")
+        f0 = getattr(self, "frame", None)
+        if not getattr(self, "_no_vehicle", False) or (r.intent not in self.VEHICLE_INTENTS and r.intent != "unknown"
+                                                       and not (f0 is not None and f0.subject == "user" and r.intent in eve_about)):
+            return r
+        origin = snap["origin"]
+        if True:
+            # v0.17 사람의 상태 이야기에 기체 수치로 답하지 않음 — AI 가 없으면 문맥형 답(공감·기분)으로
+            f = getattr(self, "frame", None)
+            if f is not None and f.subject == "eve":
+                return self._self_state_reply(origin)
+            if f is not None and f.plain:
+                self.reg = read_register(f.plain)
+                self.turn_read = read_turn(f.plain)
+            plain = f.plain if f is not None and f.plain else q
+            rr = self._context_answer(plain, origin, rules_only=True)
+            if rr:
+                rr.engine = "rules"
+                return rr
+            if plain != q:
+                rb = self._rules_answer_base(plain, snap, mem)
+                if rb.intent not in self.VEHICLE_INTENTS + eve_about + ("unknown",):
+                    return rb
+            return Reply("말씀 들었어요. 제가 표정을 볼 수는 없지만, 무리하지 마세요." if is_question(q) else
+                         "그랬군요. 무리하지 말고 쉬어 가면서 해요.", intent="person_state", origin=origin)
+
+    def _rules_answer_base(self, q: str, snap: dict, mem: list) -> Reply:
         low = q.lower().replace(" ", "")
         origin = snap["origin"]
         vs = snap["vehicles"]
@@ -2982,6 +3101,19 @@ class Brain:
         if has("도움", "뭘할수", "무엇을할수", "기능", "할수있"):
             return Reply("기체 상태와 경고 분석, 비행해도 되는지 판단, 아까와 달라진 점 비교, 시스템 상태 확인, "
                          "기억해 두기와 알림 설정을 할 수 있어요. 예를 들어 '지금 비행해도 돼?'라고 물어보세요.", intent="help", origin=origin)
+        if has("몇시", "시간", "시각") and not has("비행시간") and \
+                re.search(r"(회의|미팅|일정|약속|마감|출발|도착|발표|면접|점검|시험|교육|행사|내일|모레|어제|다음\s*주)", q):
+            # v0.17 "내일 회의 몇 시였지?" 는 지금 시각이 아니라 일정 질문 — 알림·계획 기록에서만, 없으면 없다고
+            terms = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q) if w not in ("내일", "모레", "어제", "몇시", "시였지", "시야", "였지", "이었지")]
+            hits = [r for r in self.memory.reminders() if any(t[:2] in r["text"] for t in terms)]
+            if hits:
+                r0 = hits[0]
+                return Reply(f"'{r0['text']}' 알림이 {kt('%m월 %d일 %H시 %M분', r0['due'])}으로 잡혀 있어요.", intent="schedule", origin=origin)
+            pl = self.plans.related(q) if hasattr(self, "plans") else []
+            if pl:
+                return Reply(f"기록에는 '{(pl[0].get('what') or '')[:50]}' 정도만 있고 시각은 없어요. 시각을 알려 주시면 알림으로 맞춰 둘게요.",
+                             intent="schedule", origin=origin)
+            return Reply("그 일정은 제 기록에 없어요. 시각을 알려 주시면 알림으로 맞춰 둘게요.", intent="schedule", origin=origin)
         if has("몇시", "시간", "시각") and not has("비행시간"):
             now = dt.datetime.now()
             mm = f"{now.minute}분" if now.minute else "정각"
@@ -3297,6 +3429,26 @@ def _ss_past(m: re.Match) -> str:
     ch = m.group(1)
     code = ord(ch) - 0xAC00
     return ch + "어요." if 0 <= code < 11172 and code % 28 == 20 else m.group(0)    # 종성 ㅆ (졌다·났다·됐다·봤다)
+
+
+# v0.17 한국어 답에 섞인 영어 낱말(작은 모델 실측: "gonna", "else") — 약어·제품명·단위는 둠
+_EN_KEEP = {"lipo", "lihv", "gps", "rtk", "esc", "px4", "ardupilot", "qgc", "qgroundcontrol", "rtl", "hdop", "rssi", "fpv", "mavlink",
+            "winter", "eve", "gcs", "cpu", "gpu", "ram", "vram", "usb", "wifi", "gemma", "qwen", "llama", "cuda", "vulkan", "rvc",
+            "pdf", "excel", "word", "hwp", "ok", "km", "kg", "mah", "wh", "ms", "hz", "khz", "db", "ekf", "imu", "pwm", "ai"}
+_EN_MAP = {"battery": "배터리", "drone": "드론", "okay": "알겠어요", "sorry": "죄송해요", "yes": "네", "thanks": "고마워요"}
+
+
+def drop_stray_english(ans: str) -> str:
+    if not re.search(r"[가-힣]", ans or ""):
+        return ans
+    def fix(m):
+        w = m.group(0)
+        lw = w.lower()
+        if lw in _EN_KEEP or not w.islower() or re.search(r"\d", w):
+            return w
+        return _EN_MAP.get(lw, "")
+    out = re.sub(r"(?<![A-Za-z0-9./_-])[A-Za-z]{2,}(?![A-Za-z0-9./_-])", fix, ans)
+    return re.sub(r"\s{2,}", " ", re.sub(r"\s+([,.!?])", r"\1", out)).strip()
 
 
 def _drop_unasked_control(text: str) -> str:
