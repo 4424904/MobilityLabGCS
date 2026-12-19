@@ -93,10 +93,22 @@ NEG_CUE = re.compile(r"(줄|짧아|위험|손상|망가|나빠|부풀|않|안\s|
 _STOP = {"보관", "하는", "게", "제일", "좋잖아", "배터리", "그거", "이거", "때는", "할", "때", "것", "거"}
 
 
+SYN = [(r"(꽉\s*채워|꽉\s*채운|가득\s*채|풀\s*충전|풀충|100\s*%|만충|완전\s*충전)", "완충"),
+       (r"(0\s*%|바닥까지|다\s*쓰고|끝까지\s*쓰|완전히\s*방전|방전시켜)", "완전 방전"),
+       (r"(빵빵|불룩|부풀)", "부풀"), (r"(리포)", "LiPo")]
+
+
+def _norm_claim(q: str) -> str:
+    for pat, rep in SYN:
+        q = re.sub(pat, rep, q)
+    return q
+
+
 def claim_conflict(q: str, kb: list[str]) -> str | None:
     """사용자가 확인을 구하는 주장(q)의 핵심어가 내장 지식에서 '하면 안 되는 것' 쪽 문장에 나오면 그 문장을 돌려줌. 확실치 않으면 None"""
     if not kb or not ASSERT.search(q):
         return None
+    q = _norm_claim(q)
     words = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q) if w not in _STOP]
     stems = {re.sub(r"(해서|하고|하면|으로|에서|에는|해야|이야|이에요|은|는|이|가|을|를|도|만)$", "", w) for w in words}
     stems = {w for w in stems if len(w) >= 2}

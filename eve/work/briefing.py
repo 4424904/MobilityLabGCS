@@ -71,6 +71,14 @@ def morning_due(eve, work) -> bool:
     return dt.datetime.now().hour >= int(p.get("briefing_hour", 6))
 
 
+def _decision_gist(t: str) -> str:
+    """v0.17 기록 머리말('[결정] 12/19 사용자가 …')을 빼고 사람이 말하듯 — 실측: 머리말이 답에 그대로 나옴"""
+    t = re.sub(r"^\[결정\]\s*(\d{1,2}/\d{1,2}\s*)?(사용자(가|:)\s*)?", "", t)
+    t = re.sub(r"\s*\('[^']*'\)\s*$", "", t).split(" → ")[0]
+    t = re.sub(r"\s*장비를\s*", " ", t).strip()
+    return t[:60]
+
+
 def wrapup(eve, work) -> str:
     """업무 종료 정리 — 오늘 실제 기록(완료 작업·할 일·결정·멈춘 일)만 근거로. 내일 준비 한 가지"""
     start = dt.datetime.now().replace(hour=0, minute=0, second=0).timestamp()
@@ -90,7 +98,7 @@ def wrapup(eve, work) -> str:
     if failed:
         parts.append(f"'{failed[-1].title}' 작업은 실패했어요({failed[-1].result[:60]})")
     if eps:
-        parts.append("오늘 정한 것은 " + "; ".join(re.sub(r"^\[결정\]\s*사용자:\s*", "", e["text"]).split(" → ")[0][:60] for e in eps[:2]) + "예요")
+        parts.append("오늘 정한 것은 " + "; ".join(_decision_gist(e["text"]) for e in eps[:2]) + "예요")
     if open_t:
         tomorrow = dt.datetime.now() + dt.timedelta(days=1)
         t_end = tomorrow.replace(hour=23, minute=59).timestamp()

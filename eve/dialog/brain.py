@@ -446,6 +446,7 @@ class Brain:
             self.reg = prim
         if self.intents.multi and not self.intents.retract and self.intents.primary and len(self.intents.commands) < 2 \
                 and self.intents.primary.reg.kind == "instruction" and \
+                _has_object(self.intents.primary.text) and \
                 all(p.reg.kind not in ("instruction", "question", "explain", "urgent") for p in self.intents.asides()):
             # v0.15 "아 오늘 메일 폭탄이다. 내일 10시에 회의 알림 맞춰 줘" → 지시 부분만 실행 대상으로 (감정 문장이 알림 내용에 섞이지 않게)
             q = self.intents.primary.text
@@ -454,6 +455,18 @@ class Brain:
         # v0.17 말의 틀: 누가(사용자·이브·기체)·하려는지/안 하려는지·주제 전환 — 다른 판단들이 함께 씀
         self.frame = read_frame(q)
         self._no_vehicle = self.frame.subject == "user" and self.frame.person_state
+        st0 = getattr(turn, "stance", None)
+        if st0 is not None and st0.disagree and self.frame.stance in ("refrain", "done"):
+            # v0.17 "바람 세서 오늘 비행은 접자" — 보수적인 결정에 '데이터는 괜찮다'며 반박하지 않음(세트 H 실측). 데이터는 참고 한 줄로
+            bad = [c for c in st0.checks if c.get("verdict") == "disagree"]
+            st0.disagree = False
+            for c in bad:
+                c["verdict"] = "unknown"
+            st0.notes.append("사용자가 보수적으로(하지 않기로·쉬기로) 결정했다. 결정을 존중하고 반박하지 말 것. "
+                             + (f"참고로 이브 데이터는 {bad[0]['data']}이지만 현장 판단이 우선이라고 한 줄만." if bad else ""))
+            self._respect_refrain = bad[0]["data"] if bad else ""
+        else:
+            self._respect_refrain = None
         if self.frame.shift and self.frame.core and self.frame.core != q:
             q = self.frame.core                       # "배터리 얘기 말고 다른 거, 내일 회의 몇 시였지?" → 뒷말이 본 질문
             turn.q = q
@@ -513,6 +526,7 @@ class Brain:
             r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
         r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
         r = r or self._said_recall(q, origin)
+        r = r or self._attr_memory(q, origin)           # v0.17 '무엇은 어떻다'·'~로 바뀌었어'·'~ 무슨 요일이었지?' — 주제 열쇠로 기억·정정·회상
         r = r or self._person_state(q, origin)          # v0.17 사용자·이브의 상태 이야기 — 기체 데이터로 답하지 않게
         r = r or self._context_answer(q, origin)          # v0.14 문맥형 결 (AI 가 없을 때의 답·사실 준비)
         r = r or (None if self.reg.kind in NOT_INSTRUCTION else self._statement_ack(q, origin))          # v0.11 결정·기술 문제·이름을 알려 준 말 → 기록하고 짧게 받음
@@ -556,11 +570,18 @@ class Brain:
             # v0.16 "배터리 얼마나 남았어?"는 지금 값 질문 — 기준 지식(페일세이프 설정)으로 답하던 것(장시간 실행 실측 10/10)을 막음
             live_q = bool(re.search(r"(얼마나\s*남|남았|남은\s*거|지금\s*(몇|얼마)|현재\s*(몇|얼마)|왜\s*.{0,6}(경고|알림|경보)\s*.{0,4}(떴|났|울|나와))", q)) and \
                 not re.search(r"(기준|보관|권장|설정|파라미터|몇\s*[vV]|볼트|전압|규정|해야)", q)
-            if not self.facts and not live_q and KNOW_Q.search(q) and not (self.turn_read.act == "data_question" and re.search(r"(어때|몇\s*이야|얼마야|상태)\s*\??$", q)):
+            from ..cog.knowledge import ASSERT as _ASSERT, _norm_claim
+            claim_q = bool(_ASSERT.search(q)) and not live_q
+            if not self.facts and not live_q and (KNOW_Q.search(q) or claim_q) and not (self.turn_read.act == "data_question" and re.search(r"(어때|몇\s*이야|얼마야|상태)\s*\??$", q)):
                 from ..cog.knowledge import lookup
                 from ..cog.knowledge import claim_conflict
-                self.kb = lookup(q)
+                if claim_q:                              # 확인받으려는 주장은 약하게 걸리는 기준도 대조 (틀린 주장을 놓치지 않게)
+                    self.kb = list(dict.fromkeys(lookup(q, min_score=0.05) + lookup(_norm_claim(q))))[:2]
+                else:
+                    self.kb = lookup(q)
                 self._kb_contra = claim_conflict(q, self.kb) if self.kb else None
+                if claim_q and not self._kb_contra and not KNOW_Q.search(q):
+                    self.kb = []                         # 확인받으려는 말인데 기준과 부딪히지 않으면 기준 낭독은 하지 않음
                 if self.kb and not self.facts:
                     self.facts = ("일반적인 기준으로 답할 것(기체·제조사 설명서와 회사 기준이 우선이라고 짧게 덧붙임): "
                                   + " ".join(self.kb))
@@ -906,6 +927,21 @@ class Brain:
         except Exception:  # noqa: BLE001
             pass
         rk = self.risk.check(q, getattr(self, "frame", None).stance if getattr(self, "frame", None) else None)
+        fr = getattr(self, "frame", None)
+        if not rk and fr is not None and fr.stance in ("refrain", "done") and not is_question(q) and \
+                re.search(r"(비행|띄우|날리|이륙|시험|임무|운용|작업|출동|촬영)", q) and fr.subject != "eve":
+            # v0.17 보수적인 운용 결정(접자·미루자·그만할게) — 존중하고 기록, 데이터는 참고 한 줄 (반박·잔량 낭독 없음)
+            note = getattr(self, "_respect_refrain", None)
+            try:
+                if self.perms.policy("memory.write") == "allow":
+                    self.memory.add("episode", f"[결정] {kt('%m/%d')} 사용자: {q[:60]}", 0.6, "user",
+                                    key="decide:" + re.sub(r"\W", "", q)[:20] + ":" + kt("%Y%m%d"), confidence=0.95)
+            except Exception:  # noqa: BLE001
+                pass
+            say = "알겠어요, 그렇게 하죠." + (f" 참고로 제 데이터로는 {note}지만, 현장 판단이 우선이에요." if note else "")
+            r = Reply(say, intent="decision_ack", origin=origin)
+            return r if (not ai or small or slow) else self._via_ai(r, "사용자의 보수적인 운용 결정을 존중하고 짧게 받을 것. 반박하거나 다시 해 보자고 하지 말 것."
+                                                                     + (f" 데이터({note})는 참고로 한 줄만." if note else ""))
         if rk and rk["kind"] == "agree":
             # v0.17 "부푼 배터리는 이번에 안 쓸 거야" — 사용자의 결정(사용자 말)으로 기록하고 짧게 받음 (잔량을 읽어 주지 않음)
             try:
@@ -952,6 +988,10 @@ class Brain:
         c = getattr(self, "_kb_contra", None)
         if c:
             body = f"그건 아니에요. {c} " + body.replace(c, "").replace("  ", " ").strip()
+        elif re.search(r"(맞지|맞죠|잖아|거지\??$|그렇지\??$)", self.cur_q or ""):
+            nums = re.findall(r"\d+(?:\.\d+)?", self.cur_q or "")
+            if nums and all(n in body for n in nums):
+                body = "맞아요. " + body                   # v0.17 맞는 기준을 확인받을 때는 먼저 맞다고
         return body + tail
 
     def _self_state_reply(self, origin: str) -> Reply:
@@ -963,6 +1003,102 @@ class Brain:
                       (f"다만 30분 안에 오류가 {len(recent)}건 있었어요." if recent else "지금 오류 기록도 없어요.") +
                       ("" if st in ("ready", "", None) else " 대화 엔진은 다시 준비하는 중이에요.")),
                      intent="self_state", origin=origin)
+
+    def _attr_memory(self, q: str, origin: str) -> Reply | None:
+        """v0.17 속성 기억 (eve/cog/attrs.py). 사용자 말은 사용자 출처로, 바뀌면 예전 값은 '대체됨'으로 남기고 최신을 답함"""
+        from ..cog import attrs as A
+        if self.reg.kind in ("joke", "tease", "nonsense", "irony", "banter_reply"):
+            return None
+        can_w = self.perms.policy("memory.write") != "deny"
+        can_r = self.perms.policy("memory.read") == "allow"
+        if is_question(q) and can_r:
+            subj = A.asked_subject(q)
+            row = None
+            with self.memory.lock:
+                rows = [dict(r) for r in self.memory.db.execute(
+                    "SELECT * FROM memories WHERE key LIKE 'attr:%' AND status='active'").fetchall()]
+            qn = re.sub(r"\s+", "", q)
+            cands = [r for r in rows if r["key"][5:] and r["key"][5:] in qn]
+            if subj and not cands:
+                cands = [r for r in rows if re.sub(r"\s+", "", subj) in r["key"]]
+            if cands:
+                row = max(cands, key=lambda r: (len(r["key"]), r.get("updated") or 0))
+            if not row:
+                return None
+            with self.memory.lock:
+                old = self.memory.db.execute("SELECT text FROM memories WHERE replaced_by=? ORDER BY updated DESC LIMIT 1",
+                                             (row["id"],)).fetchone()
+            prev = ""
+            if old:
+                ov = _attr_value(old["text"])
+                prev = f" 처음엔 {A.ida(ov, '라고')} 하셨다가 바꾸셨어요." if ov else ""
+            self._last_attr_subj = row["key"][5:]
+            return Reply(f"{A.ida(row['text'].rstrip('.'))}." + prev, intent="attr_recall", origin=origin)
+        if not can_w:
+            return None
+        ch = A.read_change(q, getattr(self, "_last_attr_subj", "") or "")
+        dc = None if ch else A.read_decl(q)
+        hit = ch or dc
+        if not hit:
+            return None
+        key = A.key_for(hit["subj"])
+        text = A.fact_text(hit["subj"], hit["value"])
+        try:
+            row = self.memory.add("fact", text, 0.7, "user", key=key, evidence=q, confidence=1.0)
+        except Exception:  # noqa: BLE001
+            return None
+        self._last_attr_subj = re.sub(r"\s+", "", hit["subj"])
+        if row and row.get("id"):
+            self._turn_saved.append(row["id"])
+        if ch:
+            was = (row or {}).get("replaced", {}).get("text", "") if row else ""
+            wasv = _attr_value(was) if was else (ch.get("old") or "")
+            return Reply(f"알겠어요, {A.ro(text)} 고쳐 둘게요." + (f" 전에는 {A.ida(wasv, '였죠')}." if wasv else ""), intent="attr_change", origin=origin)
+        return Reply(f"알겠어요. {A.ida(text)}, 기억해 둘게요.".replace("이에요,", "이라고요,").replace("예요,", "라고요,"), intent="attr_save", origin=origin)
+
+    SCHED_Q = re.compile(r"(몇\s*시|언제|무슨\s*요일|며칠)")
+    SCHED_N = re.compile(r"(회의|미팅|일정|약속|마감|출발|도착|발표|면접|점검|교육|행사|세미나|워크숍|출장|시험|심사|보고)")
+
+    def _status_oneline(self, snap: dict) -> str:
+        vs = [v for v in snap.get("vehicles", []) if not v.get("stale")]
+        if not vs:
+            return "지금 들어오는 기체 데이터가 없어요."
+        modes = {v.get("mode") for v in vs}
+        ids = "·".join(str(v["vid"]) for v in vs)
+        bat = "·".join(f"{v['battery_pct']:.0f}" for v in vs if v.get("battery_pct") is not None)
+        sat = "·".join(str(v["satellites"]) for v in vs if v.get("satellites") is not None)
+        act = list(self.rules.active.values())
+        al = f"경고 {len(act)}건({act[0].text.split(' — ')[0]})" if act else "경고 없음"
+        mode = (f"모두 {modes.pop()}" if len(modes) == 1 else "/".join(str(v.get("mode")) for v in vs))
+        pre = "가상 데이터로 " if snap.get("origin") == "SIM" else ""
+        tail = f"{al}이에요." if act else "경고는 없어요."
+        return f"{pre}{ids}번 {mode}, 배터리 {bat}%, 위성 {sat}개, {tail}"
+
+    def _schedule_answer(self, q: str, origin: str) -> Reply | None:
+        """v0.17 '내일 회의 몇 시였지?'·'모레 교육 몇 시부터야?' — 지금 시각이나 장비 사양이 아니라 일정 질문.
+        알림·계획·속성 기억에 있으면 그대로, 없으면 없다고 (지어내지 않음)"""
+        if not (is_question(q) and self.SCHED_Q.search(q) and self.SCHED_N.search(q)) or re.search(r"^\s*지금\s*몇\s*시", q):
+            return None
+        if self.perms.policy("memory.read") != "allow":
+            return None
+        terms = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q) if not re.search(r"(내일|모레|어제|몇시|시였|시야|였지|이었지|언제|부터|까지|였더라|이었더라|다음|이번)", w)]
+        stems = {re.sub(r"(은|는|이|가|을|를|도)$", "", w) for w in terms}
+        hits = [r for r in self.memory.reminders() if any(t and t in r["text"] for t in stems)]
+        if hits:
+            r0 = hits[0]
+            return Reply(f"'{r0['text']}' 알림이 {kt('%m월 %d일 %H시 %M분', r0['due'])}으로 잡혀 있어요.", intent="schedule", origin=origin)
+        pl = self.plans.related(q) if hasattr(self, "plans") else []
+        if pl:
+            p0 = pl[0]
+            when = ""
+            try:
+                from ..mind.plans import _day
+                when = _day(p0["due"]) if p0.get("due") else ""
+            except Exception:  # noqa: BLE001
+                when = ""
+            return Reply(f"기록에는 '{(p0.get('what') or '')[:40]}'" + (f"이 {when}로 있고" if when else "만 있고") +
+                         " 시각은 없어요. 시각을 알려 주시면 알림으로 맞춰 둘게요.", intent="schedule", origin=origin)
+        return Reply("그 일정은 제 기록에 없어요. 시각을 알려 주시면 알림으로 맞춰 둘게요.", intent="schedule", origin=origin)
 
     def _person_state(self, q: str, origin: str) -> Reply | None:
         """v0.17 '나 오늘 배터리 방전이야'·'나 상태 어때 보여?' — 사람의 상태 이야기. 기체 데이터를 읽지 않고 사람에게 하듯.
@@ -1708,7 +1844,9 @@ class Brain:
             self.settings.update({"proactive": {"dnd_until": 0}})
             return Reply("방해 금지를 풀었어요.", intent="dnd", origin=origin)
         # 업무 종료 정리
-        if w and re.search(r"(퇴근|오늘\s*(한\s*일|업무)?\s*정리|하루\s*정리|업무\s*마무리|오늘\s*뭐\s*했)", s):
+        if w and re.search(r"(퇴근|오늘\s*(한\s*일|업무)?\s*정리|하루\s*정리|업무\s*마무리|오늘\s*뭐\s*했)", s) and \
+                not re.search(r"(퇴근\s*하고\s*싶|퇴근\s*시켜\s*줘|퇴근\s*언제|집\s*가고\s*싶|퇴근\s*하면\s*좋겠)", s):
+            # v0.17 "퇴근하고 싶다"는 바람(기분) — 업무 정리 요청이 아님 (처음 보는 문장 시험 실측)
             from ..work.briefing import wrapup
             facts = wrapup(self.eve, w)
             if re.search(r"퇴근", s):
@@ -2193,6 +2331,9 @@ class Brain:
     # ---------- 빠른 응답: AI 를 거치지 않아도 되는 짧은 반응·정확해야 하는 기억 ----------
     def _quick(self, q: str, origin: str) -> Reply | None:
         last = next((m["content"] for m in reversed(self.short) if m["role"] == "assistant"), "")
+        sch = self._schedule_answer(q, origin)
+        if sch:
+            return sch
         snap = self.hub.snapshot()
         if (self.turn_read.act == "joke" or (self.reg.tone == "playful" and self.reg.kind in NON_WORK_KINDS)) and \
                 (self.rules.active or any(v.get("armed") for v in snap["vehicles"])):
@@ -2219,7 +2360,7 @@ class Brain:
             if key == "role":
                 self._pending_field = ("role", time.time())
             return Reply("그건 아직 들은 적이 없어요. 알려 주시면 기억해 둘게요.", intent="memory_profile", origin=origin)
-        if re.search(r"^\s*(방금|아까|금방)\s*(뭐라고|뭐라|무슨\s*말)\s*(했|그랬|하셨)|^\s*(다시|한\s*번\s*더)\s*(말해|얘기해)|^\s*못\s*들었", q):
+        if re.search(r"^\s*(방금|아까|금방)\s*(너|네가|니가|이브)?\s*(뭐라고|뭐라|무슨\s*말)\s*(했|그랬|하셨)|^\s*(다시|한\s*번\s*더)\s*(말해|얘기해)|^\s*못\s*들었", q):
             # v0.16 "방금 뭐라고 했지?" = 내가 한 말을 다시 (실측: '실제로 한 일' 목록으로 답함)
             if last:
                 body = re.sub(r"\s+", " ", last).strip()
@@ -3044,6 +3185,8 @@ class Brain:
 
     def _rules_answer(self, q: str, snap: dict, mem: list) -> Reply:
         r = self._rules_answer_base(q, snap, mem)
+        if r.intent == "status" and re.search(r"(한\s*줄|짧게|간단히|요약|한마디|핵심만)", q) and snap.get("vehicles"):
+            r = Reply(self._status_oneline(snap), intent="status", origin=snap["origin"])   # v0.17 "한 줄로만" (세트 H 실측: 긴 두 줄)
         eve_about = ("feeling", "self", "intro", "help")
         f0 = getattr(self, "frame", None)
         if not getattr(self, "_no_vehicle", False) or (r.intent not in self.VEHICLE_INTENTS and r.intent != "unknown"
@@ -3123,19 +3266,9 @@ class Brain:
         if has("도움", "뭘할수", "무엇을할수", "기능", "할수있"):
             return Reply("기체 상태와 경고 분석, 비행해도 되는지 판단, 아까와 달라진 점 비교, 시스템 상태 확인, "
                          "기억해 두기와 알림 설정을 할 수 있어요. 예를 들어 '지금 비행해도 돼?'라고 물어보세요.", intent="help", origin=origin)
-        if has("몇시", "시간", "시각") and not has("비행시간") and \
-                re.search(r"(회의|미팅|일정|약속|마감|출발|도착|발표|면접|점검|시험|교육|행사|내일|모레|어제|다음\s*주)", q):
-            # v0.17 "내일 회의 몇 시였지?" 는 지금 시각이 아니라 일정 질문 — 알림·계획 기록에서만, 없으면 없다고
-            terms = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q) if w not in ("내일", "모레", "어제", "몇시", "시였지", "시야", "였지", "이었지")]
-            hits = [r for r in self.memory.reminders() if any(t[:2] in r["text"] for t in terms)]
-            if hits:
-                r0 = hits[0]
-                return Reply(f"'{r0['text']}' 알림이 {kt('%m월 %d일 %H시 %M분', r0['due'])}으로 잡혀 있어요.", intent="schedule", origin=origin)
-            pl = self.plans.related(q) if hasattr(self, "plans") else []
-            if pl:
-                return Reply(f"기록에는 '{(pl[0].get('what') or '')[:50]}' 정도만 있고 시각은 없어요. 시각을 알려 주시면 알림으로 맞춰 둘게요.",
-                             intent="schedule", origin=origin)
-            return Reply("그 일정은 제 기록에 없어요. 시각을 알려 주시면 알림으로 맞춰 둘게요.", intent="schedule", origin=origin)
+        sch = self._schedule_answer(q, origin)
+        if sch:
+            return sch
         if has("몇시", "시간", "시각") and not has("비행시간"):
             now = dt.datetime.now()
             mm = f"{now.minute}분" if now.minute else "정각"
@@ -3458,6 +3591,22 @@ _EN_KEEP = {"lipo", "lihv", "gps", "rtk", "esc", "px4", "ardupilot", "qgc", "qgr
             "winter", "eve", "gcs", "cpu", "gpu", "ram", "vram", "usb", "wifi", "gemma", "qwen", "llama", "cuda", "vulkan", "rvc",
             "pdf", "excel", "word", "hwp", "ok", "km", "kg", "mah", "wh", "ms", "hz", "khz", "db", "ekf", "imu", "pwm", "ai"}
 _EN_MAP = {"battery": "배터리", "drone": "드론", "okay": "알겠어요", "sorry": "죄송해요", "yes": "네", "thanks": "고마워요"}
+
+
+_GENERIC_CMD = {"알림", "알람", "맞춰", "맞춰줘", "줘", "기억", "기억해", "기억해줘", "저장", "저장해", "추가", "추가해", "적어", "적어줘",
+                "알려", "알려줘", "메모", "메모해", "해줘", "해", "주세요", "그거", "이거", "그것", "이것", "그걸", "이걸", "꼭", "좀", "둬", "놔"}
+
+
+def _has_object(cmd: str) -> bool:
+    """v0.17 지시 부분에 대상이 있는지 — '내일 회의는 10시야. 알림 맞춰 줘'의 '알림 맞춰 줘'는 대상이 앞 문장에 있음(실측: 알림이 안 만들어짐)"""
+    words = [w for w in re.findall(r"[가-힣A-Za-z0-9]+", cmd or "") if w not in _GENERIC_CMD and not re.fullmatch(r"(줘|줄래|주세요|해|해줘|둬|놔)\S*", w)]
+    return bool(words)
+
+
+def _attr_value(text: str) -> str:
+    """'정기 점검은 매주 수요일 오전' → '매주 수요일 오전'"""
+    m = re.match(r"^.+?[은는]\s+(.+)$", text or "")
+    return m.group(1).strip() if m else ""
 
 
 def _content_toks(text: str) -> set:

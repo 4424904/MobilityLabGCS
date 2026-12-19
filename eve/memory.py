@@ -570,7 +570,9 @@ def extract(text: str) -> list[dict]:
                     "importance": 0.9, "value": m.group(1).strip(), "field": "address"})
     m = re.search(r"(?:(?:내|제)\s*|(?:^|[.,]\s*|고\s+|요\s+))(?:직책|직함|직급|역할|담당|업무)은\s*(.+?)(?:이고요?|이며|고요?)?" + _END, t)
     if m:
-        out.append({"kind": "profile", "key": "profile:role", "text": f"사용자 직책·역할: {m.group(1).strip()}",
+        role = re.split(r"[.!?]\s", m.group(1).strip() + " ")[0].strip()        # v0.17 '총괄이야. 기억해 줘' → '총괄'
+        role = re.sub(r"(이야|야|입니다|이에요|예요|이고|임)[.!]?$", "", role).strip()
+        out.append({"kind": "profile", "key": "profile:role", "text": f"사용자 직책·역할: {role}",
                     "importance": 0.85})
     m = re.search(r"(?:나는|난|저는|전)\s*(.{1,20}?)\s*(?:을|를)?\s*(좋아해|좋아합니다|선호해|선호합니다|싫어해|싫어합니다|별로야)", t)
     if m:
@@ -664,4 +666,8 @@ def parse_reminder(text: str, now: float | None = None) -> tuple[float, str] | N
     body = re.sub(r"^(이브야?|저기)\s*", "", body).strip(" ,.")
     body = re.sub(r"([가-힣])(?:으)?라고$", r"\1기", body).strip()   # '쓰라고' → '쓰기', '확인하라고' → '확인하기'
     body = re.sub(r"(하도록|하게)$", "하기", body)
+    # v0.17 '내일 회의는 10시야. 알림 맞춰 줘' → '회의' (시각을 떼고 남은 '는야'·'은 이야' 같은 찌꺼기 정리)
+    body = re.sub(r"\s*[.!]\s*$", "", body)
+    body = re.sub(r"(은|는|이|가)?\s*(이야|야|예요|이에요|입니다|이다)?\s*[.!]?$", "", body).strip(" ,.")
+    body = re.sub(r"(은|는)\s*$", "", body).strip()
     return due, body or "알림"

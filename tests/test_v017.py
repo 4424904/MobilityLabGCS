@@ -138,3 +138,50 @@ def test_gpu_profile_8gb():
     assert rvc_margin_mb(hw, v) == 1536 and rvc_margin_mb(hw, {"rvc_enabled": True, "processing": "cpu"}) == 768
     assert rvc_margin_mb({"nvidia": [{"vram_total_gb": 16}]}, v) == 2048
     assert recommend({"nvidia": [], "gpus": []}, v)["class"] == "cpu"
+
+
+def test_attribute_memory_declare_change_recall():
+    b, _ = _brain()
+    r = asyncio.run(b.ask("주간 회의는 매주 월요일 10시야"))
+    assert r.intent == "attr_save"
+    r = asyncio.run(b.ask("아 아니다, 주간 회의 화요일 10시로 바뀌었어"))
+    assert r.intent == "attr_change" and "화요일" in r.text
+    r = asyncio.run(b.ask("주간 회의 무슨 요일이었지?"))
+    assert r.intent == "attr_recall" and "화요일" in r.text and "월요일" in r.text      # 최신 + 바뀐 이력
+    assert asyncio.run(b.ask("내 이름은 홍길동이야")).intent != "attr_save"               # 이름은 프로필 기억으로
+
+
+def test_conservative_decision_is_respected():
+    b, _ = _brain()
+    r = asyncio.run(b.ask("바람 세서 오늘 비행은 접자"))
+    assert r.intent == "decision_ack" and "현장 판단이 우선" in r.text
+
+
+def test_schedule_and_reminder_context():
+    b, _ = _brain()
+    r = asyncio.run(b.ask("내일 회의는 10시야. 알림 맞춰 줘"))
+    assert r.intent == "reminder" and "'회의'" in r.text
+    r = asyncio.run(b.ask("내일 회의 몇 시였지?"))
+    assert r.intent == "schedule" and "10시" in r.text
+
+
+def test_wrapup_not_for_wishing_and_clean_gist():
+    from eve.work.briefing import _decision_gist
+    assert _decision_gist("[결정] 12/19 사용자가 프로펠러 균열·파손 장비를 이미 처리함 ('깨진 프롭')") == "프로펠러 균열·파손 이미 처리함"
+    b, _ = _brain()
+    assert asyncio.run(b.ask("퇴근하고 싶다")).intent != "wrapup"
+
+
+def test_repeat_with_pronoun_and_oneline_status():
+    b, _ = _brain()
+    asyncio.run(b.ask("GPS 괜찮아?"))
+    r = asyncio.run(b.ask("방금 너 뭐라고 했지?"))
+    assert r.intent == "repeat"
+    r = asyncio.run(b.ask("지금 기체 상태 한 줄로만"))
+    assert r.text.count("기체") <= 1 and "배터리" in r.text
+
+
+def test_claim_synonyms_and_agreement():
+    b, _ = _brain()
+    assert asyncio.run(b.ask("배터리 보관할 땐 꽉 채워 두는 게 맞지?")).text.startswith("그건 아니에요")
+    assert asyncio.run(b.ask("LiPo 보관은 3.8V 정도가 맞지?")).text.startswith("맞아요")
