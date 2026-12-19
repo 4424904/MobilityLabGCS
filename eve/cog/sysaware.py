@@ -120,6 +120,11 @@ def perf_reply(f: dict) -> tuple[str, list[str]]:
         fixes.append("설정 > AI 엔진에서 더 작은 모델을 고르거나, GPU 가 있으면 GPU 가속을 켜면 빨라져요")
         if (f.get("fast") or {}).get("off"):
             fixes.append(f"보조 모델은 꺼져 있어요({f['fast']['off']})")
+    elif (rt.get("first_ms") or 0) > 15000:
+        # 평균은 괜찮아도 방금 답이 느렸으면 그 측정값이 원인 — '느린 원인이 없다'고 하지 않음
+        causes.append(f"방금 답은 {rt.get('model') or rt.get('provider') or 'AI'}가 첫 글자까지 {rt['first_ms'] / 1000:.1f}초 걸렸어요"
+                      + ("(GPU 없이 CPU 로만 계산)" if eng.get("backend") in ("cpu", "") else ""))
+        fixes.append("짧은 질문은 보통 더 빨라요. 계속 느리면 설정 > AI 엔진에서 더 작은 모델이나 GPU 가속을 쓰면 돼요")
     if (f.get("cpu") or 0) >= 85:
         causes.append(f"CPU 사용률이 {f['cpu']:.0f}%로 높아요")
         fixes.append("다른 무거운 프로그램을 닫으면 나아져요")

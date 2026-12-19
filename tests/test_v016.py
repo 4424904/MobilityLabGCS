@@ -269,3 +269,13 @@ def test_local_provider_restarts_engine_after_repeated_connect_errors():
     assert e.n == 0
     p.note_failure(LLMError("내장 AI 서버에 연결할 수 없음 (ConnectError)", "network"))
     assert e.n == 1
+
+
+def test_perf_reply_names_slow_last_answer_even_if_average_ok():
+    from eve.cog.sysaware import perf_reply
+    say, causes = perf_reply({"engine": {"state": "ready", "backend": "cpu", "avg_first_ms": 9000, "model": "Gemma 4 E4B"},
+                              "route": {"model": "Gemma 4 E4B", "first_ms": 22600}, "cpu": 30, "ram_used": 50})
+    assert causes and "22.6초" in say and "CPU" in say and "특별히 느린 원인이 보이지 않" not in say
+    say2, c2 = perf_reply({"engine": {"state": "ready", "backend": "cpu", "avg_first_ms": 3000},
+                           "route": {"model": "Qwen3 1.7B", "first_ms": 2300}, "cpu": 30, "ram_used": 50})
+    assert not c2 and "2.3초" in say2
