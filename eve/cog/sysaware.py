@@ -65,7 +65,9 @@ def actions_reply(acts: list[dict]) -> str:
         if isinstance(p.get("steps"), list):
             what = f" {len(p['steps'])}개 추가({', '.join(str(x)[:14] for x in p['steps'][:3])}{'…' if len(p['steps']) > 3 else ''})"
         elif p.get("text"):
-            what = f" '{str(p['text'])[:24]}'"
+            t = re.sub(r"\s*\((말한 날|AI 추출)[^)]*\)?\s*$", "", str(p["text"]))           # v0.17 기록 꼬리표는 빼고
+            t = re.sub(r"^\[[^\]]*\]\s*(\d{1,2}/\d{1,2}\s*)?", "", t)
+            what = f" '{t[:24]}{'…' if len(t) > 24 else ''}'"
         else:
             res = re.sub(r"^(바로 실행|승인 후 실행|자동 허용):\s*", "", str(r.get("result") or ""))[:40]
             what = f"({res})" if res and res not in ("None", "ok", "") and not res.isdigit() else ""

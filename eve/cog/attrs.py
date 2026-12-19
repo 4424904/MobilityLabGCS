@@ -38,6 +38,8 @@ def read_decl(q: str) -> dict | None:
     t = q.strip()
     if "?" in t or re.search(r"(해\s*줘|해\s*주세요|알려|맞춰|할까|하자|싶|좋아|싫어|피곤|힘들|ㅋㅋ|ㅎㅎ|잖아|거든|해야|어야|라서|니까|면\s|지만|는데|던데|결정|하기로|정했)", t):
         return None
+    if re.search(r"(ㄹ게|[을를]?\s*(쓸|할|갈|볼|올|낼|줄|칠|놓을|둘)게|래|려고|겠어|거야|어요|아요|았어|었어|했어)[.!~ ]*$", t):
+        return None                     # "보고서 초안은 내일 오전에 쓸게" — 앞으로 할 일(계획), 속성 아님
     m = DECL.match(t)
     if not m:
         return None
@@ -46,7 +48,7 @@ def read_decl(q: str) -> dict | None:
         return None
     if subj in STOP_SUBJ or len(subj) < 2 or PROFILE_SUBJ.search(subj) or not _valueish(val, subj):
         return None
-    return {"subj": subj, "value": re.sub(r"(이야|야|예요|이에요|입니다)$", "", val).strip()}
+    return {"subj": subj, "value": clean_value(val)}
 
 
 CHANGE_TAIL = re.compile(r"^(?P<head>.+?)\s*(?:으로|로)\s*(?:바뀌었|바뀜|바뀐대|변경됐|변경되었|변경|옮겼|바꿨|미뤄졌|당겨졌)\S*[.!~ ]*$")
@@ -87,6 +89,10 @@ def asked_subject(q: str) -> str:
 
 def key_for(subj: str) -> str:
     return "attr:" + re.sub(r"\s+", "", subj)
+
+
+def clean_value(v: str) -> str:
+    return re.sub(r"\s*(이다|이야|입니다|이에요|예요|야)?[.!]*$", "", (v or "").strip()).strip()
 
 
 def fact_text(subj: str, value: str) -> str:

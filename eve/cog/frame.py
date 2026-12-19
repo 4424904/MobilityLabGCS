@@ -78,6 +78,9 @@ def stance_of(q: str) -> str:
     proceed = False
     if re.search(r"(했었지|했었나|했던가|했었어\?|하자고\s*했|쓰자고\s*했|라고\s*했|기억\s*나)", q):
         return "none"                          # 지난 말을 되묻는 것 — 지금 하려는 게 아님
+    if re.search(r"(폐기|교체|버리|버릴|반납|격리|수리|고치|고칠|갈아)\S*\s*(할|하자|할게|할래|할\s*거|하려고|해야|끼울)", q) and \
+            not re.search(r"(교체|수리|점검)\s*(안|없이)", q):
+        return "refrain"                       # "그 배터리는 내일 폐기할 거야" — 문제 장비를 처리하겠다는 안전한 결정
     if re.search(r"(빼고|제외하고|말고)\s.*(다른|새|여분|예비)\s*\S*\s*(로|으로)", q):
         return "refrain"                       # "그건 빼고 다른 배터리로 갈게" — 문제 장비는 안 씀(대체)
     for m in PROCEED_V.finditer(q):

@@ -394,6 +394,8 @@ async function fillSettings(withDevices = true) {
       ["최근 음성 처리", rv.last_ms ? `${(rv.last_ms / 1000).toFixed(2)}초${rv.rtf ? ` (말 길이의 ×${rv.rtf})` : ""}` : "-"],
       ["처리 시간", (() => { const t = status.voice_timings || {}; const f = (k) => t["last_" + k] != null ? `${Math.round(t["last_" + k])}ms <span class="hint">(평균 ${Math.round(t["avg_" + k])})</span>` : "-";
         return `기본 음성 ${f("tts_ms")} · 변환 ${f("rvc_ms")} · 질문→첫 소리 ${f("question_to_audio_ms")}`; })()],
+      ["이번 실행 변환", (() => { const v = status.voice_stats || {}; const w = (v.winter || 0) + (v.winter_cached || 0), b = (v.base || 0) + (v.alert_fallback || 0), f = v.rvc_fail || 0;
+        return `<span class="${f || b ? "mid" : "ok"}">Winter ${w}문장</span>` + (b ? ` · 기본 음성 대체 ${b}` : "") + (f ? ` · <span class="bad">변환 실패 ${f}</span>` : ""); })()],
       ["최근 출력", status.last_voice ? `${status.last_voice.voice === "winter" ? '<span class="ok">Winter 변환</span>' : '<span class="bad">' + esc(VOICE_KO[status.last_voice.voice] || status.last_voice.voice || "-") + "</span>"} · 기본 음성 ${esc(status.last_voice.engine || "-")}` : "-"],
     ].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>
     ${rv.imported ? `<p class="hint">${esc(rv.imported)}</p>` : ""}`;

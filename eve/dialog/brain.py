@@ -817,7 +817,13 @@ class Brain:
                     raise LLMError("AI 가 빈 응답을 보냈습니다", "empty")
                 if lead:
                     from ..cog.reason import AGREE_START
-                    text = f"{lead} {AGREE_START.sub('', text).lstrip(' ,.')}".strip()
+                    body = AGREE_START.sub('', text).lstrip(' ,.')
+                    c_ = getattr(self, "_choice", None)
+                    if c_ and c_.get("pick") and self.reg.kind == "light_choice":
+                        # v0.17 이브가 고른 메뉴 뒤에 AI 가 다른 메뉴를 또 권하는 문장은 뺌 (실측: '국밥 어때요? 김치찌개 어때요?')
+                        sents = re.split(r"(?<=[.!?])\s+", body)
+                        body = " ".join(x for x in sents if not (re.search(r"(어때요|추천|드세요|먹자|좋겠어요)", x) and c_["pick"] not in x)).strip()
+                    text = f"{lead} {body}".strip()
                 if self.facts_reply and self.facts_reply.intent == "memory_banter" and not re.search(r"(농담|장난|웃자고)", text):
                     text = self.facts_reply.text    # v0.13 실측(E4B): '농담으로 기억'이라고 알려 줘도 "과제를 맡으셨다고 하셨어요"라고 답함 → 기록대로
                 if self.facts_reply and LEAK.search(text):      # 지시문을 그대로 읽은 답 → 계산 결과 문장으로
@@ -957,7 +963,7 @@ class Brain:
         rk = self.risk.check(q, getattr(self, "frame", None).stance if getattr(self, "frame", None) else None)
         fr = getattr(self, "frame", None)
         if not rk and fr is not None and fr.stance in ("refrain", "done") and not is_question(q) and \
-                re.search(r"(비행|띄우|날리|이륙|시험|임무|운용|작업|출동|촬영)", q) and fr.subject != "eve":
+                re.search(r"(비행|띄우|날리|이륙|시험|임무|운용|작업|출동|촬영|배터리|리포|팩|프롭|프로펠러|모터|기체|부품)", q) and fr.subject != "eve":
             # v0.17 보수적인 운용 결정(접자·미루자·그만할게) — 존중하고 기록, 데이터는 참고 한 줄 (반박·잔량 낭독 없음)
             note = getattr(self, "_respect_refrain", None)
             try:
@@ -1060,8 +1066,10 @@ class Brain:
             if old:
                 ov = _attr_value(old["text"])
                 prev = f" 처음엔 {A.ida(ov, '라고')} 하셨다가 바꾸셨어요." if ov else ""
-            self._last_attr_subj = row["key"][5:]
-            return Reply(f"{A.ida(row['text'].rstrip('.'))}." + prev, intent="attr_recall", origin=origin)
+            subj_txt = re.match(r"^(.+?)[은는]\s", row["text"])
+            self._last_attr_subj = subj_txt.group(1) if subj_txt else row["key"][5:]
+            body = A.fact_text(self._last_attr_subj, _attr_value(row["text"])) if subj_txt else A.clean_value(row["text"])
+            return Reply(f"{A.ida(body)}." + prev, intent="attr_recall", origin=origin)
         if not can_w:
             return None
         ch = A.read_change(q, getattr(self, "_last_attr_subj", "") or "")
@@ -1075,7 +1083,7 @@ class Brain:
             row = self.memory.add("fact", text, 0.7, "user", key=key, evidence=q, confidence=1.0)
         except Exception:  # noqa: BLE001
             return None
-        self._last_attr_subj = re.sub(r"\s+", "", hit["subj"])
+        self._last_attr_subj = hit["subj"]
         if row and row.get("id"):
             self._turn_saved.append(row["id"])
         if ch:
@@ -2987,7 +2995,8 @@ class Brain:
         ans = clean_voice(re.sub(r"[*#`>]+", "", ans).strip())
         ans = re.sub(r"\[(상황 메모|이브의 계산 결론|이번 답 방식|사용자 말|관련 기억[^\]]*|기체 데이터|지금)\]\s*", "", ans)
         ans = re.sub(r"(^|\n)\s*[\[(](결론|메모|참고[^\])]*|해석|방식|길이|계산된 결론[^\])]*)[\])]\s*:?\s*", r"\1", ans)   # 작은 모델이 옮긴 메모 머리말
-        ans = to_haeyo(drop_garbled(drop_stray_english(ans)))
+        ans = to_haeyo(formal_to_haeyo(drop_garbled(drop_stray_english(ans))))
+        ans = re.sub(r"(그\s*부분은\s*)?(?<![가-힣])사용자(님)?(가|께서|는)\s+", "", ans)      # v0.17 기록 말투 '사용자가 …하셨어요'를 대화 말투로
         ans = drop_feeling_claims(polite_pronouns(ans, self.address()))
         if not self.reg.literal:
             # v0.14 장난·농담을 "그건 사실이에요"로 받는 문장 제거 (실측: 1.7B '나 오늘부로 회사 대표 됐어 ㅋㅋ' → '아니요, 그건 사실이에요')
@@ -3487,6 +3496,8 @@ BODY_CLAIM = re.compile(r"(^|\s)(저(는|도)?\s*)?[^.!?]{0,20}(먹을게요|먹
 
 _PROMISE = re.compile(r"(정리|작성|요약|찾아|보내|공유|만들어|준비|검토|확인|조사|알아보|살펴|분석|계획을\s*세워)\S*\s*(해\s*)?(서\s*)?(\S+\s*)?"
                       r"(드릴게요|드리겠습니다|드릴께요|둘게요|놓을게요|볼게요|보겠습니다)[.!]?$")
+# v0.17 이브가 할 수 없는 몸 쓰는 일('폐기 처리하겠습니다' — 30분 대화 실측 E4B)
+_PHYS_PROMISE = re.compile(r"(폐기|교체|수리|설치|운반|옮기|충전|분해|조립|가져다|갖다|버리)\S*\s*(처리\s*)?(하겠습니다|할게요|해\s*둘게요|해\s*드릴게요|하겠어요)[.!]?$")
 
 
 def drop_work_promises(text: str) -> str:
@@ -3494,7 +3505,7 @@ def drop_work_promises(text: str) -> str:
     실제로 실행되는 일(알림·할 일·기억·작업)은 AI 를 부르기 전에 이브가 처리하므로 여기 오는 약속은 지켜지지 않음.
     빼고 나서 남는 문장이 없으면 그대로 둠"""
     sents = re.split(r"(?<=[.!?])\s+", text.strip())
-    keep = [x for x in sents if not _PROMISE.search(x.strip()) or re.search(r"(알림|기억해\s*둘|기록해\s*둘)", x)]
+    keep = [x for x in sents if not (_PROMISE.search(x.strip()) or _PHYS_PROMISE.search(x.strip())) or re.search(r"(알림|기억해\s*둘|기록해\s*둘)", x)]
     return " ".join(keep) if keep and len(keep) < len(sents) else text
 
 
@@ -3635,9 +3646,10 @@ def _has_object(cmd: str) -> bool:
 
 
 def _attr_value(text: str) -> str:
-    """'정기 점검은 매주 수요일 오전' → '매주 수요일 오전'"""
+    """'정기 점검은 매주 수요일 오전' → '매주 수요일 오전' (다른 경로로 합쳐진 '…이다.' 끝맺음은 뗌)"""
+    from ..cog.attrs import clean_value
     m = re.match(r"^.+?[은는]\s+(.+)$", text or "")
-    return m.group(1).strip() if m else ""
+    return clean_value(m.group(1)) if m else ""
 
 
 def _content_toks(text: str) -> set:
@@ -3700,6 +3712,27 @@ def to_haeyo(text: str) -> str:
     for pat, rep in _HAEYO:
         text = re.sub(pat + r"(?=\s|$)", rep, text)
     text = re.sub(r"([가-힣])다\.(?=\s|$)", _ss_past, text)
+    return text
+
+
+_FORMAL = [   # v0.17 '~습니다' → 해요체 (E4B 가 해요체·합쇼체를 섞음 — 30분 대화 실측). 인격 카드의 말투는 해요체
+    (r"하겠습니다", "할게요"), (r"두겠습니다", "둘게요"), (r"드리겠습니다", "드릴게요"), (r"보겠습니다", "볼게요"),
+    (r"부르겠습니다", "부를게요"), (r"([가-힣])겠습니다", r"\1겠어요"),
+    (r"([았었였했됐갔왔봤줬켰졌])습니다", r"\1어요"), (r"합니다", "해요"), (r"됩니다", "돼요"), (r"드립니다", "드려요"),
+    (r"있습니다", "있어요"), (r"없습니다", "없어요"), (r"같습니다", "같아요"), (r"좋습니다", "좋아요"), (r"맞습니다", "맞아요"),
+    (r"않습니다", "않아요"), (r"아닙니다", "아니에요"), (r"줍니다", "줘요"), (r"봅니다", "봐요"), (r"납니다", "나요"),
+]
+
+
+def formal_to_haeyo(text: str) -> str:
+    for pat, rep in _FORMAL:
+        text = re.sub(pat + r"(?=[.!?,\s]|$)", rep, text)
+    def ipnida(m):
+        w = m.group(1)
+        c = w[-1]
+        bat = "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 != 0
+        return w + ("이에요" if bat else "예요")
+    text = re.sub(r"([가-힣A-Za-z0-9%]+)입니다(?=[.!?,\s]|$)", ipnida, text)
     return text
 
 
