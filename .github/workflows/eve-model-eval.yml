@@ -45,34 +45,6 @@ jobs:
           - { key: soak-e4b-kill, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 60 --kill-at 30" }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.10" }
-      - name: melo
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libsndfile1 ffmpeg > /dev/null
-          python -m pip install -q --upgrade pip
-          python -m pip install -q torch==2.4.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -q "git+https://github.com/myshell-ai/MeloTTS.git@209145371cff8fc3bd60d7be902ea69cbdb7965a" edge-tts huggingface_hub librosa soundfile
-          python -m unidic download > /dev/null 2>&1 || true
-          python tools/voice_prep.py voice-prep
-          du -sh voice-prep/* || true
-      - uses: actions/upload-artifact@v4
-        with: { name: voice-prep, path: voice-prep, retention-days: 3 }
-  eval:
-    if: ${{ !contains(github.event.head_commit.message, '[voice-prep]') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 330
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # v0.16 진단 — 1차 장시간 실행(E4B)에서 내장 AI 가 처음부터 응답 불가(연결 오류)였던 원인: 문맥 저장·복원 / --swa-full / 둘 다 끔
-          - { key: soak-e4b,        repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 25" }
-          - { key: soak-e4b-nokv,   repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 25 --ai kv_persist=False" }
-          - { key: soak-e4b-noswa,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--soak 25 --ai swa_full=off" }
-          - { key: soak-q17,        repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--soak 25" }
-    steps:
-      - uses: actions/checkout@v4
         with: { ref: "${{ matrix.ref || github.sha }}", fetch-depth: 0 }
       - name: app code of another version (tools stay current)
         if: ${{ matrix.app_ref }}
