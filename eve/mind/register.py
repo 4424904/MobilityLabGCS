@@ -96,7 +96,8 @@ class Register:
                 "banter_reply": "이브 농담에 대한 반응", "fact": "사실 전달", "question": "질문", "explain": "설명 요청",
                 "small_talk": "가벼운 일상 대화", "statement": "일반 진술", "retract": "앞 말이 농담이었다고 밝힘",
                 "experience": "한 일을 들려줌(경험 보고)", "feedback_eve": "이브의 말·상태에 대한 지적", "challenge": "도발·비꼼(진짜 지시 아님)",
-                "boast": "가벼운 자기 자랑", "about_us": "이브와의 관계에 대한 질문", "light_choice": "가벼운 선택 고민"}.get(self.kind, self.kind)
+                "boast": "가벼운 자기 자랑", "about_us": "이브와의 관계에 대한 질문", "light_choice": "가벼운 선택 고민",
+                "joke_request": "농담을 청함"}.get(self.kind, self.kind)
 
 
 def analyze(text: str, *, last_eve: str = "", eve_joked: bool = False, alerts: int = 0, flight: bool = False,
@@ -125,6 +126,11 @@ def analyze(text: str, *, last_eve: str = "", eve_joked: bool = False, alerts: i
     # 1) 급한 상황 — 웃음 표시가 있어도 진지하게 (단, '죽겠다' 같은 과장만 있는 건 아님)
     if "urgent" in has and not ("joke_meta" in has) and not (laugh and "urgent" in has and not alerts and re.search(r"(큰일|어떡해)", low)):
         r.kind, r.tone, r.literal, r.memory, r.length, r.humor_ok, r.confidence = "urgent", "urgent", True, "skip", "short", False, 0.8
+        return _context(r, alerts, flight)
+    # 1-0) v0.17 "농담 하나 해 줘" — 농담을 청함 (30분 연속 대화 실측 E4B: '업무 지시'로 읽혀 "농담은 지금 상황에 맞지 않아요")
+    if re.search(r"(농담|개그|아재\s*개그|드립|웃긴\s*(얘기|이야기|거|말)|재밌는\s*(얘기|이야기|거|말))\s*(하나|좀|한\s*번|한번)?\s*(해|들려|말해|던져|쳐|해\s*봐|해\s*줘)", low) \
+            and not re.search(r"(농담\s*(말고|아니고|그만))", low):
+        r.kind, r.tone, r.literal, r.memory, r.length, r.humor_ok, r.confidence = "joke_request", "playful", True, "skip", "short", not alerts and not flight, 0.85
         return _context(r, alerts, flight)
     # 1-1) "농담 말고", "진지하게" — 장난을 끝내고 진지한 이야기로
     if re.search(r"(농담\s*(말고|아니고|빼고|그만)|장난\s*(말고|그만|아니고)|진지하게|진심으로|진짜\s*궁금)", low):
@@ -311,6 +317,7 @@ def plan_line(r: Register, humor_level: int, initiative: str = "") -> str:
         "tease": "이브를 놀리고 있다. 발끈하거나 해명하지 말고 여유 있게 받아칠 것. 실제로 틀린 지적이면 그 부분은 인정.",
         "irony": "반어(비꼬는 말)일 가능성이 높다. 칭찬으로 받지 말고, 말 속 진짜 뜻(불만·아쉬움)을 알아채서 짧게 대응. 필요하면 실제 문제를 짚을 것.",
         "joke": "농담이다. 정색하거나 설명하지 말고 짧게 재치 있게 받아칠 것.",
+        "joke_request": "사용자가 농담을 청했다. 서두·설명 없이 짧은 농담 하나를 바로(드론·관제·사무실 소재 좋음). 앞에서 한 농담은 되풀이하지 말 것.",
         "exaggeration": "과장된 표현이다. 숫자·말 그대로 받지 말고 그만큼 많다/힘들다는 뜻으로 이해할 것.",
         "explain": "설명을 원한다. 결론부터, 필요한 만큼 충분히(문단 2~3개까지).",
         "question": "질문이다. 묻는 것에 바로 답할 것.",

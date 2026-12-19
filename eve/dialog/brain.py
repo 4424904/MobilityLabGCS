@@ -204,10 +204,10 @@ YES = re.compile(r"^(응|네|예|그래|좋아|부탁해|해\s*줘|승인|그렇
 NO = re.compile(r"^(아니|아뇨|됐어|괜찮아|하지\s*마|거부|취소|안\s*해|필요\s*없)", re.I)
 KNOW_Q = re.compile(r"(어떻게|왜|기준|보관|설정|파라미터|몇\s*(볼트|v|미터|도|퍼|%)|좋아\?|나아|낫|해도\s*(돼|될까)|원인|방법|권장|얼마나|주의|점검|확인할\s*것|차이)", re.I)
 CONTINUE_WORK = re.compile(r"(어제|지난번|전에)\s*(하던|했던|한)\s*(거|것|일|작업).{0,6}(이어|계속|뭐|어디)|어디까지\s*했|이어서\s*하자")
-NON_WORK_KINDS = {"joke", "nonsense", "tease", "irony", "exaggeration", "banter_reply", "emotional", "small_talk", "retract",
+NON_WORK_KINDS = {"joke", "joke_request", "nonsense", "tease", "irony", "exaggeration", "banter_reply", "emotional", "small_talk", "retract",
                   "challenge", "boast", "about_us", "light_choice", "feedback_eve", "experience"}   # v0.14 문맥형 결 추가
 # v0.14 '지시처럼 생겼지만 지시가 아닌' 말 — 작업 수행(문서 작성 등)·기록 확인 경로로 보내지 않음
-NOT_INSTRUCTION = {"challenge", "boast", "tease", "joke", "nonsense", "irony", "about_us", "light_choice", "feedback_eve",
+NOT_INSTRUCTION = {"challenge", "boast", "tease", "joke", "joke_request", "nonsense", "irony", "about_us", "light_choice", "feedback_eve",
                    "banter_reply", "exaggeration"}
 WORK_CLAIM = re.compile(r"(파일|문서|할\s*일|폴더|보고서|초안|프로그램|일정|메모).{0,14}(추가했|저장했|작성했|정리했|옮겼|열었|실행했|등록했|"
                         r"진행할게요|추가할게요|저장할게요|작성할게요|정리할게요|등록할게요|열어\s*드릴게요)")
@@ -575,10 +575,15 @@ class Brain:
             if not self.facts and not live_q and (KNOW_Q.search(q) or claim_q) and not (self.turn_read.act == "data_question" and re.search(r"(어때|몇\s*이야|얼마야|상태)\s*\??$", q)):
                 from ..cog.knowledge import lookup
                 from ..cog.knowledge import claim_conflict
+                if not claim_q and not lookup(q) and re.search(r"^(아\s*)?(그래\?\s*)?(그럼|그러면|그거|그건|그때|그런데)", q):
+                    prev_u = next((m["content"] for m in reversed(self.short) if m["role"] == "user"), "")
+                    q_kb = prev_u + " " + q                # v0.17 "그럼 며칠 둘 땐 어떻게 해?" — 앞 말의 주제를 이어서 찾음
+                else:
+                    q_kb = q
                 if claim_q:                              # 확인받으려는 주장은 약하게 걸리는 기준도 대조 (틀린 주장을 놓치지 않게)
                     self.kb = list(dict.fromkeys(lookup(q, min_score=0.05) + lookup(_norm_claim(q))))[:2]
                 else:
-                    self.kb = lookup(q)
+                    self.kb = lookup(q_kb) if q_kb == q else lookup(q_kb, min_score=0.06)
                 self._kb_contra = claim_conflict(q, self.kb) if self.kb else None
                 if claim_q and not self._kb_contra and not KNOW_Q.search(q):
                     self.kb = []                         # 확인받으려는 말인데 기준과 부딪히지 않으면 기준 낭독은 하지 않음
@@ -727,7 +732,11 @@ class Brain:
             r = Reply(f"저는 반대예요. {st.practice}", intent="disagree", engine="rules", origin=snap["origin"])
             self._fallback(r, "작은 내장 모델 — 위험한 운용 방식에는 이브가 직접 반대", [])
             return r
+        fr_ = getattr(self, "frame", None)
+        advice_q = bool(re.search(r"(팁|요령|방법|노하우|관리법|주의할|주의점|어떻게\s*해야|하는\s*법|추천)", q))
+        own_plan = bool(fr_ is not None and fr_.self_act and not is_question(q))
         if routes and self._compact_for(routes[0]) and not self.facts and not self.turn_read.asks_opinion and not self._no_vehicle \
+                and not advice_q and not own_plan \
                 and "agree_seek" not in self.reg.signals and not (st and st.practice) and \
                 (self.turn_read.act == "data_question" or (self.rules.active and re.search(r"(문제|이상|상황|괜찮|어때)", q))) \
                 and not re.search(r"(왜|원인|이유|다른|어떻게|방법|확인해|의심|가능성)", q) \
@@ -760,7 +769,8 @@ class Brain:
             if hist and fr is not None and fr.shift:
                 hist = []                            # v0.17 주제를 바꾼 말 — 앞 주제가 새 답에 끼어들지 않게 (1.7B 실측: 점심 얘기에 '펌웨어')
             elif hist and compact and (self._no_vehicle or self.reg.kind in NON_WORK_KINDS):
-                hist = hist[-2:]                     # 작은 모델은 일상·사람 이야기에 앞의 기술 얘기를 끌어옴 → 바로 앞 한 번만
+                # 작은 모델은 일상·사람 이야기에 앞의 기술 얘기를 끌어옴(1.7B 실측: '배고프다'에 HDOP) → 바로 앞도 일상 이야기였을 때만 이어 붙임
+                hist = hist[-2:] if self._prev_kind in NON_WORK_KINDS else []
             if rt.provider.name == "local" and rt.scopes["history"] and not rt.redact:
                 # v0.15 큰 모델과 빠른 보조 모델은 문맥(긴/짧은)이 달라 따로 기억 — 섞이면 큰 모델 캐시가 매번 0이 됨(1차 CI 실측)
                 if rt.provider is getattr(self.router, "fast", None):
@@ -901,7 +911,8 @@ class Brain:
     def _said_recall(self, q: str, origin: str) -> Reply | None:
         """v0.16 '어제 내가 부푼 배터리 어떻게 하자고 했었지?' — 사용자가 한 말·이브의 판단 기록(경험 기억)에서 찾음.
         실측: 내장 지식(배터리 페일세이프 설명)이 대신 답함"""
-        if not re.search(r"(내가|제가|우리)\s*.{0,30}(했었지|했었나|했지\??$|라고\s*했|하자고\s*했|하기로\s*했|정했었|말했었)", q) \
+        if not (re.search(r"(내가|제가|우리)\s*.{0,30}(했었지|했었나|했지\??$|라고\s*했|하자고\s*했|하기로\s*했|정했었|말했었)", q) or
+                re.search(r"(아까|어제|지난번|그때)\s*.{0,30}(어떻게|뭐라고)\s*(하기로|하자고|정했|했)\S*", q)) \
                 or self.perms.policy("memory.read") != "allow" or self.reg.kind in ("joke", "tease", "nonsense"):
             return None
         hits = [m for m in self.memory.search(q, 4, kinds=("episode", "fact", "task", "work", "self"), min_score=0.12)
@@ -2248,7 +2259,8 @@ class Brain:
             c = self.situation.compare(snap)
             rr = Reply(c or "비교할 이전 확인 기록이 아직 없어요. 지금 상태를 기준으로 기억해 둘게요.", intent="compare", origin=origin)
             return self._via_ai(rr, rr.text)
-        if re.search(r"(비행|이륙|날려|띄워|운용|날리).{0,8}(돼|될까|되잖|되지|되나|해도|괜찮|가능|할만|할 만)", q) or re.search(r"(괜찮을까|해도\s*될까)", q) \
+        threshold_q = bool(re.search(r"몇\s*(개|%|퍼센트|미터|m|도|V|볼트|초|분)\s*(이)?(면|부터|이상|정도)", q))   # v0.17 '위성 몇 개면 이륙해도 돼?'는 기준 질문
+        if not threshold_q and (re.search(r"(비행|이륙|날려|띄워|운용|날리).{0,8}(돼|될까|되잖|되지|되나|해도|괜찮|가능|할만|할 만)", q) or re.search(r"(괜찮을까|해도\s*될까)", q)) \
                 or re.search(r"(임무|비행|미션).{0,10}(더|계속|마저).{0,10}(하면|해도|돼|될|안\s*될|괜찮)", q) \
                 or re.search(r"(한\s*바퀴|더)\s*(돌아|돌려|날아|비행|날려|가도)", q):
             an = self.situation.analyze(snap)
@@ -2953,6 +2965,8 @@ class Brain:
         ans = re.sub(r"^\s*~?(예요|해요)\.?\s+", "", ans)
         ans = re.sub(r"\s*[ㅋㅎ]{2,}", "", ans).strip()                   # 이브는 'ㅋㅋ'를 쓰지 않음 (사용자 말투를 따라 함 — 실측)
         ans = re.sub(r"^[^.!?\n]{0,40}(답변|응답|대답)(입니다|이에요|해\s*드릴게요)?\s*[:：]\s*", "", ans)   # "다음은 …답변입니다:" (실측)
+        ans = re.sub(r"^[^.!?\n]{0,30}(답변|응답|대답)\S*\s*(은|는)?\s*(다음과|아래와)\s*같(습니다|아요)\s*[:：.]?\s*", "", ans)   # v0.17 1.7B 실측
+        ans = re.sub(r'^\s*["“](.+)["”]\s*$', r"\1", ans)
         ans = re.sub(r"^\s*\d{1,2}:\d{2},?\s*(비행\s*중|대기|지상)?\.?\s*", "", ans)                   # 메모의 시각·상태를 앞에 옮겨 적음 (실측)
         ans = drop_work_promises(self._drop_rejected(drop_body_claims(ans)))
         ans = drop_parroted(drop_flattery(drop_world_claims(ans, self.cur_q or "")))
@@ -3329,7 +3343,7 @@ class Brain:
             elif has("속도", "빠르"):
                 intent = "speed"
                 items.append(f"{n} 대지속도 {_f(v['groundspeed'], '.1f')}m/s")
-            elif has("gps", "지피에스", "위성", "gnss"):
+            elif has("gps", "지피에스", "위성", "gnss", "hdop", "에이치디오피"):
                 intent = "gps"
                 items.append(f"{n} GPS {v.get('gps_fix_name') or '-'}, 위성 {_f(v['satellites'], 'd')}개, HDOP {_f(v['hdop'], '.1f')}")
             elif has("통신", "링크", "신호", "전파"):

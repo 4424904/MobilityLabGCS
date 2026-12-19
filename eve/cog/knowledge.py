@@ -88,13 +88,13 @@ def lookup(q: str, k: int = 2, min_score: float = 0.12) -> list[str]:
 
 # v0.17 사용자가 틀린 기준을 '~잖아·~맞지?'로 확인받으려 할 때 — 내장 지식과 부딪히는지 (처음 보는 문장 시험:
 # "LiPo는 완충해서 보관하는 게 제일 좋잖아" 에 기준 문장만 읽어 주고 '아니다'라고 말하지 않음)
-ASSERT = re.compile(r"(잖아|잖아요|맞지|맞죠|거지\??$|그렇지\??$|아니야\??$|아냐\??$|지\?$|게\s*(제일\s*)?(좋|낫|맞)|해야\s*(돼|하|지)|라며|라던데|라고\s*하던데)")
+ASSERT = re.compile(r"(잖아|잖아요|맞지|맞죠|거지\??$|그렇지\??$|아니야\??$|아냐\??$|지\?$|(쓰|하|되|좋|낫|가)지\s*[.!~]*$|게\s*(제일\s*)?(좋|낫|맞)|해야\s*(돼|하|지)|라며|라던데|라고\s*하던데)")
 NEG_CUE = re.compile(r"(줄|짧아|위험|손상|망가|나빠|부풀|않|안\s|금지|피하|피해|하지\s*마|말아야|아니|떨어|열화|발화|불량)")
 _STOP = {"보관", "하는", "게", "제일", "좋잖아", "배터리", "그거", "이거", "때는", "할", "때", "것", "거"}
 
 
-SYN = [(r"(꽉\s*채워|꽉\s*채운|가득\s*채|풀\s*충전|풀충|100\s*%|만충|완전\s*충전)", "완충"),
-       (r"(0\s*%|바닥까지|다\s*쓰고|끝까지\s*쓰|완전히\s*방전|방전시켜)", "완전 방전"),
+SYN = [(r"(꽉\s*채\S*|가득\s*채\S*|풀\s*충전\S*|풀충\S*|100\s*%\S*|만충\S*|완전\s*충전\S*)", "완충 "),
+       (r"(0\s*%\S*|바닥까지|다\s*쓰고|끝까지\s*쓰\S*|완전히\s*방전\S*|방전시켜\S*)", "완전 방전 "),
        (r"(빵빵|불룩|부풀)", "부풀"), (r"(리포)", "LiPo")]
 
 
@@ -112,9 +112,11 @@ def claim_conflict(q: str, kb: list[str]) -> str | None:
     words = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q) if w not in _STOP]
     stems = {re.sub(r"(해서|하고|하면|으로|에서|에는|해야|이야|이에요|은|는|이|가|을|를|도|만)$", "", w) for w in words}
     stems = {w for w in stems if len(w) >= 2}
+    common = {"LiPo", "lipo", "리포", "배터리", "셀", "보관", "수명", "사용", "기체", "비행"}
+    specific = {w for w in stems if w not in common}
     for para in kb:
         for sent in re.split(r"(?<=[.!?요])\s+", para):
-            hits = [w for w in stems if w in sent]
+            hits = [w for w in (specific or stems) if w in sent]   # 흔한 말(LiPo·배터리)만 겹치는 문장은 근거로 쓰지 않음
             if not hits:
                 continue
             for h in hits:

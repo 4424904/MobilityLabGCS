@@ -185,3 +185,26 @@ def test_claim_synonyms_and_agreement():
     b, _ = _brain()
     assert asyncio.run(b.ask("배터리 보관할 땐 꽉 채워 두는 게 맞지?")).text.startswith("그건 아니에요")
     assert asyncio.run(b.ask("LiPo 보관은 3.8V 정도가 맞지?")).text.startswith("맞아요")
+
+
+def test_c30_findings_generalized():
+    """30분 연속 대화(1차)에서 찾은 것 — 같은 문장이 아니라 같은 종류로 확인"""
+    from eve.cog.frame import stance_of
+    from eve.cog.risk import RiskJudge
+    assert stance_of("그건 빼고 다른 배터리로 갈게") == "refrain"
+    assert stance_of("보고서 초안 쓰기 추가해 줘") != "refrain"                   # '초안 쓰'의 '안'은 부정이 아님
+    r = RiskJudge()
+    assert r.check("셀 하나가 좀 부풀었는데 오늘만 쓸까")["kind"] == "new"         # 묻는 꼴의 진행도 위험 판단
+    assert r.check("너무 걱정하는 거 아니야?")["kind"] == "hold"
+    from eve.memory import parse_reminder
+    assert parse_reminder("그리고 오후 2시에 기체 점검 알림 맞춰 줘")[1] == "기체 점검"
+    from eve.mind.register import analyze
+    assert analyze("농담 하나 해 줘").kind == "joke_request" and analyze("농담 하나 해 줘").humor_ok
+    from eve.cog.sysaware import ACT_Q
+    assert ACT_Q.search("방금 실제로 한 일 뭐야?")
+    b, _ = _brain()
+    assert asyncio.run(b.ask("LiPo는 꽉 채워서 보관해야 다음에 바로 쓰지")).text.startswith("그건 아니에요")
+    r2 = asyncio.run(b.ask("아 그래? 그럼 며칠 둘 땐 어떻게 해?"))
+    assert "3.8" in r2.text                                                        # 앞 말의 주제(보관)를 이어서
+    r3 = asyncio.run(b.ask("GPS 위성이 몇 개면 이륙해도 될까?"))
+    assert r3.intent != "assess" and "위성" in r3.text                            # 기준 질문은 지금 데이터 판정이 아님

@@ -22,7 +22,7 @@ class Todos:
     def add(self, text: str, due: float | None = None, project: str | None = None, source: str = "user") -> dict:
         with self.m.lock:
             cur = self.m.db.execute("INSERT INTO todos(text,due,project,created,source) VALUES(?,?,?,?,?)",
-                                    (text.strip()[:300], due, project, time.time(), source))
+                                    (re.sub(r"^['\"“‘「]+|['\"”’」]+$", "", text.strip()).strip()[:300], due, project, time.time(), source))
             self.m.db.commit()
         return self.get(cur.lastrowid)
 

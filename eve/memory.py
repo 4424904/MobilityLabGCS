@@ -663,7 +663,8 @@ def parse_reminder(text: str, now: float | None = None) -> tuple[float, str] | N
     body = re.sub(r"(내일|모레|글피)\s*", "", body)
     body = re.sub(r"\s*(알림|알람)\s*(좀\s*)?(맞춰|설정해|잡아|걸어|등록해)\s*(줘|주세요|줄래)?[.!?]*", " ", body)
     body = re.sub(r"\s*(알려\s*줘|알려\s*주세요|알림|깨워\s*줘?|리마인드\s*해?\s*줘?|말해\s*줘)[.!?]*", " ", body)
-    body = re.sub(r"^(이브야?|저기)\s*", "", body).strip(" ,.")
+    body = re.sub(r"^(이브야?|저기|그리고|그럼|아|참|근데|또)\s+", "", body.strip()).strip(" ,.")
+    body = re.sub(r"\s{2,}", " ", body)
     body = re.sub(r"([가-힣])(?:으)?라고$", r"\1기", body).strip()   # '쓰라고' → '쓰기', '확인하라고' → '확인하기'
     body = re.sub(r"(하도록|하게)$", "하기", body)
     # v0.17 '내일 회의는 10시야. 알림 맞춰 줘' → '회의' (시각을 떼고 남은 '는야'·'은 이야' 같은 찌꺼기 정리)

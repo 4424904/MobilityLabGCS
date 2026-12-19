@@ -35,17 +35,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.17 1차 — 처음 보는 문장 세트 H(행동 검사), 30분 연속 대화(C30), 기존 회귀(E·F·G) + v0.16 앱 비교(H·C30)
+          # v0.17 2차 — 1차(13e58c6)의 세트 H·30분 대화에서 찾은 문제를 고친 코드. 같은 세트 다시 + 회귀(E·F·G). v0.16 비교는 1차 결과를 씀
           - { key: q17-H,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--script tools/eval_sets/h_unseen.txt --pause 2" }
           - { key: e4b-H,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h_unseen.txt --pause 2" }
-          - { key: v016-e4b-H,  repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h_unseen.txt --pause 2", app_ref: "eve-v0.16.0" }
           - { key: q17-C30,     repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--script tools/eval_sets/c30_workday.txt --pause 20" }
           - { key: e4b-C30,     repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c30_workday.txt --pause 10" }
-          - { key: v016-e4b-C30, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c30_workday.txt --pause 10", app_ref: "eve-v0.16.0" }
           - { key: e4b-G,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3" }
           - { key: e4b-E,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
           - { key: e4b-F,       repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
           - { key: q17-G,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set G --pause 3" }
+          - { key: q17-E,       repo: "unsloth/Qwen3-1.7B-GGUF",     name: "Qwen3 1.7B",  opt: "--set E --pause 3" }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ matrix.ref || github.sha }}", fetch-depth: 0 }

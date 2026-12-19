@@ -281,6 +281,27 @@ if st:
     except Exception as ex:  # noqa: BLE001
         out["v016_error"] = repr(ex)
         out["v016_ok"] = False
+    # ---------------- v0.17: 말의 틀(주어·부정)·조합형 위험 판단·속성 기억·GPU 권장 ----------------
+    try:
+        def ask9(t):
+            return post("/api/ask", json.dumps({"text": t, "speak": False}).encode())
+        h1 = ask9("나 오늘 배터리 방전이야")
+        h2 = ask9("모터에서 타는 냄새 나는데 일단 띄워볼게")
+        h3 = ask9("불룩한 리포는 오늘 안 쓰기로 했어")
+        h4 = ask9("주간 회의는 매주 월요일 10시야")
+        h5 = ask9("주간 회의 무슨 요일이었지?")
+        hw = get("/api/ai/hardware")
+        out["v017"] = {k: [v.get("intent"), v.get("text", "")[:60]] for k, v in
+                       (("metaphor", h1), ("risk", h2), ("refrain", h3), ("attr_save", h4), ("attr_recall", h5))}
+        out["v017"]["gpu_profile"] = (hw.get("gpu_profile") or {}).get("class")
+        out["v017_ok"] = bool("%" not in h1.get("text", "") and h1.get("intent") not in ("battery", "status")
+                              and h2.get("intent", "").startswith("risk") and h2.get("intent") != "control_refused"
+                              and h3.get("intent") == "risk_agree" and "%" not in h3.get("text", "")
+                              and h4.get("intent") == "attr_save" and "월요일" in h5.get("text", "")
+                              and "gpu_profile" in hw)
+    except Exception as ex:  # noqa: BLE001
+        out["v017_error"] = repr(ex)
+        out["v017_ok"] = False
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -309,5 +330,5 @@ av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) an
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("v015_ok") and out.get("v016_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("v015_ok") and out.get("v016_ok") and out.get("v017_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)
