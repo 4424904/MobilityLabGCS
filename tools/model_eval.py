@@ -764,9 +764,21 @@ def soak(eve: Eve, minutes: float, out: list) -> dict:
         i += 1
     st = eve.get("/api/status")
     vals = [r for _, r in rss if r]
+    tails = {}
+    for name in ("logs/llama-server.log", "logs/eve.log"):          # v0.16 장애 원인 확인용 (원문 끝부분)
+        try:
+            p = eve.user / name
+            tails[name] = p.read_text(encoding="utf-8", errors="replace").splitlines()[-80:] if p.exists() else []
+        except Exception as ex:  # noqa: BLE001
+            tails[name] = [repr(ex)]
+    try:
+        tails["eve_out"] = eve.log.read_text(encoding="utf-8", errors="replace").splitlines()[-80:]
+    except Exception:  # noqa: BLE001
+        pass
     return {"minutes": minutes, "turns": i, "errors": errors, "slow_over_60s": slow, "rss_series": rss,
             "rss_first_mb": vals[0] if vals else None, "rss_last_mb": vals[-1] if vals else None,
-            "rss_max_mb": max(vals) if vals else None, "status_errors": st.get("errors", [])[-5:] if isinstance(st, dict) else None}
+            "rss_max_mb": max(vals) if vals else None, "status_errors": st.get("errors", [])[-5:] if isinstance(st, dict) else None,
+            "engine_state": (eve.get("/api/ai").get("engine") or {}) if True else None, "log_tails": tails}
 
 
 def main():

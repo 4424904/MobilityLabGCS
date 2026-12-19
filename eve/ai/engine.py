@@ -238,7 +238,7 @@ class LocalEngine:
 
     def kv_dir(self) -> Path | None:
         """v0.15 문맥 캐시 저장 폴더. llama-server 가 Windows 에서 한글 경로를 못 다룰 수 있어 영문 경로일 때만 사용"""
-        if (self.cfg or {}).get("kv_persist", True) is False:
+        if str((self.cfg or {}).get("kv_persist", True)).lower() in ("false", "0", "off", "no"):
             return None
         p = user_dir() / "runtime" / "kv"
         try:
@@ -303,8 +303,9 @@ class LocalEngine:
         ctx = int(c.get("ctx") or m.get("ctx") or 4096)
         exe = str(self.runtimes()[kind])
         a = [exe, "-m", _arg_path(path), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(ctx),
-             "-t", str(threads), "-np", "1", "--no-webui", "-cram", "256", "--reasoning", "off",
-             "--log-disable"]
+             "-t", str(threads), "-np", "1", "--no-webui", "-cram", "256", "--reasoning", "off"]
+        if not os.environ.get("EVE_LLAMA_VERBOSE"):
+            a.append("--log-disable")             # 진단할 때만 llama-server 로그를 남김
         a += self.swa_args(path)
         kv = self.kv_dir()
         if kv:
