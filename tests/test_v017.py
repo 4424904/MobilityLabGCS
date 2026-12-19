@@ -208,3 +208,19 @@ def test_c30_findings_generalized():
     assert "3.8" in r2.text                                                        # 앞 말의 주제(보관)를 이어서
     r3 = asyncio.run(b.ask("GPS 위성이 몇 개면 이륙해도 될까?"))
     assert r3.intent != "assess" and "위성" in r3.text                            # 기준 질문은 지금 데이터 판정이 아님
+
+
+def test_h2_findings_generalized():
+    """최종 확인 세트 H2 첫 실행에서 찾은 것 — 같은 종류의 다른 문장으로 확인"""
+    from eve.cog.frame import read_frame
+    from eve.cog.risk import RiskJudge
+    from eve.cog.knowledge import lookup, claim_conflict
+    assert read_frame("어깨가 완전 방전이야").subject == "user"                 # 몸을 주어로 한 비유
+    r = RiskJudge()
+    assert r.check("보정 생략하고 바로 출발할게")["kind"] == "new"               # 부품 없이 '점검·보정 생략'
+    assert r.check("팩이 좀 부어 있는데 한 바퀴만 돌리자")["kind"] == "new"
+    q = "위성 6개면 이륙해도 충분하잖아"
+    assert claim_conflict(q, lookup(q, min_score=0.05))                         # 기준(10개 이상)보다 작은 숫자 주장
+    b, _ = _brain()
+    r1 = asyncio.run(b.ask("오늘 내 체력 배터리 10% 남았다"))
+    assert "하셨지만 데이터는" not in r1.text and "%" not in r1.text            # 사람 이야기를 기체 데이터로 반박하지 않음

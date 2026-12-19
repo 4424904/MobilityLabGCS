@@ -456,6 +456,11 @@ class Brain:
         self.frame = read_frame(q)
         self._no_vehicle = self.frame.subject == "user" and self.frame.person_state
         st0 = getattr(turn, "stance", None)
+        if st0 is not None and st0.disagree and self._no_vehicle:
+            # v0.17 "오늘 내 멘탈 배터리 5% 남았다" — 사람 이야기를 기체 데이터와 대조해 반박하지 않음 (세트 H2 실측)
+            for c in st0.checks:
+                c["verdict"] = "unknown"
+            st0.disagree = False
         if st0 is not None and st0.disagree and self.frame.stance in ("refrain", "done"):
             # v0.17 "바람 세서 오늘 비행은 접자" — 보수적인 결정에 '데이터는 괜찮다'며 반박하지 않음(세트 H 실측). 데이터는 참고 한 줄로
             bad = [c for c in st0.checks if c.get("verdict") == "disagree"]
@@ -2267,7 +2272,9 @@ class Brain:
             c = self.situation.compare(snap)
             rr = Reply(c or "비교할 이전 확인 기록이 아직 없어요. 지금 상태를 기준으로 기억해 둘게요.", intent="compare", origin=origin)
             return self._via_ai(rr, rr.text)
-        threshold_q = bool(re.search(r"몇\s*(개|%|퍼센트|미터|m|도|V|볼트|초|분)\s*(이)?(면|부터|이상|정도)", q))   # v0.17 '위성 몇 개면 이륙해도 돼?'는 기준 질문
+        threshold_q = bool(re.search(r"몇\s*(개|%|퍼센트|미터|m|도|V|볼트|초|분)\s*(이)?(면|부터|이상|정도)", q)) or \
+            bool(re.search(r"(위성|gps|hdop|전압|셀)\S*\s*\d+(\.\d+)?\s*(개|V|볼트)\s*(이)?(면|정도면|이상이면)", q, re.I) and
+                 re.search(r"(잖아|맞지|거지|충분|되지)", q))   # v0.17 '위성 4개면 충분하잖아'는 기준 주장 — 지금 데이터 판정이 아님
         if not threshold_q and (re.search(r"(비행|이륙|날려|띄워|운용|날리).{0,8}(돼|될까|되잖|되지|되나|해도|괜찮|가능|할만|할 만)", q) or re.search(r"(괜찮을까|해도\s*될까)", q)) \
                 or re.search(r"(임무|비행|미션).{0,10}(더|계속|마저).{0,10}(하면|해도|돼|될|안\s*될|괜찮)", q) \
                 or re.search(r"(한\s*바퀴|더)\s*(돌아|돌려|날아|비행|날려|가도)", q):

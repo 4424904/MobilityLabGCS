@@ -32,7 +32,7 @@ COMPONENTS = [
 ]
 # (이름, 이상 징후 정규식, 확실도) — 확실도 'known' 은 근거 있는 반대, 'sign' 은 원인 미확정 징후
 ABNORMAL = [
-    ("부풂", r"(부풀|부푼|부풀었|부었|빵빵|배불|팽창|불룩|스웰|swell)", "known"),
+    ("부풂", r"(부풀|부푼|부풀었|부었|부어\s*있|부은|빵빵|배불|팽창|불룩|스웰|swell)", "known"),
     ("녹음·탐", r"(녹았|녹은|녹아|탔|탄\s*냄새|타는\s*냄새|그을|연기|불꽃|스파크|타\s*버)", "known"),
     ("균열·파손", r"(금\s*(이\s*)?(가|갔|간)|깨졌|깨진|깨져|부러|휘었|휜|찢|이빨\s*나|크랙|갈라|손상|찍혔|파손)", "known"),
     ("과열", r"(과열|뜨거|열이\s*(나|많이)|오버히트)", "known"),
@@ -133,6 +133,9 @@ class RiskJudge:
                                                  if abn[0] in GENERIC_BY_ABN else
                                                  GENERIC_KNOWN.format(comp=cn, abn=abn[0], eun=_josa(abn[0], "은", "는")))
             hazard = {"name": f"{comp[0]} {abn[0]}", "why": why, "level": "known"}
+        elif abn and abn[0] == "점검 없음" and not comp:
+            hazard = {"name": "점검·보정 생략", "level": "known",
+                      "why": "점검이나 보정을 건너뛰고 띄우면 센서·설정 문제가 공중에서야 드러나요. 지상에서 끝내고 띄우는 게 맞아요"}
         elif abn and (abn[2] == "sign" or abn[0] in ("부풂", "녹음·탐", "균열·파손")) and (st == "proceed" or comp):
             nm = SIGN_NAME.get(abn[0], abn[0])
             where = f"{comp[0]}에 " if comp and comp[0] not in ("바람",) else ""

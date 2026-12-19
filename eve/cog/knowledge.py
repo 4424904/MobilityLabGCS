@@ -108,6 +108,13 @@ def claim_conflict(q: str, kb: list[str]) -> str | None:
     """사용자가 확인을 구하는 주장(q)의 핵심어가 내장 지식에서 '하면 안 되는 것' 쪽 문장에 나오면 그 문장을 돌려줌. 확실치 않으면 None"""
     if not kb or not ASSERT.search(q):
         return None
+    # v0.17 숫자 주장: '위성 4개면 충분' ↔ 기준 '위성 10개 이상' — 같은 단위의 최소 기준보다 작으면 이견 (세트 H2 실측)
+    for n, unit in re.findall(r"(\d+(?:\.\d+)?)\s*(개|%|V|볼트|m/s|미터|초|분)", q):
+        for para in kb:
+            for sent in re.split(r"(?<=[.!?요])\s+", para):
+                for m in re.finditer(r"(\d+(?:\.\d+)?)\s*" + re.escape(unit) + r"\s*(이상|넘게|부터)", sent):
+                    if float(n) < float(m.group(1)):
+                        return sent.strip()
     q = _norm_claim(q)
     words = [w for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", q) if w not in _STOP]
     stems = {re.sub(r"(해서|하고|하면|으로|에서|에는|해야|이야|이에요|은|는|이|가|을|를|도|만)$", "", w) for w in words}
