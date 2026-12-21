@@ -26,7 +26,7 @@ RETRACT_HEAD = re.compile(r"^(ㅋ+|ㅎ+|\s)*((아까|방금|그|그거|그건|�
 TOPIC_SHIFT = re.compile(r"\s*(?:[,.]\s*|\s)(아무튼|암튼|그건\s*그렇고|그나저나|근데|그런데|아\s*그리고|그리고|참,|참\s)\s*")
 SENT_END = re.compile(r"(?<=[.!?？！])\s+|\n+")
 # '~하고 ~해 줘' 같은 지시 연결 — 앞 구가 지시처럼 끝날 때만 자름
-CMD_JOIN = re.compile(r"(추가하고|넣고|만들고|맞춰\s*주고|맞추고|알려\s*주고|정리하고|열고|찾고|보내고|기록하고|적고|저장하고|켜고|끄고)\s+")
+CMD_JOIN = re.compile(r"(추가하고|넣고|만들고|맞춰\s*주고|맞추고|알려\s*주고|정리하고|열고|찾고|보내고|기록하고|적고|저장하고|켜고|끄고)\s*,?\s+")
 PRIORITY = {"urgent": 0, "instruction": 1, "explain": 2, "question": 2, "feedback_eve": 3, "challenge": 3, "about_us": 3,
             "light_choice": 3, "experience": 4, "emotional": 4, "boast": 5, "statement": 6, "small_talk": 6,
             "exaggeration": 7, "tease": 7, "irony": 7, "joke": 8, "nonsense": 8, "banter_reply": 8, "retract": 9}

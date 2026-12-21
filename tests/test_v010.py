@@ -229,7 +229,7 @@ def test_v011_vehicle_limits_and_voice_register(tmp_path, monkeypatch):
         wind = [a for a in active if a.rule_id == "wind_high"]
         assert [a.vids for a in wind] == [[1]] and "회사 운용 기준" in wind[0].text
         a = c.post("/api/ask", json={"text": "1번 기체 바람 9m/s면 비행해도 돼?", "speak": False}).json()
-        assert a["intent"] == "assess" and "권하지 않아요" in a["text"] and "회사 운용 기준" in a["text"] and "보장" in a["text"]
+        assert a["intent"] == "assess" and "권하지 않아요" in a["text"], a["text"] and "회사 운용 기준" in a["text"] and "보장" in a["text"]
         # 숫자가 아닌 값은 거부
         assert c.post("/api/limits", json={"profiles": {"Y": {"wind_max_ms": "강함"}}}).status_code == 400
         # 말하기 방식

@@ -1326,7 +1326,7 @@ class Brain:
                 if rk["kind"] not in ("clarify",):
                     j = self.cog.self.record_judgment(q, {"new": "반대", "hold": "반대 유지", "uncertain": "보류 권함", "caution": "주의",
                                                          "wind_ok": "기준 안쪽(사용자 값 기준)", "clear": "말한 항목은 문제없음(미확인)",
-                                                         "notice": "확인 전 사용 보류"}.get(rk["kind"], rk["kind"]), rk["why"], kind="risk")
+                                                         "notice": "확인 전 사용 보류", "noted": "고치기 전 비행 보류 권함"}.get(rk["kind"], rk["kind"]), rk["why"], kind="risk")
                 if rk["kind"] in ("new", "uncertain") and self.perms.policy("memory.write") == "allow":
                     # 경험 기억: 사용자 말 원문 + 이브의 판단(출처 eve). 정정되면 _risk_misread 가 내림
                     row = self.memory.add("episode", f"[판단] {kt('%m/%d')} 사용자 말: '{q[:60]}' → 이브의 판단: "
@@ -1336,7 +1336,7 @@ class Brain:
             except Exception:  # noqa: BLE001
                 pass
             self._last_risk = {"t": time.time(), "q": q, "mid": mid, "j": j, "kind": rk["kind"], "rk": rk}
-            if rk["kind"] in ("clarify", "clear", "notice", "wind_ok", "caution"):
+            if rk["kind"] in ("clarify", "clear", "notice", "wind_ok", "caution", "noted"):
                 return Reply(say, intent="risk_" + rk["kind"], origin=origin)   # 사실·조건 문장 — 이브가 직접
             if not ai or small or slow or rk["kind"] in ("hold", "uncertain"):
                 return Reply(say, intent="risk_" + rk["kind"], origin=origin)

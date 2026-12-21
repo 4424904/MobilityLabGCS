@@ -41,6 +41,10 @@ def wants_change(q: str) -> bool | None:
     return None
 
 
+_INNER = [("하셨", "했"), ("말씀하신", "말한"), ("하시는", "하는"), ("하신", "한"), ("계신", "있는"), ("드렸", "줬"), ("주셨", "줬"),
+          ("보셨", "봤"), ("가셨", "갔"), ("오셨", "왔"), ("되셨", "됐")]
+
+
 def to_banmal(text: str, keep_title: str = "") -> str:
     """해요체·합쇼체 → 해체. 따옴표 안(인용)은 그대로"""
     parts = re.split(r"('[^']*'|\"[^\"]*\")", text)
@@ -51,6 +55,8 @@ def to_banmal(text: str, keep_title: str = "") -> str:
             continue
         for pat, rep in _PRON:
             p = re.sub(pat, rep, p)
+        for a_, b_ in _INNER:                        # 낱말 안쪽의 높임(하셨고·말씀하신) — 끝맺음 규칙보다 먼저
+            p = p.replace(a_, b_)
         for pat, rep in _RULES:
             p = re.sub(pat + r"(?=[.!?,~\s]|$)", rep, p)
         p = re.sub(r"\s{2,}", " ", p).replace(" ,", ",")

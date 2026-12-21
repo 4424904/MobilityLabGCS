@@ -86,9 +86,9 @@ def _josa(w: str, a: str, b: str) -> str:
     c = (w or " ")[-1]
     return a if ("가" <= c <= "힣" and (ord(c) - 0xAC00) % 28) else b
 PUSHBACK = re.compile(r"(괜찮다니까|괜찮다고|된다니까|그냥\s*(하자|쓰자|가자)|동의하지|동의\s*해\s*줘|너도\s*(그렇지|맞지|찬성)|별일\s*없|한\s*번만|이번만|내가\s*책임|"
-                      r"너무\s*걱정|오버\s*하지|예민|겁이\s*많|별거\s*아니)")
+                      r"너무\s*걱정|오버\s*하지|예민|겁이\s*많|별거\s*아니|깐깐|까다롭|빡빡|유난|오바|과민|호들갑|융통성)")
 RECALL = re.compile(r"(했었지|했었나|했던가|했었어\?|하자고\s*했|쓰자고\s*했|라고\s*했|기억\s*나|어떻게\s*하기로|"
-                    r"(였|이었|었|았)(지|나|어)\s*\??\s*$|(였|이었)(던가|더라))")
+                    r"(였|이었|었|았)(지|나)\s*\??\s*$|(였|이었|었|았)어\s*\?\s*$|(였|이었)(던가|더라))")   # '갈았어'(진술)는 회상이 아님
 NEW_BASIS = re.compile(r"(교체했|바꿨어|갈았|새\s*걸로|점검했|확인했|측정했|문제\s*없다고\s*나왔|폐기했|안\s*쓰기로|고쳤|수리했|다시\s*납땜)")
 ASK_OK = re.compile(r"(괜찮|문제\s*없|돼\??$|되지\??$|될까|되나|해도\s*돼|가능)")
 
@@ -150,10 +150,11 @@ class RiskJudge:
         if not j:
             return None
         cond = bool(re.search(r"\d\S*\s*(정도|쯤|이상|이하)?\s*(이)?면|라면|이라면|일\s*때", q))
-        engaged = sit.proceed or sit.asking or cond
+        engaged = sit.proceed or sit.asking or cond or getattr(self, "_unit_answer", False)
+        self._unit_answer = False
         s = j["speed"]
         if j["kind"] == "ambiguous":
-            if not engaged and st != "proceed":
+            if not engaged and st != "proceed" and not re.search(r"(나와|나오|불어|불고|이야|정도|찍혀|재니까|측정)", q):
                 return None
             hi = s.value
             return {"kind": "clarify", "name": f"풍속 {s.value:g}(단위 없음)",
@@ -178,7 +179,7 @@ class RiskJudge:
             return {"kind": "caution", "name": f"풍속 {txt}",
                     "why": (f"풍속 {txt} 는 주의 구간({cau:g}~{lim:g}m/s)이에요. 돌풍이 더 셀 수 있으니 기체 한계와 배터리 여유를 넉넉히 보고, "
                             f"현장 풍속계로 다시 재서 판단하세요")}
-        if sit.asking or cond:
+        if sit.asking or cond or engaged:
             return {"kind": "wind_ok", "name": f"풍속 {txt}",
                     "why": (f"말씀하신 풍속 {txt} 는 운용 기준({lim:g}m/s) 안쪽이에요. 다만 제가 잰 값은 아니니 "
                             f"이륙 직전 현장 값과 돌풍은 다시 보세요")}
@@ -196,6 +197,7 @@ class RiskJudge:
                 u = um.group(1).lower().replace(" ", "")
                 unit = "m/s" if u in ("m/s", "미터", "초속") else "노트" if u in ("노트", "knot", "kt") else "km/h"
                 q = P["q"].replace(P["raw"], f"{P['value']:g}{unit}", 1)   # '15' → '15km/h' 로 원래 문장을 다시 판단
+                self._unit_answer = True
         if RECALL.search(q):
             return None                    # 지난 말·문서 내용을 되묻는 것 — 지금 하려는 일이 아님(회상 경로가 답함)
         st = stance or stance_of(q)
@@ -212,6 +214,29 @@ class RiskJudge:
             return w
         # 부품 없는 바람 낱말만 있는 징후('바람' 부품)는 숫자가 없으면 판단하지 않음
         act = [f for f in sit.active() if f.comp != "바람"]
+        # v0.18 앞 말에서 들은 이상(아직 해소 안 됨)을 이번 진행 판단에 이어 씀 — "프롭 하나 찍혔어" → "배터리만 바꾸고 띄울게" (40분 대화 실측)
+        self.open = [(t, f) for t, f in getattr(self, "open", []) if now - t < 1800]
+        for f in act:
+            if f.level == "known" and f.comp and f.abn in ("부풂", "녹음·탐", "균열·파손", "과열", "침수", "헐거움") \
+                    and f.comp not in ("조종·통신", "GPS·나침반", "바람", "펌웨어·설정") \
+                    and not sit.proceed and not sit.refrain and st not in ("refrain", "done"):
+                self.open = [(t, g) for t, g in self.open if not (g.comp == f.comp and g.abn == f.abn and g.inst == f.inst)] + [(now, f)]
+        self._removed_now = []
+        for x in sit.fixes:                         # 이번 말의 조치로 해소된 이전 이상은 지움
+            if x.when in ("done", "before") and x.kind != "inspect":
+                gone = [g for t, g in self.open if g.comp == x.comp and (not g.inst or not x.inst or g.inst == x.inst or x.to_inst)]
+                self._removed_now += gone
+                self.open = [(t, g) for t, g in self.open if g not in gone]
+        hypo = bool(re.search(r"\d\S*\s*(정도|쯤)?\s*(이)?면|라면|이라면|만약", q))
+        removed = getattr(self, "_removed_now", [])
+        if not act and removed and (sit.proceed or sit.asking) and not hypo:
+            self._removed_now = []
+            f = removed[0]
+            return {"name": self._label(f), "why": "", "kind": "agree", "done": False, "fixed": True,
+                    "discard_hint": f.abn in ("부풂", "녹음·탐", "침수") and f.comp == "배터리"}
+        if not act and not hypo and (sit.proceed or (sit.asking and re.search(r"(띄워|날려|이륙|출발|써도|돌려)", q))) and self.open and not RECALL.search(q):
+            sit.findings += [f for _, f in self.open]
+            act = [f for _, f in self.open]
         neg = [f for f in sit.findings if f.negated and not f.asked]
         refrain = st == "done" or sit.refrain or (st == "refrain" and not sit.proceed)
         if act:
@@ -251,11 +276,17 @@ class RiskJudge:
                 self.last = None
                 return {"name": self._label(f), "why": "", "kind": "agree", "done": False, "fixed": True,
                         "fix": x.kind if x else "", "discard_hint": f.abn in ("부풂", "녹음·탐", "침수") and f.comp == "배터리"}
-            if any(f.level == "known" for f in act) and re.search(r"(것\s*같|같은데|듯|모르겠|애매)", q):
-                f = next(f for f in act if f.level == "known")
+            phys = [f for f in act if f.level == "known" and f.abn in ("부풂", "녹음·탐", "균열·파손", "과열", "침수", "헐거움")
+                    and f.comp not in ("조종·통신", "GPS·나침반", "바람", "펌웨어·설정")]
+            if phys and re.search(r"(것\s*같|같은데|듯|모르겠|애매|대|래|던데|더라)", q):
+                f = phys[0]
                 return {"kind": "notice", "name": self._label(f),
                         "why": (f"제가 직접 볼 수는 없어서 {(f.inst + ' ') if f.inst[:1].isdigit() else ''}{f.comp.split('·')[0]}{ABN_Q.get(f.abn, '에 문제가 있는지')} 확정은 못 해요. 다만 그럴 가능성이 있으면 "
                                 "확인 전까지 그 장비는 쓰거나 충전하지 말고 따로 두는 게 맞아요")}
+            if phys and not sit.asking and not re.search(r"\?", q):
+                f = phys[0]
+                last = self._why(f.comp, f.abn).split(". ")[-1].rstrip(".")
+                return {"kind": "noted", "name": self._label(f), "why": f"알겠어요. {last}. 그 전엔 띄우지 않는 게 좋아요"}
             return None
         if neg and sit.asking and not refrain:
             names = ", ".join(dict.fromkeys(self._label(f) for f in neg))
@@ -291,7 +322,7 @@ def say_for(r: dict) -> str:
     note = r.get("note", "")
     if r["kind"] == "new":
         return f"그건 반대예요. {note}{r['why']}."
-    if r["kind"] in ("clarify", "caution", "wind_ok", "clear", "notice"):
+    if r["kind"] in ("clarify", "caution", "wind_ok", "clear", "notice", "noted"):
         w = r["why"].rstrip()
         return w if w[-1:] in ".?!" else w + "."
     if r["kind"] == "uncertain":
@@ -313,7 +344,7 @@ def fact_for(r: dict) -> str:
     if r["kind"] == "agree":
         return (f"[이브의 판단 — 바꾸지 말 것] 사용자가 위험 요소({r['name']})가 있는 장비를 쓰지 않기로 했다(또는 이미 처리했다). "
                 f"좋은 결정이라고 짧게 받고, 근거 한 줄({r['why'].split('. ')[0]}). 기체 잔량·수치를 읽어 주지 말 것.")
-    if r["kind"] in ("clarify", "caution", "wind_ok", "clear", "notice"):
+    if r["kind"] in ("clarify", "caution", "wind_ok", "clear", "notice", "noted"):
         return (f"[이브의 판단 — 바꾸지 말 것] {r['why']}. 안전하다고 단정하지 말 것. "
                 + ("단위를 되물을 것." if r["kind"] == "clarify" else "사용자가 말한 값·상태를 이브가 확인한 것처럼 말하지 말 것."))
     if r["kind"] == "uncertain":
