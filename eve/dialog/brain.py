@@ -430,9 +430,12 @@ class Brain:
         wc = wants_change(text)
         if wc is not None:
             self._set_banmal(wc)
-            rest = re.sub(r"(앞으로|이제|그냥|우리)?\s*(반말\s*(해도\s*(돼|된다|괜찮아?)|해|하자|써|해\s*줘)|말\s*(놔|놓자|놓을게|놓아도\s*돼|놔도\s*돼|편하게\s*해(도\s*돼)?)|편하게\s*말\s*(해|하자|해도\s*돼)|"
-                          r"존댓말\s*(써|해|하자|로\s*해)|반말\s*(하지\s*마|그만)|말\s*(높여|올려))\s*[.,!~]*\s*(줘|요)?", "", text).strip(" ,.!~")
-            rest = re.sub(r"^(이제부터|이제|앞으로는?|지금부터|오늘부터|그냥|우리|너|이브야?)\s*", "", rest).strip(" ,.!~")
+            from ..mind.speech import ALLOW as _AL, DENY as _DN
+            m_ = (_DN.search(text) if wc is False else _AL.search(text))
+            rest = (text[:m_.start()] + " " + text[m_.end():]) if m_ else text
+            rest = re.sub(r"^\s*(해도\s*(돼|된다|괜찮아?)|하자|해\s*줘|해|줘|요)[\s.,!~]*", "", rest.strip()).strip(" ,.!~")
+            for _ in range(4):
+                rest = re.sub(r"^(이제부터|이제|앞으로는?|지금부터|오늘부터|그냥|우리|너|이브야?|야|저기|음|아|좀|그럼)[\s,.!~]*", "", rest).strip(" ,.!~")
             if len(rest) < 4:
                 say = "좋아, 이제 편하게 말할게. 급한 상황에서도 짧게 똑같이 할게." if wc else "알겠어요. 다시 존댓말로 할게요."
                 self.short += [{"role": "user", "content": text}, {"role": "assistant", "content": say}]
@@ -557,6 +560,11 @@ class Brain:
             self._early_plan = self.plans.observe_plan(q, True)
         if self.reg.kind == "light_choice":
             self._choice = self.taste.choose(q, can_write=self.perms.policy("memory.write") != "deny")
+        self._place_note = ""
+        if re.search(r"(근처|주변|가까운|이\s*동네|여기서)\S*\s*.{0,8}(카페|식당|맛집|가게|술집|밥집|빵집|편의점|약국)|(카페|식당|맛집|가게)\s*(하나|어디|추천|골라)", q):
+            # v0.18 이브는 지도·위치 정보가 없음 — 40분 대화 실측: E4B 가 "'어반 브루'로 갈게요", "원두 품질이 괜찮다고 나와요"를 지어냄
+            self._place_note = ("[이브의 한계 — 지어내지 말 것] 이브는 지도·위치·가게 정보가 없다. 실제 가게 이름·위치·평점·'데이터에 나온다'는 말을 만들지 말 것. "
+                                "고른다면 종류로만(예: 조용한 동네 카페, 라떼가 무난한 곳) 고르고, 가게는 사용자가 아는 곳 중에서 정하게 할 것.")
         turn.reg = self.reg
         self.humor.observe(self.reg)
         self._eve_joked = False
@@ -568,7 +576,7 @@ class Brain:
         self.guard_corpus = ""
         self.changes = self.aware.turn(snap, active, self.situation.analyze(snap))
         self.style_changes = self.adapter.observe(raw)
-        self.facts, self.facts_reply, self.period = "", None, None
+        self.facts, self.facts_reply, self.period = (getattr(self, "_place_note", "") or ""), None, None
         self.kb = []
         self._kb_contra = None
         r = self._guard(q, origin) or self._resume(q, origin)
@@ -1126,6 +1134,10 @@ class Brain:
                     tt = _mem_plain(t)[:60].rstrip(". ")
                     from ..cog import attrs as A
                     return Reply(f"기록엔 {A.ida(tt, '라고')} 돼 있어요.", intent="monologue", origin=origin)
+        if re.search(r"(파일|양식|문서|보고서|사진|자료|엑셀|한글\s*파일|pdf)", q, re.I) and getattr(self.eve, "work", None):
+            obj = re.sub(r"^(아+|어+|음+|흠+|에휴|아이고|하아)[\s,.…~]*", "", q)
+            obj = re.sub(r"\s*(어디\S*|뒀더라|뒀지|놨지|있더라|두었지)[\s.…~]*$", "", obj).strip()
+            return Reply(f"파일이면 제가 찾아볼 수 있어요. '{obj} 찾아 줘'라고 하시면 찾아볼게요.", intent="monologue", origin=origin)
         return Reply(self.phrases.pick("monologue"), intent="monologue", origin=origin)
 
     def _recheck_last(self, q: str, origin: str, snap: dict) -> Reply | None:
@@ -2431,7 +2443,9 @@ class Brain:
             vs = self.eve.gcs.vehicles()
             pick = self._pick_vehicle(q, vs)
             return Reply(preflight_text([pick] if pick else vs), intent="preflight", origin=origin)
-        if re.search(r"비행\s*(후\s*)?(요약|결과|정리)|방금\s*(한\s*)?비행\s*(어땠|요약|정리)", q):
+        if re.search(r"비행\s*(후\s*)?(요약|결과|정리)|방금\s*(한\s*)?비행\s*(어땠|요약|정리)", q) and \
+                (is_question(q) or re.search(r"(줘|주세요|줄래|해\s*봐|보여|알려)", q)) and not re.search(r"(했|하다가?|하느라|잤|피곤)", q):
+            # v0.18 "어제 비행 정리하다 새벽에 잤어"는 요청이 아니라 사람 이야기 (40분 대화 실측)
             return Reply(self.eve.flights.summary(), intent="postflight", origin=origin)
         if re.search(r"(전체|모든|기체들)\s*(기체)?\s*(요약|상태\s*요약|한\s*번에)|기체\s*(전체|별)\s*요약", q):
             return Reply(fleet_text(self.eve.gcs.vehicles(), [a.to_dict() for a in self.eve.alerts]),

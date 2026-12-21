@@ -97,6 +97,20 @@ def wrapup(eve, work) -> str:
         parts.append("오늘 EVE 로 끝낸 작업이나 할 일 기록은 없어요")
     if failed:
         parts.append(f"'{failed[-1].title}' 작업은 실패했어요({failed[-1].result[:60]})")
+    # v0.18 이브가 오늘 실제로 한 일(권한 기록: 알림·조건 감시·기억 저장 등) — 40분 대화 실측: "오늘 완료된 작업 기록은 없어요"만 말함
+    try:
+        acts = [x for x in eve.perms.audit(limit=120) if (x.get("t") or 0) >= start and x.get("event") == "executed"]
+    except Exception:  # noqa: BLE001
+        acts = []
+    if acts:
+        names = {"reminder.create": "알림", "memory.write": "기억 저장", "todo.write": "할 일"}
+        cnt: dict = {}
+        for x in acts:
+            n = names.get(x.get("capability"), "")
+            if n:
+                cnt[n] = cnt.get(n, 0) + 1
+        if cnt:
+            parts.append("제가 실제로 한 건 " + ", ".join(f"{k} {v}건" for k, v in cnt.items()) + "이에요")
     if eps:
         parts.append("오늘 정한 것은 " + "; ".join(_decision_gist(e["text"]) for e in eps[:2]) + "예요")
     if open_t:
