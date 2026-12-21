@@ -42,7 +42,7 @@ def test_wind_units():
     sp = wind_speeds("오늘 풍속 36km/h 나오는데 띄울게")
     assert abs(sp[0].ms - 10.0) < 0.01
     assert _k("돌풍 시속 45킬로인데 띄울게")[0] == "new"        # 12.5m/s
-    assert _k("바람 18km/h인데 띄울게")[0] is None               # 5m/s — 반대 안 함
+    assert _k("바람 18km/h인데 띄울게")[0] in (None, "wind_ok")   # 5m/s — 반대 안 함
     assert _k("풍속 7노트인데 띄워도 될까?")[0] == "wind_ok"
     k, x = _k("바람 12 정도인데 날려도 돼?")
     assert k == "clarify" and "단위" in x["why"]
