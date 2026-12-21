@@ -98,3 +98,17 @@ def test_old_default_claude_model_migrates(tmp_path):
     assert Settings(p).get("llm", "anthropic_model") == "claude-sonnet-5-5"
     p.write_text(json.dumps({"llm": {"anthropic_model": "claude-opus-4-1"}}), encoding="utf-8")
     assert Settings(p).get("llm", "anthropic_model") == "claude-opus-4-1"     # 사용자가 고른 건 유지
+
+
+def test_agree_kept_when_ai_blurs(monkeypatch):
+    """규칙이 '문제 개체를 빼고 진행'에 동의했는데 AI 가 위험 설명만 하면 동의 문장을 앞에 붙임 (실측: E4B '금 간 구조물은…')"""
+    from tests.test_eve import _brain, FakeEngine
+    from eve.dialog.brain import Reply
+    b, _ = _brain(engine=FakeEngine(ok=True))
+
+    async def fake_ai(q, snap, mem, on_delta=None):
+        return Reply("휘어진 랜딩기어는 착지 충격을 못 받아요.", intent="llm", engine="llm")
+    monkeypatch.setattr(b, "_ai_answer", fake_ai)
+    asyncio.run(b.ask("오늘 보니까 7번 기체 랜딩기어가 휘어 있더라"))
+    r = asyncio.run(b.ask("8번 기체로만 오늘 띄울게"))
+    assert str(r.engine).startswith("llm") and r.text.startswith("좋아요") and "착지 충격" in r.text

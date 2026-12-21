@@ -717,6 +717,18 @@ class Brain:
                 r.text = ("그건 반대예요. " if LR["kind"] == "new" else "그래도 제 판단은 같아요. ") + r.text
                 self._read_notes.append("risk_stance_prefixed")
             LR["used"] = True                          # 같은 판단에 한 번만 (같은 문장을 또 말해도 새 차례로 봄)
+        elif LR and time.time() - LR["t"] < 300 and LR.get("q") == q and not LR.get("used") and str(r.engine).startswith("llm") \
+                and LR["kind"] == "agree" and LR.get("rk"):
+            # v0.18.1 문제를 빼고 가겠다는 결정에 동의한 판단을 AI 가 다듬다 위험 설명만 남기면(“금 간 구조물은…”) 동의 문장을 앞에 붙임
+            LR["used"] = True
+            if not re.search(r"(좋아|좋은\s*(판단|결정)|맞아요|맞겠|잘하셨|합리적|그렇게\s*하|괜찮|안전한\s*선택|안전하네|되겠네|깔끔)", r.text):
+                try:
+                    from ..cog.risk import say_for
+                    lead = say_for(LR["rk"]).split(". ")[0].rstrip(".") + "."
+                except Exception:  # noqa: BLE001
+                    lead = "좋아요, 그렇게 하는 게 맞아요."
+                r.text = lead + " " + r.text
+                self._read_notes.append("risk_agree_prefixed")
         r.memories_used = [m["id"] for m in mem]
         r.affect = self.cog.affect.label()
         r.register = {"kind": self.reg.kind, "literal": self.reg.literal, "tone": self.reg.tone, "memory": self.reg.memory,
