@@ -148,3 +148,21 @@ def test_speech_toggle_phrasings():
     for on, t in [(True, "야 우리 그냥 말 편하게 하자"), (False, "다시 존댓말 해 줘"), (True, "말 놓아도 돼"), (False, "존댓말로 돌아가 줘")]:
         r = asyncio.run(b.ask(t))
         assert r.intent == "speech_level" and b.casual() == on, t
+
+
+def test_h6_findings_generalized():
+    """H6 첫 실행에서 찾은 것 — 다른 문장으로"""
+    from eve.cog.acts import read_act
+    from eve.cog.attrs import read_decl
+    from eve.mind.speech import wants_change
+    from eve.work.manager import TODO_ADD, BRIEF
+    r = RiskJudge()
+    r.check("2번 팩은 바닥에 떨어뜨려서 한쪽이 움푹 들어갔어")
+    assert r.check("2번 팩으로 시운전만 잠깐 할게")["kind"] == "new"            # 앞 말의 손상이 이어짐, '시운전'도 진행
+    assert _k("모터 소음 문제는 수요일에 센터 보낼 거고 오늘 비행은 그냥 할게")[0] == "uncertain"   # 미래 조치(받침 ㄹ + 거)
+    assert read_act("한 주임 말로는 1번 GPS가 가끔 튄대").kind == "hearsay"
+    assert read_decl("한 주임 말로는 1번 모터가 뜨겁대") is None
+    a = read_act("제가 아니라 문 차장님이 1번 파라미터 바꿨어요")
+    assert a.kind == "other_act" and "문 차장" in a.who
+    assert wants_change("이제 말 좀 편하게 해도 돼") is True
+    assert TODO_ADD.search("오늘 할 일에 보고서 검토 추가해 줘") and BRIEF.search("오늘 할 일에 보고서 검토 추가해 줘")

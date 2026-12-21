@@ -31,11 +31,11 @@ FIX = [  # (종류, 정규식)
     ("replace", r"(교체|바꾸|바꿔|바꿨|바꾼|바꿀|갈아|갈았|간\s*거|교환|새\s*(걸|것|거)로|새로\s*(달|끼|사))"),
     ("repair", r"(수리|고치|고쳐|고쳤|납땜|조이|조여|조였|말리|말려|말렸|붙이|붙였|테이프)"),
     ("inspect", r"(점검|확인|검사|측정|테스트|시험\s*비행\s*전|보정|캘리브레이션|캘리)"),
-    ("discard", r"(폐기|버리|버렸|반납|격리)"),
+    ("discard", r"(폐기|버리|버렸|반납|반품|환불|격리)"),
     ("exclude", r"(빼고|제외|말고|대신|안\s*쓰고|안\s*쓸|안\s*쓰기로|쓰지\s*않|두고\s*가)"),
 ]
 PROCEED = re.compile(r"(날리|날릴|날려|띄우|띄울|띄워|띄운|이륙|비행\s*(할|하|해)|쓸게|쓸래|쓰자|써도|써\s*볼|사용(할|하)|돌리|돌릴|돌려|"
-                     r"출발|임무\s*(들어|시작|나가)|들어갈|시작할게|진행할게|진행하자|진행해|그대로\s*진행|그냥\s*(하|가)|일단\s*(하|가)|(^|\s)(가자|갈게|가죠|갑시다)|한\s*바퀴)")
+                     r"출발|임무\s*(들어|시작|나가)|들어갈|시작할게|진행할게|진행하자|진행해|그대로\s*진행|그냥\s*(하|가)|일단\s*(하|가)|(^|\s)(가자|갈게|가죠|갑시다)|한\s*바퀴|호버|호버링|시운전|테스트\s*비행|시험\s*비행)")
 REFRAIN = re.compile(r"((안|못)\s*(날|띄|쓰|쓸|할|돌)|날리지\s*않|띄우지\s*않|쓰지\s*않|미루|접자|접을|철수|취소|그만|다음에\s*하|보류)")
 TEMPER_WEAK = re.compile(r"(살짝|약간|조금|좀|미세|가끔|희미)")
 
@@ -142,8 +142,17 @@ def _nearest(ms: list[Mention], pos: int) -> Mention | None:
     return after[0] if after else None
 
 
+def _rl_future(clause: str) -> bool:
+    """'맡길 거고', '보낼 예정' — 받침 ㄹ 로 끝나는 말 + 거/것/예정 (미래)"""
+    for m in re.finditer(r"([가-힣])\s*(거고|거야|거예요|건데|거니까|거라|것|예정|계획)", clause):
+        c = m.group(1)
+        if (ord(c) - 0xAC00) % 28 == 8:
+            return True
+    return False
+
+
 def _when(clause: str, nxt: str | None, whole: str) -> str:
-    if FUTURE.search(clause):
+    if FUTURE.search(clause) or _rl_future(clause) or re.search(r"[월화수목금토일]요일(에|쯤|까지)", clause):
         return "later"
     if PAST.search(clause) and not BEFORE_LINK.search(clause):
         return "done"

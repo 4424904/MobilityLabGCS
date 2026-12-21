@@ -513,7 +513,7 @@ class WorkManager:
         low = p.lower()
         if UNDO.search(p):
             return [Step("undo", {}, "최근 폴더 정리 되돌리기", "file.organize", "옮긴 파일을 원래 자리로")]
-        if BRIEF.search(p):
+        if BRIEF.search(p) and not TODO_ADD.search(p):
             return [Step("brief", {"morning": bool(re.search(r"(좋은\s*아침|출근|굿모닝)", p))}, "오늘 브리핑", "memory.read",
                          "할 일·일정·미완료 작업 요약")]
         if TODO_LIST.search(p) and not TODO_ADD.search(p):
