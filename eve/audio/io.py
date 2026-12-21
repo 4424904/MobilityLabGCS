@@ -449,10 +449,17 @@ class MicListener:
                     rr = 0.0
                 if rr > 1e-3:
                     ratio = rms / rr
-                    if self.loud_frames == 0:          # 끼어들기 후보가 아닐 때만 학습(사람 말을 결합비로 배우지 않게)
-                        self.couple = ratio if self.couple_n == 0 else (0.95 * self.couple + 0.05 * min(ratio, self.couple * 1.5 + 1e-3))
-                        self.couple_n += 1
-                    if self.couple_n >= 15 and rms < 3.0 * self.couple * rr:
+                    # 결합비: 내려갈 땐 빨리, 올라갈 땐 아주 천천히(사람 말이 섞여도 결합비가 따라 오르지 않게)
+                    if self.couple_n == 0:
+                        self.couple = ratio
+                    elif ratio < self.couple:
+                        self.couple = 0.7 * self.couple + 0.3 * ratio
+                    else:
+                        self.couple = 0.98 * self.couple + 0.02 * ratio
+                    self.couple_n += 1
+                    learned = self.couple_n >= 15
+                    echo_like = rms < 3.0 * self.couple * rr if learned else not (rms > 0.12 and ratio > 2.0)
+                    if echo_like:
                         if rms > thr:
                             self.stats["barge_gated"] += 1
                         user_voice = False
