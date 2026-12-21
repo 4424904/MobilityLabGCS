@@ -212,3 +212,21 @@ def test_stance_prefix_window_not_seconds():
     src = inspect.getsource(B)
     m = re.search(r'time\.time\(\) - LR\["t"\] < (\d+)', src)
     assert m and int(m.group(1)) >= 120
+
+
+def test_round5_generalized():
+    from eve.mind.intents import independent_requests as I
+    from tests.test_v017 import _brain
+    assert I("5번 전압 몇이야? 그리고 6번은?") == ["5번 전압 몇이야?", "6번 전압 몇이야?"]
+    r = RiskJudge()
+    r.check("팩 하나가 볼록하게 부푼 것 같은데 그냥 쓸래")
+    x = r.check("그래, 그거 빼고 새 팩으로 할게")
+    assert x and x["kind"] == "agree"
+    b, _ = _brain()
+    b._ask_core_orig = b._ask_core
+    async def fake(text, source, on_delta):
+        from eve.dialog.brain import Reply
+        return Reply("2번은 대기 중이에요. 바로 착륙시키는 게 좋아요. 바로 착륙시키는 게 맞아요.", intent="x")
+    b._ask_core = fake
+    out = asyncio.run(b.ask("아무거나"))
+    assert out.text.count("바로 착륙") == 1

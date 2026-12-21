@@ -402,6 +402,21 @@ class Brain:
         """v0.18 독립된 요청이 여러 개면(질문 + 지시, 서로 다른 질문) 각각 처리하고 답을 이어 붙임.
         말의 높이(존댓말/허락된 반말)는 마지막에 한 번 맞춤"""
         r = await self._ask_core(text, source, on_delta)
+        if r and r.text and r.engine != "guard":
+            # 같은 문장이 연달아 반복되면 한 번만 (5차 실측: E4B "즉시 복귀 또는 착륙 판단이 필요해요. 즉시 복귀 또는 착륙 판단을 내려야 해요.")
+            sents = re.split(r"(?<=[.!?])\s+", r.text.strip())
+            keep = []
+            for x in sents:
+                k_ = re.sub(r"[\s.!?,]", "", x)
+                p_ = re.sub(r"[\s.!?,]", "", keep[-1]) if keep else ""
+                if len(k_) >= 8 and p_ and re.findall(r"\d+", k_) == re.findall(r"\d+", p_) and \
+                        __import__("difflib").SequenceMatcher(None, k_, p_).ratio() >= 0.7:
+                    continue
+                keep.append(x)
+            if len(keep) < len(sents):
+                r.text = " ".join(keep)
+                if self.short and self.short[-1]["role"] == "assistant":
+                    self.short[-1]["content"] = r.text
         if self.casual() and r and r.text and r.engine != "guard":
             from ..mind.speech import to_banmal
             r.text = to_banmal(r.text)

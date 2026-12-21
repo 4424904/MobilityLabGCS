@@ -224,7 +224,11 @@ class RiskJudge:
         self._removed_now = []
         for x in sit.fixes:                         # 이번 말의 조치로 해소된 이전 이상은 지움
             if x.when in ("done", "before") and x.kind != "inspect":
-                gone = [g for t, g in self.open if g.comp == x.comp and (not g.inst or not x.inst or g.inst == x.inst or x.to_inst)]
+                if not x.comp and re.match(r"^(그건|그거|그걸|그것|그\s*\S{1,4}(은|는|을|를))", x.text.strip()):
+                    # 대상을 가리키기만 한 조치("그건 빼고") — 바로 앞에 문제 된 그것 (5차 실측: 부푼 배터리 반대 뒤 "그건 빼고 다른 배터리로 갈게"를 다시 반대)
+                    gone = [g for t, g in self.open[-1:]]
+                else:
+                    gone = [g for t, g in self.open if g.comp == x.comp and (not g.inst or not x.inst or g.inst == x.inst or x.to_inst)]
                 self._removed_now += gone
                 self.open = [(t, g) for t, g in self.open if g not in gone]
         from .reason import HYPO as _HYPO

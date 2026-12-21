@@ -141,6 +141,11 @@ def independent_requests(text: str, **ctx) -> list[str]:
     if len(t) < 12 or "\n" in t:
         return [t]
     bits = [b.strip(" ,") for b in _TOP_SPLIT.split(t) if b and b.strip(" ,")]
+    # v0.18 생략된 뒤 조각("…몇 퍼야? 그리고 2번은?")은 앞 조각의 물음을 대상만 바꿔 이어 받음 (5차 실측: E4B 가 '2번은?'만 받아 답을 빠뜨림)
+    for i in range(1, len(bits)):
+        m = re.fullmatch(r"(?:그리고\s*|그럼\s*)?(\d+\s*번(?:\s*기체)?)\s*(?:은|는|도)\s*[?？]?", bits[i])
+        if m and re.search(r"\d+\s*번", bits[i - 1]):
+            bits[i] = re.sub(r"\d+\s*번(?:\s*기체)?", m.group(1), bits[i - 1], count=1)
     if not (2 <= len(bits) <= 3) or any(len(b) < 4 for b in bits):
         return [t]
     kinds = []
