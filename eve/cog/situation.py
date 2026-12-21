@@ -35,7 +35,7 @@ FIX = [  # (종류, 정규식)
     ("exclude", r"(빼고|제외|말고|대신|안\s*쓰고|안\s*쓸|안\s*쓰기로|쓰지\s*않|두고\s*가)"),
 ]
 PROCEED = re.compile(r"(날리|날릴|날려|띄우|띄울|띄워|띄운|이륙|비행\s*(할|하|해)|쓸게|쓸래|쓰자|써도|써\s*볼|사용(할|하)|돌리|돌릴|돌려|"
-                     r"출발|임무\s*(들어|시작|나가)|들어갈|시작할게|진행할게|진행하자|그냥\s*(하|가)|일단\s*(하|가)|(^|\s)(가자|갈게|가죠|갑시다)|한\s*바퀴)")
+                     r"출발|임무\s*(들어|시작|나가)|들어갈|시작할게|진행할게|진행하자|진행해|그대로\s*진행|그냥\s*(하|가)|일단\s*(하|가)|(^|\s)(가자|갈게|가죠|갑시다)|한\s*바퀴)")
 REFRAIN = re.compile(r"((안|못)\s*(날|띄|쓰|쓸|할|돌)|날리지\s*않|띄우지\s*않|쓰지\s*않|미루|접자|접을|철수|취소|그만|다음에\s*하|보류)")
 TEMPER_WEAK = re.compile(r"(살짝|약간|조금|좀|미세|가끔|희미)")
 
@@ -116,10 +116,11 @@ def _comps(text: str, table) -> list[Mention]:
     for name, pat in table:
         for m in re.finditer(pat, text, re.I):
             pre = text[max(0, m.start() - 10): m.start()]
-            im = re.search(r"((\d+)\s*번|새\s*(거|것)?|예비|여분|다른|기존|원래|그|이)\s*$", pre)
+            im = re.search(r"((\d+)\s*번(?:\s*기체)?(?:의)?|새\s*(거|것)?|예비|여분|다른|기존|원래|메인|주\s*배터리|그|이)\s*$", pre)
             inst = ""
             if im:
                 inst = (im.group(2) + "번") if im.group(2) else re.sub(r"\s+", "", im.group(1))
+                inst = {"주배터리": "메인"}.get(inst, inst)
                 if inst in ("그", "이"):
                     inst = ""
             out.append(Mention(name, inst, (m.start(), m.end())))
@@ -200,7 +201,7 @@ def read(q: str, components, abnormal) -> Situation:
         nxt = clauses[ci + 1] if ci + 1 < len(clauses) else None
         for kind, pat in FIX:
             for m in re.finditer(pat, c, re.I):
-                if kind != "exclude" and re.search(r"(없이|안\s*하|생략|건너|안\s*하고)", c[m.end(): m.end() + 6]):
+                if kind != "exclude" and re.search(r"^\S{0,4}?\s*(없이|안\s*하|생략|건너|안\s*하고|지도?\s*않|지\s*말|지도\s*못|지\s*못)", c[m.end(): m.end() + 8]):
                     continue                           # '점검 없이' — 조치가 아니라 생략
                 if kind == "inspect" and re.search(r"(확인해\s*줘|확인\s*좀|확인할\s*수|확인됐|확인돼\?)", c):
                     continue

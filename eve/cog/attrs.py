@@ -97,7 +97,8 @@ def key_for(subj: str) -> str:
 
 
 def clean_value(v: str) -> str:
-    return re.sub(r"\s*(이다|이야|입니다|이에요|예요|야)?[.!]*$", "", (v or "").strip()).strip()
+    v = re.sub(r"(에|에다)\s*(있어|있다|있음|있어요|있습니다|둬|뒀어|둠|놔뒀어|놨어|보관해|보관\s*중이야|보관하고\s*있어)[.!]*$", "", (v or "").strip())
+    return re.sub(r"\s*(이다|이야|입니다|이에요|예요|야)?[.!]*$", "", v.strip()).strip()
 
 
 def fact_text(subj: str, value: str) -> str:

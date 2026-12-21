@@ -430,7 +430,7 @@ class Brain:
         wc = wants_change(text)
         if wc is not None:
             self._set_banmal(wc)
-            rest = re.sub(r"(앞으로|이제|그냥|우리)?\s*(반말\s*(해도\s*(돼|된다|괜찮아?)|해|하자|써|해\s*줘)|말\s*(놔|편하게\s*해(도\s*돼)?)|편하게\s*말\s*(해|하자|해도\s*돼)|"
+            rest = re.sub(r"(앞으로|이제|그냥|우리)?\s*(반말\s*(해도\s*(돼|된다|괜찮아?)|해|하자|써|해\s*줘)|말\s*(놔|놓자|놓을게|놓아도\s*돼|놔도\s*돼|편하게\s*해(도\s*돼)?)|편하게\s*말\s*(해|하자|해도\s*돼)|"
                           r"존댓말\s*(써|해|하자|로\s*해)|반말\s*(하지\s*마|그만)|말\s*(높여|올려))\s*[.,!~]*\s*(줘|요)?", "", text).strip(" ,.!~")
             rest = re.sub(r"^(이제부터|이제|앞으로는?|지금부터|오늘부터|그냥|우리|너|이브야?)\s*", "", rest).strip(" ,.!~")
             if len(rest) < 4:
@@ -592,6 +592,7 @@ class Brain:
             r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
         r = r or self._risk_misread(q, origin, snap)    # v0.18 '그런 뜻 아니야' — 이브의 위험 판단 정정(판단보다 먼저)
         r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
+        r = r or self._monologue(q, origin)                # v0.18 혼잣말 — 지어내지 않고 짧게
         r = r or self._recheck_last(q, origin, snap)      # v0.18 '확실해?' — 앞 데이터 답을 다시 확인, 다르면 스스로 정정
         r = r or self._acts(q, origin, snap)              # v0.18 전언·타인 행동·'네가 ~했잖아'·계획 진술 — 누가 말하고 누가 했는지
         r = r or self._conditional(q, origin, snap)      # v0.18 '배터리 70% 넘으면 띄울 건데 지금 몇이야?' — 조건을 계산(주장으로 반박하지 않음)
@@ -1109,6 +1110,24 @@ class Brain:
             return r
         return self._via_ai(r, f"[이브가 정한 답 — 사실·판단은 바꾸지 말고 말만 자연스럽게] {r.text} / {note}")
 
+    def _monologue(self, q: str, origin: str) -> Reply | None:
+        """v0.18 혼잣말 — AI 에 넘기지 않음(H5 실측: '충전 케이블 어디 뒀더라' → E4B "작업대 위에 있어요" 지어냄, 1.7B 는 배터리 수치).
+        물건 위치를 찾는 혼잣말이면 기억에 그 물건이 있을 때만 그대로 말하고, 없으면 짧게 받기만"""
+        if getattr(self, "reg", None) is None or self.reg.kind != "monologue":
+            return None
+        if self.SCHED_Q.search(q) and self.SCHED_N.search(q):
+            return None                                  # '오늘 비행 몇 시였더라' — 일정 기록으로 답하는 경로
+        self._no_vehicle = True
+        if re.search(r"(어디|어딨|어디에)", q) and self.perms.policy("memory.read") == "allow":
+            words = [w for w in re.findall(r"[가-힣A-Za-z]{2,}", q) if w not in ("어디", "뒀더라", "뒀지", "놨지", "놨더라", "두었지", "있더라", "그거")]
+            for m in self.memory.search(" ".join(words) or q, 4):
+                t = m.get("text", "")
+                if any(w[:2] in t for w in words[:2]) and re.search(r"(에\s*(있|둠|뒀|보관)|보관함|캐비닛|선반|서랍|책상|창고|번\s*칸|위에|안에)", t):
+                    tt = _mem_plain(t)[:60].rstrip(". ")
+                    from ..cog import attrs as A
+                    return Reply(f"기록엔 {A.ida(tt, '라고')} 돼 있어요.", intent="monologue", origin=origin)
+        return Reply(self.phrases.pick("monologue"), intent="monologue", origin=origin)
+
     def _recheck_last(self, q: str, origin: str, snap: dict) -> Reply | None:
         """v0.18 '확실해?'·'진짜야?' — 바로 앞 데이터 답을 지금 데이터로 다시 확인. 달라졌거나 틀렸으면 스스로 정정하고 실수로 기록"""
         if not re.match(r"^\s*(확실해|진짜야|진짜\??|정말이야|정말\??|맞아\??|그거\s*맞아|다시\s*봐\s*줘|틀린\s*거\s*아니야|확인한\s*거야)\s*\??\s*$", q):
@@ -1116,15 +1135,14 @@ class Brain:
         if len(self.short) < 2 or self.short[-1]["role"] != "assistant":
             return None
         prev_q, prev_a = self.short[-2]["content"], self.short[-1]["content"]
-        said = re.findall(r"\d+(?:\.\d+)?", prev_a)
+        said = re.findall(r"\d+(?:\.\d+)?(?!\s*번)", prev_a)
         if not said:
             return None
         now = self._data_line(prev_q, snap)
         if not now:
             return None
-        now_n = re.findall(r"\d+(?:\.\d+)?", now)
-        # 기체 번호 같은 작은 정수는 빼고 값만 비교
-        sig = lambda xs: {x for x in xs if "." in x or int(float(x)) > 9}   # noqa: E731
+        now_n = re.findall(r"\d+(?:\.\d+)?(?!\s*번)", now)
+        sig = lambda xs: set(xs)   # noqa: E731  (기체 번호 'N번'은 위에서 뺌)
         a, b = sig(said), sig(now_n)
         if a and b and a <= b:
             return Reply(f"네, 지금 데이터로 다시 봐도 같아요. {now}", intent="recheck", origin=origin)
@@ -3645,7 +3663,7 @@ class Brain:
         r = self._rules_answer_base(q, snap, mem)
         if r.intent == "status" and re.search(r"(한\s*줄|짧게|간단히|요약|한마디|핵심만)", q) and snap.get("vehicles"):
             r = Reply(self._status_oneline(snap), intent="status", origin=snap["origin"])   # v0.17 "한 줄로만" (세트 H 실측: 긴 두 줄)
-        if getattr(self, "reg", None) is not None and self.reg.kind == "monologue" and (r.intent in self.VEHICLE_INTENTS or r.intent == "unknown"):
+        if getattr(self, "reg", None) is not None and self.reg.kind == "monologue" and r.intent not in ("schedule", "attr_recall"):
             return Reply(self.phrases.pick("monologue"), intent="monologue", origin=snap["origin"])   # v0.18 혼잣말에 수치를 읽지 않음
         if getattr(self, "_self_ctrl", False) and (r.intent in self.VEHICLE_INTENTS or r.intent == "unknown"):
             return Reply("네, GCS 에서 직접 하시면 돼요. 바꾼 뒤 모드가 제대로 들어갔는지는 제가 같이 볼게요."

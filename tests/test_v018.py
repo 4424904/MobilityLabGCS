@@ -122,3 +122,21 @@ def test_monologue_is_not_a_data_question():
     b, _ = _brain()
     r = asyncio.run(b.ask("흠 1번 충전기 어디 뒀더라"))
     assert r.intent == "monologue" and "%" not in r.text
+
+
+def test_h5_findings_generalized():
+    """처음 보는 세트 H5 첫 실행에서 찾은 것 — 같은 종류의 다른 문장"""
+    from tests.test_v017 import _brain
+    from eve.mind.speech import wants_change
+    from eve.cog.acts import read_act
+    assert wants_change("이제 우리 말 놓아도 돼") is True
+    assert read_act("제가 아니고 한 대리가 1번 펌웨어 올렸어").kind == "other_act"
+    assert _k("1번 기체 프롭이 갈라졌는데 2번 기체 프롭만 새로 끼우고 1번 날릴게")[0] == "new"     # 'N번 기체 X' 개체
+    assert _k("배터리에서 냄새가 좀 나는데 일단 띄울게")[0] in ("uncertain", "new")
+    assert _k("젖은 배터리 말리지도 않고 바로 쓸게")[0] == "new"                                  # '말리지도 않고'는 조치가 아님
+    b, _ = _brain()
+    asyncio.run(b.ask("예비 조종기는 2번 캐비닛에 있어"))
+    r = asyncio.run(b.ask("음 예비 조종기 어디 뒀더라"))
+    assert r.intent == "monologue" and "2번 캐비닛" in r.text
+    r = asyncio.run(b.ask("아 그 측정 장비 어디 뒀지"))
+    assert r.intent == "monologue" and "캐비닛" not in r.text and "%" not in r.text           # 기록에 없으면 지어내지 않음
