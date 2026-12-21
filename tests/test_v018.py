@@ -145,6 +145,6 @@ def test_h5_findings_generalized():
 def test_speech_toggle_phrasings():
     from tests.test_v017 import _brain
     b, _ = _brain()
-    for on, t in [(True, "야 우리 그냥 말 편하게 하자"), (False, "다시 존댓말 해 줘"), (True, "말 놓아도 돼"), (False, "이제 다시 존댓말로 부탁해")]:
+    for on, t in [(True, "야 우리 그냥 말 편하게 하자"), (False, "다시 존댓말 해 줘"), (True, "말 놓아도 돼"), (False, "존댓말로 돌아가 줘")]:
         r = asyncio.run(b.ask(t))
         assert r.intent == "speech_level" and b.casual() == on, t
