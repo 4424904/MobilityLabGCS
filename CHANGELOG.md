@@ -1,5 +1,5 @@
 # 변경 이력
-## v0.18.0 — Intelligent Colleague Upgrade (2026-12)
+## v0.18.0 (2026-12-21) — Intelligent Colleague Upgrade
 
 기존 기능·구조·설정·기억 데이터는 그대로 두고(삭제 없음), 말을 읽는 구조와 동료로서의 행동을 고쳤습니다. 정해진 시험 문장 전용 답은 넣지 않았습니다.
 
