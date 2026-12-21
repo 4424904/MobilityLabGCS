@@ -126,3 +126,35 @@ def split(text: str, **ctx) -> Intents:
                 p.role = "command"
             it.commands = cmds
     return it
+
+
+# ---------------- v0.18 독립된 요청 여러 개 ----------------
+# "1번 배터리 몇 퍼야? 그리고 내일 10시에 점검 알림도 맞춰 줘" — v0.17 은 알림 하나로 보고 질문까지 알림 내용에 넣었음.
+# 질문과 지시(또는 서로 다른 질문)가 문장 끝·'그리고' 로 나뉘어 있으면 각각 따로 처리하고 답을 이어 붙임.
+# 조건("X면 Y")·이유("X라서 Y")·순서("X하고 나서 Y")로 이어진 말은 하나의 요청이라 나누지 않음.
+_TOP_SPLIT = re.compile(r"(?<=[?？])\s+|(?<=[.!])\s+(?=\S)|\s*[,.]?\s*(?:그리고|그리고요|아\s*그리고|또|그리구)\s+")
+_REQ_KINDS = ("question", "instruction", "explain", "urgent")
+
+
+def independent_requests(text: str, **ctx) -> list[str]:
+    t = text.strip()
+    if len(t) < 12 or "\n" in t:
+        return [t]
+    bits = [b.strip(" ,") for b in _TOP_SPLIT.split(t) if b and b.strip(" ,")]
+    if not (2 <= len(bits) <= 3) or any(len(b) < 4 for b in bits):
+        return [t]
+    kinds = []
+    for b in bits:
+        r = analyze(b, **ctx)
+        k = r.kind
+        if re.search(r"(\?|까\s*$|니\s*$|나\s*$|어\s*$|야\s*$|지\s*$)", b) and re.search(r"(몇|뭐|어때|어떻|언제|어디|누구|왜|있어|괜찮|됐|했|나와|얼마)", b):
+            k = "question"
+        if re.search(r"(줘|주세요|줄래|해\s*둬|해\s*놔|맞춰|추가해|기억해)\s*[.!?]?$", b):
+            k = "instruction"
+        kinds.append(k)
+    if sum(1 for k in kinds if k in _REQ_KINDS) < 2 or not any(k in ("question", "explain") for k in kinds):
+        return [t]
+    # 뒤 조각이 앞 조각을 가리키기만 하면(그거·그럼 …) 한 요청
+    if any(re.match(r"^(그거|그건|그럼|그러면|그래서|그걸|그것|거기)", b) for b in bits[1:]):
+        return [t]
+    return bits

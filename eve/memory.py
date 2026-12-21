@@ -676,7 +676,7 @@ def parse_reminder(text: str, now: float | None = None) -> tuple[float, str] | N
         return None
     body = re.sub(r"(\d+\s*(분|시간|초)\s*(뒤|후|있다가)(에)?|(오전|오후)?\s*\d{1,2}\s*시\s*((\d{1,2})\s*분|반)?\s*(에)?)", "", t)
     body = re.sub(r"(내일|모레|글피|((다음|이번|담)\s*주\s*)?[월화수목금토일]요일(에|에는)?)\s*", "", body)
-    body = re.sub(r"\s*(알림|알람)\s*(좀\s*)?(맞춰|설정해|잡아|걸어|등록해)\s*(줘|주세요|줄래)?[.!?]*", " ", body)
+    body = re.sub(r"\s*(알림|알람)\s*(도|을|를|좀|하나)?\s*(좀\s*)?(맞춰|설정해|잡아|걸어|등록해|해)\s*(줘|주세요|줄래|둬|놔)?[.!?]*", " ", body)
     body = re.sub(r"\s*(알려\s*줘|알려\s*주세요|알림|깨워\s*줘?|리마인드\s*해?\s*줘?|말해\s*줘)[.!?]*", " ", body)
     body = re.sub(r"^(이브야?|저기|그리고|그럼|아|참|근데|또)\s+", "", body.strip()).strip(" ,.")
     body = re.sub(r"\s{2,}", " ", body)
@@ -686,4 +686,5 @@ def parse_reminder(text: str, now: float | None = None) -> tuple[float, str] | N
     body = re.sub(r"\s*[.!]\s*$", "", body)
     body = re.sub(r"(은|는|이|가)?\s*(이야|야|예요|이에요|입니다|이다)?\s*[.!]?$", "", body).strip(" ,.")
     body = re.sub(r"(은|는)\s*$", "", body).strip()
+    body = re.sub(r"\s+(도|을|를)$", "", body).strip()
     return due, body or "알림"

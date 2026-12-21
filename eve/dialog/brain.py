@@ -399,6 +399,27 @@ class Brain:
 
     # ================================================================
     async def ask(self, text: str, source: str = "text", on_delta=None) -> Reply:
+        """v0.18 독립된 요청이 여러 개면(질문 + 지시, 서로 다른 질문) 각각 처리하고 답을 이어 붙임"""
+        try:
+            from ..mind.intents import independent_requests
+            parts = independent_requests(text.strip(), last_eve=next((m["content"] for m in reversed(self.short) if m["role"] == "assistant"), ""))
+        except Exception:  # noqa: BLE001
+            parts = [text]
+        if len(parts) < 2:
+            return await self._ask_one(text, source, on_delta)
+        outs = []
+        for i, p in enumerate(parts):
+            r = await self._ask_one(p, source, None)
+            outs.append(r)
+            if on_delta and r.text:
+                on_delta((" " if i else "") + r.text)
+        last = outs[-1]
+        txt = " ".join(o.text.strip() for o in outs if o.text)
+        return Reply(txt, speech=" ".join((o.speech or o.text).strip() for o in outs if o.text), intent="compound:" + "+".join(o.intent for o in outs),
+                     engine=last.engine, origin=last.origin, actions=[a for o in outs for a in o.actions],
+                     memories_used=[m for o in outs for m in o.memories_used], route=last.route, affect=last.affect, register=last.register)
+
+    async def _ask_one(self, text: str, source: str = "text", on_delta=None) -> Reply:
         """on_delta(piece) 를 주면 AI 답을 만들어지는 대로 조각 단위로 넘김 (화면 표시·문장 단위 음성용)"""
         raw = text.strip()
         self.last_user_t = time.time()
@@ -532,6 +553,9 @@ class Brain:
             r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
         r = r or self._risk_misread(q, origin, snap)    # v0.18 '그런 뜻 아니야' — 이브의 위험 판단 정정(판단보다 먼저)
         r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
+        r = r or self._recheck_last(q, origin, snap)      # v0.18 '확실해?' — 앞 데이터 답을 다시 확인, 다르면 스스로 정정
+        r = r or self._acts(q, origin, snap)              # v0.18 전언·타인 행동·'네가 ~했잖아'·계획 진술 — 누가 말하고 누가 했는지
+        r = r or self._conditional(q, origin, snap)      # v0.18 '배터리 70% 넘으면 띄울 건데 지금 몇이야?' — 조건을 계산(주장으로 반박하지 않음)
         r = r or self._said_recall(q, origin)
         r = r or self._remember_prev(q, origin)         # v0.17 '그거 기록해 둬' — 앞 말을 실제로 저장(저장하지 않고 '알겠어요'만 하던 실측)
         r = r or self._attr_memory(q, origin)           # v0.17 '무엇은 어떻다'·'~로 바뀌었어'·'~ 무슨 요일이었지?' — 주제 열쇠로 기억·정정·회상
@@ -576,7 +600,8 @@ class Brain:
             # v0.10 기술 지식: 운용·정비 기준을 묻는 질문이면 내장 기술 지식을 근거로 (작은 모델이 수치를 지어내지 않게)
             self.kb = []
             # v0.16 "배터리 얼마나 남았어?"는 지금 값 질문 — 기준 지식(페일세이프 설정)으로 답하던 것(장시간 실행 실측 10/10)을 막음
-            live_q = bool(re.search(r"(얼마나\s*남|남았|남은\s*거|지금\s*(몇|얼마)|현재\s*(몇|얼마)|왜\s*.{0,6}(경고|알림|경보)\s*.{0,4}(떴|났|울|나와))", q)) and \
+            live_q = bool(re.search(r"(얼마나\s*남|남았|남은\s*거|지금\s*(몇|얼마)|현재\s*(몇|얼마)|왜\s*.{0,6}(경고|알림|경보)\s*.{0,4}(떴|났|울|나와)|"
+                                    r"\d\s*번\s*(기체\s*)?\S{0,6}\s*(몇|얼마|어때|어떻게\s*돼))", q)) and \
                 not re.search(r"(기준|보관|권장|설정|파라미터|몇\s*[vV]|볼트|전압|규정|해야)", q)
             from ..cog.knowledge import ASSERT as _ASSERT, _norm_claim
             claim_q = bool(_ASSERT.search(q)) and not live_q
@@ -626,6 +651,7 @@ class Brain:
                       "ai_read": (self._model_read.raw if self._model_read else ""), "notes": list(self._read_notes),
                       "plan_link": (self._plan_hit or {}).get("what", ""), "eve_choice": (self._choice or {}).get("pick", "")}
         self.short += [{"role": "user", "content": raw}, {"role": "assistant", "content": r.text}]
+        self._last_reply_t = time.time()
         if getattr(self, "_plan_request", False):
             self._offer_steps(r.text)
         self._trim_short()
@@ -956,6 +982,195 @@ class Brain:
             return Reply(say if len(say) < 200 else say[:200] + "…", intent="said_recall", origin=origin)
         return self._via_ai(Reply(say, intent="said_recall", origin=origin),
                             f"[기억 기록 — 이것만 근거로, 덧붙여 지어내지 말 것] {m['text']}")
+
+    def _data_line(self, text: str, snap: dict) -> str:
+        """기체 데이터 한 줄(있으면) — 전언·이브 발언 확인에 지금 값을 덧붙일 때"""
+        try:
+            fr0, nv0 = getattr(self, "frame", None), getattr(self, "_no_vehicle", False)
+            self._no_vehicle = False
+            rr = self._rules_answer_base(text, snap, [])
+            self._no_vehicle = nv0
+            if rr and rr.intent in self.VEHICLE_INTENTS and rr.text:
+                return re.sub(r"^가상 데이터 기준으로,?\s*", "", rr.text).strip()
+        except Exception:  # noqa: BLE001
+            pass
+        return ""
+
+    def _acts(self, q: str, origin: str, snap: dict) -> Reply | None:
+        """v0.18 말한 사람·행동한 사람 구분: 전해 들은 말 / 다른 사람이 한 일 / '네가 ~라고 했잖아' / 계획 진술"""
+        from ..cog.acts import read_act, claim_from_hearsay, topic_words, SEQ
+        a = read_act(q)
+        self._act = a
+        if a.kind == "none":
+            return None
+        sim = "가상 데이터 기준으로 " if origin == "SIM" else ""
+        if a.kind == "eve_said":
+            words = topic_words(a.content)
+            mine = [m["content"] for m in self.short[-40:] if m["role"] == "assistant"]
+            hit = None
+            for t in reversed(mine):
+                # 모든 낱말의 앞 두 글자(어간)가 그 답에 있어야 — '배터리 부족'은 배터리만 나온 답과 다름
+                if words and all(w[:2] in t for w in words[:4]):
+                    hit = t
+                    break
+            neg_said = bool(re.search(r"(지\s*말|않|없|안\s*돼|반대|말자)", a.content))
+            if hit:
+                say = f"네, 아까 '{hit[:70]}{'…' if len(hit) > 70 else ''}'라고 했어요."
+            else:
+                say = "제가 그렇게 말한 기록은 대화에 없어요. 혹시 다른 걸 그렇게 들으셨을 수도 있어요."
+            dl = self._data_line(a.content, snap) if re.search(r"(바람|풍속|배터리|gps|위성|통신|고도|경고)", a.content, re.I) else ""
+            if dl:
+                say += f" 지금 {sim}값은 {dl}"
+                say = say if say.endswith((".", "요")) else say + "."
+            return self._polish(Reply(say, intent="eve_said_check", origin=origin),
+                                "사용자가 '이브가 아까 그렇게 말했다'고 했다. 대화 기록을 확인한 결과가 아래 문장이다. 기록에 없으면 없다고 분명히. 사과하거나 말을 바꾸지 말 것.")
+        if a.kind == "hearsay":
+            claim = claim_from_hearsay(a.content)
+            who = f"{a.who}{'' if a.who.endswith('님') else '님'}" if a.who else "들으신 얘기"
+            try:
+                if self.perms.policy("memory.write") == "allow":
+                    self.memory.add("episode", f"[전언] {kt('%m/%d')} {a.who or '누군가'}에게 들은 말(사용자가 전함): '{claim[:60]}'", 0.5, "user",
+                                    confidence=0.5)
+            except Exception:  # noqa: BLE001
+                pass
+            rk = self.risk.check(claim + " 것 같은데")
+            if rk and rk["kind"] == "notice":
+                return Reply(f"{who} 말이 맞다면 위험할 수 있어요. " + risk_say(rk), intent="hearsay", origin=origin)
+            dl = self._data_line(claim, snap)
+            head = (f"{a.who}님 말씀으로는 그렇군요. " if a.who else "그렇다는 얘기군요. ").replace("님님", "님")
+            if dl:
+                return self._polish(Reply(head + f"제 쪽 {sim}지금 값은 {dl.rstrip('.')}이에요. 지금 값만으로는 확인이 안 되는 얘기일 수 있으니, "
+                                          "언제 그랬는지 알려 주시면 그 무렵 기록을 같이 볼게요.", intent="hearsay", origin=origin),
+                                    f"사용자가 다른 사람({a.who or '누군가'})에게 들은 말을 전했다 — 사실로 확정하지 말 것. 지금 데이터와 대조한 결과는 아래 문장. "
+                                    "언제 그랬는지 물어 기록을 같이 보자고 할 것.")
+            return None if self.llm_ok else Reply(head + "직접 확인한 건 아니라 사실로 확정해 두진 않을게요.", intent="hearsay", origin=origin)
+        if a.kind == "other_act":
+            try:
+                if self.perms.policy("memory.write") == "allow":
+                    self.memory.add("episode", f"[행동] {kt('%m/%d')} {a.who}: {a.content[:60]} (사용자가 알려 줌)", 0.55, "user", confidence=0.8)
+            except Exception:  # noqa: BLE001
+                pass
+            dl = self._data_line(a.content, snap)
+            say = f"{a.who}{'' if a.who.endswith('님') else '님'}이 하신 거군요. 그렇게 적어 둘게요."
+            if dl:
+                say += f" 지금 {sim}{dl}"
+            return self._polish(Reply(say if say.endswith((".", "요")) else say + ".", intent="other_act", origin=origin),
+                                f"그 일을 한 사람은 사용자가 아니라 {a.who}다(사용자가 알려 줌). 누가 했는지 틀리지 말 것. 지금 값은 아래 문장 그대로.")
+        if a.kind == "plan":
+            self._no_vehicle = True                    # 계획 진술에 기체 수치를 읽지 않음
+            self.facts = (self.facts + " " if self.facts else "") + \
+                "[말의 행위] 사용자가 자기 계획(순서)을 말했다 — 질문이 아니다. 기체 수치를 읽지 말고 짧게 받을 것. 순서가 있으면 그대로 확인."
+            if not self.llm_ok:
+                return Reply("알겠어요, 그 순서대로 하시는 거죠." if SEQ.search(q) else "알겠어요.", intent="plan_ack", origin=origin)
+        return None
+
+    def _polish(self, r: Reply, note: str) -> Reply | None:
+        """판단·사실은 이브가 정하고 말만 AI 가 다듬음 — 작은 모델이거나 AI 가 없으면 이브 문장 그대로"""
+        if not self.llm_ok or self._answering_small():
+            return r
+        return self._via_ai(r, f"[이브가 정한 답 — 사실·판단은 바꾸지 말고 말만 자연스럽게] {r.text} / {note}")
+
+    def _recheck_last(self, q: str, origin: str, snap: dict) -> Reply | None:
+        """v0.18 '확실해?'·'진짜야?' — 바로 앞 데이터 답을 지금 데이터로 다시 확인. 달라졌거나 틀렸으면 스스로 정정하고 실수로 기록"""
+        if not re.match(r"^\s*(확실해|진짜야|진짜\??|정말이야|정말\??|맞아\??|그거\s*맞아|다시\s*봐\s*줘|틀린\s*거\s*아니야|확인한\s*거야)\s*\??\s*$", q):
+            return None
+        if len(self.short) < 2 or self.short[-1]["role"] != "assistant":
+            return None
+        prev_q, prev_a = self.short[-2]["content"], self.short[-1]["content"]
+        said = re.findall(r"\d+(?:\.\d+)?", prev_a)
+        if not said:
+            return None
+        now = self._data_line(prev_q, snap)
+        if not now:
+            return None
+        now_n = re.findall(r"\d+(?:\.\d+)?", now)
+        # 기체 번호 같은 작은 정수는 빼고 값만 비교
+        sig = lambda xs: {x for x in xs if "." in x or int(float(x)) > 9}   # noqa: E731
+        a, b = sig(said), sig(now_n)
+        if a and b and a <= b:
+            return Reply(f"네, 지금 데이터로 다시 봐도 같아요. {now}", intent="recheck", origin=origin)
+        if a and b and time.time() - getattr(self, "_last_reply_t", 0) > 20:
+            return Reply(f"그새 값이 바뀌었어요. 지금은 {now}", intent="recheck", origin=origin)   # 시간이 지나 변한 건 실수가 아님
+        if a and b:
+            try:
+                j = self.cog.self.record_judgment(prev_q, prev_a[:200], "데이터 답", kind="data")
+                self.cog.self.mark_wrong(j, f"다시 확인한 값: {now[:150]}")
+            except Exception:  # noqa: BLE001
+                pass
+            return Reply(f"다시 보니 앞에 말씀드린 값과 달라요. 지금은 {now} 앞 답은 고쳐서 기억해 둘게요.", intent="recheck_corrected", origin=origin)
+        return None
+
+    def _conditional(self, q: str, origin: str, snap: dict) -> Reply | None:
+        """조건이 붙은 말: 지금 데이터로 조건을 계산해 답하거나, '그러면 알려 줘'면 실제로 감시를 걸어 둠(걸린 뒤에만 그렇다고 말함)"""
+        from ..cog.conditions import read_conditions, evaluate, wants_now
+        conds = read_conditions(q)
+        if not conds:
+            return None
+        vs = snap.get("vehicles", [])
+        pv = self._pick_vehicle(q, vs) if vs else None
+        if pv:
+            vs = [pv]
+        if re.search(r"(알려|말해|알림|깨워|불러)\s*(줘|주세요|줄래|줄\s*수)", q):
+            if self.perms.policy("reminder.create") == "deny":
+                return Reply("조건 알림을 걸 권한이 꺼져 있어요. 설정 > 권한에서 리마인더를 켜면 걸어 둘 수 있어요.", intent="watch", origin=origin)
+            w = {"t": time.time(), "until": time.time() + 12 * 3600, "vids": [pv["vid"]] if pv else [],
+                 "conds": [c.__dict__ for c in conds[:2]], "text": q[:80]}
+            res = self.perms.request("reminder.create", {"text": f"조건 알림: {q[:60]}", "due": w["until"]}, f"조건 알림: {conds[0].phrase()}",
+                                     lambda: self._add_watch(w) and "ok")
+            if res["status"] != "done":
+                return Reply(self._perm_msg(res), intent="watch", origin=origin)
+            now_txt = evaluate(conds, vs) or ""
+            who = f"{pv['name']} " if pv else ""
+            return Reply(f"{who}{conds[0].phrase()}이 되면 바로 말씀드릴게요(12시간 동안 지켜봐요). " +
+                         (now_txt.replace("말씀하신 조건", "그 조건") if now_txt else ""), intent="watch", origin=origin)
+        if not wants_now(q):
+            return None
+        txt = evaluate(conds, vs)
+        if not txt:
+            return None
+        txt = ("가상 데이터 기준으로, " if origin == "SIM" else "") + txt
+        if re.search(r"(띄울|날릴|출발|이륙|진행)", q):
+            txt += " 조건 계산일 뿐이라 이륙 전 점검은 평소대로 해 주세요."
+        return Reply(txt, intent="condition", origin=origin)
+
+    def _add_watch(self, w: dict) -> bool:
+        try:
+            ws = json.loads(self.memory.meta_get("watches", "[]") or "[]")
+        except ValueError:
+            ws = []
+        ws = [x for x in ws if x.get("until", 0) > time.time()][-9:] + [w]
+        self.memory.meta_set("watches", json.dumps(ws, ensure_ascii=False))
+        return True
+
+    def check_watches(self, snap: dict) -> list[str]:
+        """Proactive.tick 이 부름 — 조건이 처음 맞은 감시를 꺼내 말할 문장으로 돌려줌(한 번 말하면 지움)"""
+        from ..cog.conditions import Cond
+        try:
+            ws = json.loads(self.memory.meta_get("watches", "[]") or "[]")
+        except ValueError:
+            return []
+        now, out, keep = time.time(), [], []
+        for w in ws:
+            if w.get("until", 0) < now:
+                continue
+            vs = [v for v in snap.get("vehicles", []) if not w.get("vids") or v.get("vid") in w["vids"]]
+            hit = None
+            for cd in w.get("conds", []):
+                c = Cond(**cd)
+                for v in vs:
+                    x = v.get(c.key)
+                    if isinstance(x, (int, float)) and c.holds(x):
+                        hit = f"{v.get('name')} {c.name} {x:.0f}{c.unit}" if c.unit == "%" else f"{v.get('name')} {c.name} {x:g}{c.unit}"
+                        break
+                if hit:
+                    break
+            if hit:
+                out.append(f"말씀하신 조건이 됐어요. 지금 {hit}예요. ('{w['text'][:40]}')")
+            else:
+                keep.append(w)
+        if len(keep) != len(ws):
+            self.memory.meta_set("watches", json.dumps(keep, ensure_ascii=False))
+        return out
 
     MISREAD = re.compile(r"(잘못\s*(알아|이해|들|읽|짚)|그런\s*(뜻|말|얘기)\s*(이|은|는)?\s*아니|그\s*(얘기|말)\s*(가|는)?\s*아니|"
                          r"^(아니|아냐|아니야)[,.\s]+(그게|그건|내\s*말|그\s*말)|그게\s*아니라|오해(했|하)|내\s*말은|그\s*배터리\s*말고|다른\s*거\s*말한)")

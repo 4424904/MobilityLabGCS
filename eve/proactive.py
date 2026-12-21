@@ -154,6 +154,13 @@ class Proactive:
             except Exception as e:  # noqa: BLE001
                 import logging
                 logging.getLogger("eve.proactive").debug("업무 능동 점검 오류: %s", e)
+        # v0.18 조건 알림('1번 배터리 30% 아래로 가면 알려 줘') — 안전과 관련될 수 있어 바빠도 말함(방해 금지 중엔 경고 수준만)
+        try:
+            for text in self.eve.brain.check_watches(snap):
+                self.said_keys["watch"] = self.last_said = now
+                self.eve.proactive_say(text, "caution")
+        except Exception:  # noqa: BLE001
+            pass
         # 리마인더 (low 이상, 시간 되면 — 사용자가 바쁘면 잠시 미룸)
         if self.level >= 1 and not busy:
             for r in self.eve.memory.due_reminders(now):

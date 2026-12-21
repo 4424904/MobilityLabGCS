@@ -71,3 +71,31 @@ def test_situation_reads_clauses_and_time():
     s = read("2번 배터리는 어제 갈았고 1번 프롭은 내일 바꿀 거야", COMPONENTS, ABNORMAL)
     whens = {(f.comp, f.when) for f in s.fixes}
     assert ("배터리", "done") in whens and ("프로펠러", "later") in whens
+
+
+def test_compound_condition_and_actors():
+    from tests.test_v017 import _brain
+    from eve.mind.intents import independent_requests
+    assert len(independent_requests("2번 고도 몇이야? 그리고 30분 뒤에 착륙 준비 알림 맞춰 줘")) == 2
+    assert len(independent_requests("위성 12개 넘으면 띄울 건데 지금 어때?")) == 1          # 조건 + 질문은 한 요청
+    b, _ = _brain()
+    r = asyncio.run(b.ask("2번 고도 몇이야? 그리고 30분 뒤에 착륙 준비 알림 맞춰 줘"))
+    assert r.intent.startswith("compound") and "알려 드릴게요" in r.text and "착륙 준비" in b.memory.reminders()[0]["text"]
+    r = asyncio.run(b.ask("통신 50% 넘으면 출발할 건데 지금 됐어?"))
+    assert r.intent == "condition" and "하셨지만" not in r.text                            # 조건 속 숫자를 주장으로 반박하지 않음
+    r = asyncio.run(b.ask("1번 배터리 25% 밑으로 떨어지면 알려 줘"))
+    assert r.intent == "watch" and b.memory.meta_get("watches")
+    r = asyncio.run(b.ask("최 과장이 그러는데 1번 통신이 자꾸 끊긴대"))
+    assert r.intent == "hearsay" and "최 과장" in r.text
+    r = asyncio.run(b.ask("나 말고 최 과장이 1번 기체 펌웨어 올렸어"))
+    assert r.intent == "other_act" and "최 과장님" in r.text
+    r = asyncio.run(b.ask("방금 네가 배터리 부족하다고 했잖아"))
+    assert r.intent == "eve_said_check" and "기록은 대화에 없어요" in r.text
+
+
+def test_watch_fires_once():
+    from tests.test_v017 import _brain
+    b, _ = _brain()
+    asyncio.run(b.ask("1번 배터리 99% 아래로 떨어지면 알려 줘"))
+    snap = {"vehicles": [{"vid": 1, "name": "1번 기체", "battery_pct": 50}]}
+    assert b.check_watches(snap) and not b.check_watches(snap)
