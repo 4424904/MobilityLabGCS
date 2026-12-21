@@ -1341,6 +1341,14 @@ class Brain:
             if not ai or small or slow or rk["kind"] in ("hold", "uncertain"):
                 return Reply(say, intent="risk_" + rk["kind"], origin=origin)
             return self._via_ai(Reply(say, intent="risk_" + rk["kind"], origin=origin), risk_fact(rk))
+        sit_ = getattr(self.risk, "sit", None)
+        if not rk and sit_ is not None and sit_.proceed and re.search(r"(문제|이상|고장|수리|맡길|교체할|바꿀|고칠|점검할|봐야|찜찜|불안)", q) and \
+                re.search(r"(배터리|팩|셀|프롭|프로펠러|모터|변속기|esc|커넥터|배선|gps|나침반|기체|프레임|암|센서|고도계|조종기|수신기)", q, re.I):
+            # v0.18 판단 근거(구체적 이상 징후)는 없지만 '문제가 있는 부품 + 진행'이 섞인 말 — AI 가 진행을 권하지 않게 (H5 실측:
+            # "변속기 냄새 문제는 금요일에 수리 맡길 거고 오늘 시험은 그대로 진행해" → E4B "오늘은 계획대로 비행하세요")
+            self.facts = (self.facts + " " if self.facts else "") + (
+                "[안전 메모 — 이브의 판단] 사용자가 문제가 있다고 말한 부품을 고치기 전에 진행하려 한다. 그 문제가 무엇인지 확인되지 않았다 — "
+                "진행해도 된다고 말하지 말 것. 무엇이 문제인지 하나만 묻고, 확인 전까지는 보류를 권할 것.")
         if self.reg.kind in ("joke", "tease", "nonsense", "irony", "banter_reply") or not is_question(q):
             return None
         try:
@@ -4167,7 +4175,9 @@ def to_haeyo(text: str) -> str:
     return text
 
 
-_FORMAL = [   # v0.17 '~습니다' → 해요체 (E4B 가 해요체·합쇼체를 섞음 — 30분 대화 실측). 인격 카드의 말투는 해요체
+_FORMAL = [   # v0.18 '보입니다' → '보여요'(v0.17 은 '보예요' — H5 실측)
+    (r"보입니다", "보여요"), (r"보이네요", "보이네요"),
+    # v0.17 '~습니다' → 해요체 (E4B 가 해요체·합쇼체를 섞음 — 30분 대화 실측). 인격 카드의 말투는 해요체
     (r"하겠습니다", "할게요"), (r"두겠습니다", "둘게요"), (r"드리겠습니다", "드릴게요"), (r"보겠습니다", "볼게요"),
     (r"부르겠습니다", "부를게요"), (r"([가-힣])겠습니다", r"\1겠어요"),
     (r"([았었였했됐갔왔봤줬켰졌])습니다", r"\1어요"), (r"합니다", "해요"), (r"됩니다", "돼요"), (r"드립니다", "드려요"),
