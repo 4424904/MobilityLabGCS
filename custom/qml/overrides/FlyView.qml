@@ -986,7 +986,7 @@ Item {
             z:                      QGroundControl.zOrderWidgets
             // v1.3.3: secondary — gives way on a small map (it is still in the instrument panel)
             // (with QGC's camera / video control also in that corner it needs a taller map)
-            visible:                _consoleVisible && !!_activeVehicle && !_is3DMode && MLState.showPositionHud && parent.width >= 560 * _u
+            visible:                _consoleVisible && !!_activeVehicle && !_is3DMode && MLState.showPositionHud && !MLState.flightFocusActive && parent.width >= 560 * _u
                                     && parent.height >= (MLState.qgcVideoPresent ? 640 * _u : 360 * _u)
         }
 

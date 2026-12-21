@@ -42,7 +42,7 @@ Rectangle {
 
     readonly property bool usable: coverName !== "" && coverComplete
     readonly property color dot: net === "ok" ? MLTheme.active
-                               : net === "error" ? (usable ? MLTheme.caution : MLTheme.warning)
+                               : net === "error" ? MLTheme.caution      // v1.3.22: not a flight emergency
                                : MLTheme.faint
     readonly property string netText: net === "ok" ? qsTr("온라인")
                                     : net === "error" ? (usable ? qsTr("오프라인 · 저장 지도 사용")

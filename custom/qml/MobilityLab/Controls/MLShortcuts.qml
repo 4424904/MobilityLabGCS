@@ -31,6 +31,7 @@ Item {
         { id: "open.records",   name: qsTr("비행 기록"),                  def: "Ctrl+Shift+L" },
         { id: "theme.toggle",   name: qsTr("주간 · 야간 테마"),           def: "Ctrl+Shift+D" },
         { id: "theme.contrast", name: qsTr("고대비 (직사광선)"),          def: "Ctrl+Shift+H" },
+        { id: "theme.field",    name: qsTr("현장 모드 (큰 글씨 · 고대비)"), def: "Ctrl+Shift+B" },
         { id: "open.prefs",     name: qsTr("환경 설정"),                  def: "Ctrl+," },
         { id: "open.help",      name: qsTr("시작 안내 · 도움말"),         def: "Shift+F1" },
         { id: "open.missions",  name: qsTr("예시 미션"),                  def: "Ctrl+Shift+M" },
@@ -96,6 +97,7 @@ Item {
         case "open.records":   MLState.recordsOpen = !MLState.recordsOpen; break
         case "theme.toggle":   MLTheme.setDay(!MLTheme.day); break
         case "theme.contrast": MLTheme.setContrast(!MLTheme.contrast); break
+        case "theme.field":    MLTheme.setField(!MLTheme.field); break
         case "open.prefs":     MLState.prefsOpen = !MLState.prefsOpen; break
         case "open.help":      MLState.onboardingOpen = !MLState.onboardingOpen; break
         case "close.overlay":

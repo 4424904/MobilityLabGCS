@@ -90,6 +90,22 @@ Rectangle {
                 }
             }
             RowItem {
+                title: qsTr("현장 모드"); hint: qsTr("야외 비행장용 — 글자·버튼 20% 크게 + 고대비. 끄면 원래 테마로 돌아갑니다 (Ctrl+Shift+B)")
+                Seg {
+                    value: MLTheme.field ? "on" : "off"
+                    options: [{ k: "off", t: qsTr("끔") }, { k: "on", t: qsTr("켬") }]
+                    onPicked: (k) => MLTheme.setField(k === "on")
+                }
+            }
+            RowItem {
+                title: qsTr("비행 중 집중 화면"); hint: qsTr("기체가 비행하는 동안 왼쪽 패널에 비행에 필요한 상태만 보이고, 지도 검색·위치 상자는 숨깁니다 (STANDARD)")
+                Seg {
+                    value: MLState.flightFocus ? "on" : "off"
+                    options: [{ k: "off", t: qsTr("끔") }, { k: "on", t: qsTr("켬") }]
+                    onPicked: (k) => MLState.flightFocus = (k === "on")
+                }
+            }
+            RowItem {
                 title: qsTr("UI 배율 · 글자 크기"); hint: qsTr("FHD 노트북은 100–110%, QHD 120%, 4K 150%를 권장")
                 Seg {
                     value: root._scale ? String(root._scale.rawValue) : "100"

@@ -29,16 +29,27 @@ QtObject {
     // contrast: high-contrast day palette for direct sunlight on the flight line (v1.1) — pure
     // black text, strong rules, opaque panels; always light
     property bool contrast: false
-    property Settings _display: Settings { category: "MLDisplay"; property alias contrast: t.contrast }
+    // v1.3.22 현장 모드: everything 20 % larger (text, buttons, gaps) for reading at arm's length outdoors
+    property bool field: false
+    property Settings _display: Settings { category: "MLDisplay"; property alias contrast: t.contrast; property alias field: t.field }
     readonly property bool day:     contrast || (_indoor ? !_indoor.rawValue : false)
     function setDay(on) { if (_indoor) _indoor.rawValue = !on; if (!on) contrast = false }
     function setContrast(on) { contrast = on }
+    // 현장 모드 turns high contrast on with it and back off with it (only if it was off before)
+    property bool _contrastBeforeField: false
+    property Settings _fieldPrev: Settings { category: "MLDisplay"; property alias contrastBeforeField: t._contrastBeforeField }
+    function setField(on) {
+        if (on === field) return
+        if (on) { _contrastBeforeField = contrast; setDay(true); contrast = true }
+        else if (!_contrastBeforeField) contrast = false
+        field = on
+    }
     function pick(night, dayValue) { return day ? dayValue : night }
     function hc(normal, high) { return contrast ? high : normal }
 
     // ---- scale: 1 design px at the default font size ----------------------------
     // ScreenTools follows Settings › 화면 배율 (uiScalePercent) and the OS DPI.
-    readonly property real u:               ScreenTools.defaultFontPixelHeight / 16
+    readonly property real u:               ScreenTools.defaultFontPixelHeight / 16 * (field ? 1.2 : 1)
 
     // spacing scale (4-pt grid)
     readonly property real s1:  4 * u

@@ -30,6 +30,31 @@ Item {
     function _coord(d) {
         return (d && d.lat !== null && d.lat !== undefined && d.lon !== null) ? QtPositioning.coordinate(d.lat, d.lon) : QtPositioning.coordinate()
     }
+    // v1.3.22: put each vehicle's tag on the side facing away from the nearest other vehicle on screen, so two
+    // close vehicles never stack their tags over each other (or over the pair distance in between)
+    property int _viewRev: 0
+    property var _viewConn: Connections {
+        target: root.map
+        function onZoomLevelChanged() { root._viewRev++ }
+        function onCenterChanged() { root._viewRev++ }
+        function onBearingChanged() { root._viewRev++ }
+    }
+    function _away(slot) {
+        _viewRev
+        var d = slot < _drones.length ? _drones[slot] : null
+        if (!map || !d) return Qt.point(slot % 2 === 0 ? -1 : 1, slot % 2 === 0 ? -1 : 1)
+        var me = map.fromCoordinate(_coord(d), false), best = -1, bx = 0, by = 0
+        for (var i = 0; i < _drones.length; i++) {
+            if (i === slot) continue
+            var c = _coord(_drones[i]); if (!c.isValid) continue
+            var o = map.fromCoordinate(c, false), dx = me.x - o.x, dy = me.y - o.y, dd = dx * dx + dy * dy
+            if (best < 0 || dd < best) { best = dd; bx = dx; by = dy }
+        }
+        if (best < 0) return Qt.point(slot % 2 === 0 ? -1 : 1, slot % 2 === 0 ? -1 : 1)
+        // exactly stacked (same spot on screen): fall back to alternating sides
+        if (Math.abs(bx) < 1 && Math.abs(by) < 1) return Qt.point(slot % 2 === 0 ? -1 : 1, slot % 2 === 0 ? -1 : 1)
+        return Qt.point(bx >= 0 ? 1 : -1, by >= 0 ? 1 : -1)
+    }
     function _levelColor(level) { return level >= 2 ? MLTheme.warning : (level === 1 ? MLTheme.caution : String(MLTheme.dim)) }
 
     // demo area
@@ -142,9 +167,10 @@ Item {
             property var tag: MapQuickItem {
                 visible:        dslot.ok
                 coordinate:     dslot.c
-                // alternate sides so two close drones do not cover each other's tag
-                anchorPoint.x:  dslot.slot % 2 === 0 ? tagBox.width + 14 * root.u : -14 * root.u
-                anchorPoint.y:  dslot.slot % 2 === 0 ? -10 * root.u : tagBox.height + 10 * root.u
+                // on the side away from the nearest other vehicle (v1.3.22; was: alternate sides by slot)
+                readonly property point away: { dslot.d; return root._away(dslot.slot) }
+                anchorPoint.x:  away.x < 0 ? tagBox.width + 14 * root.u : -14 * root.u
+                anchorPoint.y:  away.y < 0 ? tagBox.height + 10 * root.u : -10 * root.u
                 sourceItem: Rectangle {
                     id:     tagBox
                     width:  tagCol.implicitWidth + 16 * root.u

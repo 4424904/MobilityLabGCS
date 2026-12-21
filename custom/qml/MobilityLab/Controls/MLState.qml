@@ -144,6 +144,24 @@ QtObject {
         property alias planTakeoffAlt:  root.planTakeoffAlt
         property alias planReturnMode:  root.planReturnMode
         property alias mapFollow:       root.mapFollow
+        property alias flightFocus:     root.flightFocus
+    }
+    // v1.3.22 비행 집중: while any vehicle is flying, the left panel shows only what flying needs (per vehicle:
+    // state, mode, altitude, speed, battery, distance home, mission progress, and only the health items that are
+    // NOT normal); pre-flight sections, link diagnosis, map search and the position box step aside for the map.
+    // [전체 보기] brings everything back until the vehicles land.
+    property bool flightFocus:   true
+    property bool focusOverride: false
+    property bool anyFlying:     false
+    readonly property bool flightFocusActive: flightFocus && !focusOverride && anyFlying && uiMode === "standard"
+    onAnyFlyingChanged: if (!anyFlying) focusOverride = false
+    property var _flyPoll: Timer {
+        interval: 1000; repeat: true; running: true
+        onTriggered: {
+            var vs = QGroundControl.multiVehicleManager.vehicles, f = false
+            for (var i = 0; i < vs.count; i++) { var v = vs.get(i); if (v && v.flying) { f = true; break } }
+            root.anyFlying = f
+        }
     }
     // v1.3.1 simple mission building (Plan view): QGC's own tool strip and templates only in "고급"
     property bool   planAdvanced:   false

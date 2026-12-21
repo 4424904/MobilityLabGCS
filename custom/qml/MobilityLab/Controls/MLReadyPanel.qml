@@ -8,6 +8,8 @@ import QGroundControl
 //   2. readiness    — per vehicle GO / 확인 필요 / 비행 불가 with the reasons in plain words
 //   3. key numbers  — of the selected (command target) vehicle: altitude, speed, battery, home
 //   4. next steps   — pre-flight check, mission planning, practice in the demo
+// v1.3.22 비행 집중 (MLState.flightFocusActive): while flying, only the flight-relevant numbers of every
+// vehicle and the health items that are not normal; connection help and next steps step aside.
 // The readiness values are the integrated pre-flight check (MLReadiness), nothing new is computed.
 Item {
     id: root
@@ -16,6 +18,7 @@ Item {
     readonly property var  _active: QGroundControl.multiVehicleManager.activeVehicle
     readonly property bool _g:      typeof mlGuard !== "undefined"
     readonly property bool _demo:   typeof mlDemo !== "undefined" && mlDemo.active
+    readonly property bool focus:   MLState.flightFocusActive
     property int _tick: 0
     Timer { interval: 1000; running: root.visible; repeat: true; onTriggered: root._tick++ }
 
@@ -36,10 +39,25 @@ Item {
             width:   root.width - 28 * u
             spacing: 14 * u
 
+            // ---- v1.3.22 flight focus header ---------------------------------------------------
+            Item {
+                visible: MLState.anyFlying && MLState.flightFocus && MLState.isStandard
+                width: parent.width; height: 30 * u
+                MLText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.focus ? qsTr("비행 중 · 필요한 정보만") : qsTr("비행 중 · 전체 보기")
+                    font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold; color: MLTheme.active
+                }
+                MLIconButton {
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    size: 28 * u; label: root.focus ? qsTr("전체 보기") : qsTr("비행 집중으로")
+                    onClicked: MLState.focusOverride = root.focus
+                }
+            }
             // ---- 1. connection ------------------------------------------------------------
-            MLSectionTitle { text: qsTr("1  기체 연결"); width: parent.width }
+            MLSectionTitle { text: qsTr("1  기체 연결"); width: parent.width; visible: !root.focus }
             Rectangle {
-                visible: root._vs.count === 0
+                visible: root._vs.count === 0 && !root.focus
                 width: parent.width
                 height: emptyCol.implicitHeight + 32 * u
                 radius: 10 * u
@@ -78,7 +96,7 @@ Item {
                     readonly property bool sel:     v === root._active
                     readonly property bool lost:    v.vehicleLinkManager.communicationLost
                     readonly property var  s:       root.sum(v)
-                    readonly property color stTone: lost ? MLTheme.warning : (v.armed ? MLTheme.caution : (s.level === 2 ? MLTheme.active : (s.level === 1 ? MLTheme.caution : MLTheme.warning)))
+                    readonly property color stTone: lost ? MLTheme.warning : (v.flying ? MLTheme.active : v.armed ? MLTheme.caution : (s.level === 2 ? MLTheme.active : (s.level === 1 ? MLTheme.caution : MLTheme.warning)))
                     readonly property string stText: lost ? qsTr("통신 두절") : (v.flying ? qsTr("비행 중") : (v.armed ? qsTr("시동 걸림") : (s.level === 2 ? qsTr("비행 가능") : (s.level === 1 ? qsTr("확인 필요") : qsTr("비행 불가")))))
                     readonly property real pct: v.batteries.count > 0 ? root.fv(v.batteries.get(0).percentRemaining) : NaN
                     width: col.width
@@ -117,6 +135,7 @@ Item {
                         }
                         // compact status line: link · mode · battery · GNSS
                         Row {
+                            visible: !root.focus
                             spacing: 14 * u
                             Repeater {
                                 model: card.s.checks.slice(0, 4)   // telemetry · RC · GNSS · battery
@@ -128,11 +147,32 @@ Item {
                             }
                             MLText { text: card.v.flightMode; color: MLTheme.label; font.pixelSize: MLTheme.fsLabel }
                         }
+                        // v1.3.22 flight focus: mode, then only the health items that are not normal
+                        Flow {
+                            visible: root.focus
+                            width: parent.width
+                            spacing: 10 * u
+                            readonly property var bad: card.s.checks.slice(0, 4).filter(function(c) { return c.s === 0 || c.s === 1 })
+                            MLText { text: card.v.flightMode; color: MLTheme.text; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
+                            MLText {
+                                visible: parent.bad.length === 0 && !card.lost
+                                text: qsTr("✓ 통신·조종기·GNSS·배터리 정상"); color: MLTheme.active; font.pixelSize: MLTheme.fsSmall
+                            }
+                            Repeater {
+                                model: parent.bad
+                                Rectangle {
+                                    height: 24 * u; width: bl.implicitWidth + 16 * u; radius: 12 * u
+                                    readonly property color tone: modelData.s === 0 ? MLTheme.warning : MLTheme.caution
+                                    color: MLTheme.alpha(tone, 0.16); border.color: tone
+                                    MLText { id: bl; anchors.centerIn: parent; text: (modelData.s === 0 ? "✕ " : "! ") + modelData.k; color: parent.tone; font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold }
+                                }
+                            }
+                        }
                         // plain-language reasons (fails first), only for the selected vehicle or a no-go one
                         Column {
                             width: parent.width
                             spacing: 4 * u
-                            visible: !card.v.armed && (card.sel || card.s.level === 0) && (card.s.reasons.length + card.s.notes.length) > 0
+                            visible: !root.focus && !card.v.armed && (card.sel || card.s.level === 0) && (card.s.reasons.length + card.s.notes.length) > 0
                             Repeater {
                                 model: card.s.reasons.concat(card.sel ? card.s.notes : []).slice(0, card.sel ? 5 : 2)
                                 Row {
@@ -144,9 +184,9 @@ Item {
                                 }
                             }
                         }
-                        // key numbers of the command target
+                        // key numbers of the command target (every vehicle while flying in focus)
                         Row {
-                            visible: card.sel
+                            visible: card.sel || root.focus
                             spacing: 18 * u
                             Repeater {
                                 model: [
@@ -173,11 +213,11 @@ Item {
 
             // ---- 3. next steps -------------------------------------------------------------------
             // v1.3.15: which link carries which vehicle · same-ID / radio crosstalk diagnosis · vehicle ID change
-            MLLinkDoctor { width: parent.width }
+            MLLinkDoctor { id: linkDoc; width: parent.width; visible: !root.focus && linkDoc._has && linkDoc._vs.count > 0 }
 
-            MLSectionTitle { text: qsTr("2  비행 준비"); width: parent.width; visible: root._vs.count > 0 }
+            MLSectionTitle { text: qsTr("2  비행 준비"); width: parent.width; visible: root._vs.count > 0 && !root.focus }
             Column {
-                visible: root._vs.count > 0
+                visible: root._vs.count > 0 && !root.focus
                 width: parent.width
                 spacing: 8 * u
                 Repeater {

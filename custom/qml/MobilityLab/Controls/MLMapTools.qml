@@ -71,7 +71,7 @@ Item {
         radius: height / 2
         color: MLTheme.glassStrong
         border.color: field.activeFocus ? MLTheme.accent : MLTheme.glassEdge
-        visible: width >= 220 * u
+        visible: width >= 220 * u && !MLState.flightFocusActive    // v1.3.22: search steps aside while flying
         Text { x: 14 * u; anchors.verticalCenter: parent.verticalCenter; text: "⌕"; color: MLTheme.dim; font.pixelSize: 18 * u }
         TextInput {
             id: field
@@ -384,7 +384,10 @@ Item {
                  && y + height < root.height - Math.max(140 * u, root.rightBottomReserve + 60 * u)
         width: implicitWidth
         height: implicitHeight
-        onClicked: offlinePop.openList()
+        onClicked: {
+            if (mapState.err && !mapState.offlineOk && !mapState.expanded && !MLState.anyFlying) { mapState.expanded = true; errFold.restart() }
+            else offlinePop.openList()
+        }
     }
 
     // ---- map server state (bottom right; errors stay until fixed) ---------------------------------
@@ -400,9 +403,14 @@ Item {
         width: Math.min(err && !offlineOk ? 520 * u : stText.implicitWidth + 40 * u, root.width - 40 * u)
         height: stCol.implicitHeight + 16 * u
         radius: 8 * u
-        visible: (err && !offlineOk) || busy || okShow.running || offShow.running
-        color: err && !offlineOk ? MLTheme.warningFill : MLTheme.glassStrong
-        border.color: offlineOk ? MLTheme.caution : (err ? MLTheme.warning : MLTheme.glassEdge)
+        // v1.3.22: a missing map is not a flight emergency — amber, not red; the box folds into the map chip
+        // (top right, same colour) after 12 s and never opens while a vehicle flies; the chip reopens it
+        property bool expanded: true
+        Timer { id: errFold; interval: 12000; onTriggered: mapState.expanded = false }
+        onErrChanged: { expanded = true; if (err) errFold.restart() }
+        visible: ((err && !offlineOk) && expanded && !MLState.anyFlying) || busy || okShow.running || offShow.running
+        color: err && !offlineOk ? MLTheme.alpha(MLTheme.caution, 0.14) : MLTheme.glassStrong
+        border.color: err || offlineOk ? MLTheme.caution : MLTheme.glassEdge
         Timer { id: offShow; interval: 6000 }
         onOfflineOkChanged: if (offlineOk) offShow.restart()
         Timer { id: okShow; interval: 4000 }
@@ -413,7 +421,7 @@ Item {
             spacing: 6 * u
             Row {
                 spacing: 8 * root.u
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8 * root.u; height: width; radius: width / 2; color: mapState.offlineOk ? MLTheme.caution : (mapState.err ? MLTheme.warning : (mapState.busy ? MLTheme.caution : MLTheme.active)) }
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8 * root.u; height: width; radius: width / 2; color: mapState.offlineOk || mapState.err || mapState.busy ? MLTheme.caution : MLTheme.active }
                 MLText {
                     id: stText
                     text: mapState.offlineOk ? qsTr("인터넷 연결 없음 · 저장 지도 '%1'로 표시 중").arg(mapStatus.coverName)
