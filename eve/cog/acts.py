@@ -41,10 +41,17 @@ def read_act(q: str) -> Act:
         who = m.group(1).strip()
         if who not in ("내", "제", "나", "저", "너", "네", "이브"):
             return Act("hearsay", who, t[m.end():].strip())
+    mm = re.search(r"([가-힣])래\s*[.!~]?\s*$", t)
+    if mm and (ord(mm.group(1)) - 0xAC00) % 28 == 8:
+        return _plan_or_none(t)              # '띄울래·갈래'(하고 싶다)는 전언 '-래'가 아님 (H6 실측)
     if HEARSAY_TAIL.search(t) and not re.search(r"(\?|해\s*줘|알려)", t) and len(t) > 8:
         if re.search(r"(대|래|던데|더라)\s*[.!~]?\s*$", t) and not re.search(r"(그런대|괜찮대\?|어땠대)", t):
             wm = re.match(r"^\s*([가-힣]{1,4}\s*(?:대리|과장|차장|부장|팀장|이사|주임|교수|선배)\s*님?|[가-힣]{2,4}\s*씨)\s*(?:이|가|께서)?\s+", t)
             return Act("hearsay", wm.group(1).strip() if wm else "", t[wm.end():] if wm else t)
+    return _plan_or_none(t)
+
+
+def _plan_or_none(t: str) -> Act:
     if PLAN_STMT.search(t) and "?" not in t and not re.search(r"(줘|주세요|해\s*둬|기억해)", t):
         return Act("plan", "", t)
     return Act("none")

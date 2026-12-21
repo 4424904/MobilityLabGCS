@@ -1056,6 +1056,8 @@ class Brain:
 
     def _acts(self, q: str, origin: str, snap: dict) -> Reply | None:
         """v0.18 말한 사람·행동한 사람 구분: 전해 들은 말 / 다른 사람이 한 일 / '네가 ~라고 했잖아' / 계획 진술"""
+        if self.facts_reply is not None:
+            return None                                  # 앞 단계가 이미 판단을 정해 AI 에 넘김 — 덮어쓰지 않음(H6 실측: 위험 판단을 전언 메모가 덮음)
         from ..cog.acts import read_act, claim_from_hearsay, topic_words, SEQ
         a = read_act(q)
         self._act = a
@@ -1132,6 +1134,8 @@ class Brain:
 
     def _place_choice(self, q: str, origin: str) -> Reply | None:
         """v0.18 '근처 카페 하나 골라 줘' — 이브는 위치·가게 정보가 없음. 종류만 고르고 가게는 사용자가 아는 곳에서 (가게 이름을 지어내지 않게 AI 를 거치지 않음)"""
+        if self.facts_reply is not None:
+            return None                                  # 앞 단계가 이미 판단을 정해 AI 에 넘김 — 덮어쓰지 않음(H6 실측: 위험 판단을 전언 메모가 덮음)
         if not getattr(self, "_place_note", ""):
             return None
         kind = re.search(r"(카페|식당|맛집|가게|술집|밥집|빵집|편의점|약국)", q)
@@ -1150,6 +1154,8 @@ class Brain:
     def _monologue(self, q: str, origin: str) -> Reply | None:
         """v0.18 혼잣말 — AI 에 넘기지 않음(H5 실측: '충전 케이블 어디 뒀더라' → E4B "작업대 위에 있어요" 지어냄, 1.7B 는 배터리 수치).
         물건 위치를 찾는 혼잣말이면 기억에 그 물건이 있을 때만 그대로 말하고, 없으면 짧게 받기만"""
+        if self.facts_reply is not None:
+            return None                                  # 앞 단계가 이미 판단을 정해 AI 에 넘김 — 덮어쓰지 않음(H6 실측: 위험 판단을 전언 메모가 덮음)
         if getattr(self, "reg", None) is None or self.reg.kind != "monologue":
             return None
         if self.SCHED_Q.search(q) and self.SCHED_N.search(q):
@@ -1171,6 +1177,8 @@ class Brain:
 
     def _recheck_last(self, q: str, origin: str, snap: dict) -> Reply | None:
         """v0.18 '확실해?'·'진짜야?' — 바로 앞 데이터 답을 지금 데이터로 다시 확인. 달라졌거나 틀렸으면 스스로 정정하고 실수로 기록"""
+        if self.facts_reply is not None:
+            return None                                  # 앞 단계가 이미 판단을 정해 AI 에 넘김 — 덮어쓰지 않음(H6 실측: 위험 판단을 전언 메모가 덮음)
         if not re.match(r"^\s*(확실해|진짜야|진짜\??|정말이야|정말\??|맞아\??|그거\s*맞아|다시\s*봐\s*줘|틀린\s*거\s*아니야|확인한\s*거야)\s*\??\s*$", q):
             return None
         if len(self.short) < 2 or self.short[-1]["role"] != "assistant":
@@ -1200,6 +1208,8 @@ class Brain:
 
     def _conditional(self, q: str, origin: str, snap: dict) -> Reply | None:
         """조건이 붙은 말: 지금 데이터로 조건을 계산해 답하거나, '그러면 알려 줘'면 실제로 감시를 걸어 둠(걸린 뒤에만 그렇다고 말함)"""
+        if self.facts_reply is not None:
+            return None                                  # 앞 단계가 이미 판단을 정해 AI 에 넘김 — 덮어쓰지 않음(H6 실측: 위험 판단을 전언 메모가 덮음)
         from ..cog.conditions import read_conditions, evaluate, wants_now
         conds = read_conditions(q)
         if not conds:
@@ -1329,6 +1339,9 @@ class Brain:
             self.risk.wind_caution = float(_L["wind_caution_ms"]) if _L.get("wind_caution_ms") else None
         except Exception:  # noqa: BLE001
             pass
+        from ..cog.acts import read_act as _ra
+        if _ra(q).kind in ("other_act", "eve_said"):
+            return None                                  # v0.18 다른 사람이 한 일·'네가 ~했잖아'는 사용자의 결정이 아님 (H7 실측: '장 대리님이 교체했어요' → 결정으로 받음)
         rk = self.risk.check(q, getattr(self, "frame", None).stance if getattr(self, "frame", None) else None)
         fr = getattr(self, "frame", None)
         if not rk and fr is not None and fr.stance in ("refrain", "done") and not is_question(q) and \

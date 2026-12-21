@@ -227,7 +227,8 @@ class RiskJudge:
                 gone = [g for t, g in self.open if g.comp == x.comp and (not g.inst or not x.inst or g.inst == x.inst or x.to_inst)]
                 self._removed_now += gone
                 self.open = [(t, g) for t, g in self.open if g not in gone]
-        hypo = bool(re.search(r"\d\S*\s*(정도|쯤)?\s*(이)?면|라면|이라면|만약", q))
+        from .reason import HYPO as _HYPO
+        hypo = bool(re.search(r"\d\S*\s*(정도|쯤)?\s*(이)?면|라면|이라면|만약|아니면", q) or _HYPO.search(q))
         removed = getattr(self, "_removed_now", [])
         if not act and removed and (sit.proceed or sit.asking) and not hypo:
             self._removed_now = []

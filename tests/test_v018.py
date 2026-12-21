@@ -166,3 +166,17 @@ def test_h6_findings_generalized():
     assert a.kind == "other_act" and "문 차장" in a.who
     assert wants_change("이제 말 좀 편하게 해도 돼") is True
     assert TODO_ADD.search("오늘 할 일에 보고서 검토 추가해 줘") and BRIEF.search("오늘 할 일에 보고서 검토 추가해 줘")
+
+
+def test_h7_findings_generalized():
+    from tests.test_v017 import _brain
+    from eve.mind.speech import wants_change
+    from eve.cog.acts import read_act
+    assert wants_change("반말로 말해도 돼") is True
+    assert read_act("바람 세다는데 그냥 날릴래").kind != "hearsay"            # '-ㄹ래'는 하고 싶다는 말
+    b, _ = _brain()
+    r = asyncio.run(b.ask("제가 아니라 오 주임님이 1번 프롭 교체했어요"))
+    assert r.intent == "other_act" and "오 주임" in r.text
+    rj = RiskJudge()
+    rj.check("2번 기체 암에 금이 갔어")
+    assert rj.check("배터리 70% 넘으면 이륙하고 아니면 더 충전할 건데 지금 어때?") is None   # 조건 질문에 앞 말의 손상을 끌어오지 않음
