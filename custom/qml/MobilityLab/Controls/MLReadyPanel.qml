@@ -18,7 +18,7 @@ Item {
     readonly property var  _active: QGroundControl.multiVehicleManager.activeVehicle
     readonly property bool _g:      typeof mlGuard !== "undefined"
     readonly property bool _demo:   typeof mlDemo !== "undefined" && mlDemo.active
-    readonly property bool focus:   MLState.flightFocusActive
+    readonly property bool inFocus: MLState.flightFocusActive
     property int _tick: 0
     Timer { interval: 1000; running: root.visible; repeat: true; onTriggered: root._tick++ }
 
@@ -45,19 +45,19 @@ Item {
                 width: parent.width; height: 30 * u
                 MLText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.focus ? qsTr("비행 중 · 필요한 정보만") : qsTr("비행 중 · 전체 보기")
+                    text: root.inFocus ? qsTr("비행 중 · 필요한 정보만") : qsTr("비행 중 · 전체 보기")
                     font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold; color: MLTheme.active
                 }
                 MLIconButton {
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                    size: 28 * u; label: root.focus ? qsTr("전체 보기") : qsTr("비행 집중으로")
-                    onClicked: MLState.focusOverride = root.focus
+                    size: 28 * u; label: root.inFocus ? qsTr("전체 보기") : qsTr("비행 집중으로")
+                    onClicked: MLState.focusOverride = root.inFocus
                 }
             }
             // ---- 1. connection ------------------------------------------------------------
-            MLSectionTitle { text: qsTr("1  기체 연결"); width: parent.width; visible: !root.focus }
+            MLSectionTitle { text: qsTr("1  기체 연결"); width: parent.width; visible: !root.inFocus }
             Rectangle {
-                visible: root._vs.count === 0 && !root.focus
+                visible: root._vs.count === 0 && !root.inFocus
                 width: parent.width
                 height: emptyCol.implicitHeight + 32 * u
                 radius: 10 * u
@@ -135,7 +135,7 @@ Item {
                         }
                         // compact status line: link · mode · battery · GNSS
                         Row {
-                            visible: !root.focus
+                            visible: !root.inFocus
                             spacing: 14 * u
                             Repeater {
                                 model: card.s.checks.slice(0, 4)   // telemetry · RC · GNSS · battery
@@ -149,7 +149,7 @@ Item {
                         }
                         // v1.3.22 flight focus: mode, then only the health items that are not normal
                         Flow {
-                            visible: root.focus
+                            visible: root.inFocus
                             width: parent.width
                             spacing: 10 * u
                             readonly property var bad: card.s.checks.slice(0, 4).filter(function(c) { return c.s === 0 || c.s === 1 })
@@ -172,7 +172,7 @@ Item {
                         Column {
                             width: parent.width
                             spacing: 4 * u
-                            visible: !root.focus && !card.v.armed && (card.sel || card.s.level === 0) && (card.s.reasons.length + card.s.notes.length) > 0
+                            visible: !root.inFocus && !card.v.armed && (card.sel || card.s.level === 0) && (card.s.reasons.length + card.s.notes.length) > 0
                             Repeater {
                                 model: card.s.reasons.concat(card.sel ? card.s.notes : []).slice(0, card.sel ? 5 : 2)
                                 Row {
@@ -186,7 +186,7 @@ Item {
                         }
                         // key numbers of the command target (every vehicle while flying in focus)
                         Row {
-                            visible: card.sel || root.focus
+                            visible: card.sel || root.inFocus
                             spacing: 18 * u
                             Repeater {
                                 model: [
@@ -213,11 +213,11 @@ Item {
 
             // ---- 3. next steps -------------------------------------------------------------------
             // v1.3.15: which link carries which vehicle · same-ID / radio crosstalk diagnosis · vehicle ID change
-            MLLinkDoctor { id: linkDoc; width: parent.width; visible: !root.focus && linkDoc._has && linkDoc._vs.count > 0 }
+            MLLinkDoctor { id: linkDoc; width: parent.width; visible: !root.inFocus && linkDoc._has && linkDoc._vs.count > 0 }
 
-            MLSectionTitle { text: qsTr("2  비행 준비"); width: parent.width; visible: root._vs.count > 0 && !root.focus }
+            MLSectionTitle { text: qsTr("2  비행 준비"); width: parent.width; visible: root._vs.count > 0 && !root.inFocus }
             Column {
-                visible: root._vs.count > 0 && !root.focus
+                visible: root._vs.count > 0 && !root.inFocus
                 width: parent.width
                 spacing: 8 * u
                 Repeater {
