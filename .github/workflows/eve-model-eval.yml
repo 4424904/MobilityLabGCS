@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.18 3차(최종) — H6 첫 실행 뒤 고친 최종 코드: 새 세트 H7(처음·한 번만), H5·H6·C40 다시(고치는 데 씀), v0.17 비교(H7·C40), 회귀 C30·H·H2~H4·E·F·G
+          # v0.18 4차(릴리스 코드) — H7 첫 실행 뒤 고친 최종 코드로 모두 다시(H5~H7 은 고치는 데 씀), v0.17 비교(H7·C40), 회귀 C30·H·H2~H4·E·F·G
           - { key: e4b-H7, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h7_v018.txt --pause 2" }
           - { key: q17-H7, repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", opt: "--script tools/eval_sets/h7_v018.txt --pause 2" }
           - { key: v017-e4b-H7, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h7_v018.txt --pause 2", app_ref: "eve-v0.17.0" }
