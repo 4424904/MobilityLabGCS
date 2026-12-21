@@ -914,7 +914,8 @@ class Brain:
                     if c_ and c_.get("pick") and self.reg.kind == "light_choice":
                         # v0.17 이브가 고른 메뉴 뒤에 AI 가 다른 메뉴를 또 권하는 문장은 뺌 (실측: '국밥 어때요? 김치찌개 어때요?')
                         sents = re.split(r"(?<=[.!?])\s+", body)
-                        body = " ".join(x for x in sents if not (re.search(r"(어때요|추천|드세요|먹자|좋겠어요|사요|사\s*드세요|먹어요|드시면)", x) and c_["pick"] not in x)).strip()
+                        body = " ".join(x for x in sents if not ((re.search(r"(어때요|어때|추천|드세요|먹자|좋겠어요|사요|사\s*드세요|먹어요|드시면)", x) or
+                                                     len(re.sub(r"[\s.!?~]", "", x)) <= 6) and c_["pick"] not in x)).strip()
                     text = f"{lead} {body}".strip()
                 if self.facts_reply and self.facts_reply.intent == "memory_banter" and not re.search(r"(농담|장난|웃자고)", text):
                     text = self.facts_reply.text    # v0.13 실측(E4B): '농담으로 기억'이라고 알려 줘도 "과제를 맡으셨다고 하셨어요"라고 답함 → 기록대로
@@ -1036,10 +1037,8 @@ class Brain:
                 say += f" 그 뒤에 {what} 말씀하셨어요."
         else:
             say = f"기록에는 이렇게 남아 있어요. {txt}"
-        if not self.llm_ok or self._answering_small():
-            return Reply(say if len(say) < 200 else say[:200] + "…", intent="said_recall", origin=origin)
-        return self._via_ai(Reply(say, intent="said_recall", origin=origin),
-                            f"[기억 기록 — 이것만 근거로, 덧붙여 지어내지 말 것] {m['text']}")
+        # v0.18 누가 무엇을 말했는지가 핵심인 답 — AI 를 거치지 않음 (4차 실측: E4B 가 '사용자가 한 말'을 '이브가 한 말'로 바꿔 말함)
+        return Reply(say if len(say) < 240 else say[:240] + "…", intent="said_recall", origin=origin)
 
     def _data_line(self, text: str, snap: dict) -> str:
         """기체 데이터 한 줄(있으면) — 전언·이브 발언 확인에 지금 값을 덧붙일 때"""

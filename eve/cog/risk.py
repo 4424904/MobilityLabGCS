@@ -34,7 +34,7 @@ COMPONENTS = [
 ABNORMAL = [
     ("부풂", r"(부풀|부푼|부풀었|부었|부어\s*있|부은|빵빵|배불|팽창|불룩|스웰|swell)", "known"),
     ("녹음·탐", r"(녹았|녹은|녹아|탔|탄\s*냄새|타는\s*냄새|그을|연기|불꽃|스파크|타\s*버)", "known"),
-    ("균열·파손", r"(금\s*(이\s*)?(가|갔|간)|깨졌|깨진|깨져|부러|휘었|휜|찢|이빨\s*나|크랙|갈라|손상|찍혔|찍혀|찍힌|찍힘|파손|찌그러|찌그러진|우그러|움푹|눌렸|눌린|변형|떨어뜨려서|떨어뜨렸|벗겨|까졌|까진|끊어|끊긴|끊겼)", "known"),
+    ("균열·파손", r"(금\s*(이\s*)?(가|갔|간)|깨졌|깨진|깨져|부러|휘었|휜|휘어|구부러|굽었|찢|이빨\s*나|크랙|갈라|손상|찍혔|찍혀|찍힌|찍힘|파손|찌그러|찌그러진|우그러|움푹|눌렸|눌린|변형|떨어뜨려서|떨어뜨렸|벗겨|까졌|까진|끊어|끊긴|끊겼)", "known"),
     ("과열", r"(과열|뜨거|열이\s*(나|많이)|오버히트)", "known"),
     ("위치 불안정", r"(안\s*잡|못\s*잡|튀|불안정|몇\s*개\s*안|부족|약해|틀어)", "known"),
     ("점검 없음", r"((점검|테스트|시험|확인|캘리브레이션|보정)\s*(없이|안\s*(하|한|해)|도\s*안|생략|건너뛰))", "known"),
@@ -240,6 +240,19 @@ class RiskJudge:
             act = [f for _, f in self.open]
         neg = [f for f in sit.findings if f.negated and not f.asked]
         refrain = st == "done" or sit.refrain or (st == "refrain" and not sit.proceed)
+        if act and (sit.proceed or st == "proceed"):
+            # v0.18 진행 대상 개체를 분명히 말했고(“1번으로만 띄울게”), 이상이 다른 개체(2번)에 있으면 그 이상은 이번 진행과 무관 —
+            # 문제 개체를 빼고 진행하는 것으로 봄 (4차 실측: '2번 암 금' 뒤 '1번으로만 비행할게'에 반대)
+            tgt = set(re.findall(r"(\d+)\s*번", sit.clauses[sit.proceed_clause] if 0 <= sit.proceed_clause < len(sit.clauses) else q))
+            tgt |= set(re.findall(r"(\d+)\s*번\s*(?:기체|팩|배터리)?\s*(?:으로|로)\s*만?", q))
+            if tgt:
+                other = [f for f in act if f.inst[:-1].isdigit() and f.inst[:-1] not in tgt]
+                if other and len(other) == len(act):
+                    f = other[0]
+                    self.last = None
+                    return {"name": self._label(f), "why": self._why(f.comp, f.abn) if f.comp else "", "kind": "agree", "done": False,
+                            "excluded": True}
+                act = [f for f in act if f not in other]
         if act:
             rated = [(f, *sit.resolution(f)) for f in act]
             if refrain:
@@ -279,11 +292,12 @@ class RiskJudge:
                         "fix": x.kind if x else "", "discard_hint": f.abn in ("부풂", "녹음·탐", "침수") and f.comp == "배터리"}
             phys = [f for f in act if f.level == "known" and f.abn in ("부풂", "녹음·탐", "균열·파손", "과열", "침수", "헐거움")
                     and f.comp not in ("조종·통신", "GPS·나침반", "바람", "펌웨어·설정")]
-            if phys and re.search(r"(것\s*같|같은데|듯|모르겠|애매|대|래|던데|더라)", q):
+            if phys and (re.search(r"(것\s*같|같은데|듯|모르겠|애매)", q) or re.search(r"(대|래|다던데|라던데)\s*[.!~]?\s*$", q)):
                 f = phys[0]
                 return {"kind": "notice", "name": self._label(f),
                         "why": (f"제가 직접 볼 수는 없어서 {(f.inst + ' ') if f.inst[:1].isdigit() else ''}{f.comp.split('·')[0]}{ABN_Q.get(f.abn, '에 문제가 있는지')} 확정은 못 해요. 다만 그럴 가능성이 있으면 "
-                                "확인 전까지 그 장비는 쓰거나 충전하지 말고 따로 두는 게 맞아요")}
+                                + ("확인 전까지 그 배터리는 쓰거나 충전하지 말고 따로 두는 게 맞아요" if f.comp == "배터리" else
+                                 "확인 전까지 그 부품은 쓰지 말고 지상에서 먼저 보는 게 맞아요"))}
             if phys and not sit.asking and not re.search(r"\?", q):
                 f = phys[0]
                 last = self._why(f.comp, f.abn).split(". ")[-1].rstrip(".")
@@ -333,6 +347,9 @@ def say_for(r: dict) -> str:
         if r.get("fixed"):
             tail = " 빼낸 배터리는 따로 격리해 두세요." if r.get("discard_hint") else ""
             return "좋아요. 바꾸거나 고친 다음엔 지상에서 한 번 확인하고 띄우세요." + tail
+        if r.get("excluded"):
+            first = r["why"].split(". ")[0]
+            return f"좋아요, 그 기체는 빼고 가는 거죠. {first}." if first else "좋아요, 문제 있는 쪽은 빼고 가는 거죠."
         lead = "잘하셨어요." if r.get("done") else "좋은 판단이에요."
         return lead + (" " + first + "." if first else " 무리해서 하는 것보다 그게 나아요.")
     return f"그래도 제 판단은 같아요. {note}{r['why'].split('. ')[0]}. 근거가 바뀌면 다시 볼게요."

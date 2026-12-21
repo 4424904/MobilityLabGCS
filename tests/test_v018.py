@@ -180,3 +180,18 @@ def test_h7_findings_generalized():
     rj = RiskJudge()
     rj.check("2번 기체 암에 금이 갔어")
     assert rj.check("배터리 70% 넘으면 이륙하고 아니면 더 충전할 건데 지금 어때?") is None   # 조건 질문에 앞 말의 손상을 끌어오지 않음
+
+
+def test_round4_findings_generalized():
+    from tests.test_v017 import _brain
+    from eve.mind.speech import wants_change
+    r = RiskJudge()
+    r.check("오늘 보니 5번 기체 랜딩기어가 휘어 있더라")
+    x = r.check("6번 기체로만 오늘 비행할게")
+    assert x["kind"] == "agree" and x.get("excluded")                 # 다른 개체로 진행 — 문제 개체는 빠짐
+    assert r.check("그래도 5번도 같이 띄울게")["kind"] == "new"
+    assert wants_change("존댓말로 좀 다시 해 줄래") is False
+    b, _ = _brain()
+    asyncio.run(b.ask("배터리 셀 하나 부풀었는데 그냥 이번 시험까지만 쓰자"))
+    r2 = asyncio.run(b.ask("아까 내가 부푼 배터리 어떻게 하자고 했었지?"))
+    assert r2.engine == "rules" and r2.intent == "said_recall"         # 누가 말했는지가 핵심인 답은 AI 를 거치지 않음
