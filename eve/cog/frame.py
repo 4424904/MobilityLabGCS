@@ -80,12 +80,16 @@ def stance_of(q: str) -> str:
     proceed = False
     if re.search(r"(했었지|했었나|했던가|했었어\?|하자고\s*했|쓰자고\s*했|라고\s*했|기억\s*나)", q):
         return "none"                          # 지난 말을 되묻는 것 — 지금 하려는 게 아님
-    if re.search(r"(폐기|교체|버리|버릴|반납|격리|수리|고치|고칠|갈아)\S*\s*(할|하자|할게|할래|할\s*거|하려고|해야|끼울)", q) and \
+    from .situation import PROCEED as _SP, REFRAIN as _SR
+    # v0.18 조치와 진행이 같이 있으면("배터리는 부풀었는데 프롭 교체하고 띄울게", "내일 교체할 건데 오늘은 날릴게") 진행으로 둠 —
+    # 무엇을 고쳤고 무엇이 남았는지는 situation.read(절 단위)가 판단. v0.17 은 여기서 '고치니 안전'으로 읽어 오연결(외부 검토 실측)
+    _go = bool(_SP.search(q)) and not re.search(r"((안|못)\s*(날|띄|쓰|쓸|돌)|날리지\s*않|띄우지\s*않|쓰지\s*않)", q)
+    if not _go and re.search(r"(폐기|교체|버리|버릴|반납|격리|수리|고치|고칠|갈아)\S*\s*(할|하자|할게|할래|할\s*거|하려고|해야|끼울)", q) and \
             not re.search(r"(교체|수리|점검)\s*(안|없이)", q):
         return "refrain"                       # "그 배터리는 내일 폐기할 거야" — 문제 장비를 처리하겠다는 안전한 결정
     m = re.search(r"(납땜|교체|갈아\s*끼|조이|조여|말리|말려|고치|고쳐|수리|점검|보정|캘리브레이션)\S*?(하고|한\s*(뒤|다음|후)에?|고)\s+\S*\s*(날|띄|쓰|돌|가|할)", q)
     if m and not re.search(r"(안|없이|생략|건너)", q[m.start():m.end()]):
-        return "refrain"                       # "커넥터는 새로 납땜하고 날릴게" — 문제를 고친 뒤 진행(문제 장비를 그대로 쓰지 않음)
+        return "proceed"                       # v0.18 고친 뒤 진행 — 해소 여부는 situation 이 대상별로 판단                       # "커넥터는 새로 납땜하고 날릴게" — 문제를 고친 뒤 진행(문제 장비를 그대로 쓰지 않음)
     if re.search(r"(빼고|제외하고|말고)\s.*(다른|새|여분|예비)\s*\S*\s*(로|으로)", q):
         return "refrain"                       # "그건 빼고 다른 배터리로 갈게" — 문제 장비는 안 씀(대체)
     for m in PROCEED_V.finditer(q):

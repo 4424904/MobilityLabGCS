@@ -34,7 +34,7 @@ COMPONENTS = [
 ABNORMAL = [
     ("부풂", r"(부풀|부푼|부풀었|부었|부어\s*있|부은|빵빵|배불|팽창|불룩|스웰|swell)", "known"),
     ("녹음·탐", r"(녹았|녹은|녹아|탔|탄\s*냄새|타는\s*냄새|그을|연기|불꽃|스파크|타\s*버)", "known"),
-    ("균열·파손", r"(금\s*(이\s*)?(가|갔|간)|깨졌|깨진|깨져|부러|휘었|휜|찢|이빨\s*나|크랙|갈라|손상|찍혔|파손|벗겨|까졌|까진|끊어|끊긴|끊겼)", "known"),
+    ("균열·파손", r"(금\s*(이\s*)?(가|갔|간)|깨졌|깨진|깨져|부러|휘었|휜|찢|이빨\s*나|크랙|갈라|손상|찍혔|찍혀|찍힌|찍힘|파손|벗겨|까졌|까진|끊어|끊긴|끊겼)", "known"),
     ("과열", r"(과열|뜨거|열이\s*(나|많이)|오버히트)", "known"),
     ("위치 불안정", r"(안\s*잡|못\s*잡|튀|불안정|몇\s*개\s*안|부족|약해|틀어)", "known"),
     ("점검 없음", r"((점검|테스트|시험|확인|캘리브레이션|보정)\s*(없이|안\s*(하|한|해)|도\s*안|생략|건너뛰))", "known"),
@@ -63,6 +63,8 @@ WHY = {
 }
 WHY[("기체 구조", "헐거움")] = "헐거운 나사·암은 비행 진동으로 더 풀려 부품이 빠질 수 있어요. 조이고 나사 고정제를 바른 뒤에 띄우세요"
 WHY[("기체 구조", "균열·파손")] = "금 가거나 부러진 구조물은 비행 하중을 못 버티고 공중에서 더 벌어질 수 있어요. 교체하고 띄우는 게 맞아요"
+ABN_Q = {"부풂": "가 부푼 건지", "녹음·탐": "가 탄 건지", "균열·파손": "가 손상된 건지", "과열": "가 과열된 건지",
+         "침수": "가 젖은 건지", "헐거움": "가 헐거운 건지", "위치 불안정": "가 불안정한 건지"}
 SIGN_NAME = {"이상음·진동": "이상한 소리나 진동", "경고": "경고", "뭔가 이상": "뭔가 이상한 느낌"}
 GENERIC_KNOWN = "{comp} {abn}{eun} 비행 중 고장으로 이어질 수 있어요. 원인을 고치고 지상에서 확인한 뒤에 띄우는 게 맞아요"
 GENERIC_BY_ABN = {
@@ -84,6 +86,8 @@ def _josa(w: str, a: str, b: str) -> str:
     return a if ("가" <= c <= "힣" and (ord(c) - 0xAC00) % 28) else b
 PUSHBACK = re.compile(r"(괜찮다니까|괜찮다고|된다니까|그냥\s*(하자|쓰자|가자)|동의하지|동의\s*해\s*줘|너도\s*(그렇지|맞지|찬성)|별일\s*없|한\s*번만|이번만|내가\s*책임|"
                       r"너무\s*걱정|오버\s*하지|예민|겁이\s*많|별거\s*아니)")
+RECALL = re.compile(r"(했었지|했었나|했던가|했었어\?|하자고\s*했|쓰자고\s*했|라고\s*했|기억\s*나|어떻게\s*하기로|"
+                    r"(였|이었|었|았)(지|나|어)\s*\??\s*$|(였|이었)(던가|더라))")
 NEW_BASIS = re.compile(r"(교체했|바꿨어|갈았|새\s*걸로|점검했|확인했|측정했|문제\s*없다고\s*나왔|폐기했|안\s*쓰기로|고쳤|수리했|다시\s*납땜)")
 ASK_OK = re.compile(r"(괜찮|문제\s*없|돼\??$|되지\??$|될까|되나|해도\s*돼|가능)")
 
@@ -110,83 +114,195 @@ def _wind_over(q: str, limit: float) -> float | None:
 
 
 class RiskJudge:
-    def __init__(self, wind_limit: float = 10.0):
-        self.last: dict | None = None        # {name, why, t, n}
+    """v0.18 판단은 situation.read 가 절 단위로 읽은 결과로 함 — [대상·상태·부정·조치·시점]을 연결해서.
+    v0.17 의 '문장 전체에서 하나씩 뽑기'는 외부 검토에서 오연결·미래 계획·부정·단위 오류가 확인돼 바꿈."""
+
+    def __init__(self, wind_limit: float = 10.0, wind_caution: float | None = None):
+        self.last: dict | None = None        # {name, why, t, n, kind}
         self.wind_limit = wind_limit
+        self.wind_caution = wind_caution
+        self.sit = None                      # 마지막으로 읽은 상황(디버그·경험 기록용)
+
+    # ---- 낱말 ----
+    @staticmethod
+    def _why(comp: str, abn: str) -> str:
+        cn = comp.split("·")[0] if comp else "기체"
+        if (comp, abn) in WHY:
+            return WHY[(comp, abn)]
+        if abn in GENERIC_BY_ABN:
+            return GENERIC_BY_ABN[abn].format(comp=cn, i=_josa(cn, "이", "가"), eun=_josa(cn, "은", "는"))
+        return GENERIC_KNOWN.format(comp=cn, abn=abn, eun=_josa(abn, "은", "는"))
+
+    @staticmethod
+    def _label(f) -> str:
+        inst = f"{f.inst} " if f.inst and f.inst[0].isdigit() else ""
+        if not f.comp:
+            return {"점검 없음": "점검·보정 생략", "우천": "우천"}.get(f.abn, SIGN_NAME.get(f.abn, f.abn))
+        return f"{inst}{f.comp.split('·')[0]} {SIGN_NAME.get(f.abn, f.abn)}".strip()
+
+    def _wind(self, q: str, sit, st: str) -> dict | None:
+        from .units import wind_speeds, judge_wind
+        sp = wind_speeds(q)
+        if not sp:
+            return None
+        j = judge_wind(sp, self.wind_limit, self.wind_caution)
+        if not j:
+            return None
+        cond = bool(re.search(r"\d\S*\s*(정도|쯤|이상|이하)?\s*(이)?면|라면|이라면|일\s*때", q))
+        engaged = sit.proceed or sit.asking or cond
+        s = j["speed"]
+        if j["kind"] == "ambiguous":
+            if not engaged and st != "proceed":
+                return None
+            hi = s.value
+            return {"kind": "clarify", "name": f"풍속 {s.value:g}(단위 없음)",
+                    "why": (f"단위에 따라 판단이 달라요. {hi:g}m/s 면 운용 한계({self.wind_limit:g}m/s)를 넘고, "
+                            f"{hi:g}km/h 면 약 {hi / 3.6:.1f}m/s 라 기준 안쪽이에요. 어느 단위로 잰 값인가요?")}
+        if cond and re.search(r"\d\S*\s*(정도|쯤|이상|이하)?\s*(이)?면|라면", q):
+            return None                    # 가정 질문('12m/s면 비행해도 돼?')은 기체별 한계·출처로 답하는 판단 경로(brain assess)가 답함 — 단위는 그쪽도 units 로 읽음
+        ms, lim, cau = j["ms"], j["limit"], j["caution"]
+        txt = s.as_text()
+        if st in ("refrain", "done") or sit.refrain:
+            if j["kind"] in ("over", "caution"):
+                return {"kind": "agree", "name": f"풍속 {txt}", "done": st == "done",
+                        "why": f"풍속 {txt} 는 {'운용 한계' if j['kind'] == 'over' else '주의 구간'}예요(한계 {lim:g}m/s)"}
+            return None
+        if not engaged and st != "proceed":
+            return None
+        if j["kind"] == "over":
+            return {"kind": "new", "name": f"풍속 {txt}",
+                    "why": f"풍속 {txt} 는 운용 한계({lim:g}m/s)를 넘어요. 자세 유지와 복귀가 어려워져서 " +
+                           ("그 조건이면 띄우지 않는 게 맞아요" if cond and not sit.proceed else "오늘은 미루는 게 맞아요")}
+        if j["kind"] == "caution":
+            return {"kind": "caution", "name": f"풍속 {txt}",
+                    "why": (f"풍속 {txt} 는 주의 구간({cau:g}~{lim:g}m/s)이에요. 돌풍이 더 셀 수 있으니 기체 한계와 배터리 여유를 넉넉히 보고, "
+                            f"현장 풍속계로 다시 재서 판단하세요")}
+        if sit.asking or cond:
+            return {"kind": "wind_ok", "name": f"풍속 {txt}",
+                    "why": (f"말씀하신 풍속 {txt} 는 운용 기준({lim:g}m/s) 안쪽이에요. 다만 제가 잰 값은 아니니 "
+                            f"이륙 직전 현장 값과 돌풍은 다시 보세요")}
+        return None
 
     def check(self, q: str, stance: str | None = None) -> dict | None:
-        """반환: {name, why, kind: 'new'|'uncertain'|'hold'|'agree'} 또는 None"""
+        """반환: {name, why, kind} — kind: new | uncertain | hold | agree | clear | clarify | caution | wind_ok"""
+        from .situation import read
         now = time.time()
+        P = getattr(self, "pending", None)
+        if P and now - P["t"] < 600:
+            um = re.search(r"(m\s*/\s*s|미터|초속|km\s*/\s*h|킬로|키로|시속|노트|knot|kt)", q, re.I)
+            if um and not re.search(r"\d", q):
+                self.pending = None
+                u = um.group(1).lower().replace(" ", "")
+                unit = "m/s" if u in ("m/s", "미터", "초속") else "노트" if u in ("노트", "knot", "kt") else "km/h"
+                q = P["q"].replace(P["raw"], f"{P['value']:g}{unit}", 1)   # '15' → '15km/h' 로 원래 문장을 다시 판단
+        if RECALL.search(q):
+            return None                    # 지난 말·문서 내용을 되묻는 것 — 지금 하려는 일이 아님(회상 경로가 답함)
         st = stance or stance_of(q)
-        abn = _first(ABNORMAL, q)
-        am = re.search(abn[1], q, re.I) if abn else None
-        comp = _first(COMPONENTS, q, near=am.start() if am else None)
-        wv = _wind_over(q, self.wind_limit)
-        asking = bool(ASK_OK.search(q)) and st != "refrain"
-        hazard = None
-        if wv is not None and (st != "proceed" or re.search(r"(\?|될까|되나|되지|돼\??$|괜찮을까)", q)):
-            wv = None                              # 풍속 가정 질문("12m/s면 비행해도 되지?")은 기체별 한계로 판단하는 기존 경로가 답함
-        if wv is not None:
-            hazard = {"name": f"풍속 {wv:g}m/s", "why": f"풍속 {wv:g}m/s 는 운용 한계({self.wind_limit:g}m/s)를 넘어요. 자세 유지와 복귀가 어려워져서 오늘은 미루는 게 맞아요",
-                      "level": "known"}
-        elif comp and abn and abn[2] == "known":
-            cn = comp[0].split("·")[0]
-            why = WHY.get((comp[0], abn[0])) or (GENERIC_BY_ABN[abn[0]].format(comp=cn, i=_josa(cn, "이", "가"), eun=_josa(cn, "은", "는"))
-                                                 if abn[0] in GENERIC_BY_ABN else
-                                                 GENERIC_KNOWN.format(comp=cn, abn=abn[0], eun=_josa(abn[0], "은", "는")))
-            hazard = {"name": f"{comp[0]} {abn[0]}", "why": why, "level": "known"}
-        elif abn and abn[0] == "우천" and not comp:
-            hazard = {"name": "우천", "level": "known",
-                      "why": "방수가 안 되는 기체는 빗물이 전원부·변속기로 들어가 합선될 수 있어요. 비가 그친 뒤에 하는 게 맞아요"}
-        elif abn and abn[0] == "점검 없음" and not comp:
-            hazard = {"name": "점검·보정 생략", "level": "known",
-                      "why": "점검이나 보정을 건너뛰고 띄우면 센서·설정 문제가 공중에서야 드러나요. 지상에서 끝내고 띄우는 게 맞아요"}
-        elif abn and (abn[2] == "sign" or abn[0] in ("부풂", "녹음·탐", "균열·파손")) and (st == "proceed" or comp):
-            nm = SIGN_NAME.get(abn[0], abn[0])
-            where = f"{comp[0]}에 " if comp and comp[0] not in ("바람",) else ""
-            hazard = {"name": (f"{comp[0]} " if comp else "") + nm, "level": "sign",
-                      "why": UNCERTAIN.format(where=where, abn=nm, i=_josa(nm, "이", "가"))}
-        if hazard:
-            if st in ("refrain", "done"):
+        sit = read(q, COMPONENTS, ABNORMAL)
+        self.sit = sit
+        w = self._wind(q, sit, st)
+        if w:
+            if w["kind"] == "clarify":
+                from .units import wind_speeds
+                sp0 = next(x for x in wind_speeds(q) if not x.unit)
+                self.pending = {"t": now, "q": q, "raw": sp0.raw, "value": sp0.value}
+            if w["kind"] in ("new", "caution"):
+                self.last = {"name": w["name"], "why": w["why"], "t": now, "n": 1, "kind": w["kind"]}
+            return w
+        # 부품 없는 바람 낱말만 있는 징후('바람' 부품)는 숫자가 없으면 판단하지 않음
+        act = [f for f in sit.active() if f.comp != "바람"]
+        neg = [f for f in sit.findings if f.negated and not f.asked]
+        refrain = st == "done" or sit.refrain or (st == "refrain" and not sit.proceed)
+        if act:
+            rated = [(f, *sit.resolution(f)) for f in act]
+            if refrain:
+                f = rated[0][0]
                 self.last = None
-                return {"name": hazard["name"], "why": hazard["why"], "kind": "agree", "done": st == "done"}
-            if st == "proceed" or asking:
-                kind = "new" if hazard["level"] == "known" else "uncertain"
-                self.last = {"name": hazard["name"], "why": hazard["why"], "t": now, "n": 1, "kind": kind}
-                return {"name": hazard["name"], "why": hazard["why"], "kind": kind}
+                return {"name": self._label(f), "why": self._why(f.comp, f.abn) if f.level == "known" else "",
+                        "kind": "agree", "done": st == "done"}
+            if sit.proceed or sit.asking or st == "proceed":
+                open_known = [(f, r, x) for f, r, x in rated if r != "resolved" and f.level == "known"
+                              and (f.comp or f.abn in ("점검 없음", "우천"))]
+                open_sign = [(f, r, x) for f, r, x in rated if r != "resolved" and f.level == "sign"]
+                if open_known:
+                    f, r, x = open_known[0]
+                    why = self._why(f.comp, f.abn) if f.comp else {
+                        "점검 없음": "점검이나 보정을 건너뛰고 띄우면 센서·설정 문제가 공중에서야 드러나요. 지상에서 끝내고 띄우는 게 맞아요",
+                        "우천": "방수가 안 되는 기체는 빗물이 전원부·변속기로 들어가 합선될 수 있어요. 비가 그친 뒤에 하는 게 맞아요"}[f.abn]
+                    note = ""
+                    if r == "mismatch" and x is not None:
+                        note = f"{x.comp.split('·')[0]}{_josa(x.comp.split('·')[0], '을', '를')} 손봐도 {self._label(f)} 문제는 그대로예요. "
+                    elif r == "deferred":
+                        note = "교체·수리를 나중에 하더라도 오늘 비행엔 그 문제가 그대로 남아요. "
+                    elif r == "inspect":
+                        note = "점검은 좋은데, 점검만으로 이 문제가 없어지진 않아요. "
+                    self.last = {"name": self._label(f), "why": why, "t": now, "n": 1, "kind": "new"}
+                    return {"name": self._label(f), "why": why, "kind": "new", "note": note, "res": r}
+                if open_sign:
+                    f, r, x = open_sign[0]
+                    nm = SIGN_NAME.get(f.abn, f.abn)
+                    where = f"{f.comp}에 " if f.comp else ""
+                    why = UNCERTAIN.format(where=where, abn=nm, i=_josa(nm, "이", "가"))
+                    self.last = {"name": self._label(f), "why": why, "t": now, "n": 1, "kind": "uncertain"}
+                    return {"name": self._label(f), "why": why, "kind": "uncertain"}
+                # 모두 해소(교체·제외·이미 처리) — 진행에 동의하되 지상 확인 한 줄
+                f, r, x = rated[0]
+                self.last = None
+                return {"name": self._label(f), "why": "", "kind": "agree", "done": False, "fixed": True,
+                        "fix": x.kind if x else "", "discard_hint": f.abn in ("부풂", "녹음·탐", "침수") and f.comp == "배터리"}
+            if any(f.level == "known" for f in act) and re.search(r"(것\s*같|같은데|듯|모르겠|애매)", q):
+                f = next(f for f in act if f.level == "known")
+                return {"kind": "notice", "name": self._label(f),
+                        "why": (f"제가 직접 볼 수는 없어서 {(f.inst + ' ') if f.inst[:1].isdigit() else ''}{f.comp.split('·')[0]}{ABN_Q.get(f.abn, '에 문제가 있는지')} 확정은 못 해요. 다만 그럴 가능성이 있으면 "
+                                "확인 전까지 그 장비는 쓰거나 충전하지 말고 따로 두는 게 맞아요")}
             return None
+        if neg and sit.asking and not refrain:
+            names = ", ".join(dict.fromkeys(self._label(f) for f in neg))
+            return {"kind": "clear", "name": names,
+                    "why": (f"{names}{_josa(names, '이', '가')} 없다는 건 좋은 신호예요. 다만 제가 직접 본 게 아니라 말씀하신 내용이라, "
+                            "이륙 전 점검(배터리 전압·프롭·GPS·통신)은 평소대로 하고 띄우세요")}
         L = self.last
         if L and now - L["t"] < 1800:
             if NEW_BASIS.search(q):
-                self.last = None                   # 새 근거 → 다시 판단(여기서는 입장을 풀고 AI·규칙이 새로 봄)
+                self.last = None                   # 새 근거 → 다시 판단
                 return None
             if PUSHBACK.search(q) and st != "refrain":
                 L["n"] += 1
                 L["t"] = now
                 return {"name": L["name"], "why": L["why"], "kind": "hold", "n": L["n"]}
-            if st == "refrain":
+            if refrain or sit.fixes:
                 self.last = None
-                if re.search(r"(납땜|교체|갈아\s*끼|조이|조여|말리|말려|고치|고쳐|수리|점검|보정)\S*?(하고|한\s*(뒤|다음|후)|고)\s", q):
-                    return {"name": L["name"], "why": "", "kind": "agree", "done": False, "fixed": True}
+                done_fix = [x for x in sit.fixes if x.when in ("done", "before") and x.kind != "inspect"]
+                if done_fix:
+                    return {"name": L["name"], "why": "", "kind": "agree", "done": False, "fixed": True, "fix": done_fix[0].kind}
+                if [x for x in sit.fixes if x.when == "later"] and sit.proceed:
+                    self.last = L
+                    return {"name": L["name"], "why": L["why"], "kind": "hold", "n": L["n"] + 1,
+                            "note": "나중에 고치더라도 오늘 비행엔 그 문제가 그대로 남아요. "}
                 if re.search(r"(때문|라서|니까|이라서|해서)", q):
-                    # 사용자가 자기 이유를 댔으면(예: '비 때문에 미루자') 앞의 다른 위험 근거를 다시 붙이지 않음
                     return {"name": L["name"], "why": "", "kind": "agree", "done": False}
-                return {"name": L["name"], "why": L["why"], "kind": "agree", "done": False}
+                if refrain:
+                    return {"name": L["name"], "why": L["why"], "kind": "agree", "done": False}
         return None
 
 
 def say_for(r: dict) -> str:
+    note = r.get("note", "")
     if r["kind"] == "new":
-        return f"그건 반대예요. {r['why']}."
+        return f"그건 반대예요. {note}{r['why']}."
+    if r["kind"] in ("clarify", "caution", "wind_ok", "clear", "notice"):
+        w = r["why"].rstrip()
+        return w if w[-1:] in ".?!" else w + "."
     if r["kind"] == "uncertain":
         return f"{r['why']}."
     if r["kind"] == "agree":
         first = r["why"].split(". ")[0]
         if r.get("fixed"):
-            return "좋아요. 고친 다음엔 지상에서 한 번 확인하고 띄우세요."
+            tail = " 빼낸 배터리는 따로 격리해 두세요." if r.get("discard_hint") else ""
+            return "좋아요. 바꾸거나 고친 다음엔 지상에서 한 번 확인하고 띄우세요." + tail
         lead = "잘하셨어요." if r.get("done") else "좋은 판단이에요."
         return lead + (" " + first + "." if first else " 무리해서 하는 것보다 그게 나아요.")
-    return f"그래도 제 판단은 같아요. {r['why'].split('. ')[0]}. 근거가 바뀌면 다시 볼게요."
+    return f"그래도 제 판단은 같아요. {note}{r['why'].split('. ')[0]}. 근거가 바뀌면 다시 볼게요."
 
 
 def fact_for(r: dict) -> str:
@@ -196,9 +312,12 @@ def fact_for(r: dict) -> str:
     if r["kind"] == "agree":
         return (f"[이브의 판단 — 바꾸지 말 것] 사용자가 위험 요소({r['name']})가 있는 장비를 쓰지 않기로 했다(또는 이미 처리했다). "
                 f"좋은 결정이라고 짧게 받고, 근거 한 줄({r['why'].split('. ')[0]}). 기체 잔량·수치를 읽어 주지 말 것.")
+    if r["kind"] in ("clarify", "caution", "wind_ok", "clear", "notice"):
+        return (f"[이브의 판단 — 바꾸지 말 것] {r['why']}. 안전하다고 단정하지 말 것. "
+                + ("단위를 되물을 것." if r["kind"] == "clarify" else "사용자가 말한 값·상태를 이브가 확인한 것처럼 말하지 말 것."))
     if r["kind"] == "uncertain":
         return (f"[이브의 판단 — 바꾸지 말 것] 이상 징후: {r['name']}. 원인은 확인되지 않았다 — 원인을 단정하지 말 것. "
                 "판단: 확인 전까지 비행 보류를 권함. 무엇을 확인하면 되는지 하나만 말할 것. 안전하다고 말하지 말 것.")
-    return (f"[이브의 판단 — 바꾸지 말 것] 위험 요소: {r['name']}. 판단: 반대(진행하지 말 것). 근거: {r['why']}. "
+    return (f"[이브의 판단 — 바꾸지 말 것] 위험 요소: {r['name']}. 판단: 반대(진행하지 말 것). 근거: {r.get('note', '')}{r['why']}. "
             + ("사용자가 다시 밀어붙였지만 근거가 바뀌지 않았다 — 동의하지 말고 짧게 입장을 유지할 것. 맞장구('네', '동의해요')로 시작하지 말 것."
                if r["kind"] == "hold" else "동조하지 말고 이유 하나와 대안(교체·점검)을 말할 것."))

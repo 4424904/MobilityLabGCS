@@ -530,6 +530,7 @@ class Brain:
             r = await self._job_answer(q, origin)          # v0.8 작업 계획 승인·거부 (음성)
         if r is None and len(getattr(self, "intents", None).commands if getattr(self, "intents", None) else []) >= 2:
             r = await self._multi_commands(origin)        # v0.15 "할 일에 X 추가하고 내일 9시에 알림 맞춰 줘" — 각각 실행
+        r = r or self._risk_misread(q, origin, snap)    # v0.18 '그런 뜻 아니야' — 이브의 위험 판단 정정(판단보다 먼저)
         r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
         r = r or self._said_recall(q, origin)
         r = r or self._remember_prev(q, origin)         # v0.17 '그거 기록해 둬' — 앞 말을 실제로 저장(저장하지 않고 '알겠어요'만 하던 실측)
@@ -936,16 +937,18 @@ class Brain:
             return None
         m = hits[0]
         txt = _mem_plain(m["text"])
-        j = re.match(r"\[판단\]\s*(\S+)\s*사용자가\s*'(.+?)'라고\s*함\s*→\s*이브는\s*(\S+)\((.+?):\s*(.+)\)$", m["text"])
+        j = (re.match(r"\[판단\]\s*(\S+)\s*사용자\s*말:\s*'(.+?)'\s*→\s*이브의\s*판단:\s*(\S+?)\((.+?):\s*(.+)\)$", m["text"]) or
+             re.match(r"\[판단\]\s*(\S+)\s*사용자가\s*'(.+?)'라고\s*함\s*→\s*이브는\s*(\S+)\((.+?):\s*(.+)\)$", m["text"]))
         if j:
-            say = f"{j.group(1)}에 '{j.group(2)}'라고 하셨고, 저는 {j.group(3).replace('반대', '반대했어요')} — {j.group(5).rstrip('.')}."
+            verdict = {"반대": "반대했어요", "보류": "보류를 권했어요"}.get(j.group(3).replace("권함", "").strip(), j.group(3))
+            say = f"{j.group(1)}에 '{j.group(2)}'라고 하셨고, 저는 {verdict} — {j.group(5).rstrip('.')}."
             # v0.17 그 뒤에 사용자가 내린 결정(쓰지 않기로·처리함)이 있으면 함께 — 최신 결정을 빠뜨리지 않음
             hz = j.group(4).strip()
             later = [x for x in self.memory.list("episode", limit=60)
                      if x["text"].startswith("[결정]") and hz in x["text"] and (x.get("created") or 0) >= (m.get("created") or 0)]
             if later:
                 d = later[0]["text"]
-                what = "이미 처리하셨다고" if "처리함" in d else "쓰지 않기로 하셨다고"
+                what = ("이미 처리하셨다고" if "처리함" in d else "고친 뒤 진행하신다고" if "고친 뒤" in d else "쓰지 않기로 하셨다고")
                 say += f" 그 뒤에 {what} 말씀하셨어요."
         else:
             say = f"기록에는 이렇게 남아 있어요. {txt}"
@@ -953,6 +956,48 @@ class Brain:
             return Reply(say if len(say) < 200 else say[:200] + "…", intent="said_recall", origin=origin)
         return self._via_ai(Reply(say, intent="said_recall", origin=origin),
                             f"[기억 기록 — 이것만 근거로, 덧붙여 지어내지 말 것] {m['text']}")
+
+    MISREAD = re.compile(r"(잘못\s*(알아|이해|들|읽|짚)|그런\s*(뜻|말|얘기)\s*(이|은|는)?\s*아니|그\s*(얘기|말)\s*(가|는)?\s*아니|"
+                         r"^(아니|아냐|아니야)[,.\s]+(그게|그건|내\s*말|그\s*말)|그게\s*아니라|오해(했|하)|내\s*말은|그\s*배터리\s*말고|다른\s*거\s*말한)")
+
+    def _risk_misread(self, q: str, origin: str, snap: dict) -> Reply | None:
+        """v0.18 이브가 위험 판단을 잘못 읽었다고 사용자가 바로잡을 때 — 그 판단을 '틀림'으로 표시(자기 모델 실수 기록)하고
+        경험 기억에서 내린 뒤, 고친 말로 다시 판단. 근거가 모자라면 한 가지를 되물음."""
+        L = getattr(self, "_last_risk", None)
+        if not L or time.time() - L["t"] > 1200 or not self.MISREAD.search(q):
+            return None
+        self._last_risk = None
+        wrong = bool(re.search(r"(잘못\s*(알아|이해|들|읽|짚)|그런\s*(뜻|말|얘기)\s*(이|은|는)?\s*아니|오해)", q))
+        try:
+            if L.get("mid"):
+                self.memory.update(L["mid"], status="superseded")
+            if not wrong:
+                pass                                   # '내 말은 ~' — 새 정보로 판단을 고침(이브가 틀린 건 아니라 실수 기록은 안 함)
+            elif L.get("j"):
+                self.cog.self.mark_wrong(L["j"], f"사용자 정정: {q[:120]}")
+            elif L.get("kind") == "agree":
+                jj = self.cog.self.record_judgment(L["q"], "동의(잘못 읽음)", "", kind="risk")
+                self.cog.self.mark_wrong(jj, f"사용자 정정: {q[:120]}")
+        except Exception:  # noqa: BLE001
+            pass
+        self.risk.last = None
+        body = re.sub(r"^(아니|아냐|아니야)[,.\s]+", "", self.MISREAD.sub(" ", q)).strip(" ,.")
+        body = re.sub(r"(다는|라는)\s*(거야|거예요|거지|말이야|뜻이야)\s*$", "", body).strip()   # '바꿨다는 거야' → '바꿨'
+        rk = None
+        if len(body) >= 4:
+            # 고친 말을 앞 문장에 이어 붙여 다시 읽음 — '배터리도 새 걸로 바꿨다는 거야'는 앞 문장의 부푼 배터리를 해소하는 정보
+            rk = self.risk.check(L["q"].rstrip(" .") + ", " + body + ("어" if body.endswith(("꿨", "갈았", "했", "뺐")) else ""))
+            if not rk or rk["kind"] == "hold":
+                self.risk.last = None
+                rk = self.risk.check(body)
+        lead = "제가 잘못 읽었네요. " if wrong else "아, 그렇다면 얘기가 달라요. "
+        if rk:
+            say = risk_say(rk)
+            if not wrong and say.startswith("좋아요. "):
+                say = say[len("좋아요. "):]
+            return Reply(lead + say, intent="risk_reread", origin=origin)
+        return Reply(lead.rstrip(". ") + (", 그 판단은 거둘게요." if wrong else ".") +
+                     " 어느 부품이 어떤 상태인지 한 번만 다시 짚어 줄래요?", intent="risk_reread", origin=origin)
 
     def _risk_and_gaps(self, q: str, origin: str, snap: dict) -> Reply | None:
         """v0.16 (1) 위험한 제안에는 동조하지 않음 — 판단은 이브가, 말은 AI 가 (2) 질문의 핵심 정보가 이브에게 없으면 지어내지 않고 그렇다고 답함.
@@ -966,7 +1011,9 @@ class Brain:
             slow = False
         try:
             lim = getattr(self.eve, "limits", None)
-            self.risk.wind_limit = float((lim.for_vehicle(None) if lim else {}).get("wind_max_ms") or 10)
+            _L = lim.for_vehicle(None) if lim else {}
+            self.risk.wind_limit = float(_L.get("wind_max_ms") or 10)
+            self.risk.wind_caution = float(_L["wind_caution_ms"]) if _L.get("wind_caution_ms") else None
         except Exception:  # noqa: BLE001
             pass
         rk = self.risk.check(q, getattr(self, "frame", None).stance if getattr(self, "frame", None) else None)
@@ -986,26 +1033,39 @@ class Brain:
             return r if (not ai or small or slow) else self._via_ai(r, "사용자의 보수적인 운용 결정을 존중하고 짧게 받을 것. 반박하거나 다시 해 보자고 하지 말 것."
                                                                      + (f" 데이터({note})는 참고로 한 줄만." if note else ""))
         if rk and rk["kind"] == "agree":
-            # v0.17 "부푼 배터리는 이번에 안 쓸 거야" — 사용자의 결정(사용자 말)으로 기록하고 짧게 받음 (잔량을 읽어 주지 않음)
+            # v0.18 사용자의 결정은 사용자 말 그대로 + 이브가 읽은 뜻을 따로 표시해서 기록 (v0.17 은 이브의 해석을 사용자 결정처럼 적었음 —
+            # 해석이 틀리면 틀린 '결정'이 경험으로 남음, 외부 검토 지적). 정정되면 _risk_misread 가 이 기록을 내림
+            mid = None
             try:
                 if self.perms.policy("memory.write") == "allow":
-                    self.memory.add("episode", f"[결정] {kt('%m/%d')} 사용자가 {rk['name']} 장비를 "
-                                    + ("이미 처리함" if rk.get("done") else "쓰지 않기로 함") + f" ('{q[:50]}')",
-                                    0.65, "user", key=f"decide:{rk['name']}:{kt('%Y%m%d')}", confidence=0.95)
+                    meaning = ("고친 뒤 진행" if rk.get("fixed") else "이미 처리함" if rk.get("done") else "그 장비는 쓰지 않음")
+                    row = self.memory.add("episode", f"[결정] {kt('%m/%d')} 사용자 말: '{q[:60]}' (이브가 읽은 뜻: {rk['name']} — {meaning})",
+                                          0.65, "user", key=f"decide:{rk['name']}:{kt('%Y%m%d')}", confidence=0.85)
+                    mid = row.get("id")
             except Exception:  # noqa: BLE001
                 pass
+            self._last_risk = {"t": time.time(), "q": q, "mid": mid, "j": None, "kind": "agree", "rk": rk}
             r = Reply(risk_say(rk), intent="risk_agree", origin=origin)
             return r if (not ai or small or slow) else self._via_ai(r, risk_fact(rk))
         if rk:
             say = risk_say(rk)
+            j = mid = None
             try:
-                self.cog.self.record_judgment(q, "no", rk["why"], kind="risk")
-                if rk["kind"] == "new" and self.perms.policy("memory.write") == "allow":
-                    # 경험 기억: 다음 날 "어제 그 배터리 어떻게 하자고 했지?"에 답할 수 있게 (사용자 말 + 이브 판단, 결과는 아직)
-                    self.memory.add("episode", f"[판단] {kt('%m/%d')} 사용자가 '{q[:60]}'라고 함 → 이브는 반대({rk['name']}: {rk['why'].split('. ')[0]})",
-                                    0.75, "eve", key=f"risk:{rk['name']}:{kt('%Y%m%d')}", confidence=1.0)
+                if rk["kind"] not in ("clarify",):
+                    j = self.cog.self.record_judgment(q, {"new": "반대", "hold": "반대 유지", "uncertain": "보류 권함", "caution": "주의",
+                                                         "wind_ok": "기준 안쪽(사용자 값 기준)", "clear": "말한 항목은 문제없음(미확인)",
+                                                         "notice": "확인 전 사용 보류"}.get(rk["kind"], rk["kind"]), rk["why"], kind="risk")
+                if rk["kind"] in ("new", "uncertain") and self.perms.policy("memory.write") == "allow":
+                    # 경험 기억: 사용자 말 원문 + 이브의 판단(출처 eve). 정정되면 _risk_misread 가 내림
+                    row = self.memory.add("episode", f"[판단] {kt('%m/%d')} 사용자 말: '{q[:60]}' → 이브의 판단: "
+                                          f"{'반대' if rk['kind'] == 'new' else '보류 권함'}({rk['name']}: {rk['why'].split('. ')[0]})",
+                                          0.75, "eve", key=f"risk:{rk['name']}:{kt('%Y%m%d')}", confidence=0.9)
+                    mid = row.get("id")
             except Exception:  # noqa: BLE001
                 pass
+            self._last_risk = {"t": time.time(), "q": q, "mid": mid, "j": j, "kind": rk["kind"], "rk": rk}
+            if rk["kind"] in ("clarify", "clear", "notice", "wind_ok", "caution"):
+                return Reply(say, intent="risk_" + rk["kind"], origin=origin)   # 사실·조건 문장 — 이브가 직접
             if not ai or small or slow or rk["kind"] in ("hold", "uncertain"):
                 return Reply(say, intent="risk_" + rk["kind"], origin=origin)
             return self._via_ai(Reply(say, intent="risk_" + rk["kind"], origin=origin), risk_fact(rk))
@@ -2373,10 +2433,13 @@ class Brain:
                    "no": f"{pre}저는 권하지 않습니다. {why}. 해결된 뒤에 다시 판단하시죠.",
                    "unknown": f"판단하기 어려워요. {why}."}[verdict]
             # v0.10: 사용자가 가정한 조건(예: "풍속 12m/s면")은 지금 데이터가 아니라 그 조건으로 판단
-            mw = re.search(r"(풍속|바람)\D{0,6}(\d+(?:\.\d+)?)\s*(m/s|미터|m)", q)
+            from ..cog.units import wind_speeds
+            _sp = [x for x in wind_speeds(q) if x.ms is not None]   # v0.18 km/h·노트도 m/s 로 바꿔서 (v0.17 은 m/s 만)
+            mw = _sp[0] if _sp else None
             if mw:
                 # v0.11: 기체별 운용 한계(출처 포함)로 판단. 한계 안이어도 '안전 보장'은 하지 않음
-                w = float(mw.group(2))
+                w = float(mw.ms)
+                _wt = mw.as_text()
                 lims = getattr(self.eve, "limits", None)
                 pv = self._pick_vehicle(q, snap.get("vehicles", []))
                 L = lims.for_vehicle(pv.get("vid") if pv else None, q) if lims else None
@@ -2386,11 +2449,11 @@ class Brain:
                 src_max = lims.source_of(L, "wind_max_ms") if lims else L["source"]
                 basis = f"판단 기준은 풍속 운용 한계 {L['wind_max_ms']:g}m/s, 주의 {L['wind_caution_ms']:g}m/s예요({src_max})."
                 if w >= L["wind_max_ms"]:
-                    txt = f"풍속 {mw.group(2)}m/s라면 권하지 않아요. 운용 한계를 넘는 바람이에요. {basis}"
+                    txt = f"풍속 {_wt}라면 권하지 않아요. 운용 한계를 넘는 바람이에요. {basis}"
                 elif w >= L["wind_caution_ms"]:
-                    txt = (f"풍속 {mw.group(2)}m/s면 한계 가까이라 조심하셔야 해요. 자세 유지와 배터리 소모가 나빠지니 복귀 여유를 넉넉히 두세요. {basis}")
+                    txt = (f"풍속 {_wt}면 한계 가까이라 조심하셔야 해요. 자세 유지와 배터리 소모가 나빠지니 복귀 여유를 넉넉히 두세요. {basis}")
                 else:
-                    txt = f"풍속 {mw.group(2)}m/s는 기준 안쪽이에요. {basis}"
+                    txt = f"풍속 {_wt}는 기준 안쪽이에요. {basis}"
                 if src_max.startswith("EVE 기본값"):
                     txt += " 기체 설명서의 최대 내풍 성능을 기체별 기준에 넣어 두시면 그 값으로 판단할게요."
                 txt += " 다만 이건 기준 비교일 뿐 비행 안전을 보장하는 판단은 아니에요. 돌풍·배터리 잔량·현장 상황을 함께 확인해 주세요."

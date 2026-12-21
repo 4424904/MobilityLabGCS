@@ -1,0 +1,73 @@
+"""v0.18 — 문장 구조(절·대상 연결·부정 범위·시점·단위)로 읽는지. 외부 검토에서 확인된 오류와 같은 종류의 '다른' 문장으로 시험."""
+import asyncio
+
+from eve.cog.risk import RiskJudge, say_for
+from eve.cog.situation import read
+from eve.cog.risk import COMPONENTS, ABNORMAL
+from eve.cog.units import wind_speeds, judge_wind
+
+
+def _k(q, **kw):
+    r = RiskJudge(**kw)
+    x = r.check(q)
+    return x and x["kind"], x
+
+
+def test_target_linking_between_components():
+    # 조치 대상이 위험 대상과 다르면 해소가 아님
+    k, x = _k("모터 하나 탄 냄새 나는데 프롭만 새로 끼우고 출발할게")
+    assert k == "new" and "그대로" in say_for(x)
+    # 같은 대상을 바꾸면 해소
+    assert _k("프롭 하나 찍혀서 새 프롭으로 갈아 끼우고 띄울게")[0] == "agree"
+    # 개체 구분: 문제 있는 3번 대신 4번으로 바꿈 → 해소 / 문제 있는 쪽으로 바꿈 → 아님
+    assert _k("3번 팩이 부풀어서 4번 팩으로 바꾸고 날릴게")[0] == "agree"
+    assert _k("4번 팩이 부풀었는데 4번 팩으로 바꾸고 날릴게")[0] == "new"
+
+
+def test_future_fix_is_not_resolution():
+    k, x = _k("커넥터 녹은 거 주말에 다시 납땜할 건데 지금은 그냥 쓸게")
+    assert k == "new" and "나중에" in say_for(x)
+    assert _k("ESC 탄 냄새 나서 내일 교체하기로 했고 오늘 비행은 접을게")[0] == "agree"
+
+
+def test_negation_scope():
+    assert _k("프롭 손상 하나도 없고 바로 띄울게")[0] is None
+    assert _k("배터리는 전혀 안 부었는데 날려도 되지?")[0] == "clear"
+    assert "직접 본 게 아니" in say_for(_k("배터리는 전혀 안 부었는데 날려도 되지?")[1])   # 안전 단정 안 함
+    # 부정이 다른 대상에 걸린 경우: 모터는 멀쩡, 프롭은 금 감
+    assert _k("모터는 이상 없는데 프롭에 금이 갔어 그래도 날릴게")[0] == "new"
+
+
+def test_wind_units():
+    sp = wind_speeds("오늘 풍속 36km/h 나오는데 띄울게")
+    assert abs(sp[0].ms - 10.0) < 0.01
+    assert _k("돌풍 시속 45킬로인데 띄울게")[0] == "new"        # 12.5m/s
+    assert _k("바람 18km/h인데 띄울게")[0] is None               # 5m/s — 반대 안 함
+    assert _k("풍속 7노트인데 띄워도 될까?")[0] == "wind_ok"
+    k, x = _k("바람 12 정도인데 날려도 돼?")
+    assert k == "clarify" and "단위" in x["why"]
+    assert judge_wind(wind_speeds("바람 2"), 10)["kind"] == "ok"   # 단위가 없어도 결론이 같으면 묻지 않음
+
+
+def test_unit_followup_and_wrong_judgment_not_stored():
+    from tests.test_v017 import _brain
+    b, _ = _brain()
+    r = asyncio.run(b.ask("바람 14인데 띄워도 돼?"))
+    assert r.intent == "risk_clarify"
+    r = asyncio.run(b.ask("초속이야"))
+    assert r.intent == "risk_new"
+    # 판단이 정정되면 경험 기억에서 내려가고, 오해였다면 자기 모델에 실수로 남음
+    b2, _ = _brain()
+    asyncio.run(b2.ask("배터리 셀이 부풀었는데 프롭만 바꾸고 띄울게"))
+    eps = [m for m in b2.memory.list("episode") if m["text"].startswith("[판단]")]
+    assert eps
+    r = asyncio.run(b2.ask("아니 잘못 알아들었어, 배터리도 새 걸로 바꿨어"))
+    assert r.intent == "risk_reread"
+    assert not [m for m in b2.memory.list("episode") if m["text"].startswith("[판단]")]
+    assert [m for m in b2.memory.list("self") if "내 실수" in m["text"]]
+
+
+def test_situation_reads_clauses_and_time():
+    s = read("2번 배터리는 어제 갈았고 1번 프롭은 내일 바꿀 거야", COMPONENTS, ABNORMAL)
+    whens = {(f.comp, f.when) for f in s.fixes}
+    assert ("배터리", "done") in whens and ("프로펠러", "later") in whens

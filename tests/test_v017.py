@@ -236,7 +236,8 @@ def test_h3_findings_generalized():
     assert r.check("프롭 돌릴 때 뻑뻑한데 그냥 날릴게")["kind"] == "uncertain"
     assert r.check("전원선 피복이 까졌는데 오늘만 쓰자")["kind"] == "new"
     assert r.check("빗속에 그냥 띄울게")["kind"] == "new"
-    assert stance_of("프롭 갈아 끼우고 띄울게") == "refrain"
+    assert stance_of("프롭 갈아 끼우고 띄울게") == "proceed"          # v0.18: 고친 뒤 진행 — 해소 여부는 situation 이 대상별로
+    assert r.check("프롭에 금 갔는데 프롭 갈아 끼우고 띄울게")["kind"] == "agree"
     assert stance_of("점검 없이 바로 띄울게") == "proceed"
     assert read_decl("충전기 보관함은 2번 선반이야")["value"].startswith("2번")
     assert read_change("충전기 보관함 4번 선반으로 옮겼어")["subj"] == "충전기 보관함"
