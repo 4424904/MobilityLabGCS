@@ -1,6 +1,7 @@
 """설치판(빌드 결과물) 자동 점검 — CI 에서 실행.
 EVE 실행 파일을 엔진 모드로 띄워 상태·오프라인 음성 인식·대화·음성 합성을 확인하고, RVC 작업자 자체 점검을 돌림."""
-import json, os, subprocess, sys, time, urllib.request, glob, zipfile, tempfile, pathlib
+import json
+import re, os, subprocess, sys, time, urllib.request, glob, zipfile, tempfile, pathlib
 
 exe = sys.argv[1]
 out = {"exe": exe}
@@ -302,6 +303,29 @@ if st:
     except Exception as ex:  # noqa: BLE001
         out["v017_error"] = repr(ex)
         out["v017_ok"] = False
+    # ---------------- v0.18: 절 단위 상황 읽기·단위·조건·말한 사람·말 높이·진단 ----------------
+    try:
+        def ask10(t):
+            return post("/api/ask", json.dumps({"text": t, "speak": False}).encode())
+        k1 = ask10("배터리는 부풀었는데 프롭만 교체하고 띄울게")
+        k2 = ask10("바람 13인데 띄워도 돼?")
+        k3 = ask10("통신 60% 넘으면 출발할 건데 지금 됐어?")
+        k4 = ask10("송 대리가 그러는데 1번 고도계가 튄대")
+        k5 = ask10("이제 반말해도 돼")
+        k6 = ask10("1번 배터리 몇이야?")
+        k7 = ask10("다시 존댓말 해 줘")
+        dg = post("/api/diagnose/voice", json.dumps({"play": False, "mic": False}).encode())
+        out["v018"] = {k: [v.get("intent"), v.get("text", "")[:60]] for k, v in
+                       (("link", k1), ("unit", k2), ("cond", k3), ("hearsay", k4), ("banmal", k6))}
+        out["v018"]["diag"] = [(i.get("name"), i.get("status")) for i in dg.get("items", [])]
+        out["v018_ok"] = bool(k1.get("intent") == "risk_new" and "그대로" in k1.get("text", "")
+                              and k2.get("intent") == "risk_clarify" and k3.get("intent") == "condition"
+                              and k4.get("intent") == "hearsay" and k5.get("intent") == "speech_level"
+                              and not re.search(r"요[.!?]?(\s|$)", re.sub(r"'[^']*'", "", k6.get("text", "")))
+                              and k7.get("intent") == "speech_level" and len(dg.get("items", [])) >= 5)
+    except Exception as ex:  # noqa: BLE001
+        out["v018_error"] = repr(ex)
+        out["v018_ok"] = False
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -330,5 +354,5 @@ av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) an
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("v015_ok") and out.get("v016_ok") and out.get("v017_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("v015_ok") and out.get("v016_ok") and out.get("v017_ok") and out.get("v018_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)
