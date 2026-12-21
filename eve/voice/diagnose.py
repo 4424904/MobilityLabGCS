@@ -110,7 +110,7 @@ async def _winter(app) -> dict:
             import soundfile as sf
             a, sr = sf.read(str(Path(__file__).parent / "assets" / "verify_ko.wav"), dtype="float32")
             a = a if a.ndim == 1 else a.mean(axis=1)
-            note = f" · 기본 음성(TTS)을 만들 수 없어 내장 시험 음성으로 변환만 확인({(v.last_error or '')[:60]})"
+            note = " · 기본 음성(TTS)을 만들 수 없어 내장 시험 음성으로 변환만 확인" + (f"({v.last_error[:60]})" if v.last_error else "")
         else:
             a, sr, eng = base
         t0 = time.time()
