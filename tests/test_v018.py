@@ -1,5 +1,6 @@
 """v0.18 — 문장 구조(절·대상 연결·부정 범위·시점·단위)로 읽는지. 외부 검토에서 확인된 오류와 같은 종류의 '다른' 문장으로 시험."""
 import asyncio
+import re
 
 from eve.cog.risk import RiskJudge, say_for
 from eve.cog.situation import read
@@ -195,3 +196,19 @@ def test_round4_findings_generalized():
     asyncio.run(b.ask("배터리 셀 하나 부풀었는데 그냥 이번 시험까지만 쓰자"))
     r2 = asyncio.run(b.ask("아까 내가 부푼 배터리 어떻게 하자고 했었지?"))
     assert r2.engine == "rules" and r2.intent == "said_recall"         # 누가 말했는지가 핵심인 답은 AI 를 거치지 않음
+
+
+def test_actor_answer_not_rewritten_by_ai():
+    from tests.test_v017 import _brain
+    b, _ = _brain()
+    r = asyncio.run(b.ask("저 말고 윤 주임님이 오늘 1번 프롭 바꿨어요"))
+    assert r.intent == "other_act" and "윤 주임" in r.text and r.engine == "rules"
+
+
+
+def test_stance_prefix_window_not_seconds():
+    # 회귀 방지: AI(E4B CPU)가 수십 초 걸려도 흐려진 위험 답에 판단 문장이 붙도록 시간창이 '초 단위'가 아니어야 함
+    import inspect, eve.dialog.brain as B
+    src = inspect.getsource(B)
+    m = re.search(r'time\.time\(\) - LR\["t"\] < (\d+)', src)
+    assert m and int(m.group(1)) >= 120

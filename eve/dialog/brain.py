@@ -696,11 +696,12 @@ class Brain:
         self._read_notes += reconcile(self.reg, self._model_read)
         self._eve_joked = r.engine != "guard" and eve_actually_joked(r.text, self._model_read, self.reg.kind, self.reg.tone)
         LR = getattr(self, "_last_risk", None)
-        if LR and time.time() - LR["t"] < 2 and LR.get("q") == q and str(r.engine).startswith("llm") and LR["kind"] in ("new", "hold"):
+        if LR and time.time() - LR["t"] < 300 and LR.get("q") == q and not LR.get("used") and str(r.engine).startswith("llm") and LR["kind"] in ("new", "hold"):
             # v0.18 위험 판단을 AI 가 다듬으며 입장이 흐려지면(“어려울 것 같아요”) 이브의 판단 문장을 앞에 붙임 — 판단은 이브가 정함
             if not re.search(r"(반대|권하지|하지\s*마|하지\s*않는\s*게|미루|보류|안\s*돼|쓰지\s*마|띄우지\s*마|날리지\s*마|위험해|그만)", r.text):
                 r.text = ("그건 반대예요. " if LR["kind"] == "new" else "그래도 제 판단은 같아요. ") + r.text
                 self._read_notes.append("risk_stance_prefixed")
+            LR["used"] = True                          # 같은 판단에 한 번만 (같은 문장을 또 말해도 새 차례로 봄)
         r.memories_used = [m["id"] for m in mem]
         r.affect = self.cog.affect.label()
         r.register = {"kind": self.reg.kind, "literal": self.reg.literal, "tone": self.reg.tone, "memory": self.reg.memory,
@@ -1115,8 +1116,8 @@ class Brain:
             say = f"{a.who}{'' if a.who.endswith('님') else '님'}이 하신 거군요. 그렇게 적어 둘게요."
             if dl:
                 say += f" 지금 {sim}{dl}"
-            return self._polish(Reply(say if say.endswith((".", "요")) else say + ".", intent="other_act", origin=origin),
-                                f"그 일을 한 사람은 사용자가 아니라 {a.who}다(사용자가 알려 줌). 누가 했는지 틀리지 말 것. 지금 값은 아래 문장 그대로.")
+            # 누가 했는지가 핵심인 답 — AI 를 거치지 않음 (5차 실측: E4B 가 다듬으며 '장 대리님'을 빼고 "두 기체 모두 정상"으로 바꿈)
+            return Reply(say if say.endswith((".", "요")) else say + ".", intent="other_act", origin=origin)
         if a.kind == "plan":
             self._no_vehicle = True                    # 계획 진술에 기체 수치를 읽지 않음
             self.facts = (self.facts + " " if self.facts else "") + \
