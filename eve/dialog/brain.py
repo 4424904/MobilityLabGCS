@@ -601,6 +601,7 @@ class Brain:
         r = r or self._risk_misread(q, origin, snap)    # v0.18 '그런 뜻 아니야' — 이브의 위험 판단 정정(판단보다 먼저)
         r = r or self._risk_and_gaps(q, origin, snap)     # v0.16 위험한 제안·모르는 정보 — 기체 데이터 읽기·다른 해석보다 먼저
         r = r or self._monologue(q, origin)                # v0.18 혼잣말 — 지어내지 않고 짧게
+        r = r or self._place_choice(q, origin)             # v0.18 '근처 카페 골라 줘' — 가게 이름을 지어내지 않음
         r = r or self._recheck_last(q, origin, snap)      # v0.18 '확실해?' — 앞 데이터 답을 다시 확인, 다르면 스스로 정정
         r = r or self._acts(q, origin, snap)              # v0.18 전언·타인 행동·'네가 ~했잖아'·계획 진술 — 누가 말하고 누가 했는지
         r = r or self._conditional(q, origin, snap)      # v0.18 '배터리 70% 넘으면 띄울 건데 지금 몇이야?' — 조건을 계산(주장으로 반박하지 않음)
@@ -1091,7 +1092,9 @@ class Brain:
                                           "언제 그랬는지 알려 주시면 그 무렵 기록을 같이 볼게요.", intent="hearsay", origin=origin),
                                     f"사용자가 다른 사람({a.who or '누군가'})에게 들은 말을 전했다 — 사실로 확정하지 말 것. 지금 데이터와 대조한 결과는 아래 문장. "
                                     "언제 그랬는지 물어 기록을 같이 보자고 할 것.")
-            return None if self.llm_ok else Reply(head + "직접 확인한 건 아니라 사실로 확정해 두진 않을게요.", intent="hearsay", origin=origin)
+            return self._polish(Reply(head + "직접 확인한 건 아니라 사실로 확정해 두진 않을게요. 언제 그랬는지 알면 그 무렵 기록을 같이 볼게요.",
+                                      intent="hearsay", origin=origin),
+                                f"사용자가 다른 사람({a.who or '누군가'})에게 들은 말을 전했다 — 사실로 확정하지 말 것. 이브가 지금 확인할 데이터는 없다.")
         if a.kind == "other_act":
             try:
                 if self.perms.policy("memory.write") == "allow":
@@ -1117,6 +1120,23 @@ class Brain:
         if not self.llm_ok or self._answering_small():
             return r
         return self._via_ai(r, f"[이브가 정한 답 — 사실·판단은 바꾸지 말고 말만 자연스럽게] {r.text} / {note}")
+
+    def _place_choice(self, q: str, origin: str) -> Reply | None:
+        """v0.18 '근처 카페 하나 골라 줘' — 이브는 위치·가게 정보가 없음. 종류만 고르고 가게는 사용자가 아는 곳에서 (가게 이름을 지어내지 않게 AI 를 거치지 않음)"""
+        if not getattr(self, "_place_note", ""):
+            return None
+        kind = re.search(r"(카페|식당|맛집|가게|술집|밥집|빵집|편의점|약국)", q)
+        k = kind.group(1) if kind else "곳"
+        pick = (self._choice or {}).get("pick") if isinstance(getattr(self, "_choice", None), dict) else None
+        if k in ("카페",):
+            what = "조용하고 라떼가 무난한 카페"
+        elif k in ("식당", "맛집", "밥집"):
+            what = f"{pick} 집" if pick else "국밥이나 백반처럼 빨리 나오는 집"
+        else:
+            what = f"가까운 {k}"
+        from ..cog import attrs as A
+        return Reply(f"저라면 {A.ro(what)} 가겠어요. 다만 저는 지도나 가게 정보가 없어서 이름은 못 집어요. 아시는 곳 중에서 그런 데로 고르시면 돼요.",
+                     intent="choice", origin=origin)
 
     def _monologue(self, q: str, origin: str) -> Reply | None:
         """v0.18 혼잣말 — AI 에 넘기지 않음(H5 실측: '충전 케이블 어디 뒀더라' → E4B "작업대 위에 있어요" 지어냄, 1.7B 는 배터리 수치).
