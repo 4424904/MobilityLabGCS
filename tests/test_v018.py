@@ -140,3 +140,11 @@ def test_h5_findings_generalized():
     assert r.intent == "monologue" and "2번 캐비닛" in r.text
     r = asyncio.run(b.ask("아 그 측정 장비 어디 뒀지"))
     assert r.intent == "monologue" and "캐비닛" not in r.text and "%" not in r.text           # 기록에 없으면 지어내지 않음
+
+
+def test_speech_toggle_phrasings():
+    from tests.test_v017 import _brain
+    b, _ = _brain()
+    for on, t in [(True, "야 우리 그냥 말 편하게 하자"), (False, "다시 존댓말 해 줘"), (True, "말 놓아도 돼"), (False, "이제 다시 존댓말로 부탁해")]:
+        r = asyncio.run(b.ask(t))
+        assert r.intent == "speech_level" and b.casual() == on, t

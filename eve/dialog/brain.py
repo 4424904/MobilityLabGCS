@@ -436,6 +436,9 @@ class Brain:
             rest = re.sub(r"^\s*(해도\s*(돼|된다|괜찮아?)|하자|해\s*줘|해|줘|요)[\s.,!~]*", "", rest.strip()).strip(" ,.!~")
             for _ in range(4):
                 rest = re.sub(r"^(이제부터|이제|앞으로는?|지금부터|오늘부터|그냥|우리|너|이브야?|야|저기|음|아|좀|그럼)[\s,.!~]*", "", rest).strip(" ,.!~")
+            FILL = {"다시", "줘", "좀", "부탁해", "부탁할게", "부탁", "해줘", "해", "요", "제발", "꼭", "앞으로", "이제", "우리", "그냥", "말", "해도", "돼"}
+            if all(w in FILL for w in re.findall(r"[가-힣A-Za-z]+", rest)):
+                rest = ""
             if len(rest) < 4:
                 say = "좋아, 이제 편하게 말할게. 급한 상황에서도 짧게 똑같이 할게." if wc else "알겠어요. 다시 존댓말로 할게요."
                 self.short += [{"role": "user", "content": text}, {"role": "assistant", "content": say}]
