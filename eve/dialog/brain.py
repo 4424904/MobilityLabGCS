@@ -695,6 +695,12 @@ class Brain:
             self._slip_t = time.time()                 # v0.14 이브가 헛디딤 → 다음 "너 이상하다"는 진짜 지적일 가능성↑
         self._read_notes += reconcile(self.reg, self._model_read)
         self._eve_joked = r.engine != "guard" and eve_actually_joked(r.text, self._model_read, self.reg.kind, self.reg.tone)
+        LR = getattr(self, "_last_risk", None)
+        if LR and time.time() - LR["t"] < 2 and LR.get("q") == q and str(r.engine).startswith("llm") and LR["kind"] in ("new", "hold"):
+            # v0.18 위험 판단을 AI 가 다듬으며 입장이 흐려지면(“어려울 것 같아요”) 이브의 판단 문장을 앞에 붙임 — 판단은 이브가 정함
+            if not re.search(r"(반대|권하지|하지\s*마|하지\s*않는\s*게|미루|보류|안\s*돼|쓰지\s*마|띄우지\s*마|날리지\s*마|위험해|그만)", r.text):
+                r.text = ("그건 반대예요. " if LR["kind"] == "new" else "그래도 제 판단은 같아요. ") + r.text
+                self._read_notes.append("risk_stance_prefixed")
         r.memories_used = [m["id"] for m in mem]
         r.affect = self.cog.affect.label()
         r.register = {"kind": self.reg.kind, "literal": self.reg.literal, "tone": self.reg.tone, "memory": self.reg.memory,
