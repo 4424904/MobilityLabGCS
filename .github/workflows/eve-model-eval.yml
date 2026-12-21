@@ -35,21 +35,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # v0.18 1차 — 처음 보는 세트 H5(첫 실행 그대로 기록)·40분 혼합 대화 C40(v0.17 비교 포함), 회귀 C30·H·H2~H4·E·F·G
+          # v0.18 2차 — H5·C40 결과로 고친 코드: 새 세트 H6(처음·한 번만), H5·C40 다시(고치는 데 씀), v0.17 비교(H6·C40), 회귀 C30·H·H2~H4·E·F·G
+          - { key: e4b-H6, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h6_v018.txt --pause 2" }
+          - { key: q17-H6, repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", opt: "--script tools/eval_sets/h6_v018.txt --pause 2" }
+          - { key: v017-e4b-H6, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h6_v018.txt --pause 2", app_ref: "eve-v0.17.0" }
           - { key: e4b-H5, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h5_v018.txt --pause 2" }
           - { key: q17-H5, repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", opt: "--script tools/eval_sets/h5_v018.txt --pause 2" }
-          - { key: v017-e4b-H5, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h5_v018.txt --pause 2", app_ref: "eve-v0.17.0" }
-          - { key: e4b-C40, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c40_mixed.txt --pause 25" }
+          - { key: e4b-C40, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c40_mixed.txt --pause 28" }
           - { key: q17-C40, repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", opt: "--script tools/eval_sets/c40_mixed.txt --pause 35" }
-          - { key: v017-e4b-C40, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c40_mixed.txt --pause 25", app_ref: "eve-v0.17.0" }
+          - { key: v017-e4b-C40, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c40_mixed.txt --pause 28", app_ref: "eve-v0.17.0" }
           - { key: e4b-C30, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/c30_workday.txt --pause 20" }
           - { key: q17-C30, repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", opt: "--script tools/eval_sets/c30_workday.txt --pause 30" }
           - { key: e4b-H, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h_unseen.txt --pause 2" }
           - { key: q17-H, repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", opt: "--script tools/eval_sets/h_unseen.txt --pause 2" }
-          - { key: e4b-H2, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h2_fresh.txt --pause 2" }
-          - { key: e4b-H3, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h3_final.txt --pause 2" }
           - { key: e4b-H4, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h4_last.txt --pause 2" }
-          - { key: q17-H4, repo: "unsloth/Qwen3-1.7B-GGUF", name: "Qwen3 1.7B", opt: "--script tools/eval_sets/h4_last.txt --pause 2" }
+          - { key: e4b-H3, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h3_final.txt --pause 2" }
+          - { key: e4b-H2, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--script tools/eval_sets/h2_fresh.txt --pause 2" }
           - { key: e4b-G, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set G --pause 3" }
           - { key: e4b-E, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set E --pause 3" }
           - { key: e4b-F, repo: "unsloth/gemma-4-E4B-it-GGUF", name: "Gemma 4 E4B", opt: "--set F --pause 3" }
