@@ -61,5 +61,20 @@ def tidy(ans: str, user_q: str, prev_replies: list[str], urgent: bool = False) -
         elif len(s) >= 2 and BLAND_HEAD.match(s[0] + " ") and len(s[0]) - BLAND_HEAD.match(s[0] + " ").end() < 1:
             s = s[1:]
             notes.append("bland_head")
+    # 4) v0.18 같은 첫마디 반복("알겠어요." "네," "좋아요."가 연달아) — 최근 두 답과 같은 첫마디면 덜어냄(뒤에 할 말이 있을 때만)
+    if s and prev_replies:
+        head = OPENER.match(s[0])
+        if head:
+            w = re.sub(r"\W", "", head.group(1))
+            same = sum(1 for r in prev_replies[-2:] if re.sub(r"\W", "", (OPENER.match(r.strip()) or [None, ""])[1] or "") == w)
+            if same >= 1 and len(s[0]) - head.end() >= 4:
+                s[0] = s[0][head.end():].lstrip(" ,")
+                notes.append("same_opener")
+            elif same >= 1 and len(s) >= 2 and len(s[0]) - head.end() < 2:
+                s = s[1:]
+                notes.append("same_opener")
     out = " ".join(s).strip()
     return (out or ans), notes
+
+
+OPENER = re.compile(r"^((알겠어요|알겠습니다|네|넵|좋아요|그렇죠|그럼요|맞아요|오케이|알았어|응|좋아)[.!,~]?)\s*")

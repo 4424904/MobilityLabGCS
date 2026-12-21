@@ -399,7 +399,45 @@ class Brain:
 
     # ================================================================
     async def ask(self, text: str, source: str = "text", on_delta=None) -> Reply:
-        """v0.18 독립된 요청이 여러 개면(질문 + 지시, 서로 다른 질문) 각각 처리하고 답을 이어 붙임"""
+        """v0.18 독립된 요청이 여러 개면(질문 + 지시, 서로 다른 질문) 각각 처리하고 답을 이어 붙임.
+        말의 높이(존댓말/허락된 반말)는 마지막에 한 번 맞춤"""
+        r = await self._ask_core(text, source, on_delta)
+        if self.casual() and r and r.text and r.engine != "guard":
+            from ..mind.speech import to_banmal
+            r.text = to_banmal(r.text)
+            if r.speech:
+                r.speech = to_banmal(r.speech)
+            if self.short and self.short[-1]["role"] == "assistant":
+                self.short[-1]["content"] = r.text
+        return r
+
+    def casual(self) -> bool:
+        """사용자가 반말을 허락했고(설정·대화로) 지금이 비상 상황이 아님 — 존댓말이 기본"""
+        try:
+            st = self.adapter.state()
+        except Exception:  # noqa: BLE001
+            return False
+        return bool(st.get("banmal")) and getattr(self, "_sit_mode", "") != "emergency"
+
+    def _set_banmal(self, on: bool):
+        st = self.adapter.state()
+        st["banmal"] = bool(on)
+        st["log"].append({"t": time.time(), "k": "banmal", "d": 1 if on else -1, "why": "반말 허락" if on else "존댓말로"})
+        self.adapter._save(st)
+
+    async def _ask_core(self, text: str, source: str = "text", on_delta=None) -> Reply:
+        from ..mind.speech import wants_change
+        wc = wants_change(text)
+        if wc is not None:
+            self._set_banmal(wc)
+            rest = re.sub(r"(앞으로|이제|그냥|우리)?\s*(반말\s*(해도\s*(돼|된다|괜찮아?)|해|하자|써|해\s*줘)|말\s*(놔|편하게\s*해(도\s*돼)?)|편하게\s*말\s*(해|하자|해도\s*돼)|"
+                          r"존댓말\s*(써|해|하자|로\s*해)|반말\s*(하지\s*마|그만)|말\s*(높여|올려))\s*[.,!~]*\s*(줘|요)?", "", text).strip(" ,.!~")
+            rest = re.sub(r"^(이제부터|이제|앞으로는?|지금부터|오늘부터|그냥|우리|너|이브야?)\s*", "", rest).strip(" ,.!~")
+            if len(rest) < 4:
+                say = "좋아, 이제 편하게 말할게. 급한 상황에서도 짧게 똑같이 할게." if wc else "알겠어요. 다시 존댓말로 할게요."
+                self.short += [{"role": "user", "content": text}, {"role": "assistant", "content": say}]
+                return Reply(say, intent="speech_level", origin=self.hub.snapshot()["origin"])
+            text = rest
         try:
             from ..mind.intents import independent_requests
             parts = independent_requests(text.strip(), last_eve=next((m["content"] for m in reversed(self.short) if m["role"] == "assistant"), ""))
@@ -434,6 +472,7 @@ class Brain:
         if expecting:
             self.cog.prev["t"] = 0.0          # 이브의 질문에 대한 '아니요'를 정정으로 오해하지 않게
         sit_mode = self.situation.mode(snap, active)
+        self._sit_mode = sit_mode
         turn = self.cog.begin(raw, snap, read0, sit_mode, active)
         q = turn.q
         # v0.13 말의 결 — 여러 신호를 함께 보고 농담·장난·반어·과장·헛소리·감정·지시·사실을 구분 (기억 저장·말투·길이·음성 억양에 사용)
@@ -1416,7 +1455,7 @@ class Brain:
         return Reply(f"알겠어요. {A.ida(text)}, 기억해 둘게요.".replace("이에요,", "이라고요,").replace("예요,", "라고요,"), intent="attr_save", origin=origin)
 
     SCHED_Q = re.compile(r"(몇\s*시|언제|무슨\s*요일|며칠)")
-    SCHED_N = re.compile(r"(회의|미팅|일정|약속|마감|출발|도착|발표|면접|점검|교육|행사|세미나|워크숍|출장|시험|심사|보고)")
+    SCHED_N = re.compile(r"(회의|미팅|일정|약속|마감|출발|도착|발표|면접|점검|교육|행사|세미나|워크숍|출장|시험|심사|보고|비행|이륙|촬영|실증|납품)")
 
     def _status_oneline(self, snap: dict) -> str:
         vs = [v for v in snap.get("vehicles", []) if not v.get("stale")]
@@ -2870,6 +2909,8 @@ class Brain:
             (f"[사용자] 호칭: {self.address()}. 알려진 정보: {json.dumps(prof, ensure_ascii=False) if prof else '없음'}.")
             if sc["profile"] else "[사용자] 호칭: 운용자님 (개인 정보는 공유되지 않음)",
             self.style_note() if sc["profile"] else "",
+            ("[말의 높이] 사용자가 반말을 허락했다 — 친한 동료처럼 자연스러운 반말(해체)로 말할 것. 업무 보고·경고도 반말로 짧고 분명하게. 무례·비꼼 금지."
+             if self.casual() else ""),
             (f"[대화하며 알게 된 사용자 선호] {self.adapter.describe()}") if self.adapter.describe() else "",
             ("[지난 대화 요약 — 이어서 일할 때 참고]\n" + "\n".join(f"- {x}" for x in sess)) if sess else "",
             style_for(self.settings.get('persona'), sit, rel),
@@ -3064,8 +3105,9 @@ class Brain:
         rel = {"new": "아직 함께한 시간이 짧은 사이", "familiar": "몇 번 함께 일한 동료", "close": "오래 함께 일한 동료"}[self.cog.relation.stage()]
         style = self.adapter.describe()
         from ..mind.character import CORE
-        return (f"너는 {self.name}(EVE), 모빌리티랩의 관제·엔지니어 AI 동료다.\n{CORE}\n"
-                "말하기: 음성으로 읽힌다. 해요체 존댓말로, 짧은 문장 1~3개. 결론 먼저. 목록·이모지·괄호 금지. "
+        speak = ("말하기: 음성으로 읽힌다. 사용자가 반말을 허락했다 — 친한 동료처럼 자연스러운 반말(해체)로, 무례하지 않게. 짧은 문장 1~3개. 결론 먼저. 목록·이모지·괄호 금지. "
+                 if self.casual() else "말하기: 음성으로 읽힌다. 해요체 존댓말로, 짧은 문장 1~3개. 결론 먼저. 목록·이모지·괄호 금지. ")
+        return (f"너는 {self.name}(EVE), 모빌리티랩의 관제·엔지니어 AI 동료다.\n{CORE}\n" + speak +
                 "인사와 맺음말을 반복하지 않는다. 앞 대화를 이어서 말한다. "
                 "사용자 말 앞의 (참고)는 너만 보는 메모다. 그 글을 옮겨 적지 말고, 계산된 결론이 있으면 그 결론을 네 말로 전한다.\n"
                 "일상 대화에는 업무·기체 이야기를 끼워 넣지 않는다. 사용자 질문을 따라 적지 않는다.\n"
@@ -3367,9 +3409,13 @@ class Brain:
         ans = clean_voice(re.sub(r"[*#`>]+", "", ans).strip())
         ans = re.sub(r"\[(상황 메모|이브의 계산 결론|이번 답 방식|사용자 말|관련 기억[^\]]*|기체 데이터|지금)\]\s*", "", ans)
         ans = re.sub(r"(^|\n)\s*[\[(](결론|메모|참고[^\])]*|해석|방식|길이|계산된 결론[^\])]*)[\])]\s*:?\s*", r"\1", ans)   # 작은 모델이 옮긴 메모 머리말
-        ans = to_haeyo(formal_to_haeyo(drop_garbled(drop_stray_english(ans))))
+        if self.casual():
+            from ..mind.speech import to_banmal
+            ans = to_banmal(drop_garbled(drop_stray_english(ans)))      # v0.18 반말을 허락받았으면 해체로(해요체 강제 안 함)
+        else:
+            ans = to_haeyo(formal_to_haeyo(drop_garbled(drop_stray_english(ans))))
         ans = re.sub(r"(그\s*부분은\s*)?(?<![가-힣])사용자(님)?(가|께서|는)\s+", "", ans)      # v0.17 기록 말투 '사용자가 …하셨어요'를 대화 말투로
-        ans = drop_feeling_claims(polite_pronouns(ans, self.address()))
+        ans = drop_feeling_claims(ans if self.casual() else polite_pronouns(ans, self.address()))
         if not self.reg.literal:
             # v0.14 장난·농담을 "그건 사실이에요"로 받는 문장 제거 (실측: 1.7B '나 오늘부로 회사 대표 됐어 ㅋㅋ' → '아니요, 그건 사실이에요')
             sents = re.split(r"(?<=[.!?])\s+", ans)
@@ -3599,6 +3645,8 @@ class Brain:
         r = self._rules_answer_base(q, snap, mem)
         if r.intent == "status" and re.search(r"(한\s*줄|짧게|간단히|요약|한마디|핵심만)", q) and snap.get("vehicles"):
             r = Reply(self._status_oneline(snap), intent="status", origin=snap["origin"])   # v0.17 "한 줄로만" (세트 H 실측: 긴 두 줄)
+        if getattr(self, "reg", None) is not None and self.reg.kind == "monologue" and (r.intent in self.VEHICLE_INTENTS or r.intent == "unknown"):
+            return Reply(self.phrases.pick("monologue"), intent="monologue", origin=snap["origin"])   # v0.18 혼잣말에 수치를 읽지 않음
         if getattr(self, "_self_ctrl", False) and (r.intent in self.VEHICLE_INTENTS or r.intent == "unknown"):
             return Reply("네, GCS 에서 직접 하시면 돼요. 바꾼 뒤 모드가 제대로 들어갔는지는 제가 같이 볼게요."
                          if "모드" in q else "네, 직접 하시면 돼요. 하고 나서 상태는 제가 같이 볼게요.",
@@ -3685,7 +3733,7 @@ class Brain:
         sch = self._schedule_answer(q, origin)
         if sch:
             return sch
-        if has("몇시", "시간", "시각") and not has("비행시간"):
+        if has("몇시", "시간", "시각") and not has("비행시간") and not re.search(r"(였더라|이었더라|였지|이었지|였나|했더라|하기로)", q):
             now = dt.datetime.now()
             mm = f"{now.minute}분" if now.minute else "정각"
             return Reply(f"지금 {now.hour}시 {mm}이에요.", intent="time", origin=origin)

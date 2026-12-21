@@ -99,3 +99,26 @@ def test_watch_fires_once():
     asyncio.run(b.ask("1번 배터리 99% 아래로 떨어지면 알려 줘"))
     snap = {"vehicles": [{"vid": 1, "name": "1번 기체", "battery_pct": 50}]}
     assert b.check_watches(snap) and not b.check_watches(snap)
+
+
+def test_speech_level_toggle_keeps_content():
+    from tests.test_v017 import _brain
+    from eve.mind.speech import to_banmal
+    b, _ = _brain()
+    r = asyncio.run(b.ask("이제부터 반말해도 돼"))
+    assert r.intent == "speech_level" and b.casual()
+    r = asyncio.run(b.ask("모터에서 탄 냄새 나는데 일단 띄울게"))
+    assert r.intent == "risk_new" and r.text.startswith("그건 반대야") and "요." not in r.text   # 높이만 바뀌고 판단은 그대로
+    r = asyncio.run(b.ask("다시 존댓말로 해"))
+    assert not b.casual()
+    assert to_banmal("확인하고 알려 드릴게요. '점검해요'라고 적어 둘게요.") == "확인하고 알려 줄게. '점검해요'라고 적어 둘게."   # 인용은 그대로
+
+
+def test_monologue_is_not_a_data_question():
+    from tests.test_v017 import _brain
+    from eve.mind.register import analyze
+    assert analyze("어 그 케이블 어디 놨지").kind == "monologue"
+    assert analyze("케이블 어디 있어?").kind != "monologue"
+    b, _ = _brain()
+    r = asyncio.run(b.ask("흠 1번 충전기 어디 뒀더라"))
+    assert r.intent == "monologue" and "%" not in r.text
