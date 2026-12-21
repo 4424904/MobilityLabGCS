@@ -268,6 +268,12 @@ class MicListener:
         self._zi = None
         self.hold_until = 0.0     # 이 시각까지는 침묵이어도 발화를 끝내지 않음 (말이 이어질 것 같을 때)
         self.aec = EchoCanceller()
+        # v0.18 자기 목소리 끼어들기 방지: 반향 제거가 아직 수렴 안 했을 때, 이브 소리(참조)가 마이크로 얼마나 새어 들어오는지(결합비)를
+        # 이브가 말하는 동안 계속 배우고, 그보다 확실히 큰 소리만 사람 말로 봄 (스피커 음량·방 울림이 달라도 맞춰짐)
+        self.couple = 0.0          # 마이크 rms / 참조 rms 의 느린 평균(낮은 쪽)
+        self.couple_n = 0
+        self.stats = {"barge": 0, "barge_gated": 0, "reopen": 0, "cb_errors": 0}
+        self.last_cb = 0.0
         self.ns = NoiseSuppressor()
         self._speech_prev = False
         self._recent: list[np.ndarray] = []     # EVE 가 말하는 동안의 (반향 제거된) 최근 0.6 초
@@ -354,6 +360,18 @@ class MicListener:
         self._close()
         self.set_mode(mode)
 
+    def watchdog(self) -> bool:
+        """v0.18 자동 마이크 안정성: 열려 있어야 하는데 콜백이 3초 넘게 멈췄거나(장치 분리·절전 복귀) 열기에 실패했으면 다시 엶.
+        app 이 몇 초마다 부름. 다시 열었으면 True"""
+        if self.mode != "auto" or sd is None:
+            return False
+        stale = self.stream is not None and self.last_cb and time.time() - self.last_cb > 3.0
+        if self.stream is None or stale:
+            self.stats["reopen"] += 1
+            self.reopen()
+            return True
+        return False
+
     def _reset(self):
         self.barging = False
         self.spec_len = None
@@ -402,6 +420,7 @@ class MicListener:
                 "aec_converged": self.aec.converged, "double_talk": self.aec.double_talk}
 
     def _cb(self, indata, frames, t, status):
+        self.last_cb = time.time()
         x = self._dsp(self._filter(indata[:, 0].copy()))
         rms = float(np.sqrt(np.mean(x ** 2)))
         now = time.time()
@@ -421,12 +440,29 @@ class MicListener:
             thr = max(0.012, self.noise * 5) if duplex else (max(0.025, self.noise * 7) if clean else max(0.05, self.noise * 12))
             need = 7 if duplex else 10
             user_voice = (not clean) or self.aec.double_talk or duplex
+            if not clean:
+                # 참조(스피커로 나간 이브 소리) 크기와 비교 — 결합비로 예상되는 새어 든 소리보다 3배 이상 커야 사람 말
+                try:
+                    ref = self.player.ref.read(time.monotonic() - self.in_lat, len(x), max(0.02, self.aec.delay_s or 0.06))
+                    rr = float(np.sqrt(np.mean(ref ** 2)))
+                except Exception:  # noqa: BLE001
+                    rr = 0.0
+                if rr > 1e-3:
+                    ratio = rms / rr
+                    if self.loud_frames == 0:          # 끼어들기 후보가 아닐 때만 학습(사람 말을 결합비로 배우지 않게)
+                        self.couple = ratio if self.couple_n == 0 else (0.95 * self.couple + 0.05 * min(ratio, self.couple * 1.5 + 1e-3))
+                        self.couple_n += 1
+                    if self.couple_n >= 15 and rms < 3.0 * self.couple * rr:
+                        if rms > thr:
+                            self.stats["barge_gated"] += 1
+                        user_voice = False
             if (self.mode == "auto" and self.settings.get("mic", "barge_in")
                     and self.player.playing_kind in ("reply", "system")
                     and rms > thr and user_voice and self._is_speech(x, rms)):
                 self.loud_frames += 1
                 if self.loud_frames >= need:
                     self.loud_frames = 0
+                    self.stats["barge"] += 1
                     if clean:      # 반향이 제거된 신호이므로 끼어든 말도 그대로 인식에 사용
                         self.barging = True
                         self.in_speech, self.buf, self.silence_frames = True, self._recent[-12:], 0

@@ -80,6 +80,40 @@ def _setup_logging():
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
+def _diagnose(cfg, host, port, sound: bool) -> int:
+    """v0.18 엔진을 창 없이 띄우고 /api/diagnose/voice 를 불러 보고서를 출력 — 음성 모델·AI 가 준비될 때까지 기다림(최대 3분)"""
+    import json as _json
+    import urllib.request
+
+    import uvicorn
+
+    from .server.app import create_app
+    app = create_app(cfg)
+    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    threading.Thread(target=srv.run, daemon=True).start()
+    base = f"http://127.0.0.1:{port}"
+    t0 = time.time()
+    while time.time() - t0 < 180:
+        try:
+            st = _json.loads(urllib.request.urlopen(base + "/api/status", timeout=3).read())
+            v = st.get("rvc") or {}
+            e = (st.get("ai") or {}).get("engine") or {}
+            if v.get("state") not in ("loading", "starting") and e.get("state") not in ("starting", "loading"):
+                break
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(2)
+    print("진단 중… 마이크 2초 동안 조용히 해 주세요." + (" 곧 짧은 안내음이 나요." if sound else ""))
+    req = urllib.request.Request(base + "/api/diagnose/voice", data=_json.dumps({"play": sound}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    rep = _json.loads(urllib.request.urlopen(req, timeout=300).read())
+    print(rep.get("markdown", ""))
+    if rep.get("saved"):
+        print("\n저장:", rep["saved"])
+    srv.should_exit = True
+    return 0 if not any(i["status"] == "fail" for i in rep["items"]) else 2
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if "--rvc-worker" in argv:                     # 설치판: EVE.exe --rvc-worker (음색 변환 작업자)
@@ -94,6 +128,8 @@ def main(argv=None) -> int:
     ap.add_argument("--scenario", help="시험 모드 시나리오")
     ap.add_argument("--mavlink-url", help="예) udpin:0.0.0.0:14551")
     ap.add_argument("--version", action="store_true")
+    ap.add_argument("--diagnose", action="store_true", help="내 PC 음성·GPU 진단을 하고 보고서를 출력(창 없음)")
+    ap.add_argument("--diagnose-sound", action="store_true", help="진단 때 스피커로 짧은 안내음을 내서 반향까지 확인")
     ap.add_argument("--browser", action="store_true", help="전용 창 대신 Edge/Chrome 앱 창 사용")
     a = ap.parse_args(argv)
     if a.version:
@@ -117,6 +153,8 @@ def main(argv=None) -> int:
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{port}/"
     logging.getLogger("eve").info("%s v%s — %s | %s | 설정 %s | 기체 제어 권한 없음", APP_NAME, __version__, SLOGAN,
                                   url, cfg.path)
+    if a.diagnose or a.diagnose_sound:
+        return _diagnose(cfg, host, port, a.diagnose_sound)
     no_window = a.no_window or not cfg["server"].get("open_window", True)
     if a.browser and not no_window:
         import uvicorn

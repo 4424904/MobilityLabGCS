@@ -171,6 +171,9 @@
           <div class="group-h">RVC 적용 전·후 비교 <small>v0.15 · 같은 문장을 기본 음성과 Winter 변환 음성으로</small></div>
           <div class="mem-tools"><input id="voiceCmpText" placeholder="비교할 문장 (비우면 기본 문장)" style="flex:1"><button class="btn sm" id="voiceCompare">만들기</button></div>
           <div id="voiceCmpOut" class="hint"></div>
+          <div class="group-h">내 PC 진단 <small>v0.18 · GPU·VRAM, AI 첫 글자, Winter 변환, 첫 소리·문장 사이 멈춤, 마이크 소음, 반향</small></div>
+          <div class="row-btns"><button class="btn sm" id="diagRun">진단(소리 없이)</button><button class="btn sm ghost" id="diagRunSound">소리 내서 반향까지 확인</button></div>
+          <div id="diagOut" class="hint"></div>
           <div class="group-h">음성 모델 경로 직접 지정 <small>다른 폴더의 .pth / .index 를 그대로 사용</small></div>
           <div class="mem-tools"><input id="rvcPath" placeholder="예: D:\voices\winter.pth" style="flex:1"><input id="rvcIndexPath" placeholder=".index 경로 (비우면 같은 폴더에서 찾음)" style="flex:1"><button class="btn sm" id="rvcPathApply">적용</button></div>
         </section>

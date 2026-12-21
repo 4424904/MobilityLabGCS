@@ -501,6 +501,17 @@ $("#voiceCompare").addEventListener("click", async () => {
       : `<span class="bad">${esc(r.error || "실패")}</span>`;
   } catch (e) { $("#voiceCmpOut").textContent = e.message; }
 });
+async function runDiag(play) {
+  $("#diagOut").textContent = play ? "진단 중… 마이크 2초 동안 조용히 해 주세요. 곧 짧은 안내음이 나요." : "진단 중… 마이크 2초 동안 조용히 해 주세요.";
+  try {
+    const r = await api("/api/diagnose/voice", { play });
+    const mark = { ok: "정상", warn: "주의", fail: "안 됨", skip: "확인 못 함" };
+    $("#diagOut").innerHTML = r.items.map((it) => `<div><b class="${it.status === "fail" ? "bad" : ""}">${esc(it.name)} · ${mark[it.status] || it.status}</b> — ${esc(it.detail)}</div>`).join("") +
+      (r.saved ? `<div class="hint">저장: ${esc(r.saved)}</div>` : "");
+  } catch (e) { $("#diagOut").textContent = e.message; }
+}
+$("#diagRun").addEventListener("click", () => runDiag(false));
+$("#diagRunSound").addEventListener("click", () => runDiag(true));
 $("#voiceCmpOut").addEventListener("click", async (e) => {
   const u = e.target.dataset.play; if (!u) return;
   ensureAudio(); await actx.resume();

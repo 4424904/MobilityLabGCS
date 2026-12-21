@@ -676,6 +676,7 @@ class EVE:
         async def go():
             av = meta.pop("avatar", None)
             if ev == "start":
+                self._note_spoken(meta.get("text", ""))
                 if self._cur and meta.get("rid") == self._cur["id"]:
                     self._cur["said"].append(meta.get("text", ""))
                 await self.set_state("speaking")
@@ -796,6 +797,8 @@ class EVE:
         prod = asyncio.ensure_future(producer())
         pending = []
         n_said = 0
+        play_end = [0.0]          # v0.18 지금까지 넘긴 소리가 다 재생되는 예상 시각 — 다음 조각이 그보다 늦게 준비되면 '문장 사이 멈춤'
+        stalls = []
         try:
             while True:
                 item = await tasks.get()
@@ -848,6 +851,16 @@ class EVE:
                         qa = (time.time() - self._cur["t0"]) * 1000          # 질문 → 첫 소리 (사용자가 느끼는 시간)
                         self.voice.timing(question_to_audio_ms=qa)
                         self.last_voice["question_to_audio_ms"] = int(qa)
+                if r["pcm"] is not None:
+                    now_ = time.time()
+                    if n_said > 1 and play_end[0]:
+                        st_ = max(0.0, now_ - play_end[0]) * 1000
+                        stalls.append(st_)
+                        self.voice.timing(stall_ms=st_)
+                    play_end[0] = max(now_, play_end[0]) + len(r["pcm"]) / r["sr"]
+                    if last and stalls:
+                        self.last_voice["max_stall_ms"] = int(max(stalls))
+                        self.voice.timing(max_stall_ms=max(stalls))
                 if r["pcm"] is not None and self.out.available:
                     self.out.play(r["pcm"], r["sr"], akind, meta)
                 elif r["pcm"] is not None:
@@ -858,6 +871,7 @@ class EVE:
                     self.audio_blobs[aid] = (buf.getvalue(), "audio/wav", time.time())
                     if self._cur and rid == self._cur["id"]:
                         self._cur["said"].append(sent)
+                    self._note_spoken(sent, secs=len(r["pcm"]) / r["sr"])
                     av = meta.pop("avatar", None)
                     await self.broadcast({"type": "say", "level": level, "audio_url": f"/api/audio/{aid}", **meta})
                     if av:   # 창에서 재생: 재생 시각은 창이 정하므로 대략 지금 기준
@@ -1064,9 +1078,17 @@ class EVE:
     async def _mic_loop(self):
         """실시간 자막: 말하는 중 1.2초마다 빠른 인식 결과를 보냄"""
         import numpy as np
+        wd_t = 0.0
         while True:
             await asyncio.sleep(0.3)
             m, stt = self.mic, self.voice.server_stt()
+            if time.time() - wd_t > 3:
+                wd_t = time.time()
+                try:
+                    if m.watchdog():
+                        await self.broadcast({"type": "event", "text": "마이크 입력이 멈춰 다시 연결했어요.", "level": "info"})
+                except Exception:  # noqa: BLE001
+                    pass
             if not (m.in_speech or m.manual_active) or self.partial_busy or not stt or m.spec_len is not None:
                 continue
             buf = list(m.buf)
@@ -1087,6 +1109,19 @@ class EVE:
                 pass
             finally:
                 self.partial_busy = False
+
+    def _note_spoken(self, text: str, secs: float = 0.0):
+        """v0.18 이브가 소리 낸 문장(최근 20초) — 마이크가 이브 목소리를 다시 받아 적은 것을 걸러 내는 데 씀"""
+        if not text:
+            return
+        sp = getattr(self, "_spoken", [])
+        now = time.time()
+        sp = [x for x in sp if now - x[0] < 20] + [(now + secs, text)]
+        self._spoken = sp[-12:]
+
+    def _is_self_echo(self, text: str, audio_secs: float) -> bool:
+        from ..voice.echo import self_echo
+        return self_echo(text, getattr(self, "_spoken", []), time.time(), audio_secs)
 
     async def _on_utterance(self, audio, spec_n=None):
         stt = self.voice.server_stt()
@@ -1111,6 +1146,12 @@ class EVE:
             await self.set_state("idle")
             return
         text = re.sub(r"^[\s.,!?]+|\s+$", "", text)
+        if text and self._is_self_echo(text, len(audio) / 16000.0):
+            # v0.18 이브 자기 목소리를 사용자 말로 받아 적은 것 — 대답하지 않고 기록만(반향 제거가 덜 됐을 때 생김)
+            self.echo_dropped = getattr(self, "echo_dropped", 0) + 1
+            await self.broadcast({"type": "heard", "text": text, "ignored": True, "why": "self_echo"})
+            await self.set_state("idle")
+            return
         mic = self.settings.get("mic")
         now = time.time()
         recent_cut = self.brain.interrupted and now - self.brain.interrupted["t"] < 12
@@ -1245,6 +1286,7 @@ class EVE:
                     "keys": {"openai": masked("openai"), "anthropic": masked("anthropic")}},
             "ai": self.ai_status(),
             "dsp": self.mic.dsp_status(), "avatar_clients": len(self.avatar_clients), "stt_reused": self.stt_reused,
+            "voice_guard": {"barge": dict(getattr(self.mic, "stats", {})), "self_echo_dropped": getattr(self, "echo_dropped", 0)},
             "migration_note": getattr(self.settings, "migrated", ""),
             "mode": self.situation.mode(self.hub.snapshot(), self.alerts),
             "memory_count": self.memory.count(), "approvals": self.perms.pending_list(),
@@ -1338,6 +1380,16 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
         text = body.get("text") or "안녕하세요. 모빌리티랩 관제 보조 AI, 이브입니다. 1번 기체 배터리 96%, GPS 위성 18개입니다."
         asyncio.create_task(eve.speak(text, kind="system"))
         return {"ok": True}
+
+    @app.post("/api/diagnose/voice")
+    async def diagnose_voice(req: Request):
+        """v0.18 내 PC 진단 — GPU·VRAM, AI 첫 글자, Winter 변환, 말하기 파이프라인(첫 소리·문장 사이 멈춤), 마이크 소음, (선택) 스피커 반향"""
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        from ..voice.diagnose import run as diag
+        return await diag(eve, play_sound=bool(body.get("play")), mic=bool(body.get("mic", True)))
 
     @app.post("/api/voice/compare")
     async def voice_compare(req: Request):
