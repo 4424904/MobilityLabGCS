@@ -164,9 +164,10 @@ def rvc_threads(settings, gpu: bool) -> int:
     n = os.cpu_count() or 2
     if gpu:
         return max(1, min(4, n // 4))
+    from .. import perf
     if (settings.get("ai") or {}).get("local_enabled", True):
         return max(2, round(n * 0.4))
-    return n
+    return max(2, round(n * 0.6)) if perf.light(settings) else n
 
 
 class PriorityLock:
@@ -362,9 +363,10 @@ class RVCClient:
             env["EVE_ALLOW_DML"] = "1"      # Windows: DirectML (NVIDIA·AMD·Intel 공용)
         else:
             env["CUDA_VISIBLE_DEVICES"] = ""
+        from .. import perf
+        kw = perf.merge_popen({"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}, self.settings)
         self.proc = subprocess.Popen(worker_cmd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env,
-                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                     stderr=subprocess.DEVNULL, text=True, encoding="utf-8", env=env, **kw)
         hello = self._read(60)
         if not hello.get("ok"):
             raise RuntimeError(hello.get("error", "작업자 시작 실패"))

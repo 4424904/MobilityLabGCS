@@ -212,6 +212,14 @@
           <p class="hint">기본은 오프라인 인식(Whisper)이며 음성은 외부로 전송되지 않습니다. EVE 가 말하는 동안에는 기본적으로 끼어들기만 감지합니다. 반향 제거가 충분히 학습되면(반향 감소 6dB 이상) 사용자의 끼어든 말도 버리지 않고 인식합니다. 스피커 음량이 크면 헤드셋이 가장 확실합니다.</p>
         </section>
         <section data-page="ai">
+          <div class="group-h">빠른 설정 <small>v0.18.1</small></div>
+          <div class="card" id="presetCard">
+            <div class="row-btns"><button class="btn" id="presetClaude">Claude 두뇌로 가볍게 쓰기</button><button class="btn ghost sm" id="presetLocal">내장 AI로 되돌리기</button></div>
+            <p class="hint">대화는 Claude 가 만들고, 음성 인식·Winter 목소리·기체 판단·기억은 이 PC 에 그대로 둡니다. 큰 내장 AI 를 내려 GPU·메모리를 비우고, 인터넷이 끊기면 작은 내장 AI(Qwen3 1.7B, CPU)가 대신 답합니다. 외부로 무엇을 보낼지는 '개인정보' 탭에서 직접 동의·선택해야 적용됩니다. Claude API 사용량만큼 비용이 듭니다.</p>
+            <div id="presetState" class="hint"></div>
+          </div>
+          <label class="row"><span>성능 모드</span><select data-k="perf.mode"><option value="light">가볍게 (권장 · 코어 절반·낮은 우선순위·화면 저프레임)</option><option value="full">최대 (가장 빠른 응답 · PC 가 무거워질 수 있음)</option></select></label>
+          <label class="row"><span>외부 AI 가 끊겼을 때</span><select data-k="ai.cloud_fallback"><option value="small">작은 내장 AI 로 대신 (CPU)</option><option value="none">규칙 답만 (가장 가벼움)</option></select></label>
           <div class="group-h">AI 모드</div>
           <div class="seg4" id="aiModeSeg">
             <button data-aimode="local"><b>LOCAL</b><small>내장 AI만 · 완전 오프라인</small></button>

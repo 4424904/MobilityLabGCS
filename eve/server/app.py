@@ -599,7 +599,7 @@ class EVE:
             asyncio.ensure_future(self.speak(text, kind="system", level=level))
         asyncio.ensure_future(self.broadcast_mind())
         # v0.12: 작업(문서 요약·비교·초안)이 내장 AI 를 쓰면 대화 문맥 캐시가 밀려남(실측: 다음 질문에 문맥 1,000토큰을 다시 읽음) → 다시 예열
-        if (self.settings.get("ai") or {}).get("warm_next", True) and self._cur is None:
+        if (self.settings.get("ai") or {}).get("warm_next", True) and (self.settings.get("ai") or {}).get("mode") != "cloud" and self._cur is None:
             self._cancel_warm()
             self._warm_task = asyncio.ensure_future(self.brain.warm_next())
 
@@ -1006,7 +1006,7 @@ class EVE:
                          route=(d.get("route") or {}).get("provider"))
         await self.broadcast({"type": "reply", "question": text, "data": d})
         asyncio.ensure_future(self.broadcast_mind())
-        if (self.settings.get("ai") or {}).get("warm_next", True):
+        if (self.settings.get("ai") or {}).get("warm_next", True) and (self.settings.get("ai") or {}).get("mode") != "cloud":
             self._warm_task = asyncio.ensure_future(self.brain.warm_next())   # v0.12: 다음 질문을 위해 지난 대화를 미리 계산
         if not speak:
             self._cur = None
@@ -1216,8 +1216,17 @@ class EVE:
             self.ai.rebuild()
             self._threadsafe(self.brain.refresh_llm)
         a = patch.get("ai", {})
-        if any(k in a for k in ("local_model", "accel", "gpu_layers", "threads", "ctx", "local_enabled")):
-            if self.settings.get("ai", "local_enabled"):
+        if "perf" in patch:
+            self._threadsafe(self._push_ai)
+        ai_ = self.settings.get("ai") or {}
+        cb = (ai_.get("mode") == "cloud", ai_.get("cloud_fallback", "small"), ai_.get("fallback_model"))
+        cb_changed = cb != getattr(self, "_cloud_brain", cb) and (cb[0] or getattr(self, "_cloud_brain", cb)[0])
+        self._cloud_brain = cb
+        if any(k in a for k in ("local_model", "accel", "gpu_layers", "threads", "ctx", "local_enabled")) or cb_changed \
+                or ("perf" in patch and (self.engine.backend or "cpu") == "cpu"):
+            if ai_.get("mode") == "cloud" and ai_.get("cloud_fallback", "small") == "none":
+                self.engine.stop()                                 # v0.18.1 클라우드 두뇌 + 대기 모델 없음 → 내장 AI 끔
+            elif self.settings.get("ai", "local_enabled"):
                 self.engine.restart()
             else:
                 self.engine.stop()
@@ -1721,6 +1730,39 @@ def create_app(cfg: Config, settings: Settings | None = None, greet: bool = True
             raise HTTPException(404, "알 수 없는 동작")
         await eve._push_ai()
         return r
+
+    @app.post("/api/ai/preset/{name}")
+    async def ai_preset(name: str):
+        """v0.18.1 빠른 설정. 외부 전송 동의는 여기서 켜지 않음 — 사용자가 개인정보 탭에서 직접 켜야 함."""
+        mm = eve.models
+        if name == "cloud_claude":
+            fb = eve.settings.get("ai", "fallback_model") or "qwen3-1.7b-q4km"
+            eve.settings.update({"ai": {"mode": "cloud", "pin": "auto", "cloud_fallback": "small", "local_enabled": True},
+                                 "llm": {"provider": "anthropic"}, "perf": {"mode": "light"}})
+            dl = None
+            if not mm.path_of(fb):
+                try:
+                    dl = mm.start(fb)                              # 끊겼을 때 쓸 작은 모델 (약 1.1GB)
+                except Exception as ex:  # noqa: BLE001
+                    dl = {"ok": False, "error": str(ex)[:120]}
+            need = []
+            try:
+                prov = eve.ai.cloud
+                if not prov._key():
+                    need.append("key")
+            except Exception:  # noqa: BLE001
+                need.append("key")
+            if not eve.settings.get("privacy", "cloud_consent"):
+                need.append("consent")
+            if not mm.path_of(fb):
+                need.append("fallback_model")
+            await eve._push_ai()
+            return {"ok": True, "need": need, "download": dl}
+        if name == "local":
+            eve.settings.update({"ai": {"mode": "local", "local_enabled": True}})
+            await eve._push_ai()
+            return {"ok": True, "need": []}
+        raise HTTPException(404, "알 수 없는 설정")
 
     @app.post("/api/ai/register")
     async def ai_register(req: Request):

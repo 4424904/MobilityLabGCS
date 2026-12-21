@@ -326,6 +326,17 @@ if st:
     except Exception as ex:  # noqa: BLE001
         out["v018_error"] = repr(ex)
         out["v018_ok"] = False
+    # ---------------- v0.18.1: 가볍게(기본)·클라우드 두뇌 설정 항목 ----------------
+    try:
+        st = get("/api/settings")
+        pl = post("/api/ai/preset/local", b"{}")
+        out["v0181"] = {"perf": st.get("perf"), "fallback": (st.get("ai") or {}).get("cloud_fallback"),
+                        "claude_model": (st.get("llm") or {}).get("anthropic_model"), "preset_local": pl}
+        out["v0181_ok"] = bool((st.get("perf") or {}).get("mode") == "light" and (st.get("ai") or {}).get("cloud_fallback") == "small"
+                               and pl.get("ok") and not (st.get("privacy") or {}).get("cloud_consent"))
+    except Exception as ex:  # noqa: BLE001
+        out["v0181_error"] = repr(ex)
+        out["v0181_ok"] = False
     time.sleep(10)
     out["status_after"] = {k: get("/api/status")[k] for k in ("voice_stats", "last_tts", "voice_last_error")}
 p.terminate()
@@ -354,5 +365,5 @@ av_ok = all(v["bytes"] > 1000 for v in out.get("avatar_assets", {}).values()) an
 ai_ok = av_ok and out.get("avatar_spec", {}).get("ws") == "/ws/avatar" and out.get("ai_ask", {}).get("engine") == "llm:local" and out.get("ai_refuse") == "guard" and not out.get("ai_orphans")
 out["ai_ok"] = ai_ok
 pathlib.Path("smoke.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("v015_ok") and out.get("v016_ok") and out.get("v017_ok") and out.get("v018_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
+ok = ai_ok and out.get("work_ok") and out.get("cog_ok") and out.get("v010_ok") and out.get("v011_ok") and out.get("v012_ok") and out.get("v013_ok") and out.get("v014_ok") and out.get("v015_ok") and out.get("v016_ok") and out.get("v017_ok") and out.get("v018_ok") and out.get("v0181_ok") and out.get("key_masked_ok") and "테스트" in out.get("mem_name", "") and out["korean_path_ok"] and out["started"] and out.get("stt_post", {}).get("ok") and any('"torch"' in l for l in out["rvc_selftest"])
 sys.exit(0 if ok else 1)

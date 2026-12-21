@@ -471,6 +471,9 @@ class VoiceManager:
                 log.warning("사전 생성 실패 '%s': %s", s, ex)
             self._pending.discard(s)
             self.prewarm["running"] = not self._bg.empty()
+            from .. import perf
+            if perf.light(self.settings):
+                await asyncio.sleep(1.5)          # v0.18.1 가볍게: 미리 만들기 사이사이 쉬어 시작 직후 PC 가 버벅이지 않게
 
     def close(self):
         self.rvc.close()

@@ -112,7 +112,7 @@ export class EveCore {
     this.S = [0, 0, 0, 0]; this.tgt = [0, 0, 0, 0]; this.state = "idle"; this.alert = 0;
     this.lv = 0; this.mic = 0; this.micRaw = 0; this.levelOut = 0; this.bands = new Float32Array(8); this.utt = null;
     this.mood = { energy: 0.5, tension: 0 }; this.moodS = { energy: 0.5, tension: 0 };   // v0.9 인격 상태 (아주 작은 폭)
-    this.reveal = 0; this.revealTarget = 0; this.t = 0; this.now = opts.clock || (() => Date.now() / 1000); this.fps = 0; this.fpsLog = []; this.running = false;
+    this.reveal = 0; this.revealTarget = 0; this.t = 0; this.now = opts.clock || (() => Date.now() / 1000); this.fps = 0; this.fpsLog = []; this.running = false; this.light = opts.light !== false;
     this.setSettings(opts, true);
   }
   setSettings(o, init) {
@@ -177,7 +177,7 @@ export class EveCore {
     this.raf = 0; if (!this.running) return;
     if (document.hidden) return;                                   // 가려지면 멈춤 (보이면 다시 시작)
     const active = this.state !== "idle" || this.alert || this.lv > 0.02 || Math.abs(this.reveal - this.revealTarget) > 0.001;
-    const cap = Math.min(this.cfg.fps, active ? 60 : 30);
+    const cap = Math.min(this.cfg.fps, active ? (this.light ? 30 : 60) : (this.light ? 12 : 30));   // v0.18.1 가볍게: 대기 12fps·움직일 때 30fps
     const dtm = now - this.last;
     if (dtm < 1000 / cap - 2) { this.kick(); return; }
     const dt = Math.min(0.1, dtm / 1000); this.last = now;

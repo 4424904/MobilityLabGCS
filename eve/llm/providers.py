@@ -500,6 +500,17 @@ class AnthropicProvider(_CloudBase):
     def _headers(self):
         return {"x-api-key": self._key(), "anthropic-version": "2023-06-01"}
 
+    def _conn(self) -> httpx.AsyncClient:
+        """v0.18.1 연결을 다시 씀(keep-alive) — 말할 때마다 TLS 연결을 새로 맺지 않아 첫 글자가 빨라짐"""
+        import asyncio as _a
+        loop = _a.get_running_loop()
+        c = getattr(self, "_client_c", None)
+        if c is None or c.is_closed or getattr(self, "_client_loop", None) is not loop:
+            c = httpx.AsyncClient(timeout=_timeout(self.timeout), http2=False,
+                                  limits=httpx.Limits(max_keepalive_connections=2, keepalive_expiry=120))
+            self._client_c, self._client_loop = c, loop
+        return c
+
     async def list_models(self) -> list[dict]:
         _need_key(self)
         out, after = [], None
@@ -522,11 +533,27 @@ class AnthropicProvider(_CloudBase):
         return out
 
     async def stream(self, system, messages, stats=None):
-        body = {"model": self.model, "max_tokens": self._mt(), "temperature": self._temp(0.6), "stream": True,
+        try:
+            async for p in self._stream_once(system, messages, stats, getattr(self, "_no_temp", False)):
+                yield p
+        except LLMError as e:
+            # 일부 최신 모델은 temperature 를 받지 않음 → 한 번만 빼고 다시 (이후 계속 뺌)
+            if not getattr(self, "_no_temp", False) and "temperature" in str(e).lower() and not (stats or {}).get("first_ms"):
+                self._no_temp = True
+                async for p in self._stream_once(system, messages, stats, True):
+                    yield p
+            else:
+                raise
+
+    async def _stream_once(self, system, messages, stats, no_temp):
+        body = {"model": self.model, "max_tokens": self._mt(), "stream": True,
                 "system": system, "messages": clean_messages(messages)}
+        if not no_temp:
+            body["temperature"] = self._temp(0.6)
         t0, n = time.time(), 0
         try:
-            async with httpx.AsyncClient(timeout=_timeout(self.timeout)) as c:
+            c = self._conn()
+            if True:
                 async for d in _sse(self.vendor, c, self.URL + "/messages", body, self._headers()):
                     if d.get("type") == "content_block_delta":
                         piece = (d.get("delta") or {}).get("text") or ""

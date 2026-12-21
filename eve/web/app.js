@@ -486,7 +486,10 @@ $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   $$(".tab-pages section").forEach((p) => p.classList.toggle("on", p.dataset.page === b.dataset.tab));
 }));
 $$("#settings [data-k]").forEach((el) => {
-  el.addEventListener("change", () => saveK(el));
+  el.addEventListener("change", () => {
+    const r = saveK(el);
+    if (el.dataset.k === "perf.mode") Promise.resolve(r).then(() => setTimeout(() => { try { avatarStop(true); avatarStart(); } catch (e) { /* 화면 표시는 다음 실행 때 */ } }, 300));
+  });
   if (el.type === "range") el.addEventListener("input", () => { const o = el.parentElement.querySelector("output"); if (o) o.textContent = el.value; });
 });
 $("#voiceTest").addEventListener("click", () => api("/api/voice/test", {}).then(() => toast("음성 시험 중…")));
@@ -672,7 +675,15 @@ function renderAIChip() {
 function renderAI() {
   renderAIChip();
   if (!ai || !settings || $("#settings").classList.contains("hidden")) return;
-  $$("#aiModeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.aimode === ai.mode));
+  const NEED_KO = { key: "① 위 '외부 AI' 칸에 Claude API 키를 넣고 저장", consent: "② '개인정보' 탭에서 외부 전송 동의를 켜고 보낼 항목 선택",
+  fallback_model: "③ 끊겼을 때 쓸 작은 모델(Qwen3 1.7B, 약 1.1GB) 내려받는 중 — '모델' 탭에서 진행 확인" };
+function presetShow(r) {
+  const n = (r && r.need) || [];
+  $("#presetState").innerHTML = n.length ? "남은 단계:<br>" + n.map((k) => esc(NEED_KO[k] || k)).join("<br>") : `<span class="ok">● 준비 완료</span>`;
+}
+$("#presetClaude").addEventListener("click", () => api("/api/ai/preset/cloud_claude", {}).then((r) => { presetShow(r); return api("/api/settings"); }).then((d) => { settings = d; fillSettings(false); renderAI(); avatarApply && avatarApply(); toast("Claude 두뇌 + 가볍게 설정"); }));
+$("#presetLocal").addEventListener("click", () => api("/api/ai/preset/local", {}).then((r) => { presetShow(r); return api("/api/settings"); }).then((d) => { settings = d; fillSettings(false); renderAI(); toast("내장 AI 로 되돌림"); }));
+$$("#aiModeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.aimode === ai.mode));
   const cl = ai.cloud;
   $("#aiModeNote").innerHTML = ai.mode === "local" ? "모든 대화가 이 PC 안에서 처리됩니다." :
     (cl.provider === "none" ? `<span class="mid">외부 AI 공급자가 선택되지 않아 내장 AI 만 사용합니다.</span>` :
@@ -852,7 +863,8 @@ setTimeout(welcome, 1500);
 let AV = null, avWs = null, avFailed = "", avKey = "", avStarting = false, avMode = "";
 function avOpts() {
   const a = (settings && settings.avatar) || {};
-  return { color: a.color, glow: a.glow, expr: a.expr, motion: a.motion, lip: a.lip, size: a.size, x: a.x, y: a.y, latency: a.latency };
+  return { color: a.color, glow: a.glow, expr: a.expr, motion: a.motion, lip: a.lip, size: a.size, x: a.x, y: a.y, latency: a.latency,
+    light: !(settings && settings.perf && settings.perf.mode === "full") };
 }
 function autoQuality() {
   try {
@@ -862,7 +874,7 @@ function autoQuality() {
     const r = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
     window.__gpu = r;
     if (/swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(r)) return "low";
-    if (/nvidia|geforce|rtx|quadro|radeon rx|radeon pro|apple m\d|arc a\d/i.test(r)) return "high";
+    if (/nvidia|geforce|rtx|quadro|radeon rx|radeon pro|apple m\d|arc a\d/i.test(r)) return (settings && settings.perf && settings.perf.mode === "full") ? "high" : "balanced";
     return "balanced";
   } catch (e) { return "balanced"; }
 }

@@ -73,6 +73,7 @@ DEFAULTS = {
                   "social_daily": 3},        # v0.14 사교 발화 하루 최대 횟수 (반응이 나쁘면 스스로 더 줄임)
     "limits": {"profiles": {}, "assign": {}},   # v0.11 기체별 운용 한계 (eve/limits.py)
     "sim": {"scenario": "ground"},           # 시험 모드 시작 시나리오 (마지막으로 고른 것이 저장됨). 기본: 지상 대기
+    "perf": {"mode": "light"},               # v0.18.1 light(가볍게, 기본) | full(최대)
     "permissions": {},                       # 기능별 정책 (기본값은 permissions.py)
     # v0.8 업무 수행
     "work": {"roots": [],                    # 허용 폴더 (비우면 문서·바탕화면·다운로드)
@@ -100,7 +101,9 @@ DEFAULTS = {
            "pin": "auto",                # v0.15 auto | main | fast | cloud — 엔진 고정
            "fast_model": "",             # v0.15 빠른 보조 모델 id (비우면 사용 안 함)
            "cloud_daily_chars": 0,       # v0.15 외부 AI 하루 전송 한도(글자) 0=없음
-           "cloud_price_per_mtok": 0},   # v0.15 비용 추정 단가 (100만 토큰당) 0=표시 안 함
+           "cloud_price_per_mtok": 0,
+           "cloud_fallback": "small",    # v0.18.1 클라우드 두뇌가 끊겼을 때: small(작은 내장 AI·CPU) | none(규칙 답만)
+           "fallback_model": "qwen3-1.7b-q4km"},   # v0.15 비용 추정 단가 (100만 토큰당) 0=표시 안 함
     "privacy": {"cloud_consent": False,  # 외부 AI 로 보내는 것에 대한 사용자 동의 (기본: 꺼짐)
                 "share": {"telemetry": False, "memory": False, "profile": False, "situation": False,
                           "history": True, "documents": False},   # documents: 문서 내용 (v0.8)
@@ -111,7 +114,7 @@ DEFAULTS = {
               "full_duplex": False},     # 반향 제거로 EVE 가 말하는 중에도 듣기 (헤드셋 아니면 실험적)
     "llm": {"provider": "none", "timeout_s": 45,     # 외부 AI 응답 제한 시간(초) — 연결 10초, 답 대기는 이 값 "ollama_model": "exaone3.5:7.8b", "ollama_url": "http://127.0.0.1:11434",
             "openai_base_url": "https://api.openai.com/v1", "openai_model": "gpt-4o-mini",
-            "anthropic_model": "claude-sonnet-4-5"},
+            "anthropic_model": "claude-sonnet-5-5"},
 }
 
 
@@ -169,6 +172,14 @@ class Settings:
                 vnote = ("v0.13 부터 Edge 신경망 음성(인터넷)은 말할 문장이 마이크로소프트 서버로 전송되므로, 설정 > 음성 출력에서 "
                          "'외부(인터넷) 음성 합성 허용'을 켜야 사용합니다. 그 전에는 PC 안의 음성 엔진과 이미 만들어 둔 음성만 씁니다.")
             vo["_v13"] = 1
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")
+            except OSError:
+                pass
+        ll = self.data.setdefault("llm", {})
+        if ll.get("anthropic_model") in ("claude-sonnet-4-5", "claude-sonnet-4-5-20250929"):
+            ll["anthropic_model"] = "claude-sonnet-5-5"          # v0.18.1 이전 기본값을 그대로 쓰던 경우만 최신 Sonnet 으로
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8")

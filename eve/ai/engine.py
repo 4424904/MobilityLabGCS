@@ -174,7 +174,15 @@ class LocalEngine:
     # ---------------- 설정 ----------------
     @property
     def cfg(self) -> dict:
-        return self.settings.get("ai") or {}
+        c = self.settings.get("ai") or {}
+        if c.get("mode") == "cloud" and c.get("cloud_fallback", "small") == "small":
+            # v0.18.1 클라우드 두뇌: 대화는 외부 AI 가 하고, 내장 AI 는 끊겼을 때만 쓰는 작은 모델을 CPU 로 대기
+            # → GPU 메모리를 Winter 음색 변환과 화면에 온전히 남김
+            c = dict(c)
+            phys = (hardware.detect().get("cpu") or {}).get("physical") or 2
+            c.update(local_model=c.get("fallback_model") or "qwen3-1.7b-q4km", accel="cpu", gpu_layers=0,
+                     ctx=4096, threads=max(1, min(4, phys // 2)))
+        return c
 
     @property
     def url(self) -> str:
@@ -237,6 +245,9 @@ class LocalEngine:
     def _model_path(self) -> tuple[str, Path | None]:
         mid = self.cfg.get("local_model") or ""
         p = self.models.path_of(mid) if mid else None
+        a = self.settings.get("ai") or {}
+        if not p and a.get("mode") == "cloud" and a.get("cloud_fallback", "small") == "small":
+            return mid, None              # 클라우드 두뇌의 대기 모델이 없으면 큰 모델을 대신 띄우지 않음(무거워짐)
         if not p:                        # 설정된 모델이 없으면 설치된 것 중 첫 번째
             for k in self.models.installed():
                 mid, p = k, self.models.path_of(k)
@@ -310,6 +321,9 @@ class LocalEngine:
         # 답을 만드는 동안 음색 변환(RVC)도 함께 돌므로 코어를 나눔: CPU 변환이면 약 1/3 을 음성용으로 남김
         reserve = max(1, round(phys * 0.35)) if v.get("rvc_enabled") and v.get("processing") != "gpu" else 1
         threads = int(c.get("threads") or 0) or max(1, phys - reserve)
+        from .. import perf
+        if perf.light(self.settings) and not int(c.get("threads") or 0) and phys >= 6:
+            threads = max(3, min(threads, phys // 2))        # v0.18.1 가볍게: 코어 6개 이상이면 절반만 (나머지는 PC·GCS 몫)
         ctx = int(c.get("ctx") or m.get("ctx") or 4096)
         exe = str(self.runtimes()[kind])
         a = [exe, "-m", _arg_path(path), "--host", "127.0.0.1", "--port", str(self.port), "-c", str(ctx),
