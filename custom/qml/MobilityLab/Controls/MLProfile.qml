@@ -138,4 +138,6 @@ Rectangle {
             }
         }
     }
+
+    MLPanelChrome { radius: parent.radius }   // v1.3.26 premium glass finish (flat look when 3D effects are off)
 }

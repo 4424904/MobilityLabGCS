@@ -53,21 +53,26 @@ Rectangle {
     implicitWidth:  Math.max((compact ? 88 : 132) * MLTheme.u, content.implicitWidth + (compact ? 20 : 28) * MLTheme.u)
     implicitHeight: (compact ? 38 : 52) * MLTheme.u
 
-    radius:         MLTheme.radius
+    radius:         MLTheme.depth ? 10 * MLTheme.u : MLTheme.radius
     color: {
         if (!available) return String(MLTheme.tile)
         if (_pending)   return Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.22)
         if (selected)   return Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.12)
+        if (MLTheme.depth) return mouse.pressed ? "#1E2025" : (_hover ? "#34383F" : "#2B2E34")   // satin key
         if (mouse.pressed) return String(MLTheme.pressed)
         if (_hover)     return String(MLTheme.hover)
         return _plain ? String(MLTheme.hover) : Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.06)
     }
     border.width:   _pending ? 2 : 1
-    border.color:   !available ? MLTheme.line : (_pending ? _toneColor : (_plain ? (_hover ? String(MLTheme.lineStrong) : MLTheme.lineStrong) : Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, _hover || selected ? 0.9 : 0.45)))
+    border.color:   !available ? MLTheme.line
+                  : (_pending ? _toneColor
+                  : (MLTheme.depth ? (selected ? Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.6) : "#1AFFFFFF")
+                  : (_plain ? MLTheme.lineStrong : Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, _hover || selected ? 0.9 : 0.45))))
     opacity:        available ? 1 : 0.45
     clip:           true
 
     Rectangle {
+        visible:            !MLTheme.depth
         anchors.fill:       parent
         anchors.margins:    1
         radius:             root.radius
@@ -76,28 +81,35 @@ Rectangle {
             GradientStop { position: 0.55; color: "#00FFFFFF" }
         }
     }
-    // v1.3.26 hardware key (night theme): lit upper half, split line, dark lower half, top light edge,
-    // a dark lip at the bottom, and a small indicator lamp in the key's tone; pressed = sinks 1 px
+    // v1.3.26 premium: satin-finished key — soft light from above, a hairline top highlight and a darker
+    // foot; pressed = the light goes and the label sinks 1 px. Toned keys (go / caution / danger) keep a
+    // short line in their colour under the label instead of a coloured face.
     Item {
         visible: MLTheme.depth
         anchors.fill: parent
         Rectangle {
-            anchors.fill: parent; anchors.margins: 1; radius: root.radius
+            anchors.fill: parent; anchors.margins: 1; radius: root.radius - 1
             gradient: Gradient {
-                GradientStop { position: 0.0;  color: root.available ? (mouse.pressed ? "#10FFFFFF" : "#1EFFFFFF") : "#08FFFFFF" }
-                GradientStop { position: 0.49; color: "#08FFFFFF" }
-                GradientStop { position: 0.51; color: "#14000000" }
-                GradientStop { position: 1.0;  color: mouse.pressed ? "#22000000" : "#40000000" }
+                GradientStop { position: 0.0;  color: mouse.pressed ? "#06FFFFFF" : "#1CFFFFFF" }
+                GradientStop { position: 0.5;  color: "#05FFFFFF" }
+                GradientStop { position: 1.0;  color: mouse.pressed ? "#10000000" : "#30000000" }
             }
         }
-        Rectangle { x: root.radius; width: parent.width - 2 * root.radius; y: 1; height: 1; color: mouse.pressed ? "#10FFFFFF" : "#38FFFFFF" }
-        Rectangle { x: 2; width: parent.width - 4; y: parent.height - 3; height: 2; radius: 1; color: mouse.pressed ? "#20000000" : "#66000000" }
         Rectangle {
-            visible: !root._plain && root.available
+            x: root.radius; width: parent.width - 2 * root.radius; y: 1; height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#00FFFFFF" }
+                GradientStop { position: 0.5; color: mouse.pressed ? "#10FFFFFF" : "#30FFFFFF" }
+                GradientStop { position: 1.0; color: "#00FFFFFF" }
+            }
+        }
+        Rectangle {
+            visible: !root._plain && root.available && !root._pending && !root.selected
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 5 * MLTheme.u; width: 22 * MLTheme.u; height: 2 * MLTheme.u; radius: 1
+            anchors.bottom: parent.bottom; anchors.bottomMargin: (root.compact ? 5 : 8) * MLTheme.u
+            width: Math.min(28 * MLTheme.u, parent.width * 0.25); height: 1.5 * MLTheme.u; radius: 1
             color: root._toneColor
-            Rectangle { anchors.centerIn: parent; width: parent.width + 6 * MLTheme.u; height: parent.height + 4 * MLTheme.u; radius: height / 2; color: MLTheme.alpha(root._toneColor, 0.25) }
         }
     }
     Rectangle {
@@ -119,16 +131,17 @@ Rectangle {
         MLText {
             anchors.horizontalCenter: parent.horizontalCenter
             text:               root.text
-            color:              !root.available ? MLTheme.dim : (root._plain ? MLTheme.text : root._toneColor)
+            color:              !root.available ? MLTheme.dim : ((root._plain || (MLTheme.depth && !root.selected && !root._pending && root.tone !== "danger" && root.tone !== "caution")) ? MLTheme.text : root._toneColor)
             font.pixelSize:     root.compact ? MLTheme.fsBody : MLTheme.fsValue
-            font.weight:        Font.DemiBold
+            font.weight:        MLTheme.depth ? Font.Medium : Font.DemiBold
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             visible:            root._pending || (root.subText !== "" && !root.compact)
             text:               root._pending ? qsTr("한 번 더 누르면 실행") : root.subText
-            color:              root._pending ? MLTheme.bright : MLTheme.dim
+            color:              root._pending ? MLTheme.bright : (MLTheme.depth ? MLTheme.faint : MLTheme.dim)
             font.family:        root._pending ? MLTheme.sans : MLTheme.mono
+            font.letterSpacing: MLTheme.depth && !root._pending ? 1.5 * MLTheme.u : 0
             font.pixelSize:     MLTheme.fsLabel - 1
         }
     }

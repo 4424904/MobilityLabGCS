@@ -86,4 +86,6 @@ Rectangle {
             MLText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("위쪽 ⚙ 환경 설정 › 도움말에서 언제든 다시 열 수 있습니다"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
         }
     }
+
+    MLPanelChrome { radius: parent.radius }   // v1.3.26 premium glass finish (flat look when 3D effects are off)
 }

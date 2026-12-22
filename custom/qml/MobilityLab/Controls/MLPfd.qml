@@ -41,6 +41,10 @@ Item {
         renderTarget:   Canvas.Image
 
         Connections { target: MLTheme; function onDepthChanged() { canvas.requestPaint() } }
+        readonly property string bezelSrc: "qrc:/MobilityLab/instruments/adi_bezel.png"
+        property bool bezelReady: false
+        Component.onCompleted: loadImage(bezelSrc)
+        onImageLoaded: { bezelReady = isImageLoaded(bezelSrc); requestPaint() }
         onPaint: {
             var c = getContext("2d")
             c.reset()
@@ -61,45 +65,101 @@ Item {
             }
 
             // ---- attitude -------------------------------------------------
+            if (MLTheme.depth && bezelReady) {
+                // v1.3.26 premium: attitude sphere in a machined bezel. The ball is drawn as a real
+                // sphere (orthographic): the horizon and pitch lines are circles of latitude turned by
+                // pitch, so they bend toward the rim; pitch is scaled ×2.2 on the ball (like a real ADI
+                // ball) so 10° reads clearly. Shading + highlight give the volume; the bezel is a
+                // pre-rendered image (res/instruments/adi_bezel.png).
+                var R = 107, E = 2.2, D = Math.PI / 180
+                var pr = Math.max(-85, Math.min(85, root.pitch * E)) * D, cp = Math.cos(pr), sp = Math.sin(pr)
+                c.save()
+                c.beginPath(); c.arc(cx, cy, R, 0, 2 * Math.PI); c.clip()
+                c.translate(cx, cy); c.rotate(-root.roll * D)
+                var gsk = c.createLinearGradient(0, -R, 0, R * 0.4); gsk.addColorStop(0, "#132338"); gsk.addColorStop(1, "#5F8BB4")
+                c.fillStyle = gsk; c.fillRect(-R - 2, -R - 2, 2 * R + 4, 2 * R + 4)
+                c.beginPath()
+                for (var f = -90; f <= 90; f += 3) {
+                    var hx = R * Math.sin(f * D), hy = R * sp * Math.cos(f * D)
+                    if (f === -90) c.moveTo(hx, hy); else c.lineTo(hx, hy)
+                }
+                c.arc(0, 0, R, 0, Math.PI, false); c.closePath()
+                var ggr = c.createLinearGradient(0, -R * 0.4, 0, R); ggr.addColorStop(0, "#6E5338"); ggr.addColorStop(1, "#1E160E")
+                c.fillStyle = ggr; c.fill()
+                // horizon line
+                c.strokeStyle = "#F4F4F2"; c.lineWidth = 1.6
+                c.beginPath()
+                for (f = -90; f <= 90; f += 3) {
+                    hx = R * Math.sin(f * D); hy = R * sp * Math.cos(f * D)
+                    if (f === -90) c.moveTo(hx, hy); else c.lineTo(hx, hy)
+                }
+                c.stroke()
+                // pitch ladder on the ball
+                c.lineWidth = 1.2; c.fillStyle = "#F4F4F2"; c.font = "10px " + sans; c.textBaseline = "middle"
+                for (var pl = -35; pl <= 35; pl += 5) {
+                    if (pl === 0) continue
+                    var th = pl * E * D, ct = Math.cos(th), st = Math.sin(th)
+                    var L = (pl % 10 === 0) ? 11 : 5, first = true, ends = []
+                    c.beginPath()
+                    for (f = -L; f <= L; f += L / 4) {
+                        var y0 = -R * st, z0 = R * ct * Math.cos(f * D)
+                        var y1 = y0 * cp + z0 * sp, z1 = -y0 * sp + z0 * cp
+                        if (z1 <= 0) { first = true; continue }
+                        var x1 = R * ct * Math.sin(f * D)
+                        if (first) { c.moveTo(x1, y1); first = false } else c.lineTo(x1, y1)
+                        if (f === -L || f === L) ends.push([x1, y1, z1])
+                    }
+                    c.stroke()
+                    if (pl % 10 === 0 && ends.length === 2) {
+                        c.globalAlpha = Math.min(1, ends[0][2] / R * 1.6)
+                        c.textAlign = "right"; c.fillText(Math.abs(pl), ends[0][0] - 5, ends[0][1])
+                        c.textAlign = "left";  c.fillText(Math.abs(pl), ends[1][0] + 5, ends[1][1])
+                        c.globalAlpha = 1
+                    }
+                }
+                c.rotate(root.roll * D); c.translate(-cx, -cy)
+                // volume: darker toward the rim, soft light from the upper left
+                var vol = c.createRadialGradient(cx, cy, R * 0.45, cx, cy, R)
+                vol.addColorStop(0, "rgba(0,0,0,0)"); vol.addColorStop(1, "rgba(0,0,0,0.62)")
+                c.fillStyle = vol; c.fillRect(cx - R, cy - R, 2 * R, 2 * R)
+                var spec = c.createRadialGradient(cx - R * 0.38, cy - R * 0.5, 2, cx - R * 0.38, cy - R * 0.5, R * 0.85)
+                spec.addColorStop(0, "rgba(255,255,255,0.20)"); spec.addColorStop(1, "rgba(255,255,255,0)")
+                c.fillStyle = spec; c.fillRect(cx - R, cy - R, 2 * R, 2 * R)
+                c.restore()
+                // bezel (rendered metal ring with engraved roll scale and four screws)
+                c.drawImage(bezelSrc, cx - 148.5, cy - 148.5, 297, 297)
+                // glass: a faint reflection band over the upper half
+                c.save(); c.beginPath(); c.arc(cx, cy, R + 1, 0, 2 * Math.PI); c.clip()
+                var gl = c.createLinearGradient(0, cy - R, 0, cy)
+                gl.addColorStop(0, "rgba(255,255,255,0.13)"); gl.addColorStop(0.6, "rgba(255,255,255,0.03)"); gl.addColorStop(1, "rgba(255,255,255,0)")
+                c.fillStyle = gl; c.beginPath(); c.ellipse(cx - R * 0.95, cy - R * 1.02, R * 1.9, R * 1.0); c.fill()
+                c.restore()
+                // roll pointer (turns with the ball)
+                c.save(); c.translate(cx, cy); c.rotate(-root.roll * D)
+                c.fillStyle = amber; c.beginPath(); c.moveTo(0, -R + 1); c.lineTo(-6, -R + 12); c.lineTo(6, -R + 12); c.closePath(); c.fill()
+                c.restore()
+                // the "sky pointer" index on the bezel
+                c.fillStyle = "#F4F4F2"; c.beginPath(); c.moveTo(cx, cy - R - 3); c.lineTo(cx - 5, cy - R - 11); c.lineTo(cx + 5, cy - R - 11); c.closePath(); c.fill()
+            } else {
             c.save()
             rr(72, 24, 300, 276, 10); c.clip()
             c.translate(cx, cy); c.rotate(-root.roll * Math.PI / 180); c.translate(0, root.pitch * 5)
-            if (MLTheme.depth) {       // v1.3.26 deep sky / earth gradients
-                var gs = c.createLinearGradient(0, -260, 0, 0); gs.addColorStop(0, "#0A2A58"); gs.addColorStop(1, "#3A8FD8")
-                var gg = c.createLinearGradient(0, 0, 0, 260); gg.addColorStop(0, "#6E4824"); gg.addColorStop(1, "#22140A")
-                c.fillStyle = "#0A2A58"; c.fillRect(-400, -600, 800, 340); c.fillStyle = gs; c.fillRect(-400, -260, 800, 260)
-                c.fillStyle = gg; c.fillRect(-400, 0, 800, 260); c.fillStyle = "#22140A"; c.fillRect(-400, 260, 800, 340)
-            } else {
-                c.fillStyle = "#1F5C8F"; c.fillRect(-400, -600, 800, 600)
-                c.fillStyle = "#5A3E26"; c.fillRect(-400, 0, 800, 600)
-            }
+            c.fillStyle = "#1F5C8F"; c.fillRect(-400, -600, 800, 600)
+            c.fillStyle = "#5A3E26"; c.fillRect(-400, 0, 800, 600)
             c.strokeStyle = white; c.lineWidth = 1.5
             c.beginPath(); c.moveTo(-400, 0); c.lineTo(400, 0); c.stroke()
             c.lineWidth = 1.3; c.fillStyle = white; c.font = "11px " + mono; c.textBaseline = "middle"
             for (var p = -30; p <= 30; p += 5) {
                 if (p === 0) continue
-                var y = -p * 5, L = (p % 10 === 0) ? 40 : 18
-                c.beginPath(); c.moveTo(-L, y); c.lineTo(L, y); c.stroke()
+                var y = -p * 5, L2 = (p % 10 === 0) ? 40 : 18
+                c.beginPath(); c.moveTo(-L2, y); c.lineTo(L2, y); c.stroke()
                 if (p % 10 === 0) {
-                    c.textAlign = "right"; c.fillText(Math.abs(p), -L - 5, y)
-                    c.textAlign = "left";  c.fillText(Math.abs(p), L + 5, y)
+                    c.textAlign = "right"; c.fillText(Math.abs(p), -L2 - 5, y)
+                    c.textAlign = "left";  c.fillText(Math.abs(p), L2 + 5, y)
                 }
             }
             c.restore()
-            if (MLTheme.depth) {       // v1.3.26 glass over the attitude window + a machined bezel
-                c.save(); rr(72, 24, 300, 276, 10); c.clip()
-                var sh = c.createRadialGradient(170, 40, 10, 170, 40, 220); sh.addColorStop(0, "rgba(255,255,255,0.20)"); sh.addColorStop(1, "rgba(255,255,255,0)")
-                c.fillStyle = sh; c.fillRect(72, 24, 300, 276)
-                var vg = c.createRadialGradient(cx, cy, 90, cx, cy, 210); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.5)")
-                c.fillStyle = vg; c.fillRect(72, 24, 300, 276)
-                c.restore()
-                var bz = c.createLinearGradient(72, 24, 372, 300)
-                bz.addColorStop(0, "#C9D2DE"); bz.addColorStop(0.3, "#4A5466"); bz.addColorStop(0.6, "#171C25"); bz.addColorStop(0.85, "#7A8596"); bz.addColorStop(1, "#252B35")
-                c.strokeStyle = bz; c.lineWidth = 4; rr(70, 22, 304, 280, 12); c.stroke()
-                c.strokeStyle = "rgba(0,0,0,0.7)"; c.lineWidth = 1; rr(72.5, 24.5, 299, 275, 10); c.stroke()
-            } else {
-                c.strokeStyle = "#232931"; c.lineWidth = 1; rr(72.5, 24.5, 299, 275, 10); c.stroke()
-            }
+            c.strokeStyle = "#232931"; c.lineWidth = 1; rr(72.5, 24.5, 299, 275, 10); c.stroke()
 
             // roll scale
             c.save(); c.translate(cx, cy)
@@ -114,8 +174,15 @@ Item {
             c.rotate(-root.roll * Math.PI / 180)
             c.fillStyle = amber; c.beginPath(); c.moveTo(0, -118); c.lineTo(-7, -106); c.lineTo(7, -106); c.closePath(); c.fill()
             c.restore()
+            }
 
-            // aircraft symbol
+            // aircraft symbol (premium: a dark under-stroke so it reads as a raised part over the ball)
+            if (MLTheme.depth) {
+                c.strokeStyle = "rgba(0,0,0,0.55)"; c.lineWidth = 6.5; c.lineJoin = "round"; c.lineCap = "round"
+                c.beginPath(); c.moveTo(150, cy + 1.5); c.lineTo(198, cy + 1.5); c.lineTo(198, cy + 11.5); c.stroke()
+                c.beginPath(); c.moveTo(294, cy + 1.5); c.lineTo(246, cy + 1.5); c.lineTo(246, cy + 11.5); c.stroke()
+                c.lineCap = "butt"
+            }
             c.strokeStyle = amber; c.lineWidth = 3; c.lineJoin = "round"
             c.beginPath(); c.moveTo(150, cy); c.lineTo(198, cy); c.lineTo(198, cy + 10); c.stroke()
             c.beginPath(); c.moveTo(294, cy); c.lineTo(246, cy); c.lineTo(246, cy + 10); c.stroke()

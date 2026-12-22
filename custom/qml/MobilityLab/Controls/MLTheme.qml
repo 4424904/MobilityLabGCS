@@ -79,17 +79,17 @@ QtObject {
     readonly property int easing:     Easing.OutCubic
 
     // ---- surfaces -----------------------------------------------------------------
-    readonly property color bg:             hc(pick("#04070C", "#E9ECEF"), "#FFFFFF")
-    readonly property color panelSolid:     pick("#0A101A", "#FFFFFF")
-    readonly property color panel:          hc(pick("#F20A101A", "#F7FFFFFF"), "#FFFFFF")
-    readonly property color panelHeader:    pick("#0E1623", "#F3F5F7")
-    readonly property color panelRaised:    pick("#132036", "#F0F2F5")
-    readonly property color tile:           hc(pick("#0E1726", "#F3F5F7"), "#F2F2F2")
-    readonly property color hover:          pick("#17233A", "#E4E8EC")
-    readonly property color pressed:        pick("#1F3050", "#D6DCE2")
-    readonly property color line:           hc(pick("#1C2A40", "#D3D9DF"), "#6B7680")
-    readonly property color hair:           pick("#131D2D", "#E3E7EB")
-    readonly property color lineStrong:     hc(pick("#32466A", "#AAB4BE"), "#1F262C")
+    readonly property color bg:             hc(pick("#07080A", "#E9ECEF"), "#FFFFFF")
+    readonly property color panelSolid:     pick("#121418", "#FFFFFF")
+    readonly property color panel:          hc(pick("#F2121418", "#F7FFFFFF"), "#FFFFFF")
+    readonly property color panelHeader:    pick("#16191D", "#F3F5F7")
+    readonly property color panelRaised:    pick("#1C1F24", "#F0F2F5")
+    readonly property color tile:           hc(pick("#16191D", "#F3F5F7"), "#F2F2F2")
+    readonly property color hover:          pick("#1F2328", "#E4E8EC")
+    readonly property color pressed:        pick("#292D33", "#D6DCE2")
+    readonly property color line:           hc(pick("#262A30", "#D3D9DF"), "#6B7680")
+    readonly property color hair:           pick("#1B1E22", "#E3E7EB")
+    readonly property color lineStrong:     hc(pick("#3C4148", "#AAB4BE"), "#1F262C")
     readonly property color shadow:         pick("#99000000", "#33000000")
     readonly property color scrim:          pick("#B3050709", "#80202830")
 
@@ -102,12 +102,12 @@ QtObject {
     readonly property color onAccent:       pick("#04121A", "#FFFFFF")
 
     // ---- meaning ----------------------------------------------------------------------
-    readonly property color accent:         hc(pick("#4CB8FF", "#0067A8"), "#004F82")
-    readonly property color accentSoft:     pick("#1A5CC4F0", "#1A0067A8")
+    readonly property color accent:         hc(pick("#9CCBEA", "#0067A8"), "#004F82")
+    readonly property color accentSoft:     pick("#1F9CCBEA", "#1A0067A8")
     readonly property color target:         pick("#EA72DC", "#A3168F")
-    readonly property color active:         hc(pick("#6FD394", "#0B7A3B"), "#00612C")
+    readonly property color active:         hc(pick("#86D9AE", "#0B7A3B"), "#00612C")
     readonly property color ok:             active
-    readonly property color caution:        hc(pick("#F5B83A", "#9A5B00"), "#7A4600")
+    readonly property color caution:        hc(pick("#EDB866", "#9A5B00"), "#7A4600")
     readonly property color cautionFill:    pick("#2E2208", "#FFF1D1")
     readonly property color warning:        hc(pick("#FF5F55", "#C8141C"), "#A80008")
     readonly property color warningFill:    pick("#3A0F0E", "#FFE1DF")
@@ -118,18 +118,21 @@ QtObject {
     readonly property real  radius:         6 * u
 
     // ---- floating panels over the map ----------------------------------------------------
-    readonly property color glass:          hc(pick("#E00B1320", "#F5FFFFFF"), "#FFFFFF")
-    readonly property color glassStrong:    hc(pick("#EC09101C", "#FBFFFFFF"), "#FFFFFF")
-    readonly property color glassEdge:      hc(pick("#2C3E5C", "#C9D1D9"), "#1F262C")
-    readonly property color glassEdgeHi:    pick("#45608A", "#9FAAB5")
-    readonly property real  panelRadius:    10 * u
+    readonly property color glass:          hc(pick("#DE15171B", "#F5FFFFFF"), "#FFFFFF")
+    readonly property color glassStrong:    hc(pick("#EB121418", "#FBFFFFFF"), "#FFFFFF")
+    readonly property color glassEdge:      hc(pick("#2C3036", "#C9D1D9"), "#1F262C")
+    readonly property color glassEdgeHi:    pick("#4A5058", "#9FAAB5")
+    readonly property real  panelRadius:    (depth ? 13 : 10) * u
     // v1.3.26 depth (night theme only; day / high contrast keep flat surfaces for legibility)
-    readonly property bool  depth:          !day && !contrast
+    // v1.3.26 premium 3D look — night theme with "3D 효과" on (MLPrefsMenu); off = the flat 2D look
+    property bool effects3d: true
+    property Settings _fx: Settings { category: "MLDisplay"; property alias effects3d: t.effects3d }
+    readonly property bool  depth:          !day && !contrast && effects3d
 
     // ---- vehicle identity colours (map, cards, event log) — distinct from status colours ----
     readonly property var vehiclePalette: day
         ? ["#0072B2", "#7B3FBF", "#2E7D32", "#C2185B", "#00838F", "#8D6E00"]
-        : ["#5CC4F0", "#C39BFF", "#B9DE6A", "#FF8FB1", "#7FD8D0", "#F2C46D"]
+        : ["#A9D3F0", "#C9B3F2", "#B9DE6A", "#FF9FBD", "#8FDDD5", "#F2C46D"]
     function vehicleColor(id) {
         var c = MLProfiles.colorFor(id)        // the operator's own colour (vehicle profile)
         if (c !== "") return c
@@ -173,6 +176,14 @@ QtObject {
     }
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
 
+    // v1.3.26 rendered model picture for a vehicle (premium cards); empty = no picture (fixed wing, rover …)
+    function vehicleModelImage(vehicle) {
+        if (!vehicle) return ""
+        var n = vehicleTypeName(vehicle)
+        if (n.indexOf(qsTr("헬기")) >= 0 || n.indexOf("탠덤") >= 0 || n.indexOf("Heli") >= 0) return "qrc:/MobilityLab/models/tandem.png"
+        if (vehicle.multiRotor) return "qrc:/MobilityLab/models/quad.png"
+        return ""
+    }
     function vehicleTypeName(vehicle) {
         if (!vehicle) return ""
         var pt = MLProfiles.get(vehicle.id).type

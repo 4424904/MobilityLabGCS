@@ -174,12 +174,12 @@ Item {
                     readonly property real pct: v.batteries.count > 0 ? root.fv(v.batteries.get(0).percentRemaining) : NaN
                     width: col.width
                     height: cardCol.implicitHeight + 24 * u
-                    radius: 10 * u
+                    radius: (MLTheme.depth ? 12 : 10) * u
                     // v1.3.24: the command target stands out — tinted in its own colour, thick border, wide stripe,
                     // a "명령 대상" tag; the others are dimmed slightly
                     color: sel ? Qt.tint(MLTheme.panelRaised, MLTheme.alpha(MLTheme.vehicleColor(v.id), 0.14)) : MLTheme.tile
                     border.color: sel ? MLTheme.vehicleColor(v.id) : MLTheme.line
-                    border.width: sel ? 3 : 1
+                    border.width: sel ? (MLTheme.depth ? 2 : 3) : 1
                     opacity: sel || root._vs.count < 2 ? 1 : 0.82
                     Rectangle { x: 0; y: sel ? 0 : 10 * u; width: (sel ? 8 : 4) * u; height: sel ? parent.height : parent.height - 20 * u; radius: (sel ? 4 : 2) * u; color: MLTheme.vehicleColor(card.v.id) }
                     MouseArea {
@@ -194,12 +194,22 @@ Item {
                         x: 16 * u; y: 12 * u; width: parent.width - 30 * u
                         spacing: 8 * u
                         Item {
-                            width: parent.width; height: 30 * u
+                            width: parent.width; height: (MLTheme.depth ? 38 : 30) * u
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 8 * u
+                                // v1.3.26 premium: rendered model of the vehicle type (replaces the type word)
+                                Image {
+                                    id: modelPic
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: MLTheme.depth && source != ""
+                                    source: MLTheme.depth ? MLTheme.vehicleModelImage(card.v) : ""
+                                    width: 58 * u; height: 36 * u
+                                    fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true
+                                    opacity: card.sel ? 1 : 0.75
+                                }
                                 Text { anchors.verticalCenter: parent.verticalCenter; text: MLTheme.uavName(card.v.id); color: MLTheme.vehicleColor(card.v.id); font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
-                                MLText { anchors.verticalCenter: parent.verticalCenter; text: MLTheme.vehicleTypeName(card.v); color: MLTheme.text; font.pixelSize: MLTheme.fsBody }
+                                MLText { anchors.verticalCenter: parent.verticalCenter; visible: !modelPic.visible; text: MLTheme.vehicleTypeName(card.v); color: MLTheme.text; font.pixelSize: MLTheme.fsBody }
                                 MLChip { anchors.verticalCenter: parent.verticalCenter; visible: root._demo && mlDemo.isDemoSysid(card.v.id); text: "DEMO"; tone: MLTheme.demo }
                                 Rectangle {
                                     visible: card.sel && root._vs.count > 1
@@ -290,43 +300,28 @@ Item {
                                 }
                             }
                         }
-                        // v1.3.26 battery as cells + status lamps (telemetry · RC · GNSS) — night theme
+                        // v1.3.26 premium: battery as a fine segmented gauge
                         Row {
                             visible: MLTheme.depth && (card.sel || root.inFocus) && !isNaN(card.pct)
+                            width: parent.width
                             spacing: 10 * u
+                            readonly property color c: card.pct <= 20 ? MLTheme.warning : (card.pct <= 35 ? MLTheme.caution : MLTheme.active)
                             Row {
+                                id: segs
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: 2 * u
+                                spacing: 3 * u
+                                readonly property real segW: (parent.width - 52 * u - 9 * spacing) / 10
                                 Repeater {
                                     model: 10
                                     Rectangle {
+                                        width: segs.segW; height: 5 * u; radius: 1.5 * u
                                         readonly property bool on: card.pct >= (index + 0.5) * 10
-                                        readonly property color c: card.pct <= 20 ? MLTheme.warning : (card.pct <= 35 ? MLTheme.caution : MLTheme.active)
-                                        width: 8 * u; height: 13 * u; radius: 1.5 * u
-                                        color: on ? c : MLTheme.hair
-                                        border.color: on ? Qt.lighter(c, 1.3) : MLTheme.line
-                                        Rectangle { visible: parent.on; anchors.fill: parent; anchors.margins: -2 * u; radius: 3 * u; color: "transparent"; border.color: MLTheme.alpha(parent.c, 0.25); border.width: 2 * u }
+                                        color: on ? segs.parent.c : "#14FFFFFF"
+                                        Rectangle { visible: parent.on; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 1; color: "#40FFFFFF" }
                                     }
                                 }
                             }
-                            Repeater {
-                                model: card.s.checks.slice(0, 3)
-                                Row {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 4 * u
-                                    Rectangle {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        readonly property color c: modelData.s === 2 ? MLTheme.active : modelData.s === 1 ? MLTheme.caution : modelData.s === 0 ? MLTheme.warning : MLTheme.faint
-                                        width: 8 * u; height: 8 * u; radius: 4 * u
-                                        gradient: Gradient {
-                                            GradientStop { position: 0.0; color: Qt.lighter(parent.c, 1.6) }
-                                            GradientStop { position: 0.6; color: parent.c }
-                                        }
-                                        Rectangle { anchors.centerIn: parent; width: 14 * u; height: 14 * u; radius: 7 * u; color: MLTheme.alpha(parent.c, 0.22) }
-                                    }
-                                    MLText { text: ["TLM", "RC", "GNSS"][index]; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; color: MLTheme.dim }
-                                }
-                            }
+                            Text { anchors.verticalCenter: parent.verticalCenter; width: 42 * u; horizontalAlignment: Text.AlignRight; text: MLTheme.formatValue(card.pct, 0) + "%"; color: MLTheme.text; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; font.weight: Font.Medium }
                         }
                         // v1.3.25 [연결 끊기] on the card itself: this vehicle only (also on a Wi-Fi modem shared with
                         // others); two presses; not while armed or flying. [다시 연결] in "1 기체 연결" brings it back.

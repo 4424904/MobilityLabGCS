@@ -351,18 +351,32 @@ Rectangle {
         anchors.right:  parent.right
         width:          root._cfg.killW
         height:         parent.height
-        // v1.3.26 guarded look: yellow-black hazard frame around the emergency stop (night theme, when usable)
+        // v1.3.26 guarded look (premium): a brushed plate with a hazard band around the emergency stop key
+        Rectangle {
+            visible:        MLTheme.depth && killBtn.available
+            anchors.fill:   killBtn
+            anchors.margins: -7 * u
+            radius:         14 * u
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#6B7078" }
+                GradientStop { position: 0.5; color: "#3E4248" }
+                GradientStop { position: 1.0; color: "#2A2D32" }
+            }
+            border.color: "#80000000"
+            Rectangle { x: 10 * u; width: parent.width - 20 * u; y: 1; height: 1; color: "#40FFFFFF" }
+        }
         Canvas {
             visible:        MLTheme.depth && killBtn.available
             anchors.fill:   killBtn
-            anchors.margins: -5 * u
+            anchors.margins: -3.5 * u
             onPaint: {
-                var c = getContext("2d"), w = width, h = height, r = 8 * u
+                var c = getContext("2d"), w = width, h = height, r = 11 * u
                 c.reset(); c.save()
                 c.beginPath(); c.roundedRect(0, 0, w, h, r, r); c.clip()
-                c.fillStyle = "#151006"; c.fillRect(0, 0, w, h)
-                c.fillStyle = "#F5B041"
-                for (var x = -h; x < w + h; x += 18 * u) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.lineTo(x + h + 9 * u, 0); c.lineTo(x + 9 * u, h); c.closePath(); c.fill() }
+                c.fillStyle = "#17130C"; c.fillRect(0, 0, w, h)
+                c.fillStyle = "#D2A157"
+                var p = 12 * u
+                for (var x = -h; x < w + h; x += p) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.lineTo(x + h + p / 2, 0); c.lineTo(x + p / 2, h); c.closePath(); c.fill() }
                 c.restore()
             }
             onWidthChanged: requestPaint(); onHeightChanged: requestPaint(); onVisibleChanged: requestPaint()

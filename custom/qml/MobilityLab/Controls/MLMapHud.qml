@@ -61,4 +61,6 @@ Rectangle {
         Key { text: "AMSL" }
         Val { text: isNaN(root._amsl) ? "—" : root._amsl.toFixed(1) + " m" }
     }
+
+    MLPanelChrome { radius: parent.radius }   // v1.3.26 premium glass finish (flat look when 3D effects are off)
 }

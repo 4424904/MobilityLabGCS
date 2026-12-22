@@ -380,7 +380,7 @@ Popup {
                     ProgressBar { width: 200 * root.u; from: 0; to: 100; value: root.mgr.actionProgress; anchors.verticalCenter: parent.verticalCenter }
                 }
                 MLIconButton {
-                    size: 28 * root.u; glyph: "⚙"; label: qsTr("상세 설정 (QGC 오프라인 지도)")
+                    size: 28 * root.u; glyph: "⚙"; label: qsTr("상세 설정 (오프라인 지도)")
                     onClicked: { root.close(); mainWindow.showSettingsTool("Maps") }
                 }
             }

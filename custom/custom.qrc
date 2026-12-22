@@ -31,6 +31,9 @@
         <file alias="fonts/IBMPlexMono-Regular.ttf">res/fonts/IBMPlexMono-Regular.ttf</file>
         <file alias="fonts/IBMPlexMono-Medium.ttf">res/fonts/IBMPlexMono-Medium.ttf</file>
         <file alias="logo.svg">res/icons/MobilityLabLogo.svg</file>
+        <file alias="instruments/adi_bezel.png">res/instruments/adi_bezel.png</file>
+        <file alias="models/quad.png">res/models/quad.png</file>
+        <file alias="models/tandem.png">res/models/tandem.png</file>
         <file alias="icons/takeoff.svg">res/icons/takeoff.svg</file>
         <file alias="icons/land.svg">res/icons/land.svg</file>
         <file alias="icons/rtl.svg">res/icons/rtl.svg</file>

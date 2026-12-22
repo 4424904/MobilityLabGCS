@@ -470,7 +470,7 @@ Item {
                         glyph: "▶"; size: 34 * root.u
                         checked: !!root.editVehicle && root.planMasterController && root.planMasterController.dirtyForUpload && root.wpCount > 0
                         tone: MLTheme.active
-                        tip: qsTr("기체로 보냅니다 (QGC 검증 후, 시동 중이면 한 번 더 확인)")
+                        tip: qsTr("기체로 보냅니다 (계획 검증 후, 시동 중이면 한 번 더 확인)")
                         enabledState: !root.busy && !!root.editVehicle && root.wpCount > 0
                         onClicked: root.sendMission()
                     }
@@ -531,7 +531,7 @@ Item {
                     MLIconButton {
                         label: qsTr("고급"); glyph: "⚙"; size: 28 * root.u; checked: !root.simple
                         enabledState: MLState.uiMode !== "advanced"
-                        tip: qsTr("QGC 고급 미션 도구(이륙·패턴·ROI·착륙 버튼, 템플릿)를 함께 표시")
+                        tip: qsTr("고급 미션 도구(이륙·패턴·ROI·착륙 버튼, 템플릿)를 함께 표시")
                         onClicked: MLState.planAdvanced = !MLState.planAdvanced
                     }
                 }

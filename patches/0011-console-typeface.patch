@@ -1,0 +1,25 @@
+diff --git a/src/QmlControls/ScreenToolsController.cc b/src/QmlControls/ScreenToolsController.cc
+index c0ac350..360f50b 100644
+--- a/src/QmlControls/ScreenToolsController.cc
++++ b/src/QmlControls/ScreenToolsController.cc
+@@ -59,12 +59,20 @@ QString ScreenToolsController::iOSDevice()
+ 
+ QString ScreenToolsController::fixedFontFamily()
+ {
++    // MobilityLab: one console typeface everywhere (bundled by the MobilityLab plugin)
++    if (QFontDatabase::hasFamily(QStringLiteral("IBM Plex Mono"))) {
++        return QStringLiteral("IBM Plex Mono");
++    }
+     return QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
+ }
+ 
+ QString ScreenToolsController::normalFontFamily()
+ {
+     //-- See App.SettinsGroup.json for index
++    // MobilityLab: the bundled IBM Plex Sans KR covers Korean and Latin, so every page uses the same face
++    if (QFontDatabase::hasFamily(QStringLiteral("IBM Plex Sans KR"))) {
++        return QStringLiteral("IBM Plex Sans KR");
++    }
+     const int langID = SettingsManager::instance()->appSettings()->qLocaleLanguage()->rawValue().toInt();
+     if (langID == QLocale::Korean) {
+         return QStringLiteral("NanumGothic");

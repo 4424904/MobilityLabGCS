@@ -953,6 +953,7 @@ Item {
             maxHeight:                  (demoBanner.visible && demoBanner.x < x + width && demoBanner.x + demoBanner.width > x ? demoBanner.y : parent.height) - y - _gap * 2
             z:                          QGroundControl.zOrderWidgets + 3
             visible:                    _consoleVisible && MLState.isStandard && (QGroundControl.multiVehicleManager.vehicles.count > 1 || (typeof mlGuard !== "undefined" && mlGuard.active))
+                                        && (MLState.acactPinned || st.level >= 2)    // v1.3.26 on demand; alarms bring it up
         }
 
         // map tools: search, favourites, measurement, provider, fit / centre / follow, server state

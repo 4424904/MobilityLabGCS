@@ -154,10 +154,22 @@ Item {
     Rectangle {
         anchors.fill:   parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: String(MLTheme.panelHeader) }
-            GradientStop { position: 1.0; color: String(MLTheme.panelSolid) }
+            GradientStop { position: 0.0; color: MLTheme.depth ? "#1D1F23" : String(MLTheme.panelHeader) }
+            GradientStop { position: 1.0; color: MLTheme.depth ? "#101214" : String(MLTheme.panelSolid) }
         }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: MLTheme.line }
+        // v1.3.26 premium: brushed top highlight
+        Rectangle {
+            visible: MLTheme.depth
+            anchors.top: parent.top; width: parent.width; height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#00FFFFFF" }
+                GradientStop { position: 0.3; color: "#1FFFFFFF" }
+                GradientStop { position: 0.7; color: "#14FFFFFF" }
+                GradientStop { position: 1.0; color: "#00FFFFFF" }
+            }
+        }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: MLTheme.depth ? "#000000" : MLTheme.line }
         Rectangle { visible: control._cfg.rows === 2; y: control._rowH; width: parent.width; height: 1; color: MLTheme.line }
         // lit seam under the bar, brightest over the map
         Rectangle {
@@ -166,7 +178,7 @@ Item {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.5; color: String(MLTheme.alpha(MLTheme.accent, 0.6)) }
+                GradientStop { position: 0.5; color: String(MLTheme.alpha(MLTheme.accent, MLTheme.depth ? 0.35 : 0.6)) }
                 GradientStop { position: 1.0; color: "transparent" }
             }
         }

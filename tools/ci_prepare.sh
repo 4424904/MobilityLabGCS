@@ -16,6 +16,9 @@ done
 PY=$(command -v python3 || command -v python)
 "$PY" mlgcs/tools/apply_ko.py mlgcs/custom/i18n/ko_full.json mlgcs/custom/i18n/ko_overrides.json
 
+# no links to the base project's own help/community pages
+"$PY" mlgcs/tools/patch_settings_pages.py
+
 # Windows installer: desktop shortcut, launch after install, Korean pages
 "$PY" mlgcs/tools/patch_installer.py
 

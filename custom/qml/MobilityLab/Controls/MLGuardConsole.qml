@@ -349,7 +349,7 @@ Rectangle {
             id: planDialog
             property int  sysid: 0
             property bool saving: false
-            nameFilters: [qsTr("QGC 계획 파일 (*.plan)")]
+            nameFilters: [qsTr("미션 계획 파일 (*.plan)")]
             fileMode: saving ? FileDialog.SaveFile : FileDialog.OpenFile
             onAccepted: saving ? mlGuard.savePlanFile(sysid, selectedFile) : mlGuard.uploadPlanFile(sysid, selectedFile)
         }
@@ -474,7 +474,7 @@ Rectangle {
                     wrapMode: Text.WordWrap
                     font.pixelSize: MLTheme.fsLabel
                     color: MLTheme.faint
-                    text: qsTr("경로 근접·동시 출발 근접은 ACACT 가 회피하므로 '주의'입니다. 고도·거리·지오펜스·이륙점·이착륙 간격 오류는 일괄 시작을 막습니다. 미션은 QGC 계획 화면에서 편집하거나 .plan 파일로 불러옵니다.")
+                    text: qsTr("경로 근접·동시 출발 근접은 ACACT 가 회피하므로 '주의'입니다. 고도·거리·지오펜스·이륙점·이착륙 간격 오류는 일괄 시작을 막습니다. 미션은 계획 화면에서 편집하거나 .plan 파일로 불러옵니다.")
                 }
             }
         }
@@ -541,7 +541,7 @@ Rectangle {
                     Btn { text: "한국어"; tone: "active"; twoStep: false; selected: typeof mlUi !== "undefined" && mlUi.language === "ko"; onClicked: mlUi.language = "ko" }
                     Btn { text: "English"; tone: "active"; twoStep: false; selected: typeof mlUi !== "undefined" && mlUi.language === "en"; onClicked: mlUi.language = "en" }
                 }
-                Caption { text: qsTr("바로 적용됩니다 · QGC 설정 화면의 일부 항목 이름은 프로그램을 다시 시작하면 바뀝니다"); Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.7 }
+                Caption { text: qsTr("바로 적용됩니다 · 기본 설정 화면의 일부 항목 이름은 프로그램을 다시 시작하면 바뀝니다"); Layout.fillWidth: true; wrapMode: Text.WordWrap; opacity: 0.7 }
                 Caption { text: qsTr("운용 모드 — 연결된 기체로 자동 결정") }
                 RowLayout {
                     Layout.fillWidth: true
@@ -740,4 +740,6 @@ Rectangle {
             }
         }
     }
+
+    MLPanelChrome { radius: parent.radius }   // v1.3.26 premium glass finish (flat look when 3D effects are off)
 }

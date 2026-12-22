@@ -98,6 +98,22 @@ Rectangle {
                 }
             }
             RowItem {
+                title: qsTr("3D 효과"); hint: qsTr("야간 테마의 유리 패널·금속 계기·입체 버튼·기체 모형. 끄면 평면(2D) 화면으로 돌아갑니다. 느린 노트북에서는 끄세요 (Ctrl+Shift+J)")
+                Seg {
+                    value: MLTheme.effects3d ? "on" : "off"
+                    options: [{ k: "off", t: qsTr("끔 (2D)") }, { k: "on", t: qsTr("켬") }]
+                    onPicked: (k) => MLTheme.effects3d = (k === "on")
+                }
+            }
+            RowItem {
+                title: qsTr("ACACT 상황 패널"); hint: qsTr("지도 위 ACACT 패널을 필요할 때만 꺼냅니다. 숨겨도 충돌 예측·일시정지·회피 기동·통신 두절 때는 자동으로 나타납니다 (지도 도구 ◈, Ctrl+Shift+K)")
+                Seg {
+                    value: MLState.acactPinned ? "on" : "off"
+                    options: [{ k: "off", t: qsTr("필요할 때만") }, { k: "on", t: qsTr("항상 표시") }]
+                    onPicked: (k) => MLState.acactPinned = (k === "on")
+                }
+            }
+            RowItem {
                 title: qsTr("비행 중 집중 화면"); hint: qsTr("기체가 비행하는 동안 왼쪽 패널에 비행에 필요한 상태만 보이고, 지도 검색·위치 상자는 숨깁니다 (STANDARD)")
                 Seg {
                     value: MLState.flightFocus ? "on" : "off"
@@ -205,7 +221,7 @@ Rectangle {
                 }
             }
             RowItem {
-                title: qsTr("음량"); hint: qsTr("음성팩 음량 · 시스템 음성 음량(QGC 설정)을 함께 바꿉니다")
+                title: qsTr("음량"); hint: qsTr("음성팩 음량 · 시스템 음성 음량(기본 설정)을 함께 바꿉니다")
                 Row {
                     spacing: 10 * MLTheme.u
                     readonly property var vol: QGroundControl.settingsManager.appSettings.audioVolume
@@ -227,7 +243,7 @@ Rectangle {
             }
             RowItem {
                 visible: typeof mlVoice !== "undefined" && mlVoice.pack !== "system"
-                title: qsTr("QGC 영문 안내"); hint: qsTr("음성팩을 쓰는 동안 QGC 자체 음성(영문 비행 모드·시동 안내)을 끕니다 — 겹침 방지")
+                title: qsTr("기본 영문 안내"); hint: qsTr("음성팩을 쓰는 동안 기본 내장 음성(영문 비행 모드·시동 안내)을 끕니다 — 겹침 방지")
                 Seg {
                     value: typeof mlVoice !== "undefined" && mlVoice.muteQgc ? "mute" : "keep"
                     options: [{ k: "mute", t: qsTr("끄기") }, { k: "keep", t: qsTr("함께 듣기") }]
@@ -320,7 +336,7 @@ Rectangle {
             // ---- backup, diagnostics, update, about ----------------------------------------------------------
             MLSectionTitle { text: qsTr("백업 · 진단 · 업데이트") }
             RowItem {
-                title: qsTr("환경설정 백업"); hint: qsTr("배치·즐겨찾기·프로필·단축키·QGC 설정 전체를 .ini 파일로")
+                title: qsTr("환경설정 백업"); hint: qsTr("배치·즐겨찾기·프로필·단축키·기본 설정 전체를 .ini 파일로")
                 Row {
                     spacing: 6 * MLTheme.u
                     MLIconButton { size: 32 * MLTheme.u; label: qsTr("백업"); onClicked: { var p = mlSystem.backupSettings(""); sysNote.text = p !== "" ? qsTr("저장: %1").arg(p) : qsTr("백업하지 못했습니다") } }
@@ -358,7 +374,11 @@ Rectangle {
             }
             RowItem {
                 title: qsTr("버전 정보")
-                MLText { text: "MobilityLab GCS " + (typeof mlVersion !== "undefined" ? mlVersion : "") + qsTr(" · QGroundControl v5.1.5 기반 · 비행 기록: %1").arg(typeof mlRecords !== "undefined" ? mlRecords.baseDir : ""); color: MLTheme.label; font.pixelSize: MLTheme.fsLabel; width: parent.width; wrapMode: Text.WordWrap }
+                MLText { text: "MobilityLab GCS " + (typeof mlVersion !== "undefined" ? mlVersion : "") + qsTr(" · 비행 기록: %1").arg(typeof mlRecords !== "undefined" ? mlRecords.baseDir : ""); color: MLTheme.label; font.pixelSize: MLTheme.fsLabel; width: parent.width; wrapMode: Text.WordWrap }
+            }
+            RowItem {
+                title: qsTr("오픈소스 고지")
+                MLText { text: qsTr("오픈소스 구성요소를 포함합니다: QGroundControl (Apache-2.0 / GPL-3.0), Qt (LGPL-3.0), IBM Plex (SIL OFL). 라이선스 전문은 설치 폴더에 있습니다."); color: MLTheme.faint; font.pixelSize: MLTheme.fsLabel; width: parent.width; wrapMode: Text.WordWrap }
             }
             MLText { id: sysNote; visible: text !== ""; color: MLTheme.accent; font.pixelSize: MLTheme.fsLabel; width: col.width; wrapMode: Text.WrapAnywhere }
 
@@ -434,4 +454,6 @@ Rectangle {
             root._capture = ""
         }
     }
+
+    MLPanelChrome { radius: parent.radius }   // v1.3.26 premium glass finish (flat look when 3D effects are off)
 }

@@ -25,23 +25,33 @@ Rectangle {
     implicitWidth:  220 * MLTheme.u
     implicitHeight: 52 * MLTheme.u
 
-    radius:         MLTheme.radius
-    // v1.3.26 night theme: a solid lit red key when usable (it sits in a hazard frame in the command bar)
+    radius:         MLTheme.depth ? 9 * MLTheme.u : MLTheme.radius
+    // v1.3.26 premium: a glossy deep-red key (clear-coat highlight, darker foot) when usable; it sits in
+    // a guarded frame (brushed plate + hazard band) drawn by the command bar
     readonly property bool _lit: MLTheme.depth && available
-    color:          _lit ? "#B51A2E" : String(MLTheme.warningFill)
+    color:          _lit ? (holdMouse.pressed ? "#7E1A20" : "#A6262D") : String(MLTheme.warningFill)
     border.width:   1
-    border.color:   _lit ? "#FF7C8A" : (available ? String(MLTheme.alpha(MLTheme.warning, 0.6)) : MLTheme.line)
+    border.color:   _lit ? "#5A0E12" : (available ? String(MLTheme.alpha(MLTheme.warning, 0.6)) : MLTheme.line)
     opacity:        available ? 1 : 0.4
     clip:           true
 
-    Rectangle {
+    Rectangle {     // body shading: lighter crown, darker foot
         visible: root._lit
-        anchors.fill: parent; anchors.margins: 1; radius: root.radius
+        anchors.fill: parent; anchors.margins: 1; radius: root.radius - 1
         gradient: Gradient {
-            GradientStop { position: 0.0;  color: "#55FFFFFF" }
-            GradientStop { position: 0.12; color: "#20FFFFFF" }
-            GradientStop { position: 0.5;  color: "#00FFFFFF" }
-            GradientStop { position: 1.0;  color: "#40000000" }
+            GradientStop { position: 0.0;  color: holdMouse.pressed ? "#10FFFFFF" : "#2EFF8A92" }
+            GradientStop { position: 0.55; color: "#00000000" }
+            GradientStop { position: 1.0;  color: "#4D000000" }
+        }
+    }
+    Rectangle {     // clear-coat reflection across the top
+        visible: root._lit && !holdMouse.pressed
+        x: 4 * MLTheme.u; y: 2 * MLTheme.u; width: parent.width - 8 * MLTheme.u; height: parent.height * 0.42
+        radius: root.radius - 2
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#59FFFFFF" }
+            GradientStop { position: 0.35; color: "#1AFFFFFF" }
+            GradientStop { position: 1.0; color: "#00FFFFFF" }
         }
     }
     // Hold progress
@@ -50,7 +60,7 @@ Rectangle {
         anchors.top:    parent.top
         anchors.bottom: parent.bottom
         width:          parent.width * root._progress
-        color:          root._lit ? "#66FFFFFF" : String(MLTheme.alpha(MLTheme.warning, 0.6))
+        color:          root._lit ? "#4DFFFFFF" : String(MLTheme.alpha(MLTheme.warning, 0.6))
     }
 
     Row {
@@ -61,13 +71,16 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text:           root._sent ? qsTr("명령 전송됨") : (holdMouse.pressed && root.available ? qsTr("계속 누르세요") : root.text)
             color:          root._lit ? "white" : String(MLTheme.warning)
+            style:          root._lit ? Text.Raised : Text.Normal
+            styleColor:     "#66000000"
             font.pixelSize: MLTheme.fsValue
             font.weight:    Font.DemiBold
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text:           "HOLD " + (root.holdMs / 1000) + "s"
-            color:          root._lit ? "#FFD6DB" : String(MLTheme.label)
+            color:          root._lit ? "#E6FFD9DC" : String(MLTheme.label)
+            font.letterSpacing: root._lit ? 1.5 * MLTheme.u : 0
             font.family:    MLTheme.mono
             font.pixelSize: MLTheme.fsLabel
         }

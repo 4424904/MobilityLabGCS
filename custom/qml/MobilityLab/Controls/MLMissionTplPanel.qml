@@ -147,6 +147,7 @@ Item {
         color: MLTheme.glassStrong
         border.color: MLTheme.lineStrong
         MouseArea { anchors.fill: parent }
+        MLPanelChrome { radius: card.radius }
 
         // ---- header
         Row {

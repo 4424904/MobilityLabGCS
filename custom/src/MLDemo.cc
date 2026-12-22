@@ -305,7 +305,7 @@ void MLDemo::_queryHomeTerrain()
                 _v[i].homeAmsl = h[static_cast<qsizetype>(i)];
                 hs << QString::number(h[static_cast<qsizetype>(i)], 'f', 1);
             }
-            _altRef = tr("고도 기준: 이륙점 = QGC 지형 고도 %1 m AMSL (AGL과 같은 지형 DB)").arg(hs.join(QStringLiteral(" / ")));
+            _altRef = tr("고도 기준: 이륙점 = 지형 고도 %1 m AMSL (AGL과 같은 지형 DB)").arg(hs.join(QStringLiteral(" / ")));
             qCWarning(MLDemoLog).noquote() << "MLDEMO terrain" << hs.join(QLatin1Char(' '));
         }
         emit altRefChanged();

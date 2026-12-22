@@ -51,21 +51,10 @@ Item {
         height: Math.max(48 * u, msgText.implicitHeight + 26 * u)
         color:  String(MLTheme.warningFill)
         border.color: String(MLTheme.alpha(MLTheme.warning, 0.6))
-        radius: 4 * u
+        radius: (MLTheme.depth ? 10 : 4) * u
+        clip: true
 
-        Rectangle { width: 3 * u; height: parent.height; radius: 1; color: MLTheme.warning; visible: !MLTheme.depth }
-        // v1.3.26 hazard band (night theme)
-        Canvas {
-            visible: MLTheme.depth
-            width: 14 * u; height: parent.height
-            onPaint: {
-                var c = getContext("2d"); c.reset()
-                c.fillStyle = "#1A0608"; c.fillRect(0, 0, width, height)
-                c.fillStyle = String(MLTheme.warning)
-                for (var y = -width; y < height + width; y += 14 * u) { c.beginPath(); c.moveTo(0, y + width); c.lineTo(width, y); c.lineTo(width, y + 7 * u); c.lineTo(0, y + width + 7 * u); c.closePath(); c.fill() }
-            }
-            onHeightChanged: requestPaint(); onVisibleChanged: requestPaint()
-        }
+        Rectangle { width: (MLTheme.depth ? 4 : 3) * u; height: parent.height; radius: 1; color: MLTheme.warning }
         MLPanelChrome { radius: MLTheme.radius; accent: MLTheme.warning }
 
         Column {

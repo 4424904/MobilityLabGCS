@@ -235,6 +235,28 @@ Item {
                     QGCViewer3DManager.setDisplayMode(QGCViewer3DManager.View3D)
                 }
             }
+            // v1.3.26 ACACT panel on demand (status lamp on the button even while the panel is away)
+            Item {
+                readonly property bool _g: typeof mlGuard !== "undefined"
+                readonly property var st: MLAcactStatus.evaluate(_g ? mlGuard : null)
+                visible: QGroundControl.multiVehicleManager.vehicles.count > 1 || (_g && mlGuard.active)
+                width: acBtn.width; height: acBtn.height
+                MLIconButton {
+                    id: acBtn
+                    objectName: "mlmap_acacttoggle"
+                    size: 38 * root.u; glyph: "◈"
+                    tip: MLState.acactPinned ? qsTr("ACACT 상황 패널 숨기기 (경보 때는 자동으로 나옵니다)") : qsTr("ACACT 상황 패널 보이기")
+                    checked: MLState.acactPinned
+                    onClicked: MLState.acactPinned = !MLState.acactPinned
+                }
+                Rectangle {
+                    visible: parent.st.key !== "off"
+                    anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 5 * root.u
+                    width: 8 * root.u; height: width; radius: width / 2
+                    color: MLAcactStatus.color(parent.st.key)
+                    border.color: MLTheme.panelSolid; border.width: 1.5 * root.u
+                }
+            }
             MLIconButton { id: layerBtn; size: 38 * root.u; glyph: "◫"; tip: qsTr("지도 공급자 · 유형"); checked: layerPop.opened; onClicked: layerPop.opened ? layerPop.close() : layerPop.open() }
             MLIconButton { size: 38 * root.u; glyph: "+"; tip: qsTr("확대"); onClicked: if (root.map) root.map.zoomLevel = Math.min(root.map.maximumZoomLevel, root.map.zoomLevel + 1) }
             MLIconButton { size: 38 * root.u; glyph: "−"; tip: qsTr("축소"); onClicked: if (root.map) root.map.zoomLevel = Math.max(root.map.minimumZoomLevel, root.map.zoomLevel - 1) }

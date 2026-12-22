@@ -57,4 +57,6 @@ Rectangle {
         NumberAnimation { target: root; property: "opacity"; to: 0; duration: 400 }
         ScriptAction    { script: root.visible = false }
     }
+
+    MLPanelChrome { radius: parent.radius }   // v1.3.26 premium glass finish (flat look when 3D effects are off)
 }

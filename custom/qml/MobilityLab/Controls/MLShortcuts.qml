@@ -25,6 +25,7 @@ Item {
         { id: "open.alerts",    name: qsTr("경고 센터"),                  def: "Ctrl+Shift+A" },
         { id: "open.preflight", name: qsTr("비행 전 통합 점검"),          def: "Ctrl+Shift+P" },
         { id: "open.console",   name: qsTr("ACACT 콘솔"),                 def: "Ctrl+Shift+G" },
+        { id: "panel.acact",    name: qsTr("ACACT 상황 패널 보이기·숨기기"), def: "Ctrl+Shift+K" },
         { id: "open.timeline",  name: qsTr("ACACT 타임라인"),             def: "Ctrl+Shift+T" },
         { id: "open.3d",        name: qsTr("3D 상황도"),                  def: "Ctrl+Shift+3" },
         { id: "open.analysis",  name: qsTr("ACACT 분석"),                 def: "Ctrl+Shift+R" },
@@ -32,6 +33,7 @@ Item {
         { id: "theme.toggle",   name: qsTr("주간 · 야간 테마"),           def: "Ctrl+Shift+D" },
         { id: "theme.contrast", name: qsTr("고대비 (직사광선)"),          def: "Ctrl+Shift+H" },
         { id: "theme.field",    name: qsTr("현장 모드 (큰 글씨 · 고대비)"), def: "Ctrl+Shift+B" },
+        { id: "theme.fx3d",     name: qsTr("3D 효과 켜기·끄기"),          def: "Ctrl+Shift+J" },
         { id: "open.prefs",     name: qsTr("환경 설정"),                  def: "Ctrl+," },
         { id: "open.help",      name: qsTr("시작 안내 · 도움말"),         def: "Shift+F1" },
         { id: "open.missions",  name: qsTr("예시 미션"),                  def: "Ctrl+Shift+M" },
@@ -98,6 +100,8 @@ Item {
         case "theme.toggle":   MLTheme.setDay(!MLTheme.day); break
         case "theme.contrast": MLTheme.setContrast(!MLTheme.contrast); break
         case "theme.field":    MLTheme.setField(!MLTheme.field); break
+        case "panel.acact":    MLState.acactPinned = !MLState.acactPinned; break
+        case "theme.fx3d":     MLTheme.effects3d = !MLTheme.effects3d; break
         case "open.prefs":     MLState.prefsOpen = !MLState.prefsOpen; break
         case "open.help":      MLState.onboardingOpen = !MLState.onboardingOpen; break
         case "close.overlay":

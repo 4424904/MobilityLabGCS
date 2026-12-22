@@ -697,7 +697,7 @@ Rectangle {
             MLText { text: qsTr("반투명 구 = ½ D_SAFE (%1 m) · 기체 모형 ×%2 확대").arg((root.dSafe / 2).toFixed(1)).arg(root.modelScale); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
             MLText {
                 visible: !root._groundFlat
-                text: (root._texOn ? qsTr("지면 영상: %1 (QGC 지도 설정)").arg(root._mapName) : qsTr("지면 영상 끔 (경량 모드)")) + (root._terrainNote !== "" ? " · " + root._terrainNote : "") + qsTr(" · 건물 데이터 없음")
+                text: (root._texOn ? qsTr("지면 영상: %1 (지도 설정)").arg(root._mapName) : qsTr("지면 영상 끔 (경량 모드)")) + (root._terrainNote !== "" ? " · " + root._terrainNote : "") + qsTr(" · 건물 데이터 없음")
                 color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel
             }
             MLText {

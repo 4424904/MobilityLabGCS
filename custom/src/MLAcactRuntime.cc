@@ -2520,7 +2520,7 @@ bool MLAcactRuntime::uploadPlanFile(int sysid, const QString &pathIn)
     QJsonParseError pe;
     const QJsonObject root = QJsonDocument::fromJson(f.readAll(), &pe).object();
     if (pe.error != QJsonParseError::NoError || root.value(QStringLiteral("fileType")).toString() != QLatin1String("Plan")) {
-        _event(who, tr("※ QGC .plan 파일이 아님: %1").arg(QFileInfo(path).fileName()));
+        _event(who, tr("※ 미션 계획(.plan) 파일이 아님: %1").arg(QFileInfo(path).fileName()));
         return false;
     }
     const QJsonObject mission = root.value(QStringLiteral("mission")).toObject();
@@ -2533,7 +2533,7 @@ bool MLAcactRuntime::uploadPlanFile(int sysid, const QString &pathIn)
         const QJsonObject o = jv.toObject();
         if (o.value(QStringLiteral("type")).toString() != QLatin1String("SimpleItem")) {
             qDeleteAll(items);
-            _event(who, tr("※ 복합 항목(%1)이 있는 계획은 QGC 계획 화면에서 업로드하세요").arg(o.value(QStringLiteral("complexItemType")).toString()));
+            _event(who, tr("※ 복합 항목(%1)이 있는 계획은 계획 화면에서 업로드하세요").arg(o.value(QStringLiteral("complexItemType")).toString()));
             return false;
         }
         const QJsonArray p = o.value(QStringLiteral("params")).toArray();

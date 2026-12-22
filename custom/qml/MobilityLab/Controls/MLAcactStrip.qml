@@ -33,24 +33,12 @@ Rectangle {
     readonly property real _btnW: _narrow ? 56 * u : 150 * u
     component Dot: Item {
         width: 12 * u; height: 26 * u
-        // v1.3.26 lamp: halo ring that breathes while ACACT watches (night theme)
-        Rectangle {
-            visible: MLTheme.depth && root.st.key !== "off"
-            anchors.centerIn: parent
-            width: 22 * u; height: width; radius: width / 2
-            color: MLTheme.alpha(root.tone, 0.18); border.color: MLTheme.alpha(root.tone, 0.45)
-            SequentialAnimation on scale {
-                running: parent.visible; loops: Animation.Infinite
-                NumberAnimation { to: 1.25; duration: 1100; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 0.9; duration: 1100; easing.type: Easing.InOutSine }
-            }
-        }
         Rectangle {
             anchors.centerIn: parent
             width: 12 * u; height: width; radius: width / 2
             color: root.tone
-            gradient: MLTheme.depth ? lampGrad : null
-            Gradient { id: lampGrad; GradientStop { position: 0.0; color: Qt.lighter(root.tone, 1.7) } GradientStop { position: 0.65; color: root.tone } }
+            border.width: MLTheme.depth ? 3 * u : 0
+            border.color: MLTheme.alpha(root.tone, 0.18)
             SequentialAnimation on opacity {
                 running: root.alarm; loops: Animation.Infinite
                 onStopped: parent.opacity = 1
