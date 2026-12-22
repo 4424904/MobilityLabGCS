@@ -6,6 +6,9 @@
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "Vehicle.h"
+#include "VehicleLinkManager.h"
+#include "LinkInterface.h"
+#include "LinkConfiguration.h"
 #ifndef QGC_NO_SERIAL_LINK
 #include "QGCSerialPortInfo.h"
 #include "SerialLink.h"
@@ -341,6 +344,58 @@ void MLSystem::enableAutoConnect()
     a->autoConnectPixhawk()->setRawValue(true);
     a->autoConnectSiKRadio()->setRawValue(true);
     a->autoConnectUDP()->setRawValue(true);
+}
+
+QVariantList MLSystem::activeLinks() const
+{
+    QVariantList out;
+    QmlObjectListModel *vs = MultiVehicleManager::instance()->vehicles();
+    for (const SharedLinkInterfacePtr &l : LinkManager::instance()->links()) {
+        if (!l) continue;
+        const SharedLinkConfigurationPtr c = l->linkConfiguration();
+        if (!c) continue;
+        QString type = QStringLiteral("other");
+        switch (c->type()) {
+#ifndef QGC_NO_SERIAL_LINK
+        case LinkConfiguration::TypeSerial: type = QStringLiteral("serial"); break;
+#endif
+        case LinkConfiguration::TypeUdp: type = QStringLiteral("udp"); break;
+        case LinkConfiguration::TypeTcp: type = QStringLiteral("tcp"); break;
+        default: break;
+        }
+        QVariantList ids;
+        for (int i = 0; vs && i < vs->count(); i++) {
+            Vehicle *v = qobject_cast<Vehicle *>(vs->get(i));
+            if (v && v->vehicleLinkManager() && v->vehicleLinkManager()->containsLink(l.get())) ids << v->id();
+        }
+        out << QVariantMap{{QStringLiteral("name"), c->name()}, {QStringLiteral("type"), type},
+                           {QStringLiteral("auto"), c->isAutoConnect() || c->isDynamic()}, {QStringLiteral("vehicles"), ids}};
+    }
+    return out;
+}
+
+QString MLSystem::disconnectLinkNamed(const QString &name)
+{
+    for (const SharedLinkInterfacePtr &l : LinkManager::instance()->links()) {
+        if (!l || !l->linkConfiguration() || l->linkConfiguration()->name() != name) continue;
+        const SharedLinkConfigurationPtr c = l->linkConfiguration();
+        QString paused;
+        if (c->isAutoConnect() || c->isDynamic()) {
+            AutoConnectSettings *a = SettingsManager::instance()->autoConnectSettings();
+            if (c->type() == LinkConfiguration::TypeUdp) { a->autoConnectUDP()->setRawValue(false); paused = tr("UDP 자동 연결"); }
+#ifndef QGC_NO_SERIAL_LINK
+            else if (c->type() == LinkConfiguration::TypeSerial) {
+                a->autoConnectPixhawk()->setRawValue(false); a->autoConnectSiKRadio()->setRawValue(false);
+                paused = tr("USB·모뎀 자동 연결");
+            }
+#endif
+        }
+        qInfo().noquote() << "MLLINK disconnect" << name << (paused.isEmpty() ? QString() : QStringLiteral("(auto paused)"));
+        LinkManager::instance()->disconnectLink(l.get());
+        return paused.isEmpty() ? tr("%1 연결을 끊었습니다").arg(name)
+                                : tr("%1 연결을 끊었습니다 — 다시 붙지 않도록 %2을 잠시 껐습니다 ([자동 연결 다시 켜기]로 복구)").arg(name, paused);
+    }
+    return tr("%1 연결을 찾지 못했습니다").arg(name);
 }
 
 QString MLSystem::connectSerial(const QString &location, int baud)

@@ -18,11 +18,16 @@ Item {
     property int _tick: 0
     // v1.3.15: vehicles whose FC has reported its RC receiver as present (since this GCS saw them)
     property var _rcSeen: ({})
+    // v1.3.24: when each vehicle was first seen with FC status, to tell "never reports a transmitter" apart
+    property var _firstSeen: ({})
     function _updRcSeen() {
         var c = null, ids = ({})
         for (var i = 0; i < _vs.count; i++) {
             var v = _vs.get(i)
             ids[v.id] = true
+            if (root._firstSeen[v.id] === undefined && ((v.sensorsPresentBits || 0) !== 0 || (v.sensorsEnabledBits || 0) !== 0)) {
+                var f = Object.assign({}, root._firstSeen); f[v.id] = Date.now(); root._firstSeen = f
+            }
             if ((v.sensorsPresentBits & 65536) !== 0 && (v.sensorsUnhealthyBits & 65536) === 0 && !root._rcSeen[v.id]) {
                 if (!c) c = Object.assign({}, root._rcSeen)
                 c[v.id] = true
@@ -73,6 +78,12 @@ Item {
             var rcBit = 65536
             var rcPresent = (v.sensorsPresentBits & rcBit) !== 0, rcBad = (v.sensorsUnhealthyBits & rcBit) !== 0
             var rcLost = !v.vehicleLinkManager.communicationLost && (rcBad || (!rcPresent && root._rcSeen[id] === true))
+            // v1.3.24: the FC sends its status but has never reported a transmitter for 15 s — a lost transmitter
+            // could not be noticed on this vehicle; say so instead of staying silent
+            var since = root._firstSeen[id]
+            if (!rcLost && !rcPresent && !rcBad && !v.vehicleLinkManager.communicationLost && root._rcSeen[id] !== true
+                    && since !== undefined && Date.now() - since > 15000)
+                add("rcnr" + id, 2, id, qsTr("%1 조종기 상태 보고 없음").arg(n), qsTr("FC가 조종기(RC) 수신 상태를 보고하지 않습니다 — 이대로면 조종기가 끊겨도 FC·GCS가 알 수 없습니다"), qsTr("조종기를 켜고 수신기 연결·캘리브레이션 확인, [조종기 점검]으로 끊김 감지 확인"))
             if (rcLost) add("rc" + id, v.flying ? 4 : 3, id, qsTr("%1 조종기(RC) 신호 끊김").arg(n), qsTr("FC가 조종기 수신 없음을 보고함 (GCS 텔레메트리는 정상) — 조종기 전원 꺼짐·거리·바인딩·수신기 문제"), v.flying ? qsTr("FC 페일세이프(RTL/LAND) 동작 확인, 조종기 전원·거리 확인") : qsTr("조종기 전원·바인딩·수신기 확인 — 조종기 없이 이륙하지 않음"))
             // v1.3.15: bit 28 (MAV_SYS_STATUS_PREARM_CHECK) is "not ready to arm", not a sensor fault (PX4 sets it whenever an arming check fails)
             if ((v.sensorsUnhealthyBits & ~rcBit & ~268435456) !== 0) add("sens" + id, v.flying ? 3 : 2, id, qsTr("%1 센서 이상").arg(n), qsTr("FC가 비정상 센서를 보고함"), qsTr("기체 설정 › 센서 확인, 비행 중이면 착륙 고려"))

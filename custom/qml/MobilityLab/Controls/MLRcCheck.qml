@@ -23,6 +23,7 @@ Item {
     property real tOff: 0
     property real tOn: 0
     property real stepStart: 0
+    property bool _toldNoReport: false
     readonly property var veh: vid > 0 ? QGroundControl.multiVehicleManager.getVehicleById(vid) : null
     visible: step !== ""
 
@@ -35,8 +36,9 @@ Item {
     function say(id) { if (MLState.voiceAlerts && typeof mlVoice !== "undefined") mlVoice.event(id, vid) }
     function start(id) {
         var v = QGroundControl.multiVehicleManager.getVehicleById(id)
-        if (!v) return
+        if (!v) { vid = id; finish(false, qsTr("기체를 찾을 수 없습니다")); return }
         vid = id
+        _toldNoReport = false
         t0 = Date.now(); stepStart = t0
         MLState.rcCheckVid = id
         if (v.armed) { finish(false, qsTr("시동이 걸린 기체는 점검하지 않습니다")); return }
@@ -73,7 +75,11 @@ Item {
 
     Connections {
         target: MLState
-        function onRcCheckRequested(id) { if (root.step === "" || root.step === "done" || root.step === "fail") root.start(id) }
+        // v1.3.24: a new request always answers — one still waiting is cancelled and the new vehicle starts
+        function onRcCheckRequested(id) {
+            if (root.step === "need_on" || root.step === "off" || root.step === "on") root.cancel()
+            root.start(id)
+        }
     }
     Timer {
         interval: 200; repeat: true; running: root.step === "need_on" || root.step === "off" || root.step === "on"
@@ -85,6 +91,11 @@ Item {
             if (v.vehicleLinkManager.communicationLost) { root.finish(false, qsTr("GCS 텔레메트리가 끊겨 판단할 수 없습니다")); return }
             if (root.step === "need_on") {
                 if (st === "ok") root.goOff()
+                else if (el > 8 && !root._toldNoReport && (v.sensorsUnhealthyBits & 65536) === 0) {
+                    // v1.3.24: the FC has not said a word about a transmitter — say why nothing happens
+                    root._toldNoReport = true
+                    root.msg = qsTr("%1의 FC가 조종기 수신 상태를 보고하지 않습니다. 조종기를 켰는데도 이 문구가 남아 있으면, 이 기체는 조종기가 끊겨도 FC와 GCS가 알 수 없습니다 — 수신기 연결, 조종기 캘리브레이션, PX4 COM_RC_IN_MODE / ArduPilot RC_PROTOCOLS·FS_THR_ENABLE 설정을 확인하세요.").arg(MLTheme.uavName(root.vid))
+                }
                 else if (el > 60) root.finish(false, qsTr("조종기가 켜진 것이 확인되지 않습니다"))
             } else if (root.step === "off") {
                 if (st === "lost") {

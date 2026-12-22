@@ -60,6 +60,12 @@ public:
     Q_INVOKABLE void enableAutoConnect();
     /// opens a MAVLink serial link on one port by hand ("" = started; else the reason)
     Q_INVOKABLE QString connectSerial(const QString &location, int baud);
+    // v1.3.24 연결 관리: the links this GCS has open, which vehicles come in on each, and closing one.
+    // Closing an auto-connected link also pauses that kind of auto-connect (otherwise it would reopen within a
+    // second); [자동 연결 다시 켜기] / reconnectAuto() turns it back on.
+    Q_INVOKABLE QVariantList activeLinks() const;
+    Q_INVOKABLE QString disconnectLinkNamed(const QString &name);
+    Q_INVOKABLE void reconnectAuto() { enableAutoConnect(); }
 
     static int compareVersions(const QString &a, const QString &b);
 

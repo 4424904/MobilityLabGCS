@@ -580,6 +580,9 @@ Item {
             map: mapControl
         }
 
+        // v1.3.24 command target ring on the map (2+ vehicles)
+        MLActiveHalo { map: mapControl }
+
         // soft edge so the floating panels lift off the map
         Rectangle {
             anchors.fill:   parent

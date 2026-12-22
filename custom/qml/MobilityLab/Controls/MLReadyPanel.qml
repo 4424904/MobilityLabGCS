@@ -56,6 +56,62 @@ Item {
             }
             // ---- 1. connection ------------------------------------------------------------
             MLSectionTitle { text: qsTr("1  기체 연결"); width: parent.width; visible: !root.inFocus }
+            // v1.3.24 연결 관리: the open links and the vehicles on each, [끊기] (two presses, not while a vehicle on
+            // that link flies), [+ 연결 추가] (USB / modem ports, also when vehicles are already connected)
+            Column {
+                id: linkMgr
+                readonly property bool _sys: typeof mlSystem !== "undefined" && mlSystem !== null && !!mlSystem.activeLinks
+                property var links: []
+                property var ac: ({ pixhawk: true, sik: true, udp: true })
+                property bool addOpen: false
+                property string note: ""
+                visible: !root.inFocus && _sys
+                width: parent.width
+                spacing: 6 * u
+                function refresh() { if (_sys) { links = mlSystem.activeLinks(); ac = mlSystem.autoConnectState() } }
+                Timer { interval: 2000; repeat: true; triggeredOnStart: true; running: linkMgr.visible; onTriggered: linkMgr.refresh() }
+                function typeName(t) { return t === "udp" ? qsTr("UDP · 와이파이") : t === "serial" ? qsTr("USB·모뎀") : t === "tcp" ? "TCP" : qsTr("기타") }
+                function flyingOn(ids) {
+                    for (var i = 0; i < ids.length; i++) { var v = QGroundControl.multiVehicleManager.getVehicleById(ids[i]); if (v && (v.flying || v.armed)) return true }
+                    return false
+                }
+                Repeater {
+                    model: linkMgr.links
+                    Rectangle {
+                        width: linkMgr.width; height: 40 * u; radius: 6 * u
+                        color: MLTheme.tile; border.color: MLTheme.line
+                        Column {
+                            x: 10 * u; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - lnkBtn.width - 24 * u
+                            MLText { text: linkMgr.typeName(modelData.type) + " · " + modelData.name; font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold; elide: Text.ElideRight; width: parent.width }
+                            MLText {
+                                font.pixelSize: MLTheme.fsSmall; color: MLTheme.dim; elide: Text.ElideRight; width: parent.width
+                                text: modelData.vehicles.length ? modelData.vehicles.map(function(i) { return MLTheme.uavName(i) }).join(", ") : qsTr("기체 신호 없음")
+                            }
+                        }
+                        MLCommandButton {
+                            id: lnkBtn
+                            anchors.right: parent.right; anchors.rightMargin: 6 * u; anchors.verticalCenter: parent.verticalCenter
+                            width: 88 * u; compact: true; tone: "caution"
+                            text: qsTr("끊기")
+                            available: !linkMgr.flyingOn(modelData.vehicles)
+                            disabledReason: qsTr("시동·비행 중인 기체가 있는 연결")
+                            onClicked: { linkMgr.note = mlSystem.disconnectLinkNamed(modelData.name); linkMgr.refresh() }
+                        }
+                    }
+                }
+                Flow {
+                    width: parent.width; spacing: 6 * u
+                    MLIconButton { size: 26 * u; label: linkMgr.addOpen ? qsTr("연결 추가 닫기") : qsTr("+ 연결 추가"); checked: linkMgr.addOpen; onClicked: linkMgr.addOpen = !linkMgr.addOpen }
+                    MLIconButton {
+                        visible: !linkMgr.ac.udp || !linkMgr.ac.pixhawk || !linkMgr.ac.sik
+                        size: 26 * u; label: qsTr("자동 연결 다시 켜기"); tone: MLTheme.caution
+                        onClicked: { mlSystem.enableAutoConnect(); linkMgr.note = qsTr("자동 연결을 켰습니다 — 와이파이(UDP)·USB·모뎀 기체가 다시 잡힙니다"); linkMgr.refresh() }
+                    }
+                }
+                MLConnectHelper { width: parent.width; visible: linkMgr.addOpen; active: linkMgr.addOpen }
+                MLText { visible: linkMgr.note !== ""; width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: MLTheme.fsSmall; color: MLTheme.label; text: linkMgr.note }
+            }
             Rectangle {
                 visible: root._vs.count === 0 && !root.inFocus
                 width: parent.width
@@ -102,10 +158,13 @@ Item {
                     width: col.width
                     height: cardCol.implicitHeight + 24 * u
                     radius: 10 * u
-                    color: sel ? MLTheme.panelRaised : MLTheme.tile
-                    border.color: sel ? MLTheme.alpha(MLTheme.vehicleColor(v.id), 0.9) : MLTheme.line
-                    border.width: sel ? 2 : 1
-                    Rectangle { x: 0; y: 10 * u; width: 4 * u; height: parent.height - 20 * u; radius: 2 * u; color: MLTheme.vehicleColor(card.v.id) }
+                    // v1.3.24: the command target stands out — tinted in its own colour, thick border, wide stripe,
+                    // a "명령 대상" tag; the others are dimmed slightly
+                    color: sel ? Qt.tint(MLTheme.panelRaised, MLTheme.alpha(MLTheme.vehicleColor(v.id), 0.14)) : MLTheme.tile
+                    border.color: sel ? MLTheme.vehicleColor(v.id) : MLTheme.line
+                    border.width: sel ? 3 : 1
+                    opacity: sel || root._vs.count < 2 ? 1 : 0.82
+                    Rectangle { x: 0; y: sel ? 0 : 10 * u; width: (sel ? 8 : 4) * u; height: sel ? parent.height : parent.height - 20 * u; radius: (sel ? 4 : 2) * u; color: MLTheme.vehicleColor(card.v.id) }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: QGroundControl.multiVehicleManager.activeVehicle = card.v
@@ -125,6 +184,13 @@ Item {
                                 Text { anchors.verticalCenter: parent.verticalCenter; text: MLTheme.uavName(card.v.id); color: MLTheme.vehicleColor(card.v.id); font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
                                 MLText { anchors.verticalCenter: parent.verticalCenter; text: MLTheme.vehicleTypeName(card.v); color: MLTheme.text; font.pixelSize: MLTheme.fsBody }
                                 MLChip { anchors.verticalCenter: parent.verticalCenter; visible: root._demo && mlDemo.isDemoSysid(card.v.id); text: "DEMO"; tone: MLTheme.demo }
+                                Rectangle {
+                                    visible: card.sel && root._vs.count > 1
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: selLab.implicitWidth + 14 * u; height: 22 * u; radius: 4 * u
+                                    color: MLTheme.vehicleColor(card.v.id)
+                                    MLText { id: selLab; anchors.centerIn: parent; text: qsTr("▶ 명령 대상"); color: "white"; font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold }
+                                }
                             }
                             Rectangle {
                                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -152,7 +218,7 @@ Item {
                             visible: root.inFocus
                             width: parent.width
                             spacing: 10 * u
-                            readonly property var bad: card.s.checks.slice(0, 4).filter(function(c) { return c.s === 0 || c.s === 1 })
+                            readonly property var bad: card.s.checks.slice(0, 4).filter(function(c) { return c.s === 0 || c.s === 1 || (c.key === "rc" && c.s === -1 && !card.lost) })
                             MLText { text: card.v.flightMode; color: MLTheme.text; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
                             MLText {
                                 visible: parent.bad.length === 0 && !card.lost
@@ -164,7 +230,7 @@ Item {
                                     height: 24 * u; width: bl.implicitWidth + 16 * u; radius: 12 * u
                                     readonly property color tone: modelData.s === 0 ? MLTheme.warning : MLTheme.caution
                                     color: MLTheme.alpha(tone, 0.16); border.color: tone
-                                    MLText { id: bl; anchors.centerIn: parent; text: (modelData.s === 0 ? "✕ " : "! ") + modelData.k; color: parent.tone; font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold }
+                                    MLText { id: bl; anchors.centerIn: parent; text: (modelData.s === 0 ? "✕ " : modelData.s === -1 ? "? " : "! ") + modelData.k + (modelData.s === -1 ? qsTr(" 상태 모름") : ""); color: parent.tone; font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold }
                                 }
                             }
                         }
