@@ -290,6 +290,44 @@ Item {
                                 }
                             }
                         }
+                        // v1.3.26 battery as cells + status lamps (telemetry · RC · GNSS) — night theme
+                        Row {
+                            visible: MLTheme.depth && (card.sel || root.inFocus) && !isNaN(card.pct)
+                            spacing: 10 * u
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 2 * u
+                                Repeater {
+                                    model: 10
+                                    Rectangle {
+                                        readonly property bool on: card.pct >= (index + 0.5) * 10
+                                        readonly property color c: card.pct <= 20 ? MLTheme.warning : (card.pct <= 35 ? MLTheme.caution : MLTheme.active)
+                                        width: 8 * u; height: 13 * u; radius: 1.5 * u
+                                        color: on ? c : MLTheme.hair
+                                        border.color: on ? Qt.lighter(c, 1.3) : MLTheme.line
+                                        Rectangle { visible: parent.on; anchors.fill: parent; anchors.margins: -2 * u; radius: 3 * u; color: "transparent"; border.color: MLTheme.alpha(parent.c, 0.25); border.width: 2 * u }
+                                    }
+                                }
+                            }
+                            Repeater {
+                                model: card.s.checks.slice(0, 3)
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 4 * u
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        readonly property color c: modelData.s === 2 ? MLTheme.active : modelData.s === 1 ? MLTheme.caution : modelData.s === 0 ? MLTheme.warning : MLTheme.faint
+                                        width: 8 * u; height: 8 * u; radius: 4 * u
+                                        gradient: Gradient {
+                                            GradientStop { position: 0.0; color: Qt.lighter(parent.c, 1.6) }
+                                            GradientStop { position: 0.6; color: parent.c }
+                                        }
+                                        Rectangle { anchors.centerIn: parent; width: 14 * u; height: 14 * u; radius: 7 * u; color: MLTheme.alpha(parent.c, 0.22) }
+                                    }
+                                    MLText { text: ["TLM", "RC", "GNSS"][index]; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; color: MLTheme.dim }
+                                }
+                            }
+                        }
                         // v1.3.25 [연결 끊기] on the card itself: this vehicle only (also on a Wi-Fi modem shared with
                         // others); two presses; not while armed or flying. [다시 연결] in "1 기체 연결" brings it back.
                         Item {

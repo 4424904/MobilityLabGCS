@@ -76,6 +76,30 @@ Rectangle {
             GradientStop { position: 0.55; color: "#00FFFFFF" }
         }
     }
+    // v1.3.26 hardware key (night theme): lit upper half, split line, dark lower half, top light edge,
+    // a dark lip at the bottom, and a small indicator lamp in the key's tone; pressed = sinks 1 px
+    Item {
+        visible: MLTheme.depth
+        anchors.fill: parent
+        Rectangle {
+            anchors.fill: parent; anchors.margins: 1; radius: root.radius
+            gradient: Gradient {
+                GradientStop { position: 0.0;  color: root.available ? (mouse.pressed ? "#10FFFFFF" : "#1EFFFFFF") : "#08FFFFFF" }
+                GradientStop { position: 0.49; color: "#08FFFFFF" }
+                GradientStop { position: 0.51; color: "#14000000" }
+                GradientStop { position: 1.0;  color: mouse.pressed ? "#22000000" : "#40000000" }
+            }
+        }
+        Rectangle { x: root.radius; width: parent.width - 2 * root.radius; y: 1; height: 1; color: mouse.pressed ? "#10FFFFFF" : "#38FFFFFF" }
+        Rectangle { x: 2; width: parent.width - 4; y: parent.height - 3; height: 2; radius: 1; color: mouse.pressed ? "#20000000" : "#66000000" }
+        Rectangle {
+            visible: !root._plain && root.available
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 5 * MLTheme.u; width: 22 * MLTheme.u; height: 2 * MLTheme.u; radius: 1
+            color: root._toneColor
+            Rectangle { anchors.centerIn: parent; width: parent.width + 6 * MLTheme.u; height: parent.height + 4 * MLTheme.u; radius: height / 2; color: MLTheme.alpha(root._toneColor, 0.25) }
+        }
+    }
     Rectangle {
         visible:            root.selected || root._pending
         anchors.bottom:     parent.bottom
@@ -90,6 +114,7 @@ Rectangle {
     Column {
         id:                 content
         anchors.centerIn:   parent
+        anchors.verticalCenterOffset: MLTheme.depth && mouse.pressed ? 1 : 0
         spacing:            1
         MLText {
             anchors.horizontalCenter: parent.horizontalCenter

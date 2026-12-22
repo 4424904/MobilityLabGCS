@@ -42,6 +42,7 @@ Item {
         color:          MLTheme.glass
         radius:         MLTheme.panelRadius
         border.color:   MLTheme.glassEdge
+        MLPanelChrome { radius: MLTheme.panelRadius }
 
         // ---- tab strip --------------------------------------------------------
         Item {

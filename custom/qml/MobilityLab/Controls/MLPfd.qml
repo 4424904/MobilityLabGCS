@@ -40,6 +40,7 @@ Item {
         antialiasing:   true
         renderTarget:   Canvas.Image
 
+        Connections { target: MLTheme; function onDepthChanged() { canvas.requestPaint() } }
         onPaint: {
             var c = getContext("2d")
             c.reset()
@@ -63,8 +64,15 @@ Item {
             c.save()
             rr(72, 24, 300, 276, 10); c.clip()
             c.translate(cx, cy); c.rotate(-root.roll * Math.PI / 180); c.translate(0, root.pitch * 5)
-            c.fillStyle = "#1F5C8F"; c.fillRect(-400, -600, 800, 600)
-            c.fillStyle = "#5A3E26"; c.fillRect(-400, 0, 800, 600)
+            if (MLTheme.depth) {       // v1.3.26 deep sky / earth gradients
+                var gs = c.createLinearGradient(0, -260, 0, 0); gs.addColorStop(0, "#0A2A58"); gs.addColorStop(1, "#3A8FD8")
+                var gg = c.createLinearGradient(0, 0, 0, 260); gg.addColorStop(0, "#6E4824"); gg.addColorStop(1, "#22140A")
+                c.fillStyle = "#0A2A58"; c.fillRect(-400, -600, 800, 340); c.fillStyle = gs; c.fillRect(-400, -260, 800, 260)
+                c.fillStyle = gg; c.fillRect(-400, 0, 800, 260); c.fillStyle = "#22140A"; c.fillRect(-400, 260, 800, 340)
+            } else {
+                c.fillStyle = "#1F5C8F"; c.fillRect(-400, -600, 800, 600)
+                c.fillStyle = "#5A3E26"; c.fillRect(-400, 0, 800, 600)
+            }
             c.strokeStyle = white; c.lineWidth = 1.5
             c.beginPath(); c.moveTo(-400, 0); c.lineTo(400, 0); c.stroke()
             c.lineWidth = 1.3; c.fillStyle = white; c.font = "11px " + mono; c.textBaseline = "middle"
@@ -78,7 +86,20 @@ Item {
                 }
             }
             c.restore()
-            c.strokeStyle = "#232931"; c.lineWidth = 1; rr(72.5, 24.5, 299, 275, 10); c.stroke()
+            if (MLTheme.depth) {       // v1.3.26 glass over the attitude window + a machined bezel
+                c.save(); rr(72, 24, 300, 276, 10); c.clip()
+                var sh = c.createRadialGradient(170, 40, 10, 170, 40, 220); sh.addColorStop(0, "rgba(255,255,255,0.20)"); sh.addColorStop(1, "rgba(255,255,255,0)")
+                c.fillStyle = sh; c.fillRect(72, 24, 300, 276)
+                var vg = c.createRadialGradient(cx, cy, 90, cx, cy, 210); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.5)")
+                c.fillStyle = vg; c.fillRect(72, 24, 300, 276)
+                c.restore()
+                var bz = c.createLinearGradient(72, 24, 372, 300)
+                bz.addColorStop(0, "#C9D2DE"); bz.addColorStop(0.3, "#4A5466"); bz.addColorStop(0.6, "#171C25"); bz.addColorStop(0.85, "#7A8596"); bz.addColorStop(1, "#252B35")
+                c.strokeStyle = bz; c.lineWidth = 4; rr(70, 22, 304, 280, 12); c.stroke()
+                c.strokeStyle = "rgba(0,0,0,0.7)"; c.lineWidth = 1; rr(72.5, 24.5, 299, 275, 10); c.stroke()
+            } else {
+                c.strokeStyle = "#232931"; c.lineWidth = 1; rr(72.5, 24.5, 299, 275, 10); c.stroke()
+            }
 
             // roll scale
             c.save(); c.translate(cx, cy)

@@ -351,7 +351,24 @@ Rectangle {
         anchors.right:  parent.right
         width:          root._cfg.killW
         height:         parent.height
+        // v1.3.26 guarded look: yellow-black hazard frame around the emergency stop (night theme, when usable)
+        Canvas {
+            visible:        MLTheme.depth && killBtn.available
+            anchors.fill:   killBtn
+            anchors.margins: -5 * u
+            onPaint: {
+                var c = getContext("2d"), w = width, h = height, r = 8 * u
+                c.reset(); c.save()
+                c.beginPath(); c.roundedRect(0, 0, w, h, r, r); c.clip()
+                c.fillStyle = "#151006"; c.fillRect(0, 0, w, h)
+                c.fillStyle = "#F5B041"
+                for (var x = -h; x < w + h; x += 18 * u) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + h, 0); c.lineTo(x + h + 9 * u, 0); c.lineTo(x + 9 * u, h); c.closePath(); c.fill() }
+                c.restore()
+            }
+            onWidthChanged: requestPaint(); onHeightChanged: requestPaint(); onVisibleChanged: requestPaint()
+        }
         MLHoldButton {
+            id:                     killBtn
             anchors.right:          parent.right
             anchors.rightMargin:    20 * u
             anchors.verticalCenter: parent.verticalCenter

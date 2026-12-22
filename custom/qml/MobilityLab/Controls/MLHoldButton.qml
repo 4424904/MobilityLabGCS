@@ -26,19 +26,31 @@ Rectangle {
     implicitHeight: 52 * MLTheme.u
 
     radius:         MLTheme.radius
-    color:          String(MLTheme.warningFill)
+    // v1.3.26 night theme: a solid lit red key when usable (it sits in a hazard frame in the command bar)
+    readonly property bool _lit: MLTheme.depth && available
+    color:          _lit ? "#B51A2E" : String(MLTheme.warningFill)
     border.width:   1
-    border.color:   available ? String(MLTheme.alpha(MLTheme.warning, 0.6)) : MLTheme.line
+    border.color:   _lit ? "#FF7C8A" : (available ? String(MLTheme.alpha(MLTheme.warning, 0.6)) : MLTheme.line)
     opacity:        available ? 1 : 0.4
     clip:           true
 
+    Rectangle {
+        visible: root._lit
+        anchors.fill: parent; anchors.margins: 1; radius: root.radius
+        gradient: Gradient {
+            GradientStop { position: 0.0;  color: "#55FFFFFF" }
+            GradientStop { position: 0.12; color: "#20FFFFFF" }
+            GradientStop { position: 0.5;  color: "#00FFFFFF" }
+            GradientStop { position: 1.0;  color: "#40000000" }
+        }
+    }
     // Hold progress
     Rectangle {
         anchors.left:   parent.left
         anchors.top:    parent.top
         anchors.bottom: parent.bottom
         width:          parent.width * root._progress
-        color:          String(MLTheme.alpha(MLTheme.warning, 0.6))
+        color:          root._lit ? "#66FFFFFF" : String(MLTheme.alpha(MLTheme.warning, 0.6))
     }
 
     Row {
@@ -48,14 +60,14 @@ Rectangle {
         MLText {
             anchors.verticalCenter: parent.verticalCenter
             text:           root._sent ? qsTr("명령 전송됨") : (holdMouse.pressed && root.available ? qsTr("계속 누르세요") : root.text)
-            color:          String(MLTheme.warning)
+            color:          root._lit ? "white" : String(MLTheme.warning)
             font.pixelSize: MLTheme.fsValue
             font.weight:    Font.DemiBold
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text:           "HOLD " + (root.holdMs / 1000) + "s"
-            color:          String(MLTheme.label)
+            color:          root._lit ? "#FFD6DB" : String(MLTheme.label)
             font.family:    MLTheme.mono
             font.pixelSize: MLTheme.fsLabel
         }
