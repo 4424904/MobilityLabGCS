@@ -44,6 +44,9 @@ public:
     /// write the missions (after preview ok); progress in busy / sent; voice "upload_ok/fail" per vehicle from MissionManager
     Q_INVOKABLE bool send(const QString &id, const QVariantMap &params, const QVariantList &sysids);
     Q_INVOKABLE void clearSent();
+    // v1.3.23 미션 계획 창: put a 1-vehicle template into the plan editor (appended after what is there) as
+    // takeoff → waypoints (altitude, hold, speed) → waypoint above home → land; the operator edits and uploads as usual
+    Q_INVOKABLE QVariantMap loadToPlan(QObject *missionController, const QString &id, const QVariantMap &params, double homeLat, double homeLon);
     /// true when sysid holds the template mission this panel sent (same item count on the vehicle)
     Q_INVOKABLE bool holdsSent(int sysid) const;
     /// formation sent last: where each vehicle is — {active, ready, vehicles:[{sysid, state: ground|moving|waiting|gone, dist}]}

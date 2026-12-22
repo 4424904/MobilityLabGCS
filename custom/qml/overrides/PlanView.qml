@@ -498,6 +498,14 @@ Item {
                             insertTakeoffItemAfterCurrent()
                         }
                     },
+                    // v1.3.23 1-vehicle example missions into the plan (MLPlanTplPicker)
+                    ToolStripAction {
+                        objectName: "planToolStrip_examplesButton"
+                        text: qsTr("예시 미션")
+                        iconSource: "/qmlimages/Plan.svg"
+                        visible: toolStrip._isMissionLayer && typeof mlMissionTpl !== "undefined" && mlMissionTpl !== null
+                        onTriggered: planTplPicker.visible ? planTplPicker.close() : planTplPicker.open()
+                    },
                     ToolStripAction {
                         objectName: "planToolStrip_patternButton"
                         text: _singleComplexItem ? _missionController.complexMissionItems[0].translatedName : qsTr("Pattern")
@@ -565,6 +573,19 @@ Item {
             }
 
             model: toolStripActionList.model
+        }
+
+        MLPlanTplPicker {
+            id: planTplPicker
+            anchors.left: toolStrip.right
+            anchors.leftMargin: _toolsMargin
+            anchors.top: parent.top
+            anchors.topMargin: _toolsMargin
+            z: QGroundControl.zOrderWidgets + 2
+            missionController: _missionController
+            planMasterController: _planMasterController
+            map: editorMap
+            onLoaded: { _planMasterController.userSelectedManualCreation = true; mapFitFunctions.fitMapViewportToMissionItems() }
         }
 
         MapScale {

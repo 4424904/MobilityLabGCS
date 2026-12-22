@@ -9,6 +9,10 @@
 #include "VehicleLinkManager.h"
 #include "Fact.h"
 #include "FirmwarePlugin.h"
+#include "MissionController.h"
+#include "SimpleMissionItem.h"
+#include "SpeedSection.h"
+#include "QmlObjectListModel.h"
 
 #include <QtCore/QTimer>
 #include <QtCore/QtMath>
@@ -404,8 +408,15 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
     const double speed = qBound(1.0, params.value(QStringLiteral("speed"), 3.0).toDouble(), 10.0);
     const double heading = params.value(QStringLiteral("heading"), 0.0).toDouble();
 
+    // v1.3.23 보기 전용: with fewer vehicles connected, a template can still be previewed on stand-in launch points
+    // (6 m apart, east-west, at originLat/originLon). Such a plan is never sent (send() refuses "virtual").
+    const bool virt = params.value(QStringLiteral("virtual")).toBool();
     QList<int> ids;
-    for (const QVariant &v : sysids) ids << v.toInt();
+    if (virt) {
+        for (int i = 1; i <= tpl->n; i++) ids << i;
+    } else {
+        for (const QVariant &v : sysids) ids << v.toInt();
+    }
     std::sort(ids.begin(), ids.end());
     if (ids.size() != tpl->n) {
         p.errors << tr("이 미션은 기체 %1대용입니다 (선택 %2대)").arg(tpl->n).arg(ids.size());
@@ -414,7 +425,17 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
     // where each vehicle is now (its launch point)
     struct Pos { int id; double lat, lon; };
     QList<Pos> pos;
-    for (int sid : ids) {
+    if (virt) {
+        double oLat = params.value(QStringLiteral("originLat"), 0.0).toDouble();
+        double oLon = params.value(QStringLiteral("originLon"), 0.0).toDouble();
+        if (oLat == 0.0 && oLon == 0.0) { oLat = 37.0; oLon = 127.0; }
+        for (int i = 0; i < ids.size(); i++) {
+            const double east = (i - (ids.size() - 1) / 2.0) * 6.0;
+            pos << Pos{ids[i], oLat, oLon + east / (111320.0 * qCos(qDegreesToRadians(oLat)))};
+        }
+        p.notes << tr("보기 전용 — 가상의 이륙 지점(6 m 간격)으로 그린 경로입니다. 기체 %1대가 연결되면 보낼 수 있습니다").arg(tpl->n);
+    }
+    for (int sid : (virt ? QList<int>() : ids)) {
         Vehicle *v = _vehicle(sid);
         if (!v) { p.errors << tr("UAV %1 연결 안 됨").arg(sid, 2, 10, QLatin1Char('0')); continue; }
         QGeoCoordinate c = v->homePosition();
@@ -605,7 +626,7 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
         }
     }
     for (const Plan::V &v : p.v) {
-        Vehicle *veh = _vehicle(v.sysid);
+        Vehicle *veh = virt ? nullptr : _vehicle(v.sysid);
         if (veh && (veh->armed() || veh->flying())) {
             p.errors << tr("UAV %1 시동이 걸려 있거나 비행 중 — 지상에서 시동을 끈 상태로 보내세요").arg(v.sysid, 2, 10, QLatin1Char('0'));
         }
@@ -635,14 +656,65 @@ QVariantMap MLMissionTemplates::preview(const QString &id, const QVariantMap &pa
                               {QStringLiteral("items"), v.path.size() + 4 + speeds + (speeds ? 1 : 0)}});
     }
     return QVariantMap{{QStringLiteral("ok"), p.ok}, {QStringLiteral("errors"), p.errors}, {QStringLiteral("warnings"), p.warnings},
-                       {QStringLiteral("notes"), p.notes}, {QStringLiteral("timed"), p.timed}, {QStringLiteral("formationSeconds"), qRound(p.formationSeconds)},
+                       {QStringLiteral("notes"), p.notes}, {QStringLiteral("timed"), p.timed}, {QStringLiteral("virtual"), params.value(QStringLiteral("virtual")).toBool()}, {QStringLiteral("formationSeconds"), qRound(p.formationSeconds)},
                        {QStringLiteral("vehicles"), vs}, {QStringLiteral("seconds"), qRound(p.seconds)}, {QStringLiteral("extent"), qRound(p.extent)},
                        {QStringLiteral("center"), QVariantMap{{QStringLiteral("lat"), p.lat0}, {QStringLiteral("lon"), p.lon0}}}};
+}
+
+QVariantMap MLMissionTemplates::loadToPlan(QObject *missionController, const QString &id, const QVariantMap &params, double homeLat, double homeLon)
+{
+    auto fail = [](const QStringList &e) { return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("errors"), e}}; };
+    auto *mc = qobject_cast<MissionController *>(missionController);
+    if (!mc) return fail({tr("미션 계획을 열 수 없습니다")});
+    QVariantMap pp = params;
+    pp.insert(QStringLiteral("virtual"), true);       // one stand-in launch point exactly at the planned home
+    pp.insert(QStringLiteral("originLat"), homeLat);
+    pp.insert(QStringLiteral("originLon"), homeLon);
+    const Plan p = _plan(id, pp, {});
+    if (p.v.size() != 1) return fail(p.errors.isEmpty() ? QStringList{tr("미션 계획 창에는 1대용 예시만 넣을 수 있습니다")} : p.errors);
+    // only the geometric checks matter here (no vehicle state): keep errors that are about the path
+    if (!p.errors.isEmpty()) return fail(p.errors);
+    const Plan::V &v = p.v.first();
+    const double heading = params.value(QStringLiteral("heading"), 0.0).toDouble();
+    const double speed = qBound(1.0, params.value(QStringLiteral("speed"), 3.0).toDouble(), 10.0);
+    const QGeoCoordinate home(v.hlat, v.hlon);
+    int idx = mc->visualItems() ? mc->visualItems()->count() : 1;
+    int added = 0;
+    if (auto *t = qobject_cast<SimpleMissionItem *>(mc->insertTakeoffItem(home, idx++))) {
+        t->altitude()->setRawValue(v.alt);
+        added++;
+    }
+    bool first = true;
+    for (const Wp &w : v.path) {
+        double la = 0, lo = 0;
+        _toLatLon(p, w.x, w.y, heading, &la, &lo);
+        auto *it = qobject_cast<SimpleMissionItem *>(mc->insertSimpleMissionItem(QGeoCoordinate(la, lo), idx++));
+        if (!it) continue;
+        it->altitude()->setRawValue(v.alt + w.dz);
+        if (w.hold > 0) it->missionItem().setParam1(w.hold);
+        if (first && it->speedSection()) {
+            auto *ss = qobject_cast<SpeedSection *>(it->speedSection());
+            if (ss) { ss->setSpecifyFlightSpeed(true); ss->flightSpeed()->setRawValue(speed); }
+        }
+        first = false;
+        added++;
+    }
+    if (auto *above = qobject_cast<SimpleMissionItem *>(mc->insertSimpleMissionItem(home, idx++))) {
+        above->altitude()->setRawValue(v.alt);
+        added++;
+    }
+    if (mc->insertLandItem(home, idx++)) added++;
+    qCInfo(MLMissionTplLog).noquote() << "MLPLANTPL" << id << added << "items";
+    return QVariantMap{{QStringLiteral("ok"), true}, {QStringLiteral("count"), added}, {QStringLiteral("warnings"), p.warnings}};
 }
 
 bool MLMissionTemplates::send(const QString &id, const QVariantMap &params, const QVariantList &sysids)
 {
     if (!_busy.isEmpty()) return false;
+    if (params.value(QStringLiteral("virtual")).toBool()) {     // a 보기 전용 preview is never flown
+        qCWarning(MLMissionTplLog).noquote() << "MLMISSION refused" << id << "preview only (virtual launch points)";
+        return false;
+    }
     _sending = _plan(id, params, sysids);
     if (!_sending.ok) {
         qCWarning(MLMissionTplLog).noquote() << "MLMISSION refused" << id << _sending.errors.join(QStringLiteral(" | "));

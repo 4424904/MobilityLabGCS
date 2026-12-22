@@ -28,6 +28,8 @@ Item {
     property real speed: 3
     property real heading: 0
     property var pv: ({})
+    // v1.3.23 보기 전용: fewer vehicles chosen than the template needs → preview on stand-in launch points, no sending
+    readonly property bool viewOnly: chosen.length < count
     property bool showAdv: false
     property bool showNotes: false
     property int _rev: 0
@@ -53,8 +55,22 @@ Item {
     function kindLabel(k) { return k === "formation" ? qsTr("편대") : k === "show" ? qsTr("화려한") : qsTr("기본") }
     onKindFilterChanged: resetChoice()
     function params() { return { scale: scale, baseAlt: baseAlt, altStep: altStep, speed: speed, heading: heading } }
+    function previewParams() {
+        var p = params()
+        if (!viewOnly) return p
+        p.virtual = true
+        // stand-in launch points around the first chosen / connected vehicle, else where the map was last
+        var o = null, ids = chosen.length ? chosen : connectedIds()
+        for (var i = 0; i < ids.length && !o; i++) {
+            var v = mvm.getVehicleById(ids[i])
+            if (v) { var c = v.homePosition && v.homePosition.isValid ? v.homePosition : v.coordinate; if (c && c.isValid) o = c }
+        }
+        if (!o) o = QGroundControl.flightMapPosition
+        if (o && o.isValid) { p.originLat = o.latitude; p.originLon = o.longitude }
+        return p
+    }
     function refresh() {
-        pv = have && tplId !== "" ? mlMissionTpl.preview(tplId, params(), chosen) : ({})
+        pv = have && tplId !== "" ? mlMissionTpl.preview(tplId, previewParams(), chosen) : ({})
         _rev++
         canvas.requestPaint()
     }
@@ -95,6 +111,7 @@ Item {
                                        : [qsTr("기체에 보내기"), qsTr("시동"), qsTr("미션 시작"), qsTr("비행 중")]
     function stepIndex(n) { return !timed && n === 5 ? 4 : n }        // step → position in the bar
     readonly property string nextHint: {
+        if (viewOnly) return qsTr("보기 전용 — 이 미션은 기체 %1대가 필요합니다 (지금 %2대). 경로와 설정은 미리 볼 수 있지만 보낼 수는 없습니다").arg(count).arg(chosen.length)
         if (step === 1) return pv && pv.ok ? qsTr("경로를 확인하고 [기체에 보내기]를 두 번 누르세요") : qsTr("위의 ✗ 항목을 먼저 해결하세요")
         if (step === 2) return qsTr("기체 주변이 비었는지 확인하고 [시동]을 두 번 누르세요")
         if (step === 3) return qsTr("[미션 시작]을 두 번 누르세요 — 모든 기체가 함께 이륙합니다")
@@ -289,7 +306,7 @@ Item {
                         MLText {
                             font.pixelSize: MLTheme.fsSmall
                             text: { root._rev; var s = root.have ? mlMissionTpl.sent.filter(function(x) { return x.sysid === modelData.sysid }) : []
-                                    return qsTr("%1 · 고도 %2 m · 거리 %3 m · %4 · 경로점 %5개").arg(MLTheme.uavName(modelData.sysid)).arg(modelData.alt).arg(modelData.lengthM).arg(root.minutes(modelData.seconds)).arg(modelData.items)
+                                    return qsTr("%1 · 고도 %2 m · 거리 %3 m · %4 · 경로점 %5개").arg(root.pv.virtual ? qsTr("가상 %1번").arg(modelData.sysid) : MLTheme.uavName(modelData.sysid)).arg(modelData.alt).arg(modelData.lengthM).arg(root.minutes(modelData.seconds)).arg(modelData.items)
                                            + (s.length ? "  ·  " + (s[s.length - 1].ok ? "✓ " : "✗ ") + s[s.length - 1].message : "") }
                             color: { root._rev; var s = root.have ? mlMissionTpl.sent.filter(function(x) { return x.sysid === modelData.sysid }) : []
                                      return s.length ? (s[s.length - 1].ok ? MLTheme.ok : MLTheme.warning) : MLTheme.text }
@@ -401,10 +418,10 @@ Item {
                 MLCommandButton {
                     compact: true
                     text: root.have && mlMissionTpl.busy !== "" ? mlMissionTpl.busy : qsTr("기체에 보내기")
-                    NextMark { visible: root.step === 1 }
+                    NextMark { visible: root.step === 1 && !root.viewOnly }
                     tone: "normal"
-                    available: root.have && mlMissionTpl.busy === "" && !!root.pv.ok && !root.acactRunning
-                    disabledReason: root.acactRunning ? qsTr("ACACT 실행 중") : (root.pv.ok ? qsTr("보내는 중") : qsTr("위의 ✗ 항목을 먼저 해결하세요"))
+                    available: root.have && mlMissionTpl.busy === "" && !!root.pv.ok && !root.acactRunning && !root.viewOnly
+                    disabledReason: root.viewOnly ? qsTr("보기 전용 — 기체 %1대 필요").arg(root.count) : root.acactRunning ? qsTr("ACACT 실행 중") : (root.pv.ok ? qsTr("보내는 중") : qsTr("위의 ✗ 항목을 먼저 해결하세요"))
                     onClicked: mlMissionTpl.send(root.tplId, root.params(), root.chosen)
                 }
                 MLCommandButton {

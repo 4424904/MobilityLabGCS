@@ -76,6 +76,8 @@ Item {
     TextMetrics { id: tmChip;       font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 1.2 * u; text: modeText.text }
     TextMetrics { id: tmFleet;      font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: qsTr("편대 명령") }
     TextMetrics { id: tmFleetShort; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: qsTr("편대") }
+    TextMetrics { id: tmMissions;      font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: qsTr("예시 미션") }
+    TextMetrics { id: tmMissionsShort; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: qsTr("예시") }
     TextMetrics { id: tmMore;       font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; text: qsTr("상세 ▾") }
     TextMetrics { id: tmTime;       font.family: MLTheme.mono; font.pixelSize: 19 * u; font.weight: Font.Medium; text: "00:00:00" }
     TextMetrics { id: tmDate;       font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; text: "0000-00-00" }
@@ -93,7 +95,9 @@ Item {
         return Math.ceil(c.stretch ? Math.max(leftWidth, w) : w)
     }
     function _tabsW(c) { return c.tabs === "selector" ? (_nV > 0 ? (c.selNarrow ? _selNarrowW : _selW) : 0) : _nV * _tabW[c.tabs] }
-    function _fleetW(c) { return !_fleetCmd || c.fleet === "menu" ? 0 : Math.ceil((c.fleet === "short" ? tmFleetShort.advanceWidth : tmFleet.advanceWidth) + 32 * u) }
+    function _fleetW(c) { return (!_fleetCmd || c.fleet === "menu" ? 0 : Math.ceil((c.fleet === "short" ? tmFleetShort.advanceWidth : tmFleet.advanceWidth) + 32 * u)) + _missionsW(c) }
+    // v1.3.23 [예시 미션]: always on the bar (any vehicle count, STANDARD and ADVANCED); folds into ≡ with the fleet cell
+    function _missionsW(c) { return c.fleet === "menu" ? 0 : Math.ceil((c.fleet === "short" ? tmMissionsShort.advanceWidth : tmMissions.advanceWidth) + 32 * u) }
     function _iconCount(c) { return c.collapsed ? 3 : (MLState.isAdvanced ? 7 : 5) }
     function _iconsW(c) { var n = _iconCount(c); return n * 34 * u + (n - 1) * 4 * u + 20 * u }
     function _detailW(c) { return MLState.isAdvanced && !c.collapsed ? Math.ceil(tmMore.advanceWidth + 28 * u) : 0 }
@@ -461,6 +465,17 @@ Item {
             }
         }
 
+        // example missions (v1.3.23: always available, also with one or no vehicle — view only until enough connect)
+        Item {
+            objectName: "mlbar_missions"
+            visible:    control._cfg.fleet !== "menu"
+            width:      control._missionsW(control._cfg)
+            height:     leftRow.height
+            Rectangle { anchors.fill: parent; color: MLState.missionTplOpen ? String(MLTheme.hover) : (missionsMouse.containsMouse ? String(MLTheme.tile) : "transparent") }
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: MLTheme.line }
+            MLText { anchors.centerIn: parent; elide: Text.ElideNone; text: control._cfg.fleet === "short" ? qsTr("예시") : qsTr("예시 미션"); color: MLState.missionTplOpen ? MLTheme.accent : MLTheme.label; font.pixelSize: MLTheme.fsSmall }
+            MouseArea { id: missionsMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: MLState.missionTplOpen = !MLState.missionTplOpen }
+        }
         // fleet commands (2+ vehicles)
         Item {
             objectName: "mlbar_fleet"
@@ -869,6 +884,7 @@ Item {
             }
             MenuRow { visible: !control._cfg.ms; glyph: "●"; text: "STANDARD · " + qsTr("기본 운용"); hint: "F1"; on: MLState.isStandard; onActivated: { MLState.setUiMode("standard"); morePop.close() } }
             MenuRow { visible: !control._cfg.ms; glyph: "●"; text: "ADVANCED · " + qsTr("전문 관제"); hint: "F2"; on: MLState.isAdvanced; onActivated: { MLState.setUiMode("advanced"); morePop.close() } }
+            MenuRow { visible: control._cfg.fleet === "menu"; glyph: "◇"; text: qsTr("예시 미션"); on: MLState.missionTplOpen; onActivated: { MLState.missionTplOpen = !MLState.missionTplOpen; morePop.close() } }
             MenuRow { visible: control._fleetCmd && control._cfg.fleet === "menu"; glyph: "⇶"; text: qsTr("편대 명령"); on: MLState.fleetOpen; onActivated: { MLState.fleetOpen = !MLState.fleetOpen; morePop.close() } }
             MenuRow { visible: MLState.isAdvanced; glyph: MLTheme.day ? "☀" : "☾"; text: MLTheme.day ? qsTr("주간 테마 — 눌러서 야간으로") : qsTr("야간 테마 — 눌러서 주간으로"); onActivated: MLTheme.setDay(!MLTheme.day) }
             MenuRow { visible: MLState.isAdvanced; glyph: "▦"; text: qsTr("화면 구성 · 레이아웃"); on: layoutMenu.opened; onActivated: { morePop.close(); MLState.layoutMenuOpen = true } }
