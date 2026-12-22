@@ -83,7 +83,7 @@ Rectangle {
     }
     // v1.3.26 premium: satin-finished key — soft light from above, a hairline top highlight and a darker
     // foot; pressed = the light goes and the label sinks 1 px. Toned keys (go / caution / danger) keep a
-    // short line in their colour under the label instead of a coloured face.
+    // short indicator line in their colour at the top edge instead of a coloured face.
     Item {
         visible: MLTheme.depth
         anchors.fill: parent
@@ -107,8 +107,8 @@ Rectangle {
         Rectangle {
             visible: !root._plain && root.available && !root._pending && !root.selected
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom; anchors.bottomMargin: (root.compact ? 5 : 8) * MLTheme.u
-            width: Math.min(28 * MLTheme.u, parent.width * 0.25); height: 1.5 * MLTheme.u; radius: 1
+            anchors.top: parent.top; anchors.topMargin: (root.compact ? 3 : 5) * MLTheme.u
+            width: Math.min(24 * MLTheme.u, parent.width * 0.22); height: 2 * MLTheme.u; radius: 1
             color: root._toneColor
         }
     }
