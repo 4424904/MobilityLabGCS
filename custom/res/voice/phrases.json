@@ -1065,6 +1065,123 @@
    "group": "safety"
   },
   {
+   "id": "rc_noreport",
+   "file": "rc_noreport.wav",
+   "text": "주의. 조종기 상태 보고 없음.",
+   "speak": "주의. 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport@1",
+   "file": "rc_noreport@1.wav",
+   "text": "주의. 1번 기체, 조종기 상태 보고 없음.",
+   "speak": "주의. 일번기체, 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle 1 reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport@2",
+   "file": "rc_noreport@2.wav",
+   "text": "주의. 2번 기체, 조종기 상태 보고 없음.",
+   "speak": "주의. 이번기체, 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle 2 reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport@3",
+   "file": "rc_noreport@3.wav",
+   "text": "주의. 3번 기체, 조종기 상태 보고 없음.",
+   "speak": "주의. 삼번기체, 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle 3 reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport@4",
+   "file": "rc_noreport@4.wav",
+   "text": "주의. 4번 기체, 조종기 상태 보고 없음.",
+   "speak": "주의. 사번기체, 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle 4 reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost",
+   "file": "acact_glost.wav",
+   "text": "경고. ACACT 위치 수신 끊김.",
+   "speak": "경고. 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost@1",
+   "file": "acact_glost@1.wav",
+   "text": "경고. 1번 기체, ACACT 위치 수신 끊김.",
+   "speak": "경고. 일번기체, 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle 1 ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost@2",
+   "file": "acact_glost@2.wav",
+   "text": "경고. 2번 기체, ACACT 위치 수신 끊김.",
+   "speak": "경고. 이번기체, 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle 2 ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost@3",
+   "file": "acact_glost@3.wav",
+   "text": "경고. 3번 기체, ACACT 위치 수신 끊김.",
+   "speak": "경고. 삼번기체, 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle 3 ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost@4",
+   "file": "acact_glost@4.wav",
+   "text": "경고. 4번 기체, ACACT 위치 수신 끊김.",
+   "speak": "경고. 사번기체, 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle 4 ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "modem_xtalk",
+   "file": "modem_xtalk.wav",
+   "text": "주의. 무선모뎀 간섭 의심.",
+   "speak": "주의. 무선모뎀 간섭 의심.",
+   "en": "Caution. Radio modem interference suspected.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "opmode_check",
+   "file": "opmode_check.wav",
+   "text": "주의. 기체 종류 확인 필요.",
+   "speak": "주의. 기체 종류 확인 필요.",
+   "en": "Caution. Check vehicle type.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "alert_generic",
+   "file": "alert_generic.wav",
+   "text": "알림을 확인하세요.",
+   "speak": "알림을 확인하세요.",
+   "en": "Please check the alert.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
    "id": "target_changed",
    "file": "target_changed.wav",
    "text": "명령 대상이 바뀌었습니다.",

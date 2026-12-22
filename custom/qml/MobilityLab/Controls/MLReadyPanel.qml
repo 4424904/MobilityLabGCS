@@ -100,6 +100,23 @@ Item {
                         }
                     }
                 }
+                // vehicles disconnected from their card: [다시 연결] each
+                Repeater {
+                    model: MLState.ignoredVehicles
+                    Rectangle {
+                        width: linkMgr.width; height: 36 * u; radius: 6 * u
+                        color: MLTheme.tile; border.color: MLTheme.line
+                        MLText {
+                            x: 10 * u; anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("%1 · 연결 끊음").arg(MLTheme.uavName(modelData)); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                        }
+                        MLIconButton {
+                            anchors.right: parent.right; anchors.rightMargin: 6 * u; anchors.verticalCenter: parent.verticalCenter
+                            size: 26 * u; label: qsTr("다시 연결"); tone: MLTheme.accent
+                            onClicked: MLState.reconnectVehicle(modelData)
+                        }
+                    }
+                }
                 Flow {
                     width: parent.width; spacing: 6 * u
                     MLIconButton { size: 26 * u; label: linkMgr.addOpen ? qsTr("연결 추가 닫기") : qsTr("+ 연결 추가"); checked: linkMgr.addOpen; onClicked: linkMgr.addOpen = !linkMgr.addOpen }
@@ -271,6 +288,20 @@ Item {
                                         MLText { anchors.baseline: num.baseline; text: modelData.u; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                                     }
                                 }
+                            }
+                        }
+                        // v1.3.25 [연결 끊기] on the card itself: this vehicle only (also on a Wi-Fi modem shared with
+                        // others); two presses; not while armed or flying. [다시 연결] in "1 기체 연결" brings it back.
+                        Item {
+                            visible: !root.inFocus && typeof QGroundControl.multiVehicleManager.setVehicleIgnored === "function"
+                            width: parent.width; height: 30 * u
+                            MLCommandButton {
+                                anchors.right: parent.right
+                                width: 120 * u; height: 30 * u; compact: true; tone: "caution"
+                                text: qsTr("연결 끊기")
+                                available: !card.v.armed && !card.v.flying
+                                disabledReason: qsTr("시동·비행 중에는 끊을 수 없음")
+                                onClicked: MLState.disconnectVehicle(card.v.id)
                             }
                         }
                     }

@@ -150,6 +150,25 @@ QtObject {
     // state, mode, altitude, speed, battery, distance home, mission progress, and only the health items that are
     // NOT normal); pre-flight sections, link diagnosis, map search and the position box step aside for the map.
     // [전체 보기] brings everything back until the vehicles land.
+    // v1.3.25 one vehicle disconnected by the operator (GCS ignores it until [다시 연결]; the vehicle is untouched)
+    property var ignoredVehicles: []
+    function disconnectVehicle(id) {
+        var m = QGroundControl.multiVehicleManager
+        var v = m.getVehicleById(id)
+        if (!v || v.armed || v.flying || typeof m.setVehicleIgnored !== "function") return
+        m.setVehicleIgnored(id, true)
+        ignoredVehicles = m.ignoredVehicleIds()
+        log(qsTr("%1 연결 끊음 (운용자)").arg(MLTheme.uavName(id)), 1, id, "LINK")
+        console.log("MLLINK ignore " + id)
+    }
+    function reconnectVehicle(id) {
+        var m = QGroundControl.multiVehicleManager
+        if (typeof m.setVehicleIgnored !== "function") return
+        m.setVehicleIgnored(id, false)
+        ignoredVehicles = m.ignoredVehicleIds()
+        log(qsTr("%1 다시 연결 — 기체 신호를 기다립니다").arg(MLTheme.uavName(id)), 1, id, "LINK")
+        console.log("MLLINK unignore " + id)
+    }
     property bool flightFocus:   true
     property bool focusOverride: false
     property bool anyFlying:     false

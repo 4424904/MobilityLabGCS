@@ -1,0 +1,43 @@
+diff --git a/src/Vehicle/MultiVehicleManager.cc b/src/Vehicle/MultiVehicleManager.cc
+index 21a1dee..c61cf0c 100644
+--- a/src/Vehicle/MultiVehicleManager.cc
++++ b/src/Vehicle/MultiVehicleManager.cc
+@@ -332,6 +332,23 @@ bool MultiVehicleManager::_vehicleSelected(int vehicleId)
+     return false;
+ }
+ 
++void MultiVehicleManager::setVehicleIgnored(int vehicleId, bool ignored)
++{
++    if (vehicleId <= 0) {
++        return;
++    }
++    if (ignored) {
++        if (!_ignoreVehicleIds.contains(vehicleId)) {
++            _ignoreVehicleIds.append(vehicleId);
++        }
++        if (Vehicle *const vehicle = getVehicleById(vehicleId)) {
++            vehicle->closeVehicle();
++        }
++    } else {
++        _ignoreVehicleIds.removeAll(vehicleId);
++    }
++}
++
+ Vehicle *MultiVehicleManager::getVehicleById(int vehicleId) const
+ {
+     for (int i = 0; i < _vehicles->count(); i++) {
+diff --git a/src/Vehicle/MultiVehicleManager.h b/src/Vehicle/MultiVehicleManager.h
+index 3df4c52..2140b58 100644
+--- a/src/Vehicle/MultiVehicleManager.h
++++ b/src/Vehicle/MultiVehicleManager.h
+@@ -34,6 +34,10 @@ class MultiVehicleManager : public QObject
+     Q_INVOKABLE void      selectVehicle(int vehicleId);
+     Q_INVOKABLE void    deselectVehicle(int vehicleId);
+     Q_INVOKABLE void    deselectAllVehicles();
++    // MobilityLab: GCS-side "disconnect one vehicle" — forget the vehicle and ignore its messages until allowed
++    // again (works on a link shared by several vehicles, e.g. one Wi-Fi modem); the vehicle itself is not touched
++    Q_INVOKABLE void    setVehicleIgnored(int vehicleId, bool ignored);
++    Q_INVOKABLE QList<int> ignoredVehicleIds() const { return _ignoreVehicleIds; }
+     QmlObjectListModel *vehicles() const { return _vehicles; }
+     QmlObjectListModel *selectedVehicles() const { return _selectedVehicles; }
+     Vehicle *offlineEditingVehicle() const { return _offlineEditingVehicle; }

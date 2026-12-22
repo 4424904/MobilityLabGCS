@@ -48,6 +48,10 @@ QString phraseForAlert(const QString &key, int level)
     // "glost" (ACACT not receiving a vehicle's position) is not a link loss of the vehicle itself: no clip
     // v1.3.11: RC receiver signal (rcok = restored; checked first, it also starts with "rc")
     if (key.startsWith(QLatin1String("rcok"))) return QStringLiteral("rc_back");
+    if (key.startsWith(QLatin1String("rcnr"))) return QStringLiteral("rc_noreport");      // v1.3.25 (was taken for rc_lost)
+    if (key.startsWith(QLatin1String("glost"))) return QStringLiteral("acact_glost");     // v1.3.25
+    if (key == QLatin1String("xtalk")) return QStringLiteral("modem_xtalk");               // v1.3.25
+    if (key == QLatin1String("opmode")) return QStringLiteral("opmode_check");             // v1.3.25
     if (key.startsWith(QLatin1String("rc"))) return QStringLiteral("rc_lost");
     if (key.startsWith(QLatin1String("link"))) return QStringLiteral("link_lost");
     if (key.startsWith(QLatin1String("hdop"))) return QStringLiteral("gps_degraded");
@@ -682,7 +686,14 @@ void MLVoice::alert(const QString &key, int level, const QString &text, int sysi
         return;
     }
     // system voice: the alert's own words, as before; pack: the matching recorded phrase if there is one
-    _eventAlert = key.startsWith(QLatin1String("rc")) || key.startsWith(QLatin1String("link"));
+    // v1.3.25: with a pack, an alert without its own recorded phrase is not read by the system voice in the
+    // middle of the pack's voice: "알림을 확인하세요." in the pack's voice, the banner carries the words
+    if (!_packPath.isEmpty() && (id.isEmpty() || _clip(id, sysid).isEmpty()) && !_clip(QStringLiteral("alert_generic"), 0).isEmpty()) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE pack has no phrase for" << key << "- alert_generic";
+        id = QStringLiteral("alert_generic");
+        sysid = 0;
+    }
+    _eventAlert = (key.startsWith(QLatin1String("rc")) && !key.startsWith(QLatin1String("rcnr"))) || key.startsWith(QLatin1String("link"));
     _enqueue(id.isEmpty() ? QStringLiteral("alert:") + key : id, sysid, level, text, false);
 }
 
@@ -725,12 +736,23 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
         // v1.3.15: a warning about one vehicle must say which one. Without that vehicle's numbered clip (packs
         // have 1-4) the system voice reads the numbered text instead of the generic clip.
         const bool numbered = sysid > 0 && _packFiles.contains(id + QLatin1Char('@') + QString::number(sysid));
+        QString numPre;
         if (!clip.isEmpty() && sysid > 0 && level >= 2 && !numbered && _phrases.contains(id + QStringLiteral("@1"))) {
-            qCWarning(MLVoiceLog).noquote() << "MLVOICE no numbered clip" << id << sysid << "- system voice with the number";
-            clip.clear();
+            // v1.3.25: vehicle numbers beyond the recorded 1-4: the number and "기체." in the pack's voice before
+            // the generic clip ("오. 기체. 위험. 조종기 신호 끊김.") instead of switching to the system voice
+            const QString n = _packFiles.value(QStringLiteral("num_") + QString::number(sysid));
+            const QString g = _packFiles.value(QStringLiteral("uav_n"));
+            if (!n.isEmpty() && !g.isEmpty()) {
+                qCWarning(MLVoiceLog).noquote() << "MLVOICE no numbered clip" << id << sysid << "- number + generic in the pack voice";
+                numPre = n + QLatin1Char('\n') + g;
+            } else {
+                qCWarning(MLVoiceLog).noquote() << "MLVOICE no numbered clip" << id << sysid << "- system voice with the number";
+                clip.clear();
+            }
         }
         if (!clip.isEmpty()) {
             if (demoPrefix && !_packFiles.value(QStringLiteral("pre_demo")).isEmpty()) it.files << _packFiles.value(QStringLiteral("pre_demo"));
+            if (!numPre.isEmpty()) it.files << numPre.split(QLatin1Char('\n'));
             // a vehicle event without its numbered clip: the generic clip (the number is lost, not invented)
             it.files << clip;
         }

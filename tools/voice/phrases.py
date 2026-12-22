@@ -50,6 +50,12 @@ P = [
     ("check_vehicle",   "주의. 상태 확인 필요.", "주의. {n}번 기체, 상태 확인.", 3, "safety"),
     # v1.3.16: two flight controllers with the same vehicle ID; the command target moved to another vehicle
     ("dup_id",          "주의. 기체 아이디 중복.", "주의. {n}번 기체, 아이디 중복.", 3, "safety"),
+    # v1.3.25: alerts that used to fall back to the system voice
+    ("rc_noreport",     "주의. 조종기 상태 보고 없음.", "주의. {n}번 기체, 조종기 상태 보고 없음.", 2, "safety"),
+    ("acact_glost",     "경고. ACACT 위치 수신 끊김.", "경고. {n}번 기체, ACACT 위치 수신 끊김.", 3, "safety"),
+    ("modem_xtalk",     "주의. 무선모뎀 간섭 의심.", None, 2, "safety"),
+    ("opmode_check",    "주의. 기체 종류 확인 필요.", None, 2, "safety"),
+    ("alert_generic",   "알림을 확인하세요.", None, 1, "safety"),
     ("target_changed",  "명령 대상이 바뀌었습니다.", "명령 대상, {n}번 기체로 변경.", 3, "safety"),
     # v1.3.16: guided transmitter check (preflight) — the GCS asks, the FC's report confirms
     ("rc_check_off",    "조종기를 끄세요.", "{n}번 기체, 조종기를 끄세요.", 1, "general"),
@@ -178,7 +184,7 @@ EN = {
     "demo_start": "Demo flight. Not a real vehicle.", "demo_end": "Demo flight ended.", "record_saved": "Flight record saved.",
     "report_created": "Report created.", "pre_demo": "Demo.", "test": "Voice guidance test.",
     "mode_termination": "Warning. Vehicle {n} termination mode.", "mode_other": "Vehicle {n} mode changed.",
-    "dup_id": "Caution. Vehicle {n} ID used twice.", "target_changed": "Command target changed to vehicle {n}.",
+    "dup_id": "Caution. Vehicle {n} ID used twice.", "rc_noreport": "Caution. Vehicle {n} reports no RC state.", "acact_glost": "Warning. Vehicle {n} ACACT position lost.", "modem_xtalk": "Caution. Radio modem interference suspected.", "opmode_check": "Caution. Check vehicle type.", "alert_generic": "Please check the alert.", "target_changed": "Command target changed to vehicle {n}.",
     "rc_check_off": "Vehicle {n}, switch the transmitter off.", "rc_check_on": "Vehicle {n}, loss detected. Switch the transmitter on.",
     "rc_check_ok": "Vehicle {n} transmitter check complete.", "rc_check_fail": "Caution. Vehicle {n} RC loss not detected.",
     "conn_wifi": "Vehicle {n} connected over Wi-Fi.", "conn_usb": "Vehicle {n} connected over USB.",
