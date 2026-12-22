@@ -22,7 +22,7 @@
    "id": "connected@1",
    "file": "connected@1.wav",
    "text": "1번 기체, 연결 완료.",
-   "speak": "일번기체, 연결 완료.",
+   "speak": "일번 기체, 연결 완료.",
    "en": "Vehicle 1 connected.",
    "level": 0,
    "group": "general"
@@ -31,7 +31,7 @@
    "id": "connected@2",
    "file": "connected@2.wav",
    "text": "2번 기체, 연결 완료.",
-   "speak": "이번기체, 연결 완료.",
+   "speak": "이번 기체, 연결 완료.",
    "en": "Vehicle 2 connected.",
    "level": 0,
    "group": "general"
@@ -40,7 +40,7 @@
    "id": "connected@3",
    "file": "connected@3.wav",
    "text": "3번 기체, 연결 완료.",
-   "speak": "삼번기체, 연결 완료.",
+   "speak": "삼번 기체, 연결 완료.",
    "en": "Vehicle 3 connected.",
    "level": 0,
    "group": "general"
@@ -49,7 +49,7 @@
    "id": "connected@4",
    "file": "connected@4.wav",
    "text": "4번 기체, 연결 완료.",
-   "speak": "사번기체, 연결 완료.",
+   "speak": "사번 기체, 연결 완료.",
    "en": "Vehicle 4 connected.",
    "level": 0,
    "group": "general"
@@ -67,7 +67,7 @@
    "id": "disconnected@1",
    "file": "disconnected@1.wav",
    "text": "1번 기체, 연결 해제.",
-   "speak": "일번기체, 연결 해제.",
+   "speak": "일번 기체, 연결 해제.",
    "en": "Vehicle 1 disconnected.",
    "level": 1,
    "group": "general"
@@ -76,7 +76,7 @@
    "id": "disconnected@2",
    "file": "disconnected@2.wav",
    "text": "2번 기체, 연결 해제.",
-   "speak": "이번기체, 연결 해제.",
+   "speak": "이번 기체, 연결 해제.",
    "en": "Vehicle 2 disconnected.",
    "level": 1,
    "group": "general"
@@ -85,7 +85,7 @@
    "id": "disconnected@3",
    "file": "disconnected@3.wav",
    "text": "3번 기체, 연결 해제.",
-   "speak": "삼번기체, 연결 해제.",
+   "speak": "삼번 기체, 연결 해제.",
    "en": "Vehicle 3 disconnected.",
    "level": 1,
    "group": "general"
@@ -94,7 +94,7 @@
    "id": "disconnected@4",
    "file": "disconnected@4.wav",
    "text": "4번 기체, 연결 해제.",
-   "speak": "사번기체, 연결 해제.",
+   "speak": "사번 기체, 연결 해제.",
    "en": "Vehicle 4 disconnected.",
    "level": 1,
    "group": "general"
@@ -112,7 +112,7 @@
    "id": "gps_ok@1",
    "file": "gps_ok@1.wav",
    "text": "1번 기체, GPS 확보.",
-   "speak": "일번기체, 지피에스 확보.",
+   "speak": "일번 기체, 지피에스 확보.",
    "en": "Vehicle 1 GPS fix.",
    "level": 0,
    "group": "general"
@@ -121,7 +121,7 @@
    "id": "gps_ok@2",
    "file": "gps_ok@2.wav",
    "text": "2번 기체, GPS 확보.",
-   "speak": "이번기체, 지피에스 확보.",
+   "speak": "이번 기체, 지피에스 확보.",
    "en": "Vehicle 2 GPS fix.",
    "level": 0,
    "group": "general"
@@ -130,7 +130,7 @@
    "id": "gps_ok@3",
    "file": "gps_ok@3.wav",
    "text": "3번 기체, GPS 확보.",
-   "speak": "삼번기체, 지피에스 확보.",
+   "speak": "삼번 기체, 지피에스 확보.",
    "en": "Vehicle 3 GPS fix.",
    "level": 0,
    "group": "general"
@@ -139,7 +139,7 @@
    "id": "gps_ok@4",
    "file": "gps_ok@4.wav",
    "text": "4번 기체, GPS 확보.",
-   "speak": "사번기체, 지피에스 확보.",
+   "speak": "사번 기체, 지피에스 확보.",
    "en": "Vehicle 4 GPS fix.",
    "level": 0,
    "group": "general"
@@ -175,7 +175,7 @@
    "id": "armed@1",
    "file": "armed@1.wav",
    "text": "1번 기체, 시동.",
-   "speak": "일번기체, 시동.",
+   "speak": "일번 기체, 시동.",
    "en": "Vehicle 1 armed.",
    "level": 1,
    "group": "general"
@@ -184,7 +184,7 @@
    "id": "armed@2",
    "file": "armed@2.wav",
    "text": "2번 기체, 시동.",
-   "speak": "이번기체, 시동.",
+   "speak": "이번 기체, 시동.",
    "en": "Vehicle 2 armed.",
    "level": 1,
    "group": "general"
@@ -193,7 +193,7 @@
    "id": "armed@3",
    "file": "armed@3.wav",
    "text": "3번 기체, 시동.",
-   "speak": "삼번기체, 시동.",
+   "speak": "삼번 기체, 시동.",
    "en": "Vehicle 3 armed.",
    "level": 1,
    "group": "general"
@@ -202,7 +202,7 @@
    "id": "armed@4",
    "file": "armed@4.wav",
    "text": "4번 기체, 시동.",
-   "speak": "사번기체, 시동.",
+   "speak": "사번 기체, 시동.",
    "en": "Vehicle 4 armed.",
    "level": 1,
    "group": "general"
@@ -220,7 +220,7 @@
    "id": "disarmed@1",
    "file": "disarmed@1.wav",
    "text": "1번 기체, 시동 해제.",
-   "speak": "일번기체, 시동 해제.",
+   "speak": "일번 기체, 시동 해제.",
    "en": "Vehicle 1 disarmed.",
    "level": 0,
    "group": "general"
@@ -229,7 +229,7 @@
    "id": "disarmed@2",
    "file": "disarmed@2.wav",
    "text": "2번 기체, 시동 해제.",
-   "speak": "이번기체, 시동 해제.",
+   "speak": "이번 기체, 시동 해제.",
    "en": "Vehicle 2 disarmed.",
    "level": 0,
    "group": "general"
@@ -238,7 +238,7 @@
    "id": "disarmed@3",
    "file": "disarmed@3.wav",
    "text": "3번 기체, 시동 해제.",
-   "speak": "삼번기체, 시동 해제.",
+   "speak": "삼번 기체, 시동 해제.",
    "en": "Vehicle 3 disarmed.",
    "level": 0,
    "group": "general"
@@ -247,7 +247,7 @@
    "id": "disarmed@4",
    "file": "disarmed@4.wav",
    "text": "4번 기체, 시동 해제.",
-   "speak": "사번기체, 시동 해제.",
+   "speak": "사번 기체, 시동 해제.",
    "en": "Vehicle 4 disarmed.",
    "level": 0,
    "group": "general"
@@ -265,7 +265,7 @@
    "id": "takeoff@1",
    "file": "takeoff@1.wav",
    "text": "1번 기체, 이륙 시작.",
-   "speak": "일번기체, 이륙 시작.",
+   "speak": "일번 기체, 이륙 시작.",
    "en": "Vehicle 1 taking off.",
    "level": 1,
    "group": "general"
@@ -274,7 +274,7 @@
    "id": "takeoff@2",
    "file": "takeoff@2.wav",
    "text": "2번 기체, 이륙 시작.",
-   "speak": "이번기체, 이륙 시작.",
+   "speak": "이번 기체, 이륙 시작.",
    "en": "Vehicle 2 taking off.",
    "level": 1,
    "group": "general"
@@ -283,7 +283,7 @@
    "id": "takeoff@3",
    "file": "takeoff@3.wav",
    "text": "3번 기체, 이륙 시작.",
-   "speak": "삼번기체, 이륙 시작.",
+   "speak": "삼번 기체, 이륙 시작.",
    "en": "Vehicle 3 taking off.",
    "level": 1,
    "group": "general"
@@ -292,7 +292,7 @@
    "id": "takeoff@4",
    "file": "takeoff@4.wav",
    "text": "4번 기체, 이륙 시작.",
-   "speak": "사번기체, 이륙 시작.",
+   "speak": "사번 기체, 이륙 시작.",
    "en": "Vehicle 4 taking off.",
    "level": 1,
    "group": "general"
@@ -310,7 +310,7 @@
    "id": "takeoff_done@1",
    "file": "takeoff_done@1.wav",
    "text": "1번 기체, 이륙 완료.",
-   "speak": "일번기체, 이륙 완료.",
+   "speak": "일번 기체, 이륙 완료.",
    "en": "Vehicle 1 takeoff complete.",
    "level": 0,
    "group": "general"
@@ -319,7 +319,7 @@
    "id": "takeoff_done@2",
    "file": "takeoff_done@2.wav",
    "text": "2번 기체, 이륙 완료.",
-   "speak": "이번기체, 이륙 완료.",
+   "speak": "이번 기체, 이륙 완료.",
    "en": "Vehicle 2 takeoff complete.",
    "level": 0,
    "group": "general"
@@ -328,7 +328,7 @@
    "id": "takeoff_done@3",
    "file": "takeoff_done@3.wav",
    "text": "3번 기체, 이륙 완료.",
-   "speak": "삼번기체, 이륙 완료.",
+   "speak": "삼번 기체, 이륙 완료.",
    "en": "Vehicle 3 takeoff complete.",
    "level": 0,
    "group": "general"
@@ -337,7 +337,7 @@
    "id": "takeoff_done@4",
    "file": "takeoff_done@4.wav",
    "text": "4번 기체, 이륙 완료.",
-   "speak": "사번기체, 이륙 완료.",
+   "speak": "사번 기체, 이륙 완료.",
    "en": "Vehicle 4 takeoff complete.",
    "level": 0,
    "group": "general"
@@ -355,7 +355,7 @@
    "id": "wp_reached@1",
    "file": "wp_reached@1.wav",
    "text": "1번 기체, 웨이포인트 도달.",
-   "speak": "일번기체, 웨이포인트 도달.",
+   "speak": "일번 기체, 웨이포인트 도달.",
    "en": "Vehicle 1 waypoint reached.",
    "level": 0,
    "group": "general"
@@ -364,7 +364,7 @@
    "id": "wp_reached@2",
    "file": "wp_reached@2.wav",
    "text": "2번 기체, 웨이포인트 도달.",
-   "speak": "이번기체, 웨이포인트 도달.",
+   "speak": "이번 기체, 웨이포인트 도달.",
    "en": "Vehicle 2 waypoint reached.",
    "level": 0,
    "group": "general"
@@ -373,7 +373,7 @@
    "id": "wp_reached@3",
    "file": "wp_reached@3.wav",
    "text": "3번 기체, 웨이포인트 도달.",
-   "speak": "삼번기체, 웨이포인트 도달.",
+   "speak": "삼번 기체, 웨이포인트 도달.",
    "en": "Vehicle 3 waypoint reached.",
    "level": 0,
    "group": "general"
@@ -382,7 +382,7 @@
    "id": "wp_reached@4",
    "file": "wp_reached@4.wav",
    "text": "4번 기체, 웨이포인트 도달.",
-   "speak": "사번기체, 웨이포인트 도달.",
+   "speak": "사번 기체, 웨이포인트 도달.",
    "en": "Vehicle 4 waypoint reached.",
    "level": 0,
    "group": "general"
@@ -400,7 +400,7 @@
    "id": "mission_done@1",
    "file": "mission_done@1.wav",
    "text": "1번 기체, 임무 완료.",
-   "speak": "일번기체, 임무 완료.",
+   "speak": "일번 기체, 임무 완료.",
    "en": "Vehicle 1 mission complete.",
    "level": 0,
    "group": "general"
@@ -409,7 +409,7 @@
    "id": "mission_done@2",
    "file": "mission_done@2.wav",
    "text": "2번 기체, 임무 완료.",
-   "speak": "이번기체, 임무 완료.",
+   "speak": "이번 기체, 임무 완료.",
    "en": "Vehicle 2 mission complete.",
    "level": 0,
    "group": "general"
@@ -418,7 +418,7 @@
    "id": "mission_done@3",
    "file": "mission_done@3.wav",
    "text": "3번 기체, 임무 완료.",
-   "speak": "삼번기체, 임무 완료.",
+   "speak": "삼번 기체, 임무 완료.",
    "en": "Vehicle 3 mission complete.",
    "level": 0,
    "group": "general"
@@ -427,7 +427,7 @@
    "id": "mission_done@4",
    "file": "mission_done@4.wav",
    "text": "4번 기체, 임무 완료.",
-   "speak": "사번기체, 임무 완료.",
+   "speak": "사번 기체, 임무 완료.",
    "en": "Vehicle 4 mission complete.",
    "level": 0,
    "group": "general"
@@ -445,7 +445,7 @@
    "id": "landed@1",
    "file": "landed@1.wav",
    "text": "1번 기체, 착륙 완료.",
-   "speak": "일번기체, 착륙 완료.",
+   "speak": "일번 기체, 착륙 완료.",
    "en": "Vehicle 1 landed.",
    "level": 0,
    "group": "general"
@@ -454,7 +454,7 @@
    "id": "landed@2",
    "file": "landed@2.wav",
    "text": "2번 기체, 착륙 완료.",
-   "speak": "이번기체, 착륙 완료.",
+   "speak": "이번 기체, 착륙 완료.",
    "en": "Vehicle 2 landed.",
    "level": 0,
    "group": "general"
@@ -463,7 +463,7 @@
    "id": "landed@3",
    "file": "landed@3.wav",
    "text": "3번 기체, 착륙 완료.",
-   "speak": "삼번기체, 착륙 완료.",
+   "speak": "삼번 기체, 착륙 완료.",
    "en": "Vehicle 3 landed.",
    "level": 0,
    "group": "general"
@@ -472,7 +472,7 @@
    "id": "landed@4",
    "file": "landed@4.wav",
    "text": "4번 기체, 착륙 완료.",
-   "speak": "사번기체, 착륙 완료.",
+   "speak": "사번 기체, 착륙 완료.",
    "en": "Vehicle 4 landed.",
    "level": 0,
    "group": "general"
@@ -517,7 +517,7 @@
    "id": "acact_avoid@1",
    "file": "acact_avoid@1.wav",
    "text": "1번 기체, 자동 회피 시작.",
-   "speak": "일번기체, 자동 회피 시작.",
+   "speak": "일번 기체, 자동 회피 시작.",
    "en": "Vehicle 1 avoiding.",
    "level": 3,
    "group": "acact"
@@ -526,7 +526,7 @@
    "id": "acact_avoid@2",
    "file": "acact_avoid@2.wav",
    "text": "2번 기체, 자동 회피 시작.",
-   "speak": "이번기체, 자동 회피 시작.",
+   "speak": "이번 기체, 자동 회피 시작.",
    "en": "Vehicle 2 avoiding.",
    "level": 3,
    "group": "acact"
@@ -535,7 +535,7 @@
    "id": "acact_avoid@3",
    "file": "acact_avoid@3.wav",
    "text": "3번 기체, 자동 회피 시작.",
-   "speak": "삼번기체, 자동 회피 시작.",
+   "speak": "삼번 기체, 자동 회피 시작.",
    "en": "Vehicle 3 avoiding.",
    "level": 3,
    "group": "acact"
@@ -544,7 +544,7 @@
    "id": "acact_avoid@4",
    "file": "acact_avoid@4.wav",
    "text": "4번 기체, 자동 회피 시작.",
-   "speak": "사번기체, 자동 회피 시작.",
+   "speak": "사번 기체, 자동 회피 시작.",
    "en": "Vehicle 4 avoiding.",
    "level": 3,
    "group": "acact"
@@ -571,7 +571,7 @@
    "id": "acact_resume@1",
    "file": "acact_resume@1.wav",
    "text": "1번 기체, 회피 종료, 임무 복귀.",
-   "speak": "일번기체, 회피 종료, 임무 복귀.",
+   "speak": "일번 기체, 회피 종료, 임무 복귀.",
    "en": "Vehicle 1 avoidance complete, resuming mission.",
    "level": 1,
    "group": "acact"
@@ -580,7 +580,7 @@
    "id": "acact_resume@2",
    "file": "acact_resume@2.wav",
    "text": "2번 기체, 회피 종료, 임무 복귀.",
-   "speak": "이번기체, 회피 종료, 임무 복귀.",
+   "speak": "이번 기체, 회피 종료, 임무 복귀.",
    "en": "Vehicle 2 avoidance complete, resuming mission.",
    "level": 1,
    "group": "acact"
@@ -589,7 +589,7 @@
    "id": "acact_resume@3",
    "file": "acact_resume@3.wav",
    "text": "3번 기체, 회피 종료, 임무 복귀.",
-   "speak": "삼번기체, 회피 종료, 임무 복귀.",
+   "speak": "삼번 기체, 회피 종료, 임무 복귀.",
    "en": "Vehicle 3 avoidance complete, resuming mission.",
    "level": 1,
    "group": "acact"
@@ -598,7 +598,7 @@
    "id": "acact_resume@4",
    "file": "acact_resume@4.wav",
    "text": "4번 기체, 회피 종료, 임무 복귀.",
-   "speak": "사번기체, 회피 종료, 임무 복귀.",
+   "speak": "사번 기체, 회피 종료, 임무 복귀.",
    "en": "Vehicle 4 avoidance complete, resuming mission.",
    "level": 1,
    "group": "acact"
@@ -616,7 +616,7 @@
    "id": "operator_ctrl@1",
    "file": "operator_ctrl@1.wav",
    "text": "1번 기체, 운용자 제어 전환.",
-   "speak": "일번기체, 운용자 제어 전환.",
+   "speak": "일번 기체, 운용자 제어 전환.",
    "en": "Vehicle 1 operator control.",
    "level": 2,
    "group": "acact"
@@ -625,7 +625,7 @@
    "id": "operator_ctrl@2",
    "file": "operator_ctrl@2.wav",
    "text": "2번 기체, 운용자 제어 전환.",
-   "speak": "이번기체, 운용자 제어 전환.",
+   "speak": "이번 기체, 운용자 제어 전환.",
    "en": "Vehicle 2 operator control.",
    "level": 2,
    "group": "acact"
@@ -634,7 +634,7 @@
    "id": "operator_ctrl@3",
    "file": "operator_ctrl@3.wav",
    "text": "3번 기체, 운용자 제어 전환.",
-   "speak": "삼번기체, 운용자 제어 전환.",
+   "speak": "삼번 기체, 운용자 제어 전환.",
    "en": "Vehicle 3 operator control.",
    "level": 2,
    "group": "acact"
@@ -643,7 +643,7 @@
    "id": "operator_ctrl@4",
    "file": "operator_ctrl@4.wav",
    "text": "4번 기체, 운용자 제어 전환.",
-   "speak": "사번기체, 운용자 제어 전환.",
+   "speak": "사번 기체, 운용자 제어 전환.",
    "en": "Vehicle 4 operator control.",
    "level": 2,
    "group": "acact"
@@ -661,7 +661,7 @@
    "id": "batt_low@1",
    "file": "batt_low@1.wav",
    "text": "주의. 1번 기체, 배터리 부족.",
-   "speak": "주의. 일번기체, 배터리 부족.",
+   "speak": "주의. 일번 기체, 배터리 부족.",
    "en": "Caution. Vehicle 1 battery low.",
    "level": 2,
    "group": "safety"
@@ -670,7 +670,7 @@
    "id": "batt_low@2",
    "file": "batt_low@2.wav",
    "text": "주의. 2번 기체, 배터리 부족.",
-   "speak": "주의. 이번기체, 배터리 부족.",
+   "speak": "주의. 이번 기체, 배터리 부족.",
    "en": "Caution. Vehicle 2 battery low.",
    "level": 2,
    "group": "safety"
@@ -679,7 +679,7 @@
    "id": "batt_low@3",
    "file": "batt_low@3.wav",
    "text": "주의. 3번 기체, 배터리 부족.",
-   "speak": "주의. 삼번기체, 배터리 부족.",
+   "speak": "주의. 삼번 기체, 배터리 부족.",
    "en": "Caution. Vehicle 3 battery low.",
    "level": 2,
    "group": "safety"
@@ -688,7 +688,7 @@
    "id": "batt_low@4",
    "file": "batt_low@4.wav",
    "text": "주의. 4번 기체, 배터리 부족.",
-   "speak": "주의. 사번기체, 배터리 부족.",
+   "speak": "주의. 사번 기체, 배터리 부족.",
    "en": "Caution. Vehicle 4 battery low.",
    "level": 2,
    "group": "safety"
@@ -706,7 +706,7 @@
    "id": "batt_crit@1",
    "file": "batt_crit@1.wav",
    "text": "위험. 1번 기체, 배터리 부족.",
-   "speak": "위험. 일번기체, 배터리 부족.",
+   "speak": "위험. 일번 기체, 배터리 부족.",
    "en": "Warning. Vehicle 1 battery critical.",
    "level": 4,
    "group": "safety"
@@ -715,7 +715,7 @@
    "id": "batt_crit@2",
    "file": "batt_crit@2.wav",
    "text": "위험. 2번 기체, 배터리 부족.",
-   "speak": "위험. 이번기체, 배터리 부족.",
+   "speak": "위험. 이번 기체, 배터리 부족.",
    "en": "Warning. Vehicle 2 battery critical.",
    "level": 4,
    "group": "safety"
@@ -724,7 +724,7 @@
    "id": "batt_crit@3",
    "file": "batt_crit@3.wav",
    "text": "위험. 3번 기체, 배터리 부족.",
-   "speak": "위험. 삼번기체, 배터리 부족.",
+   "speak": "위험. 삼번 기체, 배터리 부족.",
    "en": "Warning. Vehicle 3 battery critical.",
    "level": 4,
    "group": "safety"
@@ -733,7 +733,7 @@
    "id": "batt_crit@4",
    "file": "batt_crit@4.wav",
    "text": "위험. 4번 기체, 배터리 부족.",
-   "speak": "위험. 사번기체, 배터리 부족.",
+   "speak": "위험. 사번 기체, 배터리 부족.",
    "en": "Warning. Vehicle 4 battery critical.",
    "level": 4,
    "group": "safety"
@@ -751,7 +751,7 @@
    "id": "link_lost@1",
    "file": "link_lost@1.wav",
    "text": "위험. 1번 기체, 통신 두절.",
-   "speak": "위험. 일번기체, 통신 두절.",
+   "speak": "위험. 일번 기체, 통신 두절.",
    "en": "Warning. Vehicle 1 link lost.",
    "level": 4,
    "group": "safety"
@@ -760,7 +760,7 @@
    "id": "link_lost@2",
    "file": "link_lost@2.wav",
    "text": "위험. 2번 기체, 통신 두절.",
-   "speak": "위험. 이번기체, 통신 두절.",
+   "speak": "위험. 이번 기체, 통신 두절.",
    "en": "Warning. Vehicle 2 link lost.",
    "level": 4,
    "group": "safety"
@@ -769,7 +769,7 @@
    "id": "link_lost@3",
    "file": "link_lost@3.wav",
    "text": "위험. 3번 기체, 통신 두절.",
-   "speak": "위험. 삼번기체, 통신 두절.",
+   "speak": "위험. 삼번 기체, 통신 두절.",
    "en": "Warning. Vehicle 3 link lost.",
    "level": 4,
    "group": "safety"
@@ -778,7 +778,7 @@
    "id": "link_lost@4",
    "file": "link_lost@4.wav",
    "text": "위험. 4번 기체, 통신 두절.",
-   "speak": "위험. 사번기체, 통신 두절.",
+   "speak": "위험. 사번 기체, 통신 두절.",
    "en": "Warning. Vehicle 4 link lost.",
    "level": 4,
    "group": "safety"
@@ -796,7 +796,7 @@
    "id": "link_back@1",
    "file": "link_back@1.wav",
    "text": "1번 기체, 통신 복구.",
-   "speak": "일번기체, 통신 복구.",
+   "speak": "일번 기체, 통신 복구.",
    "en": "Vehicle 1 link restored.",
    "level": 1,
    "group": "safety"
@@ -805,7 +805,7 @@
    "id": "link_back@2",
    "file": "link_back@2.wav",
    "text": "2번 기체, 통신 복구.",
-   "speak": "이번기체, 통신 복구.",
+   "speak": "이번 기체, 통신 복구.",
    "en": "Vehicle 2 link restored.",
    "level": 1,
    "group": "safety"
@@ -814,7 +814,7 @@
    "id": "link_back@3",
    "file": "link_back@3.wav",
    "text": "3번 기체, 통신 복구.",
-   "speak": "삼번기체, 통신 복구.",
+   "speak": "삼번 기체, 통신 복구.",
    "en": "Vehicle 3 link restored.",
    "level": 1,
    "group": "safety"
@@ -823,7 +823,7 @@
    "id": "link_back@4",
    "file": "link_back@4.wav",
    "text": "4번 기체, 통신 복구.",
-   "speak": "사번기체, 통신 복구.",
+   "speak": "사번 기체, 통신 복구.",
    "en": "Vehicle 4 link restored.",
    "level": 1,
    "group": "safety"
@@ -841,7 +841,7 @@
    "id": "rc_lost@1",
    "file": "rc_lost@1.wav",
    "text": "위험. 1번 기체, 조종기 신호 끊김.",
-   "speak": "위험. 일번기체, 조종기 신호 끊김.",
+   "speak": "위험. 일번 기체, 조종기 신호 끊김.",
    "en": "Warning. Vehicle 1 RC signal lost.",
    "level": 3,
    "group": "safety"
@@ -850,7 +850,7 @@
    "id": "rc_lost@2",
    "file": "rc_lost@2.wav",
    "text": "위험. 2번 기체, 조종기 신호 끊김.",
-   "speak": "위험. 이번기체, 조종기 신호 끊김.",
+   "speak": "위험. 이번 기체, 조종기 신호 끊김.",
    "en": "Warning. Vehicle 2 RC signal lost.",
    "level": 3,
    "group": "safety"
@@ -859,7 +859,7 @@
    "id": "rc_lost@3",
    "file": "rc_lost@3.wav",
    "text": "위험. 3번 기체, 조종기 신호 끊김.",
-   "speak": "위험. 삼번기체, 조종기 신호 끊김.",
+   "speak": "위험. 삼번 기체, 조종기 신호 끊김.",
    "en": "Warning. Vehicle 3 RC signal lost.",
    "level": 3,
    "group": "safety"
@@ -868,7 +868,7 @@
    "id": "rc_lost@4",
    "file": "rc_lost@4.wav",
    "text": "위험. 4번 기체, 조종기 신호 끊김.",
-   "speak": "위험. 사번기체, 조종기 신호 끊김.",
+   "speak": "위험. 사번 기체, 조종기 신호 끊김.",
    "en": "Warning. Vehicle 4 RC signal lost.",
    "level": 3,
    "group": "safety"
@@ -886,7 +886,7 @@
    "id": "rc_back@1",
    "file": "rc_back@1.wav",
    "text": "1번 기체, 조종기 신호 복구.",
-   "speak": "일번기체, 조종기 신호 복구.",
+   "speak": "일번 기체, 조종기 신호 복구.",
    "en": "Vehicle 1 RC signal restored.",
    "level": 1,
    "group": "safety"
@@ -895,7 +895,7 @@
    "id": "rc_back@2",
    "file": "rc_back@2.wav",
    "text": "2번 기체, 조종기 신호 복구.",
-   "speak": "이번기체, 조종기 신호 복구.",
+   "speak": "이번 기체, 조종기 신호 복구.",
    "en": "Vehicle 2 RC signal restored.",
    "level": 1,
    "group": "safety"
@@ -904,7 +904,7 @@
    "id": "rc_back@3",
    "file": "rc_back@3.wav",
    "text": "3번 기체, 조종기 신호 복구.",
-   "speak": "삼번기체, 조종기 신호 복구.",
+   "speak": "삼번 기체, 조종기 신호 복구.",
    "en": "Vehicle 3 RC signal restored.",
    "level": 1,
    "group": "safety"
@@ -913,7 +913,7 @@
    "id": "rc_back@4",
    "file": "rc_back@4.wav",
    "text": "4번 기체, 조종기 신호 복구.",
-   "speak": "사번기체, 조종기 신호 복구.",
+   "speak": "사번 기체, 조종기 신호 복구.",
    "en": "Vehicle 4 RC signal restored.",
    "level": 1,
    "group": "safety"
@@ -931,7 +931,7 @@
    "id": "gps_bad@1",
    "file": "gps_bad@1.wav",
    "text": "위험. 1번 기체, GPS 불안정.",
-   "speak": "위험. 일번기체, 지피에스 불안정.",
+   "speak": "위험. 일번 기체, 지피에스 불안정.",
    "en": "Warning. Vehicle 1 GPS unstable.",
    "level": 4,
    "group": "safety"
@@ -940,7 +940,7 @@
    "id": "gps_bad@2",
    "file": "gps_bad@2.wav",
    "text": "위험. 2번 기체, GPS 불안정.",
-   "speak": "위험. 이번기체, 지피에스 불안정.",
+   "speak": "위험. 이번 기체, 지피에스 불안정.",
    "en": "Warning. Vehicle 2 GPS unstable.",
    "level": 4,
    "group": "safety"
@@ -949,7 +949,7 @@
    "id": "gps_bad@3",
    "file": "gps_bad@3.wav",
    "text": "위험. 3번 기체, GPS 불안정.",
-   "speak": "위험. 삼번기체, 지피에스 불안정.",
+   "speak": "위험. 삼번 기체, 지피에스 불안정.",
    "en": "Warning. Vehicle 3 GPS unstable.",
    "level": 4,
    "group": "safety"
@@ -958,7 +958,7 @@
    "id": "gps_bad@4",
    "file": "gps_bad@4.wav",
    "text": "위험. 4번 기체, GPS 불안정.",
-   "speak": "위험. 사번기체, 지피에스 불안정.",
+   "speak": "위험. 사번 기체, 지피에스 불안정.",
    "en": "Warning. Vehicle 4 GPS unstable.",
    "level": 4,
    "group": "safety"
@@ -985,7 +985,7 @@
    "id": "check_vehicle@1",
    "file": "check_vehicle@1.wav",
    "text": "주의. 1번 기체, 상태 확인.",
-   "speak": "주의. 일번기체, 상태 확인.",
+   "speak": "주의. 일번 기체, 상태 확인.",
    "en": "Warning. Check vehicle 1.",
    "level": 3,
    "group": "safety"
@@ -994,7 +994,7 @@
    "id": "check_vehicle@2",
    "file": "check_vehicle@2.wav",
    "text": "주의. 2번 기체, 상태 확인.",
-   "speak": "주의. 이번기체, 상태 확인.",
+   "speak": "주의. 이번 기체, 상태 확인.",
    "en": "Warning. Check vehicle 2.",
    "level": 3,
    "group": "safety"
@@ -1003,7 +1003,7 @@
    "id": "check_vehicle@3",
    "file": "check_vehicle@3.wav",
    "text": "주의. 3번 기체, 상태 확인.",
-   "speak": "주의. 삼번기체, 상태 확인.",
+   "speak": "주의. 삼번 기체, 상태 확인.",
    "en": "Warning. Check vehicle 3.",
    "level": 3,
    "group": "safety"
@@ -1012,7 +1012,7 @@
    "id": "check_vehicle@4",
    "file": "check_vehicle@4.wav",
    "text": "주의. 4번 기체, 상태 확인.",
-   "speak": "주의. 사번기체, 상태 확인.",
+   "speak": "주의. 사번 기체, 상태 확인.",
    "en": "Warning. Check vehicle 4.",
    "level": 3,
    "group": "safety"
@@ -1030,7 +1030,7 @@
    "id": "dup_id@1",
    "file": "dup_id@1.wav",
    "text": "주의. 1번 기체, 아이디 중복.",
-   "speak": "주의. 일번기체, 아이디 중복.",
+   "speak": "주의. 일번 기체, 아이디 중복.",
    "en": "Caution. Vehicle 1 ID used twice.",
    "level": 3,
    "group": "safety"
@@ -1039,7 +1039,7 @@
    "id": "dup_id@2",
    "file": "dup_id@2.wav",
    "text": "주의. 2번 기체, 아이디 중복.",
-   "speak": "주의. 이번기체, 아이디 중복.",
+   "speak": "주의. 이번 기체, 아이디 중복.",
    "en": "Caution. Vehicle 2 ID used twice.",
    "level": 3,
    "group": "safety"
@@ -1048,7 +1048,7 @@
    "id": "dup_id@3",
    "file": "dup_id@3.wav",
    "text": "주의. 3번 기체, 아이디 중복.",
-   "speak": "주의. 삼번기체, 아이디 중복.",
+   "speak": "주의. 삼번 기체, 아이디 중복.",
    "en": "Caution. Vehicle 3 ID used twice.",
    "level": 3,
    "group": "safety"
@@ -1057,9 +1057,126 @@
    "id": "dup_id@4",
    "file": "dup_id@4.wav",
    "text": "주의. 4번 기체, 아이디 중복.",
-   "speak": "주의. 사번기체, 아이디 중복.",
+   "speak": "주의. 사번 기체, 아이디 중복.",
    "en": "Caution. Vehicle 4 ID used twice.",
    "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport",
+   "file": "rc_noreport.wav",
+   "text": "주의. 조종기 상태 보고 없음.",
+   "speak": "주의. 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport@1",
+   "file": "rc_noreport@1.wav",
+   "text": "주의. 1번 기체, 조종기 상태 보고 없음.",
+   "speak": "주의. 일번 기체, 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle 1 reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport@2",
+   "file": "rc_noreport@2.wav",
+   "text": "주의. 2번 기체, 조종기 상태 보고 없음.",
+   "speak": "주의. 이번 기체, 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle 2 reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport@3",
+   "file": "rc_noreport@3.wav",
+   "text": "주의. 3번 기체, 조종기 상태 보고 없음.",
+   "speak": "주의. 삼번 기체, 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle 3 reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "rc_noreport@4",
+   "file": "rc_noreport@4.wav",
+   "text": "주의. 4번 기체, 조종기 상태 보고 없음.",
+   "speak": "주의. 사번 기체, 조종기 상태 보고 없음.",
+   "en": "Caution. Vehicle 4 reports no RC state.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost",
+   "file": "acact_glost.wav",
+   "text": "경고. ACACT 위치 수신 끊김.",
+   "speak": "경고. 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost@1",
+   "file": "acact_glost@1.wav",
+   "text": "경고. 1번 기체, ACACT 위치 수신 끊김.",
+   "speak": "경고. 일번 기체, 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle 1 ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost@2",
+   "file": "acact_glost@2.wav",
+   "text": "경고. 2번 기체, ACACT 위치 수신 끊김.",
+   "speak": "경고. 이번 기체, 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle 2 ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost@3",
+   "file": "acact_glost@3.wav",
+   "text": "경고. 3번 기체, ACACT 위치 수신 끊김.",
+   "speak": "경고. 삼번 기체, 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle 3 ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "acact_glost@4",
+   "file": "acact_glost@4.wav",
+   "text": "경고. 4번 기체, ACACT 위치 수신 끊김.",
+   "speak": "경고. 사번 기체, 에이캑트 위치 수신 끊김.",
+   "en": "Warning. Vehicle 4 ACACT position lost.",
+   "level": 3,
+   "group": "safety"
+  },
+  {
+   "id": "modem_xtalk",
+   "file": "modem_xtalk.wav",
+   "text": "주의. 무선모뎀 간섭 의심.",
+   "speak": "주의. 무선모뎀 간섭 의심.",
+   "en": "Caution. Radio modem interference suspected.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "opmode_check",
+   "file": "opmode_check.wav",
+   "text": "주의. 기체 종류 확인 필요.",
+   "speak": "주의. 기체 종류 확인 필요.",
+   "en": "Caution. Check vehicle type.",
+   "level": 2,
+   "group": "safety"
+  },
+  {
+   "id": "alert_generic",
+   "file": "alert_generic.wav",
+   "text": "알림을 확인하세요.",
+   "speak": "알림을 확인하세요.",
+   "en": "Please check the alert.",
+   "level": 1,
    "group": "safety"
   },
   {
@@ -1075,7 +1192,7 @@
    "id": "target_changed@1",
    "file": "target_changed@1.wav",
    "text": "명령 대상, 1번 기체로 변경.",
-   "speak": "명령 대상, 일번기체로 변경.",
+   "speak": "명령 대상, 일번 기체로 변경.",
    "en": "Command target changed to vehicle 1.",
    "level": 3,
    "group": "safety"
@@ -1084,7 +1201,7 @@
    "id": "target_changed@2",
    "file": "target_changed@2.wav",
    "text": "명령 대상, 2번 기체로 변경.",
-   "speak": "명령 대상, 이번기체로 변경.",
+   "speak": "명령 대상, 이번 기체로 변경.",
    "en": "Command target changed to vehicle 2.",
    "level": 3,
    "group": "safety"
@@ -1093,7 +1210,7 @@
    "id": "target_changed@3",
    "file": "target_changed@3.wav",
    "text": "명령 대상, 3번 기체로 변경.",
-   "speak": "명령 대상, 삼번기체로 변경.",
+   "speak": "명령 대상, 삼번 기체로 변경.",
    "en": "Command target changed to vehicle 3.",
    "level": 3,
    "group": "safety"
@@ -1102,7 +1219,7 @@
    "id": "target_changed@4",
    "file": "target_changed@4.wav",
    "text": "명령 대상, 4번 기체로 변경.",
-   "speak": "명령 대상, 사번기체로 변경.",
+   "speak": "명령 대상, 사번 기체로 변경.",
    "en": "Command target changed to vehicle 4.",
    "level": 3,
    "group": "safety"
@@ -1120,7 +1237,7 @@
    "id": "rc_check_off@1",
    "file": "rc_check_off@1.wav",
    "text": "1번 기체, 조종기를 끄세요.",
-   "speak": "일번기체, 조종기를 끄세요.",
+   "speak": "일번 기체, 조종기를 끄세요.",
    "en": "Vehicle 1, switch the transmitter off.",
    "level": 1,
    "group": "general"
@@ -1129,7 +1246,7 @@
    "id": "rc_check_off@2",
    "file": "rc_check_off@2.wav",
    "text": "2번 기체, 조종기를 끄세요.",
-   "speak": "이번기체, 조종기를 끄세요.",
+   "speak": "이번 기체, 조종기를 끄세요.",
    "en": "Vehicle 2, switch the transmitter off.",
    "level": 1,
    "group": "general"
@@ -1138,7 +1255,7 @@
    "id": "rc_check_off@3",
    "file": "rc_check_off@3.wav",
    "text": "3번 기체, 조종기를 끄세요.",
-   "speak": "삼번기체, 조종기를 끄세요.",
+   "speak": "삼번 기체, 조종기를 끄세요.",
    "en": "Vehicle 3, switch the transmitter off.",
    "level": 1,
    "group": "general"
@@ -1147,7 +1264,7 @@
    "id": "rc_check_off@4",
    "file": "rc_check_off@4.wav",
    "text": "4번 기체, 조종기를 끄세요.",
-   "speak": "사번기체, 조종기를 끄세요.",
+   "speak": "사번 기체, 조종기를 끄세요.",
    "en": "Vehicle 4, switch the transmitter off.",
    "level": 1,
    "group": "general"
@@ -1165,7 +1282,7 @@
    "id": "rc_check_on@1",
    "file": "rc_check_on@1.wav",
    "text": "1번 기체, 끊김 확인. 조종기를 켜세요.",
-   "speak": "일번기체, 끊김 확인. 조종기를 켜세요.",
+   "speak": "일번 기체, 끊김 확인. 조종기를 켜세요.",
    "en": "Vehicle 1, loss detected. Switch the transmitter on.",
    "level": 1,
    "group": "general"
@@ -1174,7 +1291,7 @@
    "id": "rc_check_on@2",
    "file": "rc_check_on@2.wav",
    "text": "2번 기체, 끊김 확인. 조종기를 켜세요.",
-   "speak": "이번기체, 끊김 확인. 조종기를 켜세요.",
+   "speak": "이번 기체, 끊김 확인. 조종기를 켜세요.",
    "en": "Vehicle 2, loss detected. Switch the transmitter on.",
    "level": 1,
    "group": "general"
@@ -1183,7 +1300,7 @@
    "id": "rc_check_on@3",
    "file": "rc_check_on@3.wav",
    "text": "3번 기체, 끊김 확인. 조종기를 켜세요.",
-   "speak": "삼번기체, 끊김 확인. 조종기를 켜세요.",
+   "speak": "삼번 기체, 끊김 확인. 조종기를 켜세요.",
    "en": "Vehicle 3, loss detected. Switch the transmitter on.",
    "level": 1,
    "group": "general"
@@ -1192,7 +1309,7 @@
    "id": "rc_check_on@4",
    "file": "rc_check_on@4.wav",
    "text": "4번 기체, 끊김 확인. 조종기를 켜세요.",
-   "speak": "사번기체, 끊김 확인. 조종기를 켜세요.",
+   "speak": "사번 기체, 끊김 확인. 조종기를 켜세요.",
    "en": "Vehicle 4, loss detected. Switch the transmitter on.",
    "level": 1,
    "group": "general"
@@ -1210,7 +1327,7 @@
    "id": "rc_check_ok@1",
    "file": "rc_check_ok@1.wav",
    "text": "1번 기체, 조종기 점검 완료.",
-   "speak": "일번기체, 조종기 점검 완료.",
+   "speak": "일번 기체, 조종기 점검 완료.",
    "en": "Vehicle 1 transmitter check complete.",
    "level": 1,
    "group": "general"
@@ -1219,7 +1336,7 @@
    "id": "rc_check_ok@2",
    "file": "rc_check_ok@2.wav",
    "text": "2번 기체, 조종기 점검 완료.",
-   "speak": "이번기체, 조종기 점검 완료.",
+   "speak": "이번 기체, 조종기 점검 완료.",
    "en": "Vehicle 2 transmitter check complete.",
    "level": 1,
    "group": "general"
@@ -1228,7 +1345,7 @@
    "id": "rc_check_ok@3",
    "file": "rc_check_ok@3.wav",
    "text": "3번 기체, 조종기 점검 완료.",
-   "speak": "삼번기체, 조종기 점검 완료.",
+   "speak": "삼번 기체, 조종기 점검 완료.",
    "en": "Vehicle 3 transmitter check complete.",
    "level": 1,
    "group": "general"
@@ -1237,7 +1354,7 @@
    "id": "rc_check_ok@4",
    "file": "rc_check_ok@4.wav",
    "text": "4번 기체, 조종기 점검 완료.",
-   "speak": "사번기체, 조종기 점검 완료.",
+   "speak": "사번 기체, 조종기 점검 완료.",
    "en": "Vehicle 4 transmitter check complete.",
    "level": 1,
    "group": "general"
@@ -1255,7 +1372,7 @@
    "id": "rc_check_fail@1",
    "file": "rc_check_fail@1.wav",
    "text": "주의. 1번 기체, 조종기 끊김 미감지.",
-   "speak": "주의. 일번기체, 조종기 끊김 미감지.",
+   "speak": "주의. 일번 기체, 조종기 끊김 미감지.",
    "en": "Caution. Vehicle 1 RC loss not detected.",
    "level": 2,
    "group": "safety"
@@ -1264,7 +1381,7 @@
    "id": "rc_check_fail@2",
    "file": "rc_check_fail@2.wav",
    "text": "주의. 2번 기체, 조종기 끊김 미감지.",
-   "speak": "주의. 이번기체, 조종기 끊김 미감지.",
+   "speak": "주의. 이번 기체, 조종기 끊김 미감지.",
    "en": "Caution. Vehicle 2 RC loss not detected.",
    "level": 2,
    "group": "safety"
@@ -1273,7 +1390,7 @@
    "id": "rc_check_fail@3",
    "file": "rc_check_fail@3.wav",
    "text": "주의. 3번 기체, 조종기 끊김 미감지.",
-   "speak": "주의. 삼번기체, 조종기 끊김 미감지.",
+   "speak": "주의. 삼번 기체, 조종기 끊김 미감지.",
    "en": "Caution. Vehicle 3 RC loss not detected.",
    "level": 2,
    "group": "safety"
@@ -1282,7 +1399,7 @@
    "id": "rc_check_fail@4",
    "file": "rc_check_fail@4.wav",
    "text": "주의. 4번 기체, 조종기 끊김 미감지.",
-   "speak": "주의. 사번기체, 조종기 끊김 미감지.",
+   "speak": "주의. 사번 기체, 조종기 끊김 미감지.",
    "en": "Caution. Vehicle 4 RC loss not detected.",
    "level": 2,
    "group": "safety"
@@ -1300,7 +1417,7 @@
    "id": "conn_wifi@1",
    "file": "conn_wifi@1.wav",
    "text": "1번 기체, 와이파이로 연결.",
-   "speak": "일번기체, 와이파이로 연결.",
+   "speak": "일번 기체, 와이파이로 연결.",
    "en": "Vehicle 1 connected over Wi-Fi.",
    "level": 0,
    "group": "general"
@@ -1309,7 +1426,7 @@
    "id": "conn_wifi@2",
    "file": "conn_wifi@2.wav",
    "text": "2번 기체, 와이파이로 연결.",
-   "speak": "이번기체, 와이파이로 연결.",
+   "speak": "이번 기체, 와이파이로 연결.",
    "en": "Vehicle 2 connected over Wi-Fi.",
    "level": 0,
    "group": "general"
@@ -1318,7 +1435,7 @@
    "id": "conn_wifi@3",
    "file": "conn_wifi@3.wav",
    "text": "3번 기체, 와이파이로 연결.",
-   "speak": "삼번기체, 와이파이로 연결.",
+   "speak": "삼번 기체, 와이파이로 연결.",
    "en": "Vehicle 3 connected over Wi-Fi.",
    "level": 0,
    "group": "general"
@@ -1327,7 +1444,7 @@
    "id": "conn_wifi@4",
    "file": "conn_wifi@4.wav",
    "text": "4번 기체, 와이파이로 연결.",
-   "speak": "사번기체, 와이파이로 연결.",
+   "speak": "사번 기체, 와이파이로 연결.",
    "en": "Vehicle 4 connected over Wi-Fi.",
    "level": 0,
    "group": "general"
@@ -1345,7 +1462,7 @@
    "id": "conn_usb@1",
    "file": "conn_usb@1.wav",
    "text": "1번 기체, USB로 연결.",
-   "speak": "일번기체, 유에스비로 연결.",
+   "speak": "일번 기체, 유에스비로 연결.",
    "en": "Vehicle 1 connected over USB.",
    "level": 0,
    "group": "general"
@@ -1354,7 +1471,7 @@
    "id": "conn_usb@2",
    "file": "conn_usb@2.wav",
    "text": "2번 기체, USB로 연결.",
-   "speak": "이번기체, 유에스비로 연결.",
+   "speak": "이번 기체, 유에스비로 연결.",
    "en": "Vehicle 2 connected over USB.",
    "level": 0,
    "group": "general"
@@ -1363,7 +1480,7 @@
    "id": "conn_usb@3",
    "file": "conn_usb@3.wav",
    "text": "3번 기체, USB로 연결.",
-   "speak": "삼번기체, 유에스비로 연결.",
+   "speak": "삼번 기체, 유에스비로 연결.",
    "en": "Vehicle 3 connected over USB.",
    "level": 0,
    "group": "general"
@@ -1372,7 +1489,7 @@
    "id": "conn_usb@4",
    "file": "conn_usb@4.wav",
    "text": "4번 기체, USB로 연결.",
-   "speak": "사번기체, 유에스비로 연결.",
+   "speak": "사번 기체, 유에스비로 연결.",
    "en": "Vehicle 4 connected over USB.",
    "level": 0,
    "group": "general"
@@ -1390,7 +1507,7 @@
    "id": "conn_radio@1",
    "file": "conn_radio@1.wav",
    "text": "1번 기체, 무선 모뎀으로 연결.",
-   "speak": "일번기체, 무선 모뎀으로 연결.",
+   "speak": "일번 기체, 무선 모뎀으로 연결.",
    "en": "Vehicle 1 connected over the telemetry radio.",
    "level": 0,
    "group": "general"
@@ -1399,7 +1516,7 @@
    "id": "conn_radio@2",
    "file": "conn_radio@2.wav",
    "text": "2번 기체, 무선 모뎀으로 연결.",
-   "speak": "이번기체, 무선 모뎀으로 연결.",
+   "speak": "이번 기체, 무선 모뎀으로 연결.",
    "en": "Vehicle 2 connected over the telemetry radio.",
    "level": 0,
    "group": "general"
@@ -1408,7 +1525,7 @@
    "id": "conn_radio@3",
    "file": "conn_radio@3.wav",
    "text": "3번 기체, 무선 모뎀으로 연결.",
-   "speak": "삼번기체, 무선 모뎀으로 연결.",
+   "speak": "삼번 기체, 무선 모뎀으로 연결.",
    "en": "Vehicle 3 connected over the telemetry radio.",
    "level": 0,
    "group": "general"
@@ -1417,7 +1534,7 @@
    "id": "conn_radio@4",
    "file": "conn_radio@4.wav",
    "text": "4번 기체, 무선 모뎀으로 연결.",
-   "speak": "사번기체, 무선 모뎀으로 연결.",
+   "speak": "사번 기체, 무선 모뎀으로 연결.",
    "en": "Vehicle 4 connected over the telemetry radio.",
    "level": 0,
    "group": "general"
@@ -1435,7 +1552,7 @@
    "id": "conn_net@1",
    "file": "conn_net@1.wav",
    "text": "1번 기체, 네트워크로 연결.",
-   "speak": "일번기체, 네트워크로 연결.",
+   "speak": "일번 기체, 네트워크로 연결.",
    "en": "Vehicle 1 connected over the network.",
    "level": 0,
    "group": "general"
@@ -1444,7 +1561,7 @@
    "id": "conn_net@2",
    "file": "conn_net@2.wav",
    "text": "2번 기체, 네트워크로 연결.",
-   "speak": "이번기체, 네트워크로 연결.",
+   "speak": "이번 기체, 네트워크로 연결.",
    "en": "Vehicle 2 connected over the network.",
    "level": 0,
    "group": "general"
@@ -1453,7 +1570,7 @@
    "id": "conn_net@3",
    "file": "conn_net@3.wav",
    "text": "3번 기체, 네트워크로 연결.",
-   "speak": "삼번기체, 네트워크로 연결.",
+   "speak": "삼번 기체, 네트워크로 연결.",
    "en": "Vehicle 3 connected over the network.",
    "level": 0,
    "group": "general"
@@ -1462,7 +1579,7 @@
    "id": "conn_net@4",
    "file": "conn_net@4.wav",
    "text": "4번 기체, 네트워크로 연결.",
-   "speak": "사번기체, 네트워크로 연결.",
+   "speak": "사번 기체, 네트워크로 연결.",
    "en": "Vehicle 4 connected over the network.",
    "level": 0,
    "group": "general"
@@ -1480,7 +1597,7 @@
    "id": "conn_unstable@1",
    "file": "conn_unstable@1.wav",
    "text": "주의. 1번 기체, 통신 불안정.",
-   "speak": "주의. 일번기체, 통신 불안정.",
+   "speak": "주의. 일번 기체, 통신 불안정.",
    "en": "Caution. Vehicle 1 link unstable.",
    "level": 2,
    "group": "safety"
@@ -1489,7 +1606,7 @@
    "id": "conn_unstable@2",
    "file": "conn_unstable@2.wav",
    "text": "주의. 2번 기체, 통신 불안정.",
-   "speak": "주의. 이번기체, 통신 불안정.",
+   "speak": "주의. 이번 기체, 통신 불안정.",
    "en": "Caution. Vehicle 2 link unstable.",
    "level": 2,
    "group": "safety"
@@ -1498,7 +1615,7 @@
    "id": "conn_unstable@3",
    "file": "conn_unstable@3.wav",
    "text": "주의. 3번 기체, 통신 불안정.",
-   "speak": "주의. 삼번기체, 통신 불안정.",
+   "speak": "주의. 삼번 기체, 통신 불안정.",
    "en": "Caution. Vehicle 3 link unstable.",
    "level": 2,
    "group": "safety"
@@ -1507,7 +1624,7 @@
    "id": "conn_unstable@4",
    "file": "conn_unstable@4.wav",
    "text": "주의. 4번 기체, 통신 불안정.",
-   "speak": "주의. 사번기체, 통신 불안정.",
+   "speak": "주의. 사번 기체, 통신 불안정.",
    "en": "Caution. Vehicle 4 link unstable.",
    "level": 2,
    "group": "safety"
@@ -1534,7 +1651,7 @@
    "id": "st_head@1",
    "file": "st_head@1.wav",
    "text": "1번 기체 상태.",
-   "speak": "일번기체 상태.",
+   "speak": "일번 기체 상태.",
    "en": "Vehicle 1 status.",
    "level": 0,
    "group": "assist"
@@ -1543,7 +1660,7 @@
    "id": "st_head@2",
    "file": "st_head@2.wav",
    "text": "2번 기체 상태.",
-   "speak": "이번기체 상태.",
+   "speak": "이번 기체 상태.",
    "en": "Vehicle 2 status.",
    "level": 0,
    "group": "assist"
@@ -1552,7 +1669,7 @@
    "id": "st_head@3",
    "file": "st_head@3.wav",
    "text": "3번 기체 상태.",
-   "speak": "삼번기체 상태.",
+   "speak": "삼번 기체 상태.",
    "en": "Vehicle 3 status.",
    "level": 0,
    "group": "assist"
@@ -1561,7 +1678,7 @@
    "id": "st_head@4",
    "file": "st_head@4.wav",
    "text": "4번 기체 상태.",
-   "speak": "사번기체 상태.",
+   "speak": "사번 기체 상태.",
    "en": "Vehicle 4 status.",
    "level": 0,
    "group": "assist"
@@ -1579,7 +1696,7 @@
    "id": "uav_n@1",
    "file": "uav_n@1.wav",
    "text": "1번 기체.",
-   "speak": "일번기체.",
+   "speak": "일번 기체.",
    "en": "Vehicle 1.",
    "level": 0,
    "group": "assist"
@@ -1588,7 +1705,7 @@
    "id": "uav_n@2",
    "file": "uav_n@2.wav",
    "text": "2번 기체.",
-   "speak": "이번기체.",
+   "speak": "이번 기체.",
    "en": "Vehicle 2.",
    "level": 0,
    "group": "assist"
@@ -1597,7 +1714,7 @@
    "id": "uav_n@3",
    "file": "uav_n@3.wav",
    "text": "3번 기체.",
-   "speak": "삼번기체.",
+   "speak": "삼번 기체.",
    "en": "Vehicle 3.",
    "level": 0,
    "group": "assist"
@@ -1606,7 +1723,7 @@
    "id": "uav_n@4",
    "file": "uav_n@4.wav",
    "text": "4번 기체.",
-   "speak": "사번기체.",
+   "speak": "사번 기체.",
    "en": "Vehicle 4.",
    "level": 0,
    "group": "assist"
@@ -1812,9 +1929,9 @@
   {
    "id": "form_ready",
    "file": "form_ready.wav",
-   "text": "편대 출발 준비 완료.",
-   "speak": "편대 출발 준비 완료.",
-   "en": "Formation ready to go.",
+   "text": "모든 기체 도착. 편대 출발 준비 완료.",
+   "speak": "모든 기체 도착. 편대 출발 준비 완료.",
+   "en": "All vehicles in position. Formation ready to go.",
    "level": 1,
    "group": "plan"
   },
@@ -1831,7 +1948,7 @@
    "id": "anomaly@1",
    "file": "anomaly@1.wav",
    "text": "위험. 1번 기체, 이상 감지.",
-   "speak": "위험. 일번기체, 이상 감지.",
+   "speak": "위험. 일번 기체, 이상 감지.",
    "en": "Warning. Vehicle 1 anomaly.",
    "level": 4,
    "group": "safety"
@@ -1840,7 +1957,7 @@
    "id": "anomaly@2",
    "file": "anomaly@2.wav",
    "text": "위험. 2번 기체, 이상 감지.",
-   "speak": "위험. 이번기체, 이상 감지.",
+   "speak": "위험. 이번 기체, 이상 감지.",
    "en": "Warning. Vehicle 2 anomaly.",
    "level": 4,
    "group": "safety"
@@ -1849,7 +1966,7 @@
    "id": "anomaly@3",
    "file": "anomaly@3.wav",
    "text": "위험. 3번 기체, 이상 감지.",
-   "speak": "위험. 삼번기체, 이상 감지.",
+   "speak": "위험. 삼번 기체, 이상 감지.",
    "en": "Warning. Vehicle 3 anomaly.",
    "level": 4,
    "group": "safety"
@@ -1858,7 +1975,7 @@
    "id": "anomaly@4",
    "file": "anomaly@4.wav",
    "text": "위험. 4번 기체, 이상 감지.",
-   "speak": "위험. 사번기체, 이상 감지.",
+   "speak": "위험. 사번 기체, 이상 감지.",
    "en": "Warning. Vehicle 4 anomaly.",
    "level": 4,
    "group": "safety"
@@ -1894,7 +2011,7 @@
    "id": "gps_degraded@1",
    "file": "gps_degraded@1.wav",
    "text": "주의. 1번 기체, GPS 정확도 저하.",
-   "speak": "주의. 일번기체, 지피에스 정확도 저하.",
+   "speak": "주의. 일번 기체, 지피에스 정확도 저하.",
    "en": "Caution. Vehicle 1 GPS accuracy low.",
    "level": 1,
    "group": "safety"
@@ -1903,7 +2020,7 @@
    "id": "gps_degraded@2",
    "file": "gps_degraded@2.wav",
    "text": "주의. 2번 기체, GPS 정확도 저하.",
-   "speak": "주의. 이번기체, 지피에스 정확도 저하.",
+   "speak": "주의. 이번 기체, 지피에스 정확도 저하.",
    "en": "Caution. Vehicle 2 GPS accuracy low.",
    "level": 1,
    "group": "safety"
@@ -1912,7 +2029,7 @@
    "id": "gps_degraded@3",
    "file": "gps_degraded@3.wav",
    "text": "주의. 3번 기체, GPS 정확도 저하.",
-   "speak": "주의. 삼번기체, 지피에스 정확도 저하.",
+   "speak": "주의. 삼번 기체, 지피에스 정확도 저하.",
    "en": "Caution. Vehicle 3 GPS accuracy low.",
    "level": 1,
    "group": "safety"
@@ -1921,7 +2038,7 @@
    "id": "gps_degraded@4",
    "file": "gps_degraded@4.wav",
    "text": "주의. 4번 기체, GPS 정확도 저하.",
-   "speak": "주의. 사번기체, 지피에스 정확도 저하.",
+   "speak": "주의. 사번 기체, 지피에스 정확도 저하.",
    "en": "Caution. Vehicle 4 GPS accuracy low.",
    "level": 1,
    "group": "safety"
@@ -1975,7 +2092,7 @@
    "id": "upload_ok@1",
    "file": "upload_ok@1.wav",
    "text": "1번 기체, 미션 전송 완료.",
-   "speak": "일번기체, 미션 전송 완료.",
+   "speak": "일번 기체, 미션 전송 완료.",
    "en": "Vehicle 1 mission sent.",
    "level": 0,
    "group": "general"
@@ -1984,7 +2101,7 @@
    "id": "upload_ok@2",
    "file": "upload_ok@2.wav",
    "text": "2번 기체, 미션 전송 완료.",
-   "speak": "이번기체, 미션 전송 완료.",
+   "speak": "이번 기체, 미션 전송 완료.",
    "en": "Vehicle 2 mission sent.",
    "level": 0,
    "group": "general"
@@ -1993,7 +2110,7 @@
    "id": "upload_ok@3",
    "file": "upload_ok@3.wav",
    "text": "3번 기체, 미션 전송 완료.",
-   "speak": "삼번기체, 미션 전송 완료.",
+   "speak": "삼번 기체, 미션 전송 완료.",
    "en": "Vehicle 3 mission sent.",
    "level": 0,
    "group": "general"
@@ -2002,7 +2119,7 @@
    "id": "upload_ok@4",
    "file": "upload_ok@4.wav",
    "text": "4번 기체, 미션 전송 완료.",
-   "speak": "사번기체, 미션 전송 완료.",
+   "speak": "사번 기체, 미션 전송 완료.",
    "en": "Vehicle 4 mission sent.",
    "level": 0,
    "group": "general"
@@ -2020,7 +2137,7 @@
    "id": "upload_fail@1",
    "file": "upload_fail@1.wav",
    "text": "1번 기체, 미션 전송 실패.",
-   "speak": "일번기체, 미션 전송 실패.",
+   "speak": "일번 기체, 미션 전송 실패.",
    "en": "Warning. Vehicle 1 mission send failed.",
    "level": 3,
    "group": "general"
@@ -2029,7 +2146,7 @@
    "id": "upload_fail@2",
    "file": "upload_fail@2.wav",
    "text": "2번 기체, 미션 전송 실패.",
-   "speak": "이번기체, 미션 전송 실패.",
+   "speak": "이번 기체, 미션 전송 실패.",
    "en": "Warning. Vehicle 2 mission send failed.",
    "level": 3,
    "group": "general"
@@ -2038,7 +2155,7 @@
    "id": "upload_fail@3",
    "file": "upload_fail@3.wav",
    "text": "3번 기체, 미션 전송 실패.",
-   "speak": "삼번기체, 미션 전송 실패.",
+   "speak": "삼번 기체, 미션 전송 실패.",
    "en": "Warning. Vehicle 3 mission send failed.",
    "level": 3,
    "group": "general"
@@ -2047,7 +2164,7 @@
    "id": "upload_fail@4",
    "file": "upload_fail@4.wav",
    "text": "4번 기체, 미션 전송 실패.",
-   "speak": "사번기체, 미션 전송 실패.",
+   "speak": "사번 기체, 미션 전송 실패.",
    "en": "Warning. Vehicle 4 mission send failed.",
    "level": 3,
    "group": "general"
@@ -2128,7 +2245,7 @@
    "id": "mode_manual@1",
    "file": "mode_manual@1.wav",
    "text": "1번 기체, 수동 모드.",
-   "speak": "일번기체, 수동 모드.",
+   "speak": "일번 기체, 수동 모드.",
    "en": "Vehicle 1 Manual mode.",
    "level": 1,
    "group": "mode"
@@ -2137,7 +2254,7 @@
    "id": "mode_manual@2",
    "file": "mode_manual@2.wav",
    "text": "2번 기체, 수동 모드.",
-   "speak": "이번기체, 수동 모드.",
+   "speak": "이번 기체, 수동 모드.",
    "en": "Vehicle 2 Manual mode.",
    "level": 1,
    "group": "mode"
@@ -2146,7 +2263,7 @@
    "id": "mode_manual@3",
    "file": "mode_manual@3.wav",
    "text": "3번 기체, 수동 모드.",
-   "speak": "삼번기체, 수동 모드.",
+   "speak": "삼번 기체, 수동 모드.",
    "en": "Vehicle 3 Manual mode.",
    "level": 1,
    "group": "mode"
@@ -2155,7 +2272,7 @@
    "id": "mode_manual@4",
    "file": "mode_manual@4.wav",
    "text": "4번 기체, 수동 모드.",
-   "speak": "사번기체, 수동 모드.",
+   "speak": "사번 기체, 수동 모드.",
    "en": "Vehicle 4 Manual mode.",
    "level": 1,
    "group": "mode"
@@ -2173,7 +2290,7 @@
    "id": "mode_stab@1",
    "file": "mode_stab@1.wav",
    "text": "1번 기체, 스테빌라이즈 모드.",
-   "speak": "일번기체, 스테빌라이즈 모드.",
+   "speak": "일번 기체, 스테빌라이즈 모드.",
    "en": "Vehicle 1 Stabilize mode.",
    "level": 1,
    "group": "mode"
@@ -2182,7 +2299,7 @@
    "id": "mode_stab@2",
    "file": "mode_stab@2.wav",
    "text": "2번 기체, 스테빌라이즈 모드.",
-   "speak": "이번기체, 스테빌라이즈 모드.",
+   "speak": "이번 기체, 스테빌라이즈 모드.",
    "en": "Vehicle 2 Stabilize mode.",
    "level": 1,
    "group": "mode"
@@ -2191,7 +2308,7 @@
    "id": "mode_stab@3",
    "file": "mode_stab@3.wav",
    "text": "3번 기체, 스테빌라이즈 모드.",
-   "speak": "삼번기체, 스테빌라이즈 모드.",
+   "speak": "삼번 기체, 스테빌라이즈 모드.",
    "en": "Vehicle 3 Stabilize mode.",
    "level": 1,
    "group": "mode"
@@ -2200,7 +2317,7 @@
    "id": "mode_stab@4",
    "file": "mode_stab@4.wav",
    "text": "4번 기체, 스테빌라이즈 모드.",
-   "speak": "사번기체, 스테빌라이즈 모드.",
+   "speak": "사번 기체, 스테빌라이즈 모드.",
    "en": "Vehicle 4 Stabilize mode.",
    "level": 1,
    "group": "mode"
@@ -2218,7 +2335,7 @@
    "id": "mode_acro@1",
    "file": "mode_acro@1.wav",
    "text": "1번 기체, 아크로 모드.",
-   "speak": "일번기체, 아크로 모드.",
+   "speak": "일번 기체, 아크로 모드.",
    "en": "Vehicle 1 Acro mode.",
    "level": 1,
    "group": "mode"
@@ -2227,7 +2344,7 @@
    "id": "mode_acro@2",
    "file": "mode_acro@2.wav",
    "text": "2번 기체, 아크로 모드.",
-   "speak": "이번기체, 아크로 모드.",
+   "speak": "이번 기체, 아크로 모드.",
    "en": "Vehicle 2 Acro mode.",
    "level": 1,
    "group": "mode"
@@ -2236,7 +2353,7 @@
    "id": "mode_acro@3",
    "file": "mode_acro@3.wav",
    "text": "3번 기체, 아크로 모드.",
-   "speak": "삼번기체, 아크로 모드.",
+   "speak": "삼번 기체, 아크로 모드.",
    "en": "Vehicle 3 Acro mode.",
    "level": 1,
    "group": "mode"
@@ -2245,7 +2362,7 @@
    "id": "mode_acro@4",
    "file": "mode_acro@4.wav",
    "text": "4번 기체, 아크로 모드.",
-   "speak": "사번기체, 아크로 모드.",
+   "speak": "사번 기체, 아크로 모드.",
    "en": "Vehicle 4 Acro mode.",
    "level": 1,
    "group": "mode"
@@ -2263,7 +2380,7 @@
    "id": "mode_althold@1",
    "file": "mode_althold@1.wav",
    "text": "1번 기체, 고도 유지 모드.",
-   "speak": "일번기체, 고도 유지 모드.",
+   "speak": "일번 기체, 고도 유지 모드.",
    "en": "Vehicle 1 Altitude hold mode.",
    "level": 1,
    "group": "mode"
@@ -2272,7 +2389,7 @@
    "id": "mode_althold@2",
    "file": "mode_althold@2.wav",
    "text": "2번 기체, 고도 유지 모드.",
-   "speak": "이번기체, 고도 유지 모드.",
+   "speak": "이번 기체, 고도 유지 모드.",
    "en": "Vehicle 2 Altitude hold mode.",
    "level": 1,
    "group": "mode"
@@ -2281,7 +2398,7 @@
    "id": "mode_althold@3",
    "file": "mode_althold@3.wav",
    "text": "3번 기체, 고도 유지 모드.",
-   "speak": "삼번기체, 고도 유지 모드.",
+   "speak": "삼번 기체, 고도 유지 모드.",
    "en": "Vehicle 3 Altitude hold mode.",
    "level": 1,
    "group": "mode"
@@ -2290,7 +2407,7 @@
    "id": "mode_althold@4",
    "file": "mode_althold@4.wav",
    "text": "4번 기체, 고도 유지 모드.",
-   "speak": "사번기체, 고도 유지 모드.",
+   "speak": "사번 기체, 고도 유지 모드.",
    "en": "Vehicle 4 Altitude hold mode.",
    "level": 1,
    "group": "mode"
@@ -2308,7 +2425,7 @@
    "id": "mode_position@1",
    "file": "mode_position@1.wav",
    "text": "1번 기체, 포지션 모드.",
-   "speak": "일번기체, 포지션 모드.",
+   "speak": "일번 기체, 포지션 모드.",
    "en": "Vehicle 1 Position mode.",
    "level": 1,
    "group": "mode"
@@ -2317,7 +2434,7 @@
    "id": "mode_position@2",
    "file": "mode_position@2.wav",
    "text": "2번 기체, 포지션 모드.",
-   "speak": "이번기체, 포지션 모드.",
+   "speak": "이번 기체, 포지션 모드.",
    "en": "Vehicle 2 Position mode.",
    "level": 1,
    "group": "mode"
@@ -2326,7 +2443,7 @@
    "id": "mode_position@3",
    "file": "mode_position@3.wav",
    "text": "3번 기체, 포지션 모드.",
-   "speak": "삼번기체, 포지션 모드.",
+   "speak": "삼번 기체, 포지션 모드.",
    "en": "Vehicle 3 Position mode.",
    "level": 1,
    "group": "mode"
@@ -2335,7 +2452,7 @@
    "id": "mode_position@4",
    "file": "mode_position@4.wav",
    "text": "4번 기체, 포지션 모드.",
-   "speak": "사번기체, 포지션 모드.",
+   "speak": "사번 기체, 포지션 모드.",
    "en": "Vehicle 4 Position mode.",
    "level": 1,
    "group": "mode"
@@ -2353,7 +2470,7 @@
    "id": "mode_poshold@1",
    "file": "mode_poshold@1.wav",
    "text": "1번 기체, 포지션 홀드 모드.",
-   "speak": "일번기체, 포지션 홀드 모드.",
+   "speak": "일번 기체, 포지션 홀드 모드.",
    "en": "Vehicle 1 Position hold mode.",
    "level": 1,
    "group": "mode"
@@ -2362,7 +2479,7 @@
    "id": "mode_poshold@2",
    "file": "mode_poshold@2.wav",
    "text": "2번 기체, 포지션 홀드 모드.",
-   "speak": "이번기체, 포지션 홀드 모드.",
+   "speak": "이번 기체, 포지션 홀드 모드.",
    "en": "Vehicle 2 Position hold mode.",
    "level": 1,
    "group": "mode"
@@ -2371,7 +2488,7 @@
    "id": "mode_poshold@3",
    "file": "mode_poshold@3.wav",
    "text": "3번 기체, 포지션 홀드 모드.",
-   "speak": "삼번기체, 포지션 홀드 모드.",
+   "speak": "삼번 기체, 포지션 홀드 모드.",
    "en": "Vehicle 3 Position hold mode.",
    "level": 1,
    "group": "mode"
@@ -2380,7 +2497,7 @@
    "id": "mode_poshold@4",
    "file": "mode_poshold@4.wav",
    "text": "4번 기체, 포지션 홀드 모드.",
-   "speak": "사번기체, 포지션 홀드 모드.",
+   "speak": "사번 기체, 포지션 홀드 모드.",
    "en": "Vehicle 4 Position hold mode.",
    "level": 1,
    "group": "mode"
@@ -2398,7 +2515,7 @@
    "id": "mode_loiter@1",
    "file": "mode_loiter@1.wav",
    "text": "1번 기체, 로이터 모드.",
-   "speak": "일번기체, 로이터 모드.",
+   "speak": "일번 기체, 로이터 모드.",
    "en": "Vehicle 1 Loiter mode.",
    "level": 1,
    "group": "mode"
@@ -2407,7 +2524,7 @@
    "id": "mode_loiter@2",
    "file": "mode_loiter@2.wav",
    "text": "2번 기체, 로이터 모드.",
-   "speak": "이번기체, 로이터 모드.",
+   "speak": "이번 기체, 로이터 모드.",
    "en": "Vehicle 2 Loiter mode.",
    "level": 1,
    "group": "mode"
@@ -2416,7 +2533,7 @@
    "id": "mode_loiter@3",
    "file": "mode_loiter@3.wav",
    "text": "3번 기체, 로이터 모드.",
-   "speak": "삼번기체, 로이터 모드.",
+   "speak": "삼번 기체, 로이터 모드.",
    "en": "Vehicle 3 Loiter mode.",
    "level": 1,
    "group": "mode"
@@ -2425,7 +2542,7 @@
    "id": "mode_loiter@4",
    "file": "mode_loiter@4.wav",
    "text": "4번 기체, 로이터 모드.",
-   "speak": "사번기체, 로이터 모드.",
+   "speak": "사번 기체, 로이터 모드.",
    "en": "Vehicle 4 Loiter mode.",
    "level": 1,
    "group": "mode"
@@ -2443,7 +2560,7 @@
    "id": "mode_hold@1",
    "file": "mode_hold@1.wav",
    "text": "1번 기체, 위치 유지 모드.",
-   "speak": "일번기체, 위치 유지 모드.",
+   "speak": "일번 기체, 위치 유지 모드.",
    "en": "Vehicle 1 Hold mode.",
    "level": 1,
    "group": "mode"
@@ -2452,7 +2569,7 @@
    "id": "mode_hold@2",
    "file": "mode_hold@2.wav",
    "text": "2번 기체, 위치 유지 모드.",
-   "speak": "이번기체, 위치 유지 모드.",
+   "speak": "이번 기체, 위치 유지 모드.",
    "en": "Vehicle 2 Hold mode.",
    "level": 1,
    "group": "mode"
@@ -2461,7 +2578,7 @@
    "id": "mode_hold@3",
    "file": "mode_hold@3.wav",
    "text": "3번 기체, 위치 유지 모드.",
-   "speak": "삼번기체, 위치 유지 모드.",
+   "speak": "삼번 기체, 위치 유지 모드.",
    "en": "Vehicle 3 Hold mode.",
    "level": 1,
    "group": "mode"
@@ -2470,7 +2587,7 @@
    "id": "mode_hold@4",
    "file": "mode_hold@4.wav",
    "text": "4번 기체, 위치 유지 모드.",
-   "speak": "사번기체, 위치 유지 모드.",
+   "speak": "사번 기체, 위치 유지 모드.",
    "en": "Vehicle 4 Hold mode.",
    "level": 1,
    "group": "mode"
@@ -2488,7 +2605,7 @@
    "id": "mode_mission@1",
    "file": "mode_mission@1.wav",
    "text": "1번 기체, 미션 모드.",
-   "speak": "일번기체, 미션 모드.",
+   "speak": "일번 기체, 미션 모드.",
    "en": "Vehicle 1 Mission mode.",
    "level": 1,
    "group": "mode"
@@ -2497,7 +2614,7 @@
    "id": "mode_mission@2",
    "file": "mode_mission@2.wav",
    "text": "2번 기체, 미션 모드.",
-   "speak": "이번기체, 미션 모드.",
+   "speak": "이번 기체, 미션 모드.",
    "en": "Vehicle 2 Mission mode.",
    "level": 1,
    "group": "mode"
@@ -2506,7 +2623,7 @@
    "id": "mode_mission@3",
    "file": "mode_mission@3.wav",
    "text": "3번 기체, 미션 모드.",
-   "speak": "삼번기체, 미션 모드.",
+   "speak": "삼번 기체, 미션 모드.",
    "en": "Vehicle 3 Mission mode.",
    "level": 1,
    "group": "mode"
@@ -2515,7 +2632,7 @@
    "id": "mode_mission@4",
    "file": "mode_mission@4.wav",
    "text": "4번 기체, 미션 모드.",
-   "speak": "사번기체, 미션 모드.",
+   "speak": "사번 기체, 미션 모드.",
    "en": "Vehicle 4 Mission mode.",
    "level": 1,
    "group": "mode"
@@ -2533,7 +2650,7 @@
    "id": "mode_auto@1",
    "file": "mode_auto@1.wav",
    "text": "1번 기체, 오토 모드.",
-   "speak": "일번기체, 오토 모드.",
+   "speak": "일번 기체, 오토 모드.",
    "en": "Vehicle 1 Auto mode.",
    "level": 1,
    "group": "mode"
@@ -2542,7 +2659,7 @@
    "id": "mode_auto@2",
    "file": "mode_auto@2.wav",
    "text": "2번 기체, 오토 모드.",
-   "speak": "이번기체, 오토 모드.",
+   "speak": "이번 기체, 오토 모드.",
    "en": "Vehicle 2 Auto mode.",
    "level": 1,
    "group": "mode"
@@ -2551,7 +2668,7 @@
    "id": "mode_auto@3",
    "file": "mode_auto@3.wav",
    "text": "3번 기체, 오토 모드.",
-   "speak": "삼번기체, 오토 모드.",
+   "speak": "삼번 기체, 오토 모드.",
    "en": "Vehicle 3 Auto mode.",
    "level": 1,
    "group": "mode"
@@ -2560,7 +2677,7 @@
    "id": "mode_auto@4",
    "file": "mode_auto@4.wav",
    "text": "4번 기체, 오토 모드.",
-   "speak": "사번기체, 오토 모드.",
+   "speak": "사번 기체, 오토 모드.",
    "en": "Vehicle 4 Auto mode.",
    "level": 1,
    "group": "mode"
@@ -2578,7 +2695,7 @@
    "id": "mode_return@1",
    "file": "mode_return@1.wav",
    "text": "1번 기체, 자동 복귀 모드.",
-   "speak": "일번기체, 자동 복귀 모드.",
+   "speak": "일번 기체, 자동 복귀 모드.",
    "en": "Vehicle 1 Return mode.",
    "level": 2,
    "group": "mode"
@@ -2587,7 +2704,7 @@
    "id": "mode_return@2",
    "file": "mode_return@2.wav",
    "text": "2번 기체, 자동 복귀 모드.",
-   "speak": "이번기체, 자동 복귀 모드.",
+   "speak": "이번 기체, 자동 복귀 모드.",
    "en": "Vehicle 2 Return mode.",
    "level": 2,
    "group": "mode"
@@ -2596,7 +2713,7 @@
    "id": "mode_return@3",
    "file": "mode_return@3.wav",
    "text": "3번 기체, 자동 복귀 모드.",
-   "speak": "삼번기체, 자동 복귀 모드.",
+   "speak": "삼번 기체, 자동 복귀 모드.",
    "en": "Vehicle 3 Return mode.",
    "level": 2,
    "group": "mode"
@@ -2605,7 +2722,7 @@
    "id": "mode_return@4",
    "file": "mode_return@4.wav",
    "text": "4번 기체, 자동 복귀 모드.",
-   "speak": "사번기체, 자동 복귀 모드.",
+   "speak": "사번 기체, 자동 복귀 모드.",
    "en": "Vehicle 4 Return mode.",
    "level": 2,
    "group": "mode"
@@ -2623,7 +2740,7 @@
    "id": "mode_smartrtl@1",
    "file": "mode_smartrtl@1.wav",
    "text": "1번 기체, 스마트 복귀 모드.",
-   "speak": "일번기체, 스마트 복귀 모드.",
+   "speak": "일번 기체, 스마트 복귀 모드.",
    "en": "Vehicle 1 Smart return mode.",
    "level": 2,
    "group": "mode"
@@ -2632,7 +2749,7 @@
    "id": "mode_smartrtl@2",
    "file": "mode_smartrtl@2.wav",
    "text": "2번 기체, 스마트 복귀 모드.",
-   "speak": "이번기체, 스마트 복귀 모드.",
+   "speak": "이번 기체, 스마트 복귀 모드.",
    "en": "Vehicle 2 Smart return mode.",
    "level": 2,
    "group": "mode"
@@ -2641,7 +2758,7 @@
    "id": "mode_smartrtl@3",
    "file": "mode_smartrtl@3.wav",
    "text": "3번 기체, 스마트 복귀 모드.",
-   "speak": "삼번기체, 스마트 복귀 모드.",
+   "speak": "삼번 기체, 스마트 복귀 모드.",
    "en": "Vehicle 3 Smart return mode.",
    "level": 2,
    "group": "mode"
@@ -2650,7 +2767,7 @@
    "id": "mode_smartrtl@4",
    "file": "mode_smartrtl@4.wav",
    "text": "4번 기체, 스마트 복귀 모드.",
-   "speak": "사번기체, 스마트 복귀 모드.",
+   "speak": "사번 기체, 스마트 복귀 모드.",
    "en": "Vehicle 4 Smart return mode.",
    "level": 2,
    "group": "mode"
@@ -2668,7 +2785,7 @@
    "id": "mode_land@1",
    "file": "mode_land@1.wav",
    "text": "1번 기체, 착륙 모드.",
-   "speak": "일번기체, 착륙 모드.",
+   "speak": "일번 기체, 착륙 모드.",
    "en": "Vehicle 1 Land mode.",
    "level": 2,
    "group": "mode"
@@ -2677,7 +2794,7 @@
    "id": "mode_land@2",
    "file": "mode_land@2.wav",
    "text": "2번 기체, 착륙 모드.",
-   "speak": "이번기체, 착륙 모드.",
+   "speak": "이번 기체, 착륙 모드.",
    "en": "Vehicle 2 Land mode.",
    "level": 2,
    "group": "mode"
@@ -2686,7 +2803,7 @@
    "id": "mode_land@3",
    "file": "mode_land@3.wav",
    "text": "3번 기체, 착륙 모드.",
-   "speak": "삼번기체, 착륙 모드.",
+   "speak": "삼번 기체, 착륙 모드.",
    "en": "Vehicle 3 Land mode.",
    "level": 2,
    "group": "mode"
@@ -2695,7 +2812,7 @@
    "id": "mode_land@4",
    "file": "mode_land@4.wav",
    "text": "4번 기체, 착륙 모드.",
-   "speak": "사번기체, 착륙 모드.",
+   "speak": "사번 기체, 착륙 모드.",
    "en": "Vehicle 4 Land mode.",
    "level": 2,
    "group": "mode"
@@ -2713,7 +2830,7 @@
    "id": "mode_precland@1",
    "file": "mode_precland@1.wav",
    "text": "1번 기체, 정밀 착륙 모드.",
-   "speak": "일번기체, 정밀 착륙 모드.",
+   "speak": "일번 기체, 정밀 착륙 모드.",
    "en": "Vehicle 1 Precision land mode.",
    "level": 2,
    "group": "mode"
@@ -2722,7 +2839,7 @@
    "id": "mode_precland@2",
    "file": "mode_precland@2.wav",
    "text": "2번 기체, 정밀 착륙 모드.",
-   "speak": "이번기체, 정밀 착륙 모드.",
+   "speak": "이번 기체, 정밀 착륙 모드.",
    "en": "Vehicle 2 Precision land mode.",
    "level": 2,
    "group": "mode"
@@ -2731,7 +2848,7 @@
    "id": "mode_precland@3",
    "file": "mode_precland@3.wav",
    "text": "3번 기체, 정밀 착륙 모드.",
-   "speak": "삼번기체, 정밀 착륙 모드.",
+   "speak": "삼번 기체, 정밀 착륙 모드.",
    "en": "Vehicle 3 Precision land mode.",
    "level": 2,
    "group": "mode"
@@ -2740,7 +2857,7 @@
    "id": "mode_precland@4",
    "file": "mode_precland@4.wav",
    "text": "4번 기체, 정밀 착륙 모드.",
-   "speak": "사번기체, 정밀 착륙 모드.",
+   "speak": "사번 기체, 정밀 착륙 모드.",
    "en": "Vehicle 4 Precision land mode.",
    "level": 2,
    "group": "mode"
@@ -2758,7 +2875,7 @@
    "id": "mode_offboard@1",
    "file": "mode_offboard@1.wav",
    "text": "1번 기체, 오프보드 모드.",
-   "speak": "일번기체, 오프보드 모드.",
+   "speak": "일번 기체, 오프보드 모드.",
    "en": "Vehicle 1 Offboard mode.",
    "level": 1,
    "group": "mode"
@@ -2767,7 +2884,7 @@
    "id": "mode_offboard@2",
    "file": "mode_offboard@2.wav",
    "text": "2번 기체, 오프보드 모드.",
-   "speak": "이번기체, 오프보드 모드.",
+   "speak": "이번 기체, 오프보드 모드.",
    "en": "Vehicle 2 Offboard mode.",
    "level": 1,
    "group": "mode"
@@ -2776,7 +2893,7 @@
    "id": "mode_offboard@3",
    "file": "mode_offboard@3.wav",
    "text": "3번 기체, 오프보드 모드.",
-   "speak": "삼번기체, 오프보드 모드.",
+   "speak": "삼번 기체, 오프보드 모드.",
    "en": "Vehicle 3 Offboard mode.",
    "level": 1,
    "group": "mode"
@@ -2785,7 +2902,7 @@
    "id": "mode_offboard@4",
    "file": "mode_offboard@4.wav",
    "text": "4번 기체, 오프보드 모드.",
-   "speak": "사번기체, 오프보드 모드.",
+   "speak": "사번 기체, 오프보드 모드.",
    "en": "Vehicle 4 Offboard mode.",
    "level": 1,
    "group": "mode"
@@ -2803,7 +2920,7 @@
    "id": "mode_guided@1",
    "file": "mode_guided@1.wav",
    "text": "1번 기체, 가이드 모드.",
-   "speak": "일번기체, 가이드 모드.",
+   "speak": "일번 기체, 가이드 모드.",
    "en": "Vehicle 1 Guided mode.",
    "level": 1,
    "group": "mode"
@@ -2812,7 +2929,7 @@
    "id": "mode_guided@2",
    "file": "mode_guided@2.wav",
    "text": "2번 기체, 가이드 모드.",
-   "speak": "이번기체, 가이드 모드.",
+   "speak": "이번 기체, 가이드 모드.",
    "en": "Vehicle 2 Guided mode.",
    "level": 1,
    "group": "mode"
@@ -2821,7 +2938,7 @@
    "id": "mode_guided@3",
    "file": "mode_guided@3.wav",
    "text": "3번 기체, 가이드 모드.",
-   "speak": "삼번기체, 가이드 모드.",
+   "speak": "삼번 기체, 가이드 모드.",
    "en": "Vehicle 3 Guided mode.",
    "level": 1,
    "group": "mode"
@@ -2830,7 +2947,7 @@
    "id": "mode_guided@4",
    "file": "mode_guided@4.wav",
    "text": "4번 기체, 가이드 모드.",
-   "speak": "사번기체, 가이드 모드.",
+   "speak": "사번 기체, 가이드 모드.",
    "en": "Vehicle 4 Guided mode.",
    "level": 1,
    "group": "mode"
@@ -2848,7 +2965,7 @@
    "id": "mode_brake@1",
    "file": "mode_brake@1.wav",
    "text": "1번 기체, 브레이크 모드.",
-   "speak": "일번기체, 브레이크 모드.",
+   "speak": "일번 기체, 브레이크 모드.",
    "en": "Vehicle 1 Brake mode.",
    "level": 1,
    "group": "mode"
@@ -2857,7 +2974,7 @@
    "id": "mode_brake@2",
    "file": "mode_brake@2.wav",
    "text": "2번 기체, 브레이크 모드.",
-   "speak": "이번기체, 브레이크 모드.",
+   "speak": "이번 기체, 브레이크 모드.",
    "en": "Vehicle 2 Brake mode.",
    "level": 1,
    "group": "mode"
@@ -2866,7 +2983,7 @@
    "id": "mode_brake@3",
    "file": "mode_brake@3.wav",
    "text": "3번 기체, 브레이크 모드.",
-   "speak": "삼번기체, 브레이크 모드.",
+   "speak": "삼번 기체, 브레이크 모드.",
    "en": "Vehicle 3 Brake mode.",
    "level": 1,
    "group": "mode"
@@ -2875,7 +2992,7 @@
    "id": "mode_brake@4",
    "file": "mode_brake@4.wav",
    "text": "4번 기체, 브레이크 모드.",
-   "speak": "사번기체, 브레이크 모드.",
+   "speak": "사번 기체, 브레이크 모드.",
    "en": "Vehicle 4 Brake mode.",
    "level": 1,
    "group": "mode"
@@ -2893,7 +3010,7 @@
    "id": "mode_takeoff@1",
    "file": "mode_takeoff@1.wav",
    "text": "1번 기체, 이륙 모드.",
-   "speak": "일번기체, 이륙 모드.",
+   "speak": "일번 기체, 이륙 모드.",
    "en": "Vehicle 1 Takeoff mode.",
    "level": 1,
    "group": "mode"
@@ -2902,7 +3019,7 @@
    "id": "mode_takeoff@2",
    "file": "mode_takeoff@2.wav",
    "text": "2번 기체, 이륙 모드.",
-   "speak": "이번기체, 이륙 모드.",
+   "speak": "이번 기체, 이륙 모드.",
    "en": "Vehicle 2 Takeoff mode.",
    "level": 1,
    "group": "mode"
@@ -2911,7 +3028,7 @@
    "id": "mode_takeoff@3",
    "file": "mode_takeoff@3.wav",
    "text": "3번 기체, 이륙 모드.",
-   "speak": "삼번기체, 이륙 모드.",
+   "speak": "삼번 기체, 이륙 모드.",
    "en": "Vehicle 3 Takeoff mode.",
    "level": 1,
    "group": "mode"
@@ -2920,7 +3037,7 @@
    "id": "mode_takeoff@4",
    "file": "mode_takeoff@4.wav",
    "text": "4번 기체, 이륙 모드.",
-   "speak": "사번기체, 이륙 모드.",
+   "speak": "사번 기체, 이륙 모드.",
    "en": "Vehicle 4 Takeoff mode.",
    "level": 1,
    "group": "mode"
@@ -2938,7 +3055,7 @@
    "id": "mode_follow@1",
    "file": "mode_follow@1.wav",
    "text": "1번 기체, 추종 모드.",
-   "speak": "일번기체, 추종 모드.",
+   "speak": "일번 기체, 추종 모드.",
    "en": "Vehicle 1 Follow mode.",
    "level": 1,
    "group": "mode"
@@ -2947,7 +3064,7 @@
    "id": "mode_follow@2",
    "file": "mode_follow@2.wav",
    "text": "2번 기체, 추종 모드.",
-   "speak": "이번기체, 추종 모드.",
+   "speak": "이번 기체, 추종 모드.",
    "en": "Vehicle 2 Follow mode.",
    "level": 1,
    "group": "mode"
@@ -2956,7 +3073,7 @@
    "id": "mode_follow@3",
    "file": "mode_follow@3.wav",
    "text": "3번 기체, 추종 모드.",
-   "speak": "삼번기체, 추종 모드.",
+   "speak": "삼번 기체, 추종 모드.",
    "en": "Vehicle 3 Follow mode.",
    "level": 1,
    "group": "mode"
@@ -2965,7 +3082,7 @@
    "id": "mode_follow@4",
    "file": "mode_follow@4.wav",
    "text": "4번 기체, 추종 모드.",
-   "speak": "사번기체, 추종 모드.",
+   "speak": "사번 기체, 추종 모드.",
    "en": "Vehicle 4 Follow mode.",
    "level": 1,
    "group": "mode"
@@ -2983,7 +3100,7 @@
    "id": "mode_orbit@1",
    "file": "mode_orbit@1.wav",
    "text": "1번 기체, 선회 모드.",
-   "speak": "일번기체, 선회 모드.",
+   "speak": "일번 기체, 선회 모드.",
    "en": "Vehicle 1 Orbit mode.",
    "level": 1,
    "group": "mode"
@@ -2992,7 +3109,7 @@
    "id": "mode_orbit@2",
    "file": "mode_orbit@2.wav",
    "text": "2번 기체, 선회 모드.",
-   "speak": "이번기체, 선회 모드.",
+   "speak": "이번 기체, 선회 모드.",
    "en": "Vehicle 2 Orbit mode.",
    "level": 1,
    "group": "mode"
@@ -3001,7 +3118,7 @@
    "id": "mode_orbit@3",
    "file": "mode_orbit@3.wav",
    "text": "3번 기체, 선회 모드.",
-   "speak": "삼번기체, 선회 모드.",
+   "speak": "삼번 기체, 선회 모드.",
    "en": "Vehicle 3 Orbit mode.",
    "level": 1,
    "group": "mode"
@@ -3010,7 +3127,7 @@
    "id": "mode_orbit@4",
    "file": "mode_orbit@4.wav",
    "text": "4번 기체, 선회 모드.",
-   "speak": "사번기체, 선회 모드.",
+   "speak": "사번 기체, 선회 모드.",
    "en": "Vehicle 4 Orbit mode.",
    "level": 1,
    "group": "mode"
@@ -3028,7 +3145,7 @@
    "id": "mode_sport@1",
    "file": "mode_sport@1.wav",
    "text": "1번 기체, 스포츠 모드.",
-   "speak": "일번기체, 스포츠 모드.",
+   "speak": "일번 기체, 스포츠 모드.",
    "en": "Vehicle 1 Sport mode.",
    "level": 1,
    "group": "mode"
@@ -3037,7 +3154,7 @@
    "id": "mode_sport@2",
    "file": "mode_sport@2.wav",
    "text": "2번 기체, 스포츠 모드.",
-   "speak": "이번기체, 스포츠 모드.",
+   "speak": "이번 기체, 스포츠 모드.",
    "en": "Vehicle 2 Sport mode.",
    "level": 1,
    "group": "mode"
@@ -3046,7 +3163,7 @@
    "id": "mode_sport@3",
    "file": "mode_sport@3.wav",
    "text": "3번 기체, 스포츠 모드.",
-   "speak": "삼번기체, 스포츠 모드.",
+   "speak": "삼번 기체, 스포츠 모드.",
    "en": "Vehicle 3 Sport mode.",
    "level": 1,
    "group": "mode"
@@ -3055,7 +3172,7 @@
    "id": "mode_sport@4",
    "file": "mode_sport@4.wav",
    "text": "4번 기체, 스포츠 모드.",
-   "speak": "사번기체, 스포츠 모드.",
+   "speak": "사번 기체, 스포츠 모드.",
    "en": "Vehicle 4 Sport mode.",
    "level": 1,
    "group": "mode"
@@ -3073,7 +3190,7 @@
    "id": "mode_drift@1",
    "file": "mode_drift@1.wav",
    "text": "1번 기체, 드리프트 모드.",
-   "speak": "일번기체, 드리프트 모드.",
+   "speak": "일번 기체, 드리프트 모드.",
    "en": "Vehicle 1 Drift mode.",
    "level": 1,
    "group": "mode"
@@ -3082,7 +3199,7 @@
    "id": "mode_drift@2",
    "file": "mode_drift@2.wav",
    "text": "2번 기체, 드리프트 모드.",
-   "speak": "이번기체, 드리프트 모드.",
+   "speak": "이번 기체, 드리프트 모드.",
    "en": "Vehicle 2 Drift mode.",
    "level": 1,
    "group": "mode"
@@ -3091,7 +3208,7 @@
    "id": "mode_drift@3",
    "file": "mode_drift@3.wav",
    "text": "3번 기체, 드리프트 모드.",
-   "speak": "삼번기체, 드리프트 모드.",
+   "speak": "삼번 기체, 드리프트 모드.",
    "en": "Vehicle 3 Drift mode.",
    "level": 1,
    "group": "mode"
@@ -3100,7 +3217,7 @@
    "id": "mode_drift@4",
    "file": "mode_drift@4.wav",
    "text": "4번 기체, 드리프트 모드.",
-   "speak": "사번기체, 드리프트 모드.",
+   "speak": "사번 기체, 드리프트 모드.",
    "en": "Vehicle 4 Drift mode.",
    "level": 1,
    "group": "mode"
@@ -3118,7 +3235,7 @@
    "id": "mode_autotune@1",
    "file": "mode_autotune@1.wav",
    "text": "1번 기체, 오토튠 모드.",
-   "speak": "일번기체, 오토튠 모드.",
+   "speak": "일번 기체, 오토튠 모드.",
    "en": "Vehicle 1 Autotune mode.",
    "level": 1,
    "group": "mode"
@@ -3127,7 +3244,7 @@
    "id": "mode_autotune@2",
    "file": "mode_autotune@2.wav",
    "text": "2번 기체, 오토튠 모드.",
-   "speak": "이번기체, 오토튠 모드.",
+   "speak": "이번 기체, 오토튠 모드.",
    "en": "Vehicle 2 Autotune mode.",
    "level": 1,
    "group": "mode"
@@ -3136,7 +3253,7 @@
    "id": "mode_autotune@3",
    "file": "mode_autotune@3.wav",
    "text": "3번 기체, 오토튠 모드.",
-   "speak": "삼번기체, 오토튠 모드.",
+   "speak": "삼번 기체, 오토튠 모드.",
    "en": "Vehicle 3 Autotune mode.",
    "level": 1,
    "group": "mode"
@@ -3145,7 +3262,7 @@
    "id": "mode_autotune@4",
    "file": "mode_autotune@4.wav",
    "text": "4번 기체, 오토튠 모드.",
-   "speak": "사번기체, 오토튠 모드.",
+   "speak": "사번 기체, 오토튠 모드.",
    "en": "Vehicle 4 Autotune mode.",
    "level": 1,
    "group": "mode"
@@ -3163,7 +3280,7 @@
    "id": "mode_termination@1",
    "file": "mode_termination@1.wav",
    "text": "위험. 1번 기체, 비행 종료 모드.",
-   "speak": "위험. 일번기체, 비행 종료 모드.",
+   "speak": "위험. 일번 기체, 비행 종료 모드.",
    "en": "Warning. Vehicle 1 termination mode.",
    "level": 4,
    "group": "mode"
@@ -3172,7 +3289,7 @@
    "id": "mode_termination@2",
    "file": "mode_termination@2.wav",
    "text": "위험. 2번 기체, 비행 종료 모드.",
-   "speak": "위험. 이번기체, 비행 종료 모드.",
+   "speak": "위험. 이번 기체, 비행 종료 모드.",
    "en": "Warning. Vehicle 2 termination mode.",
    "level": 4,
    "group": "mode"
@@ -3181,7 +3298,7 @@
    "id": "mode_termination@3",
    "file": "mode_termination@3.wav",
    "text": "위험. 3번 기체, 비행 종료 모드.",
-   "speak": "위험. 삼번기체, 비행 종료 모드.",
+   "speak": "위험. 삼번 기체, 비행 종료 모드.",
    "en": "Warning. Vehicle 3 termination mode.",
    "level": 4,
    "group": "mode"
@@ -3190,7 +3307,7 @@
    "id": "mode_termination@4",
    "file": "mode_termination@4.wav",
    "text": "위험. 4번 기체, 비행 종료 모드.",
-   "speak": "위험. 사번기체, 비행 종료 모드.",
+   "speak": "위험. 사번 기체, 비행 종료 모드.",
    "en": "Warning. Vehicle 4 termination mode.",
    "level": 4,
    "group": "mode"
@@ -3208,7 +3325,7 @@
    "id": "mode_other@1",
    "file": "mode_other@1.wav",
    "text": "1번 기체, 비행 모드 변경.",
-   "speak": "일번기체, 비행 모드 변경.",
+   "speak": "일번 기체, 비행 모드 변경.",
    "en": "Vehicle 1 mode changed.",
    "level": 1,
    "group": "mode"
@@ -3217,7 +3334,7 @@
    "id": "mode_other@2",
    "file": "mode_other@2.wav",
    "text": "2번 기체, 비행 모드 변경.",
-   "speak": "이번기체, 비행 모드 변경.",
+   "speak": "이번 기체, 비행 모드 변경.",
    "en": "Vehicle 2 mode changed.",
    "level": 1,
    "group": "mode"
@@ -3226,7 +3343,7 @@
    "id": "mode_other@3",
    "file": "mode_other@3.wav",
    "text": "3번 기체, 비행 모드 변경.",
-   "speak": "삼번기체, 비행 모드 변경.",
+   "speak": "삼번 기체, 비행 모드 변경.",
    "en": "Vehicle 3 mode changed.",
    "level": 1,
    "group": "mode"
@@ -3235,7 +3352,7 @@
    "id": "mode_other@4",
    "file": "mode_other@4.wav",
    "text": "4번 기체, 비행 모드 변경.",
-   "speak": "사번기체, 비행 모드 변경.",
+   "speak": "사번 기체, 비행 모드 변경.",
    "en": "Vehicle 4 mode changed.",
    "level": 1,
    "group": "mode"
@@ -4220,33 +4337,6 @@
    "en": "",
    "level": 0,
    "group": "assist"
-  },
-  {
-   "id": "form_ready_a",
-   "file": "form_ready_a.wav",
-   "text": "모든 기체 도착. 편대 출발 준비 완료.",
-   "speak": "모든 기체 도착. 편대 출발 준비 완료.",
-   "en": "Formation ready to go.",
-   "level": 1,
-   "group": "plan"
-  },
-  {
-   "id": "form_ready_b",
-   "file": "form_ready_b.wav",
-   "text": "편대, 출발 준비 완료.",
-   "speak": "편대, 출발 준비 완료.",
-   "en": "Formation ready to go.",
-   "level": 1,
-   "group": "plan"
-  },
-  {
-   "id": "form_ready_c",
-   "file": "form_ready_c.wav",
-   "text": "편대 비행 출발 준비 완료.",
-   "speak": "편대 비행 출발 준비 완료.",
-   "en": "Formation ready to go.",
-   "level": 1,
-   "group": "plan"
   }
  ]
 }
