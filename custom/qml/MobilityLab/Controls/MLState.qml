@@ -42,6 +42,7 @@ QtObject {
     property bool   showVehicleHud: false     // also shown whenever the instrument panel is folded
     property bool   showPredictions: true
     property bool   alertCenterOpen: false
+    signal alertCenterRequested()                       // v1.3.32: open the alert list under the bell (from other tabs)
     property bool   preflightOpen:  false
     property bool   demoOpen:       false
     property bool   offlineSetsLoaded: false   // v1.3.7: QGC's saved offline maps read once (MLOfflineMaps / MLMapStatus)

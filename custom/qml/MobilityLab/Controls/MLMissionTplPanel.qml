@@ -214,7 +214,7 @@ Item {
 
         // ---- right side
         Column {
-            id: right
+            id: rightCol
             x: list.x + list.width + 16 * root.u; y: list.y
             width: card.width - x - 18 * root.u
             spacing: 8 * root.u
@@ -233,7 +233,7 @@ Item {
                 }
             }
             Flow {
-                width: right.width; spacing: 6 * root.u
+                width: rightCol.width; spacing: 6 * root.u
                 Choice { title: qsTr("크기"); value: root.scale; options: [{ v: 0.5, t: "×0.5" }, { v: 0.75, t: "×0.75" }, { v: 1, t: "×1" }, { v: 1.5, t: "×1.5" }, { v: 2, t: "×2" }]; onPicked: (v) => { root.scale = v; root.refresh() } }
                 Choice { title: qsTr("기준 고도"); value: root.baseAlt; options: [{ v: 8, t: "8 m" }, { v: 10, t: "10 m" }, { v: 12, t: "12 m" }, { v: 15, t: "15 m" }, { v: 20, t: "20 m" }]; onPicked: (v) => { root.baseAlt = v; root.refresh() } }
                 MLIconButton {
@@ -254,7 +254,7 @@ Item {
 
             // preview (north up)
             Rectangle {
-                width: right.width; height: Math.max(220 * root.u, card.height - right.y - legend.height - checks.height - stepCol.height - (formRow.visible ? formRow.height : 0) - actions.height - 150 * root.u)
+                width: rightCol.width; height: Math.max(220 * root.u, card.height - rightCol.y - legend.height - checks.height - stepCol.height - (formRow.visible ? formRow.height : 0) - actions.height - 150 * root.u)
                 radius: 6 * root.u; color: MLTheme.tile; border.color: MLTheme.line
                 Canvas {
                     id: canvas
@@ -298,7 +298,7 @@ Item {
             // per vehicle
             Column {
                 id: legend
-                width: right.width; spacing: 2 * root.u
+                width: rightCol.width; spacing: 2 * root.u
                 Repeater {
                     model: root.pv && root.pv.vehicles ? root.pv.vehicles : []
                     Row {
@@ -318,7 +318,7 @@ Item {
             // checks
             Column {
                 id: checks
-                width: right.width; spacing: 2 * root.u
+                width: rightCol.width; spacing: 2 * root.u
                 Repeater {
                     model: root.pv && root.pv.errors ? root.pv.errors : []
                     MLText { width: checks.width; wrapMode: Text.WordWrap; text: "✗ " + modelData; color: MLTheme.warning; font.pixelSize: MLTheme.fsSmall }
@@ -355,7 +355,7 @@ Item {
             // step bar
             Column {
                 id: stepCol
-                width: right.width; spacing: 4 * root.u
+                width: rightCol.width; spacing: 4 * root.u
                 Row {
                     spacing: 4 * root.u
                     Repeater {
@@ -375,9 +375,9 @@ Item {
                         }
                     }
                 }
-                MLText { width: right.width; wrapMode: Text.WordWrap; text: root.nextHint; font.weight: Font.DemiBold; color: MLTheme.text }
+                MLText { width: rightCol.width; wrapMode: Text.WordWrap; text: root.nextHint; font.weight: Font.DemiBold; color: MLTheme.text }
                 MLText {
-                    width: right.width; wrapMode: Text.WordWrap; color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                    width: rightCol.width; wrapMode: Text.WordWrap; color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
                     text: qsTr("예시 미션은 이 창의 버튼으로 진행하세요 — 화면 아래 명령 바는 선택한 한 대에만 명령합니다.")
                 }
             }
@@ -411,7 +411,7 @@ Item {
             // actions
             Flow {
                 id: actions
-                width: right.width; spacing: 8 * root.u
+                width: rightCol.width; spacing: 8 * root.u
                 MLCommandButton {
                     compact: true
                     text: root.have && mlMissionTpl.busy !== "" ? mlMissionTpl.busy : qsTr("기체에 보내기")

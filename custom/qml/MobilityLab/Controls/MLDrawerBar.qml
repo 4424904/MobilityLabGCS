@@ -37,7 +37,7 @@ Item {
     }
 
     Row {
-        id: left
+        id: leftGroup
         height: parent.height
         // brand + operating mode (DEMO / SIM / FIELD)
         Item {
@@ -67,7 +67,7 @@ Item {
     }
 
     Row {
-        id: right
+        id: rightGroup
         anchors.right: parent.right
         height: parent.height
         layoutDirection: Qt.LeftToRight
@@ -75,7 +75,7 @@ Item {
         // the most serious open alert (from the alert centre) — click: back to the fly view
         Item {
             visible: !!root._top && root._top.level >= 2
-            width: visible ? Math.max(0, Math.min(alertRow.implicitWidth + 28 * u, root.width - left.width - vehRow.width - searchCell.width - clockCell.width)) : 0
+            width: visible ? Math.max(0, Math.min(alertRow.implicitWidth + 28 * u, root.width - leftGroup.width - vehRow.width - searchCell.width - clockCell.width)) : 0
             clip: true
             height: parent.height
             readonly property color tone: !root._top ? MLTheme.caution : (root._top.level >= 3 ? MLTheme.warning : MLTheme.caution)
@@ -92,7 +92,7 @@ Item {
                     color: MLTheme.text; font.pixelSize: MLTheme.fsSmall; font.weight: Font.Medium
                 }
             }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root._fly(); MLState.alertPanelOpen = true } }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root._fly(); MLState.alertCenterRequested() } }
             ToolTip.visible: alertHover.hovered
             ToolTip.text: qsTr("비행 화면으로 가서 경고 센터 열기")
             HoverHandler { id: alertHover }

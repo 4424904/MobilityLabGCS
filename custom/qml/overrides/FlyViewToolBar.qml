@@ -732,6 +732,8 @@ Item {
                         Text { id: cnt; anchors.centerIn: parent; text: bell.n; color: "white"; font.family: MLTheme.mono; font.pixelSize: 11 * u; font.weight: Font.Bold }
                         opacity: MLTheme.blinkOpacity(bell.w >= 3 && bell.n > 0, 0.4)
                     }
+                    Connections { target: MLState; function onAlertCenterRequested() { alertOpenLater.restart() } }
+                    Timer { id: alertOpenLater; interval: 150; onTriggered: if (!alertPop.opened) alertPop.open() }   // after the view switch
                     MLAlertCenterPanel {
                         id: alertPop; y: parent.height + 10 * u
                         // right-aligned under the bell, kept inside the window (the bell moves with the bar layout)
