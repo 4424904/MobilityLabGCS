@@ -164,8 +164,8 @@ Rectangle {
                 border.color: MLTheme.alpha(board._flying ? MLTheme.warning : MLTheme.caution, 0.5)
                 MLText {
                     id: armT; x: 16 * u; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 32 * u; wrapMode: Text.WordWrap
-                    text: board._flying ? qsTr("🔒 비행 중입니다. 기체 설정은 보기만 하세요 — 시동 중에 바꿀 수 없는 항목은 열리지 않습니다.")
-                                        : qsTr("🔒 시동이 걸려 있습니다. 시동 중에 바꿀 수 없는 항목은 열리지 않습니다 (시동을 끄면 다시 됩니다).")
+                    text: board._flying ? qsTr("🔒 비행 중입니다. 기체 설정은 보기만 하세요 — 시동 중에 쓸 수 없는 설정 화면은 열리지 않습니다.")
+                                        : qsTr("🔒 시동이 걸려 있습니다. 시동 중에 쓸 수 없는 설정 화면은 열리지 않습니다 (시동을 끄면 열 수 있습니다).")
                     color: board._flying ? MLTheme.warning : MLTheme.caution; font.pixelSize: MLTheme.fsSmall
                 }
             }

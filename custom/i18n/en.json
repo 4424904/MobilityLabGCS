@@ -1458,6 +1458,7 @@
  "시동·비행 중에는 끊을 수 없음": "Not while armed or flying",
  "시동·비행 중인 기체가 있는 연결": "A vehicle on this link is armed or flying",
  "시동을 걸 수 있는 체크된 기체가 없습니다": "No checked vehicle can be armed",
+ "시동이 걸려 있어 '%1' 설정을 열지 않았습니다. 착륙 후 시동을 끄면 열 수 있습니다.": "The vehicle is armed, so '%1' was not opened. It opens once landed and disarmed.",
  "시동이 걸렸거나 비행 중인 기체가 있습니다 — 설치하지 않습니다": "A vehicle is armed or flying — not installing",
  "시동이 걸린 기체가 있어 복원하지 않았습니다": "Not restored because a vehicle is armed",
  "시동이 걸린 기체는 ID를 바꿀 수 없습니다": "The ID of an armed vehicle cannot be changed",
@@ -2397,6 +2398,6 @@
  "회피 최대 수평속도": "Max horizontal avoidance speed",
  "회피가 끝나 미션으로 돌아갔습니다.": "Avoidance finished; back on the mission.",
  "후방 로터": "Rear rotor",
- "🔒 비행 중입니다. 기체 설정은 보기만 하세요 — 시동 중에 바꿀 수 없는 항목은 열리지 않습니다.": "🔒 Flying. View the setup only — pages that cannot change while armed do not open.",
- "🔒 시동이 걸려 있습니다. 시동 중에 바꿀 수 없는 항목은 열리지 않습니다 (시동을 끄면 다시 됩니다).": "🔒 Armed. Pages that cannot change while armed do not open (they do again once disarmed)."
+ "🔒 비행 중입니다. 기체 설정은 보기만 하세요 — 시동 중에 쓸 수 없는 설정 화면은 열리지 않습니다.": "🔒 Flying. View the setup only — setup pages that cannot be used while armed do not open.",
+ "🔒 시동이 걸려 있습니다. 시동 중에 쓸 수 없는 설정 화면은 열리지 않습니다 (시동을 끄면 열 수 있습니다).": "🔒 Armed. Setup pages that cannot be used while armed do not open (they do once disarmed)."
 }

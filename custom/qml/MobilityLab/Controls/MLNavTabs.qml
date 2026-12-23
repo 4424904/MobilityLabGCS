@@ -126,6 +126,7 @@ Item {
                     // no tooltip once clicked (the view changes under the pointer) or while this bar is hidden
                     ToolTip.visible: tMa.containsMouse && !tab._clicked && tab.visible && (root.mode === "icon" || MLState.helpTips)
                     ToolTip.delay: root.mode === "icon" ? 150 : 600
+                    ToolTip.timeout: 3000
                     ToolTip.text: root.mode === "icon" ? modelData.t + " — " + modelData.tip : modelData.tip
                 }
             }

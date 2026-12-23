@@ -198,6 +198,17 @@ Rectangle {
         }
         _selectedSectionIndex = sectionIndex
 
+        // MobilityLab v1.3.30: a page that cannot be used while armed (or flying) is not opened at all —
+        // some setup pages talk to the FC as soon as they open (e.g. the radio page starts an RC
+        // calibration session), which must not reach an armed vehicle.
+        if ((_vehicleArmed && !vehicleComponent.allowSetupWhileArmed) || (_activeVehicle.flying && !vehicleComponent.allowSetupWhileFlying)) {
+            _selectedComponentIndex = compIndex
+            _showingPrereqMessage = true
+            _messagePanelText = qsTr("시동이 걸려 있어 '%1' 설정을 열지 않았습니다. 착륙 후 시동을 끄면 열 수 있습니다.").arg(vehicleComponent.name)
+            panelLoader.setSourceComponent(messagePanelComponent)
+            return
+        }
+
         var autopilotPlugin = _activeVehicle.autopilotPlugin
         var prereq = autopilotPlugin.prerequisiteSetup(vehicleComponent)
         if (prereq !== "") {
@@ -240,6 +251,13 @@ Rectangle {
     }
 
     Component.onCompleted: _showSummaryPanel()
+
+    on_VehicleArmedChanged: {
+        if (_vehicleArmed && _selectedComponentIndex >= 0 && !_showingPrereqMessage && _activeVehicle) {
+            var c = _activeVehicle.autopilotPlugin.vehicleComponents[_selectedComponentIndex]
+            if (c && !c.allowSetupWhileArmed) _navigateToComponent(_selectedComponentIndex, _selectedSectionIndex)
+        }
+    }
 
     Connections {
         target: QGroundControl.corePlugin
