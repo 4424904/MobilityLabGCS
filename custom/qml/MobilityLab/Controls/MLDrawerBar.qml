@@ -78,7 +78,7 @@ Item {
             visible: !!root._top && root._top.level >= 2
             // the wanted width comes from text metrics, not from the row inside (whose text width is limited by
             // this width — measuring the row made the pill collapse to nothing)
-            readonly property string msg: root._top ? (root._top.vid > 0 ? MLTheme.uavName(root._top.vid) + " · " : "") + root._top.title + (root._ac.alerts.length > 1 ? qsTr("  외 %1건").arg(root._ac.alerts.length - 1) : "") : ""
+            readonly property string msg: root._top ? (root._top.vid > 0 && root._top.title.indexOf(MLTheme.uavName(root._top.vid)) < 0 ? MLTheme.uavName(root._top.vid) + " · " : "") + root._top.title + (root._ac.alerts.length > 1 ? qsTr("  외 %1건").arg(root._ac.alerts.length - 1) : "") : ""
             TextMetrics { id: alertTm; text: alertPill.msg; font.pixelSize: MLTheme.fsSmall; font.weight: Font.Medium; font.family: MLTheme.sans }
             width: visible ? Math.max(0, Math.min(alertTm.advanceWidth + 74 * u, root.width - leftGroup.width - vehRow.width - searchCell.width - clockCell.width)) : 0
             clip: true
