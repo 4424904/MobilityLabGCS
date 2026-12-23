@@ -610,7 +610,7 @@ Item {
             id:           viewer3DLoader
             z:            1
             anchors.fill: parent
-            visible:      _is3DMode
+            visible:      _is3DMode && !_mlCoveredByTool
         }
 
         // ACACT Guard overlay (safety rings, pair distances, avoiding drones)
