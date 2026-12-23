@@ -102,8 +102,8 @@ QtObject {
     readonly property color text:           hc(pick("#ECEBE7", "#14181C"), "#000000")
     readonly property color bright:         pick("#FFFFFF", "#000000")
     readonly property color label:          hc(pick("#C2C8CF", "#3A434C"), "#111417")
-    readonly property color dim:            hc(pick("#9AA3AD", "#56616C"), "#2A3036")
-    readonly property color faint:          hc(pick("#66707A", "#8A949E"), "#4A535B")
+    readonly property color dim:            hc(pick("#A3ACB6", "#4F5A65"), "#2A3036")
+    readonly property color faint:          hc(pick("#7C8691", "#6F7983"), "#4A535B")   // v1.3.29: brighter (night) / darker (day) for legibility
     readonly property color onAccent:       pick("#04121A", "#FFFFFF")
 
     // ---- meaning ----------------------------------------------------------------------

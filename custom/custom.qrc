@@ -15,6 +15,8 @@
         <file alias="QGroundControl/Toolbar/PlanViewToolBar.qml">qml/overrides/PlanViewToolBar.qml</file>
         <file alias="QGroundControl/FlightMap/MapItems/VehicleMapItem.qml">qml/overrides/VehicleMapItem.qml</file>
         <file alias="QGroundControl/FlightMap/VehicleMapItem.qml">qml/overrides/VehicleMapItem.qml</file>
+        <file alias="QGroundControl/Controls/AppSettings.qml">qml/overrides/AppSettings.qml</file>
+        <file alias="QGroundControl/Controls/QGCPopupDialog.qml">qml/overrides/QGCPopupDialog.qml</file>
     </qresource>
     <!-- Branding overrides -->
     <qresource prefix="/Custom/res">

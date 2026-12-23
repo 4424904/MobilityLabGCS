@@ -1,8 +1,41 @@
 diff --git a/src/MainWindow/MainWindow.qml b/src/MainWindow/MainWindow.qml
-index 46c56b3..094c526 100644
+index 46c56b3..27f5f2c 100644
 --- a/src/MainWindow/MainWindow.qml
 +++ b/src/MainWindow/MainWindow.qml
-@@ -475,10 +475,18 @@ ApplicationWindow {
+@@ -145,6 +145,12 @@ ApplicationWindow {
+         toolDrawer.visible = false
+     }
+ 
++    // MobilityLab (v1.3.29): the fly view supplies its own header for the tool views (vehicle setup,
++    // analyze, settings) so every view carries the same top bar and navigation tabs.
++    property Component mlDrawerHeader: null
++    property real mlDrawerHeaderHeight: 0
++    readonly property string mlToolSource: toolDrawer.visible ? String(toolDrawer.toolSource) : ""
++
+     function showTool(toolTitle, toolSource, toolIcon) {
+         toolDrawer.backIcon     = flyView.visible ? "/qmlimages/PaperPlane.svg" : "/qmlimages/Plan.svg"
+         toolDrawer.toolTitle    = toolTitle
+@@ -435,11 +441,18 @@ ApplicationWindow {
+             anchors.left:   parent.left
+             anchors.right:  parent.right
+             anchors.top:    parent.top
+-            height:         ScreenTools.toolbarHeight
++            height:         mainWindow.mlDrawerHeader ? mainWindow.mlDrawerHeaderHeight : ScreenTools.toolbarHeight
+             color:          qgcPal.toolbarBackground
+ 
++            Loader {
++                anchors.fill:       parent
++                active:             !!mainWindow.mlDrawerHeader
++                sourceComponent:    mainWindow.mlDrawerHeader
++            }
++
+             RowLayout {
+                 id:                 toolDrawerToolbarLayout
++                visible:            !mainWindow.mlDrawerHeader
+                 anchors.leftMargin: ScreenTools.defaultFontPixelWidth
+                 anchors.left:       parent.left
+                 anchors.top:        parent.top
+@@ -475,10 +488,18 @@ ApplicationWindow {
      //-------------------------------------------------------------------------
      //-- Critical Vehicle Message Popup
  

@@ -14,8 +14,11 @@ import MobilityLab.Controls
 Rectangle {
     id: _root
     width: parent.width
-    height: ScreenTools.toolbarHeight
-    color: MLTheme.panelSolid
+    height: 52 * MLTheme.u                              // v1.3.29: same height as the fly view's bar
+    gradient: Gradient {
+        GradientStop { position: 0.0; color: MLTheme.depth ? "#1D1F23" : String(MLTheme.panelHeader) }
+        GradientStop { position: 1.0; color: MLTheme.depth ? "#101214" : String(MLTheme.panelSolid) }
+    }
 
     property var planMasterController
     property bool showRallyPointsHelp: false
@@ -24,6 +27,8 @@ Rectangle {
     signal toolbarButtonClicked()
     signal offlineSaveRequested()                      // v1.3.7: PlanView opens its MLOfflineMaps
     signal offlineListRequested()
+    signal examplesRequested()                         // v1.3.29 예시 미션 on the bar (PlanView opens its picker)
+    property bool examplesAvailable: false
 
     readonly property real u: MLTheme.u
     property var _missionController: planMasterController.missionController
@@ -118,13 +123,24 @@ Rectangle {
                 fillMode: Image.PreserveAspectFit
             }
             MLText {
+                visible: _root.width > 1280 * u
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("미션 계획"); font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold; color: MLTheme.bright
+                text: "MOBILITY LAB"; elide: Text.ElideNone
+                font.pixelSize: 13 * u; font.weight: Font.DemiBold; font.letterSpacing: 2.3 * u
             }
         }
         MouseArea { id: logoMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: mainWindow.showToolSelectDialog() }
+        Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: MLTheme.line }
     }
-    Rectangle { id: sep; anchors.left: logoButton.right; anchors.verticalCenter: parent.verticalCenter; width: 1; height: parent.height * 0.5; color: MLTheme.line }
+    // v1.3.29 navigation tabs (the same in every view)
+    Item {
+        id: navCell
+        anchors.left: logoButton.right
+        anchors.top: parent.top; anchors.bottom: parent.bottom
+        width: nav.widthFor(nav.mode)
+        MLNavTabs { id: nav; anchors.fill: parent; current: "plan"; mode: _root.width > 1700 * u ? "full" : (_root.width > 1350 * u ? "text" : "icon") }
+    }
+    Rectangle { id: sep; anchors.left: navCell.right; anchors.verticalCenter: parent.verticalCenter; width: 1; height: parent.height * 0.5; color: MLTheme.line }
 
     Flickable {
         id: toolsFlickable
@@ -144,13 +160,6 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6 * u
 
-            MLIconButton {
-                objectName: "planToolbar_flyButton"
-                size: _root._btnH; glyph: "‹"; label: qsTr("비행 화면")
-                tip: qsTr("비행 관제 화면으로 돌아갑니다")
-                onClicked: if (mainWindow.allowViewSwitch()) mainWindow.showFlyView()
-            }
-            Rectangle { width: 1; height: _root._btnH * 0.6; anchors.verticalCenter: parent.verticalCenter; color: MLTheme.line }
             MLIconButton {
                 objectName: "planToolbar_openButton"
                 size: _root._btnH; label: qsTr("열기")
@@ -195,6 +204,14 @@ Rectangle {
                 size: _root._btnH; glyph: "⋯"
                 tip: qsTr("다른 이름으로 저장 · KML 저장")
                 onClicked: { _root.toolbarButtonClicked(); morePopup.open() }
+            }
+            Rectangle { visible: _root.examplesAvailable; width: 1; height: _root._btnH * 0.6; anchors.verticalCenter: parent.verticalCenter; color: MLTheme.line }
+            MLIconButton {
+                objectName: "planToolbar_examplesButton"
+                visible: _root.examplesAvailable
+                size: _root._btnH; glyph: "★"; label: qsTr("예시 미션")
+                tip: qsTr("1대 예시 미션을 계획에 넣습니다 (편대 예시는 비행 화면 위쪽의 예시 미션)")
+                onClicked: { _root.toolbarButtonClicked(); _root.examplesRequested() }
             }
             // v1.3.7 offline maps right from the plan bar
             Rectangle { width: 1; height: _root._btnH * 0.6; anchors.verticalCenter: parent.verticalCenter; color: MLTheme.line }

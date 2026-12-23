@@ -69,6 +69,13 @@ QtObject {
     property bool   onboardingOpen: false
     property bool   prefsOpen:      false
     property bool   recordsOpen:    false       // v1.2 flight records
+    // v1.3.29 navigation: top tabs, 통합 검색 (Ctrl+K) and the integrated settings view
+    signal navRequested(string where, string arg)   // where: fly · plan · vehicle · analyze · settings
+    property bool   paletteOpen:    false
+    property string settingsGroup:  "display"       // display · voice · link · map · logs · advanced
+    property string settingsQuery:  ""
+    property var    shortcuts:      null            // the fly view's MLShortcuts (settings view: key bindings)
+    function openSettings(group) { if (group) settingsGroup = group; navRequested("settings", "") }
     // screen-capture tour only (ML_TOUR): asks a view to show a tab / filter / camera, like a click would
     signal tourSet(string what, string value)
     // v1.3 Plan view editing: Esc goes to the mission editor (ends continuous add) while it is shown

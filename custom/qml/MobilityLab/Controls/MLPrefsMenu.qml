@@ -13,10 +13,24 @@ Rectangle {
     readonly property real u: MLTheme.u
     readonly property var  _scale: QGroundControl.settingsManager.appSettings.uiScalePercent
     property string _capture: ""            // action id waiting for a key press
+    // v1.3.29 integrated settings (설정 tab): one group at a time, filtered by the search words
+    property string group: ""               // "" = everything (the overlay of earlier versions)
+    property string query: ""
+    property bool   embedded: false         // inside the settings view: no title bar, no frame
+    function shows(g, words) {
+        var gs = g.split(" ")
+        if (group !== "" && gs.indexOf(group) < 0) return false
+        var q = query.trim().toLowerCase()
+        if (q === "") return true
+        var parts = q.split(/\s+/), w = String(words).toLowerCase()
+        for (var i = 0; i < parts.length; i++) if (w.indexOf(parts[i]) < 0) return false
+        return true
+    }
+    readonly property bool searching: query.trim() !== ""
 
-    radius: 14 * u
-    color:  MLTheme.panelSolid
-    border.color: MLTheme.lineStrong
+    radius: embedded ? 0 : 14 * u
+    color:  embedded ? "transparent" : MLTheme.panelSolid
+    border.color: embedded ? "transparent" : MLTheme.lineStrong
 
     component Seg: Flow {
         id: seg
@@ -54,7 +68,8 @@ Rectangle {
 
     Item {
         id: head
-        width: parent.width; height: 64 * u
+        visible: !root.embedded
+        width: parent.width; height: root.embedded ? 0 : 64 * u
         MLText { x: 24 * u; anchors.verticalCenter: parent.verticalCenter; text: qsTr("환경 설정"); font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold }
         MLText { anchors.right: closeB.left; anchors.rightMargin: 12 * u; anchors.verticalCenter: parent.verticalCenter; text: qsTr("이 PC 사용자 계정에 자동 저장됩니다"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
         MLIconButton { id: closeB; anchors.right: parent.right; anchors.rightMargin: 14 * u; anchors.verticalCenter: parent.verticalCenter; glyph: "✕"; tip: qsTr("닫기 (Esc)"); onClicked: root.closeRequested() }
@@ -74,14 +89,16 @@ Rectangle {
             x: 22 * u; y: 14 * u; width: root.width - 52 * u
             spacing: 8 * u
 
-            MLSectionTitle { text: qsTr("운용 모드") }
+            MLSectionTitle { visible: !root.searching && root.shows("display", ""); text: qsTr("운용 모드") }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("화면 모드"); hint: qsTr("바꿔도 비행·연결·미션·ACACT 상태는 그대로입니다")
                 Seg { value: MLState.uiMode; options: [{ k: "standard", t: "STANDARD" }, { k: "advanced", t: "ADVANCED" }, { k: "showcase", t: "SHOWCASE" }]; onPicked: (k) => MLState.setUiMode(k) }
             }
 
-            MLSectionTitle { text: qsTr("화면") }
+            MLSectionTitle { visible: !root.searching && root.shows("display", ""); text: qsTr("화면") }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("테마"); hint: qsTr("고대비: 야외 직사광선용 — 검은 글씨, 진한 선, 불투명 패널")
                 Seg {
                     value: MLTheme.contrast ? "hc" : (MLTheme.day ? "day" : "night")
@@ -90,6 +107,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("현장 모드"); hint: qsTr("야외 비행장용 — 글자·버튼 20% 크게 + 고대비. 끄면 원래 테마로 돌아갑니다 (Ctrl+Shift+B)")
                 Seg {
                     value: MLTheme.field ? "on" : "off"
@@ -98,6 +116,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("3D 효과"); hint: qsTr("야간 테마의 유리 패널·금속 계기·입체 버튼·기체 모형. 끄면 평면(2D) 화면으로 돌아갑니다. 느린 노트북에서는 끄세요 (Ctrl+Shift+J)")
                 Seg {
                     value: MLTheme.effects3d ? "on" : "off"
@@ -106,6 +125,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("시작 화면"); hint: qsTr("켤 때 약 2.6초 로고·점검 화면 (아무 키나 누르면 건너뜀). 성능 모드 경량이면 짧은 로고만")
                 Seg {
                     value: MLState.introOnStart ? "on" : "off"
@@ -114,6 +134,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("ACACT 상황 패널"); hint: qsTr("지도 위 ACACT 패널을 필요할 때만 꺼냅니다. 숨겨도 충돌 예측·일시정지·회피 기동·통신 두절 때는 자동으로 나타납니다 (지도 도구 ◈, Ctrl+Shift+K)")
                 Seg {
                     value: MLState.acactPinned ? "on" : "off"
@@ -122,6 +143,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("비행 중 집중 화면"); hint: qsTr("기체가 비행하는 동안 왼쪽 패널에 비행에 필요한 상태만 보이고, 지도 검색·위치 상자는 숨깁니다 (STANDARD)")
                 Seg {
                     value: MLState.flightFocus ? "on" : "off"
@@ -130,6 +152,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("UI 배율 · 글자 크기"); hint: qsTr("FHD 노트북은 100–110%, QHD 120%, 4K 150%를 권장")
                 Seg {
                     value: root._scale ? String(root._scale.rawValue) : "100"
@@ -138,6 +161,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("언어")
                 Seg {
                     value: typeof mlUi !== "undefined" ? mlUi.language : "ko"
@@ -146,6 +170,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("성능 모드"); hint: qsTr("지도·3D·애니메이션 부하만 바뀝니다. 비행 통신, ACACT 계산, 안전 기능은 어떤 모드에서도 같습니다")
                 Seg {
                     value: MLState.gfxQuality === "low" ? "lite" : MLState.gfxQuality
@@ -154,8 +179,9 @@ Rectangle {
                 }
             }
 
-            MLSectionTitle { id: voiceTitle; text: qsTr("음성 안내"); detail: qsTr("미리 만든 안내 음성을 GCS 상황에 맞춰 재생 · 인터넷 불필요") }
+            MLSectionTitle { visible: !root.searching && root.shows("voice", ""); id: voiceTitle; text: qsTr("음성 안내"); detail: qsTr("미리 만든 안내 음성을 GCS 상황에 맞춰 재생 · 인터넷 불필요") }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("음성 안내"); hint: qsTr("끄면 음성 안내와 음성 경고를 모두 내지 않습니다 (화면 경고는 그대로)")
                 Seg {
                     value: typeof mlVoice !== "undefined" && mlVoice.enabled ? "on" : "off"
@@ -164,6 +190,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("음성"); hint: qsTr("기본: 이 PC 의 시스템 음성(TTS). 음성팩: 등록한 WAV 안내 음성")
                 Seg {
                     value: typeof mlVoice !== "undefined" ? mlVoice.pack : "system"
@@ -176,6 +203,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("안내 종류"); hint: qsTr("켠 항목만 읽어 줍니다 — 경고(배터리·통신·GPS·충돌)는 아래 경고 단계도 함께 따릅니다. 실제 비행에서는 경고를 끄지 마세요")
                 Column {
                     width: parent.width; spacing: 6 * MLTheme.u
@@ -205,6 +233,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("음성 경고"); hint: qsTr("이 단계 이상의 경고를 읽어 줍니다 — 같은 경고는 반복하지 않음, 긴급은 다른 안내를 끊고 먼저")
                 Seg {
                     value: !MLState.voiceAlerts ? "off" : String(MLState.voiceMinLevel)
@@ -213,6 +242,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("배터리 현황 안내"); hint: qsTr("기체가 비행 중일 때 이 간격으로 기체별 배터리를 읽어 줍니다 (F9: 지금 듣기)")
                 Seg {
                     value: String(MLState.briefMinutes)
@@ -221,6 +251,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("기체 간격 경고"); hint: qsTr("비행 중인 두 기체가 이 거리보다 가깝고 높이 차가 4 m 미만이면 \"주의. 기체 간격 좁음\"과 거리를 알립니다. 알리기만 하고 기체를 움직이지 않습니다 (ACACT 실행 중에는 ACACT가 알림)")
                 Seg {
                     value: !MLState.proxWarn ? "off" : String(MLState.proxDist)
@@ -229,6 +260,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("음량"); hint: qsTr("음성팩 음량 · 시스템 음성 음량(기본 설정)을 함께 바꿉니다")
                 Row {
                     spacing: 10 * MLTheme.u
@@ -250,7 +282,7 @@ Rectangle {
                 }
             }
             RowItem {
-                visible: typeof mlVoice !== "undefined" && mlVoice.pack !== "system"
+                visible: (typeof mlVoice !== "undefined" && mlVoice.pack !== "system") && root.shows("voice", title + " " + hint)
                 title: qsTr("기본 영문 안내"); hint: qsTr("음성팩을 쓰는 동안 기본 내장 음성(영문 비행 모드·시동 안내)을 끕니다 — 겹침 방지")
                 Seg {
                     value: typeof mlVoice !== "undefined" && mlVoice.muteQgc ? "mute" : "keep"
@@ -259,6 +291,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("미리듣기")
                 Flow {
                     width: parent.width; spacing: 6 * MLTheme.u
@@ -272,6 +305,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("voice", title + " " + hint)
                 title: qsTr("음성팩 등록"); hint: qsTr("voicepack.json 과 WAV 가 들어 있는 폴더를 고르면 이 PC 에 복사해 등록합니다")
                 Column {
                     width: parent.width; spacing: 4 * MLTheme.u
@@ -292,20 +326,22 @@ Rectangle {
                 }
             }
 
-            MLSectionTitle { text: qsTr("도움말") }
+            MLSectionTitle { visible: !root.searching && root.shows("display", ""); text: qsTr("도움말") }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("버튼 설명 (툴팁)")
                 Seg { value: MLState.helpTips ? "on" : "off"; options: [{ k: "on", t: qsTr("표시") }, { k: "off", t: qsTr("숨김") }]; onPicked: (k) => MLState.helpTips = (k === "on") }
             }
             RowItem {
+                visible: root.shows("display", title + " " + hint)
                 title: qsTr("시작 안내")
                 MLCommandButton { compact: true; twoStep: false; text: qsTr("다시 열기"); onClicked: { MLState.onboardingDone = false; MLState.onboardingOpen = true; root.closeRequested() } }
             }
 
             // ---- vehicle profiles (v1.2): display only, never written to the FC ----------------------
-            MLSectionTitle { text: qsTr("기체 프로필"); detail: qsTr("이 PC 화면 표시용 — FC 파라미터는 바꾸지 않습니다") }
+            MLSectionTitle { visible: !root.searching && root.shows("link", ""); text: qsTr("기체 프로필"); detail: qsTr("이 PC 화면 표시용 — FC 파라미터는 바꾸지 않습니다") }
             Repeater {
-                model: QGroundControl.multiVehicleManager.vehicles
+                model: root.shows("link", qsTr("기체 프로필 이름 유형 색 profile name color")) ? QGroundControl.multiVehicleManager.vehicles : null
                 Column {
                     required property var object
                     readonly property var v: object
@@ -339,11 +375,12 @@ Rectangle {
                     }
                 }
             }
-            MLText { visible: QGroundControl.multiVehicleManager.vehicles.count === 0; text: qsTr("기체가 연결되면 여기서 이름·유형·색을 정할 수 있습니다 (시스템 ID 기준으로 저장)"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; width: col.width; wrapMode: Text.WordWrap }
+            MLText { visible: QGroundControl.multiVehicleManager.vehicles.count === 0 && root.shows("link", qsTr("기체 프로필 이름 유형 색 profile name color")); text: qsTr("기체가 연결되면 여기서 이름·유형·색을 정할 수 있습니다 (시스템 ID 기준으로 저장)"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; width: col.width; wrapMode: Text.WordWrap }
 
             // ---- backup, diagnostics, update, about ----------------------------------------------------------
-            MLSectionTitle { text: qsTr("백업 · 진단 · 업데이트") }
+            MLSectionTitle { visible: !root.searching && root.shows("logs advanced", ""); text: root.group === "logs" ? qsTr("진단 · 오류 기록") : (root.group === "advanced" ? qsTr("백업 · 업데이트 · 정보") : qsTr("백업 · 진단 · 업데이트")) }
             RowItem {
+                visible: root.shows("advanced", title + " " + hint)
                 title: qsTr("환경설정 백업"); hint: qsTr("배치·즐겨찾기·프로필·단축키·기본 설정 전체를 .ini 파일로")
                 Row {
                     spacing: 6 * MLTheme.u
@@ -352,10 +389,12 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("logs", title + " " + hint)
                 title: qsTr("진단 보고서"); hint: qsTr("버전·OS·화면·설정 목록(키·좌표 값 제거) — 문제 보고용")
                 MLIconButton { size: 32 * MLTheme.u; label: qsTr("만들기"); onClicked: { var p = mlSystem.writeDiagnostics(""); sysNote.text = p !== "" ? qsTr("저장: %1").arg(p) : qsTr("만들지 못했습니다") } }
             }
             RowItem {
+                visible: root.shows("logs", title + " " + hint)
                 title: qsTr("오류 기록"); hint: typeof mlCrash !== "undefined" && mlCrash ? qsTr("실행 기록·비정상 종료 기록 (최근 %1개) — %2").arg(mlCrash.records.length).arg(mlCrash.logDir) : ""
                 Row {
                     spacing: 6 * MLTheme.u
@@ -371,6 +410,7 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("advanced", title + " " + hint)
                 title: qsTr("업데이트"); hint: mlSystem.updateText !== "" ? mlSystem.updateText : qsTr("GitHub 릴리스에서 새 버전을 확인합니다 (자동으로 받지 않음)")
                 Row {
                     spacing: 6 * MLTheme.u
@@ -381,18 +421,20 @@ Rectangle {
                 }
             }
             RowItem {
+                visible: root.shows("advanced", title + " " + hint)
                 title: qsTr("버전 정보")
                 MLText { text: "MobilityLab GCS " + (typeof mlVersion !== "undefined" ? mlVersion : "") + qsTr(" · 비행 기록: %1").arg(typeof mlRecords !== "undefined" ? mlRecords.baseDir : ""); color: MLTheme.label; font.pixelSize: MLTheme.fsLabel; width: parent.width; wrapMode: Text.WordWrap }
             }
             RowItem {
+                visible: root.shows("advanced", title + " " + hint)
                 title: qsTr("오픈소스 고지")
                 MLText { text: qsTr("오픈소스 구성요소를 포함합니다: QGroundControl (Apache-2.0 / GPL-3.0), Qt (LGPL-3.0), IBM Plex (SIL OFL). 라이선스 전문은 설치 폴더에 있습니다."); color: MLTheme.faint; font.pixelSize: MLTheme.fsLabel; width: parent.width; wrapMode: Text.WordWrap }
             }
             MLText { id: sysNote; visible: text !== ""; color: MLTheme.accent; font.pixelSize: MLTheme.fsLabel; width: col.width; wrapMode: Text.WrapAnywhere }
 
-            MLSectionTitle { text: qsTr("단축키"); detail: qsTr("비행 명령(시동·이륙·HOLD·복귀·착륙·비상정지)에는 단축키를 두지 않습니다") }
+            MLSectionTitle { visible: !root.searching && root.shows("advanced", ""); text: qsTr("단축키"); detail: qsTr("비행 명령(시동·이륙·HOLD·복귀·착륙·비상정지)에는 단축키를 두지 않습니다") }
             Repeater {
-                model: root.shortcuts ? root.shortcuts.actions : []
+                model: root.shortcuts && root.shows("advanced", qsTr("단축키 shortcut key")) ? root.shortcuts.actions : []
                 Rectangle {
                     width: col.width; height: 40 * u; radius: 6 * u
                     readonly property string seq: { MLState.shortcutsJson; return root.shortcuts.seqFor(modelData.id) }
@@ -413,8 +455,9 @@ Rectangle {
                 }
             }
             Row {
+                visible: root.shows("advanced", qsTr("단축키 shortcut key"))
                 spacing: 10 * u
-                MLCommandButton { compact: true; twoStep: false; text: qsTr("기본값으로"); onClicked: if (root.shortcuts) root.shortcuts.resetAll() }
+                MLCommandButton { compact: true; twoStep: false; text: qsTr("단축키 기본값으로"); onClicked: if (root.shortcuts) root.shortcuts.resetAll() }
                 MLText { id: conflict; anchors.verticalCenter: parent.verticalCenter; color: MLTheme.caution; font.pixelSize: MLTheme.fsLabel }
             }
         }
@@ -463,5 +506,5 @@ Rectangle {
         }
     }
 
-    MLPanelChrome { radius: parent.radius }   // v1.3.26 premium glass finish (flat look when 3D effects are off)
+    MLPanelChrome { visible: !root.embedded; radius: parent.radius }   // v1.3.26 premium glass finish (flat look when 3D effects are off)
 }

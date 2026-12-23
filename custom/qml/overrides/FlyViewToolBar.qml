@@ -1,6 +1,6 @@
 // MobilityLab GCS: console top bar in place of QGC's fly-view toolbar.
 //
-//   [≡ MOBILITY LAB SIM][상태][모드] [UAV 01][UAV 02][편대]  ( confirm )  [STANDARD][MODE][LINK][GNSS][BATT][FC][🔔☑…][상세][시계]
+//   [MOBILITY LAB SIM][비행 미션 기체 기록·분석 설정][상태][모드] [UAV 01][UAV 02][편대]  ( confirm )  [STANDARD][MODE][LINK][GNSS][BATT][FC][🔔☑…][상세][시계]
 //
 // Keeps everything QGC needs from its toolbar: the main menu (logo), the main status (arming
 // checks, messages), the flight-mode menu, the guided action confirm and its message, the
@@ -94,6 +94,8 @@ Item {
         var w = 20 * u + logo.implicitWidth + 12 * u + (c.brandText ? tmBrand.advanceWidth + 12 * 2.3 * u + 12 * u : 0) + (modeChip.visible ? tmChip.advanceWidth + modeText.text.length * 1.2 * u + 16 * u : 0) + 16 * u
         return Math.ceil(c.stretch ? Math.max(leftWidth, w) : w)
     }
+    // v1.3.29 navigation tabs (비행 · 미션 · 기체 · 기록·분석 · 설정): icon + text → text → icon
+    function _navW(c) { return Math.ceil(navTabs.widthFor(c.nav)) }
     function _tabsW(c) { return c.tabs === "selector" ? (_nV > 0 ? (c.selNarrow ? _selNarrowW : _selW) : 0) : _nV * _tabW[c.tabs] }
     function _fleetW(c) { return (!_fleetCmd || c.fleet === "menu" ? 0 : Math.ceil((c.fleet === "short" ? tmFleetShort.advanceWidth : tmFleet.advanceWidth) + 32 * u)) + _missionsW(c) }
     // v1.3.23 [예시 미션]: always on the bar (any vehicle count, STANDARD and ADVANCED); folds into ≡ with the fleet cell
@@ -107,7 +109,7 @@ Item {
     }
     function _cellsW(c) { return (c.modeCell ? cMode.fitW : 0) + cLink.fitW + cGnss.fitW + cBatt.fitW + (c.fc ? cFc.fitW : 0) }
     function _row1W(c) {
-        var w = _brandW(c) + statusSeg.width + _tabsW(c) + _fleetW(c)
+        var w = _brandW(c) + _navW(c) + statusSeg.width + _tabsW(c) + _fleetW(c)
               + (c.ms ? (c.msCompact ? modeSwitch.compactWidth : modeSwitch.fullWidth) + 20 * u : 0) + _iconsW(c) + _detailW(c)
         if (c.rows === 1) w += _cellsW(c) + _clockW(c)
         return w
@@ -116,10 +118,10 @@ Item {
 
     function _solve() {
         var W = width - _safety
-        var c = { rows: 1, stretch: true, brandText: true, utc: MLState.isAdvanced || width > 2000 * u, date: true, clock: true,
-                  fc: true, modeCell: true, collapsed: false, ms: true, msCompact: false, tabs: "full", fleet: "full", level: 0 }
-        var steps = [ { stretch: false }, { utc: false }, { fc: false }, { tabs: "mid" }, { collapsed: true }, { modeCell: false },
-                      { msCompact: true, date: false }, { brandText: false }, { tabs: "small" } ]
+        var c = { rows: 1, stretch: false, brandText: true, utc: MLState.isAdvanced || width > 2000 * u, date: true, clock: true,
+                  fc: true, modeCell: true, collapsed: false, ms: true, msCompact: false, tabs: "full", fleet: "full", nav: "full", level: 0 }
+        var steps = [ { utc: false }, { nav: "text" }, { fc: false }, { tabs: "mid" }, { collapsed: true }, { modeCell: false },
+                      { nav: "icon" }, { msCompact: true, date: false }, { brandText: false }, { tabs: "small" } ]
         if (_row1W(c) <= W) return c
         for (var i = 0; i < steps.length; i++) {
             for (var k in steps[i]) c[k] = steps[i][k]
@@ -128,8 +130,8 @@ Item {
         }
         // two rows: the status cells and the clock move to the second row at full size
         var d = { rows: 2, stretch: false, brandText: true, utc: MLState.isAdvanced || width > 2000 * u, date: true, clock: true,
-                  fc: true, modeCell: true, collapsed: false, ms: true, msCompact: false, tabs: "full", fleet: "full", level: 20 }
-        var r1 = [ {}, { tabs: "mid" }, { collapsed: true }, { brandText: false }, { msCompact: true }, { tabs: "small" },
+                  fc: true, modeCell: true, collapsed: false, ms: true, msCompact: false, tabs: "full", fleet: "full", nav: "text", level: 20 }
+        var r1 = [ {}, { tabs: "mid" }, { collapsed: true }, { nav: "icon" }, { brandText: false }, { msCompact: true }, { tabs: "small" },
                    { tabs: "tiny" }, { tabs: "selector" }, { fleet: "short" }, { fleet: "menu" }, { selNarrow: true }, { ms: false } ]
         for (i = 0; i < r1.length; i++) {
             for (k in r1[i]) d[k] = r1[i][k]
@@ -272,6 +274,15 @@ Item {
                 cursorShape:    Qt.PointingHandCursor
                 onClicked:      mainWindow.showToolSelectDialog()
             }
+        }
+
+        // ---- v1.3.29 navigation tabs ---------------------------------------
+        Item {
+            objectName: "mlbar_nav"
+            width:  control._navW(control._cfg)
+            height: parent.height
+            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: MLTheme.line }
+            MLNavTabs { id: navTabs; anchors.fill: parent; current: "fly"; mode: control._cfg.nav }
         }
 
         // ---- QGC main status + flight mode menu ---------------------------
@@ -779,10 +790,11 @@ Item {
                 MLIconButton {
                     visible:    !control._cfg.collapsed
                     size:       34 * u
-                    glyph:      "⚙"
-                    tip:        qsTr("환경 설정 — 테마·고대비·UI 배율·언어·단축키 (Ctrl+,)")
-                    checked:    MLState.prefsOpen
-                    onClicked:  MLState.prefsOpen = !MLState.prefsOpen
+                    objectName: "mlbar_search"
+                    glyph:      "⌕"
+                    tip:        qsTr("통합 검색 — 기능 · 설정 · 기체 설정 찾기 (Ctrl+K)")
+                    checked:    MLState.paletteOpen
+                    onClicked:  MLState.paletteOpen = !MLState.paletteOpen
                 }
                 // ⋯ : everything the bar had to give up, plus FC information when its cell is hidden
                 MLIconButton {
@@ -791,7 +803,7 @@ Item {
                     visible:    control._cfg.collapsed
                     size:       34 * u
                     glyph:      "⋯"
-                    tip:        qsTr("더 보기 — 기록 · 도움말 · 설정") + (MLState.isAdvanced ? " · " + qsTr("테마 · 화면 구성 · 상세 표시기") : "")
+                    tip:        qsTr("더 보기 — 기록 · 도움말 · 검색 · 설정") + (MLState.isAdvanced ? " · " + qsTr("테마 · 화면 구성 · 상세 표시기") : "")
                     checked:    morePop.opened
                     tone:       !control._cfg.fc && control._fcWarn ? MLTheme.caution : MLTheme.accent
                     onClicked:  morePop.opened ? morePop.close() : morePop.open()
@@ -902,7 +914,8 @@ Item {
             MenuRow { visible: MLState.isAdvanced; glyph: "▦"; text: qsTr("화면 구성 · 레이아웃"); on: layoutMenu.opened; onActivated: { morePop.close(); MLState.layoutMenuOpen = true } }
             MenuRow { glyph: "☰"; text: qsTr("비행 기록"); hint: "Ctrl+Shift+L"; on: MLState.recordsOpen; onActivated: { MLState.recordsOpen = !MLState.recordsOpen; morePop.close() } }
             MenuRow { glyph: "?"; text: qsTr("시작 안내 · 도움말"); hint: "Shift+F1"; on: MLState.onboardingOpen; onActivated: { MLState.onboardingOpen = !MLState.onboardingOpen; morePop.close() } }
-            MenuRow { glyph: "⚙"; text: qsTr("환경 설정"); hint: "Ctrl+,"; on: MLState.prefsOpen; onActivated: { MLState.prefsOpen = !MLState.prefsOpen; morePop.close() } }
+            MenuRow { glyph: "⌕"; text: qsTr("통합 검색"); hint: "Ctrl+K"; on: MLState.paletteOpen; onActivated: { morePop.close(); MLState.paletteOpen = true } }
+            MenuRow { glyph: "⚙"; text: qsTr("설정"); hint: "Ctrl+,"; onActivated: { morePop.close(); MLState.openSettings("") } }
             MenuRow { visible: MLState.isAdvanced; glyph: "▾"; text: qsTr("상세 표시기 (RTK · 짐벌 · Remote ID …)"); on: control._indicatorsOpen; onActivated: { control._indicatorsOpen = !control._indicatorsOpen; morePop.close() } }
         }
     }

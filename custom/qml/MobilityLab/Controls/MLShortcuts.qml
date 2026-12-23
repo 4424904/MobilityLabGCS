@@ -34,7 +34,8 @@ Item {
         { id: "theme.contrast", name: qsTr("고대비 (직사광선)"),          def: "Ctrl+Shift+H" },
         { id: "theme.field",    name: qsTr("현장 모드 (큰 글씨 · 고대비)"), def: "Ctrl+Shift+B" },
         { id: "theme.fx3d",     name: qsTr("3D 효과 켜기·끄기"),          def: "Ctrl+Shift+J" },
-        { id: "open.prefs",     name: qsTr("환경 설정"),                  def: "Ctrl+," },
+        { id: "open.prefs",     name: qsTr("설정"),                       def: "Ctrl+," },
+        { id: "open.search",    name: qsTr("통합 검색 (기능 · 설정 찾기)"), def: "Ctrl+K" },
         { id: "open.help",      name: qsTr("시작 안내 · 도움말"),         def: "Shift+F1" },
         { id: "open.missions",  name: qsTr("예시 미션"),                  def: "Ctrl+Shift+M" },
         { id: "voice.status1",  name: qsTr("1번 기체 상태 듣기"),         def: "F5" },
@@ -102,10 +103,12 @@ Item {
         case "theme.field":    MLTheme.setField(!MLTheme.field); break
         case "panel.acact":    MLState.acactPinned = !MLState.acactPinned; break
         case "theme.fx3d":     MLTheme.effects3d = !MLTheme.effects3d; break
-        case "open.prefs":     MLState.prefsOpen = !MLState.prefsOpen; break
+        case "open.prefs":     MLState.prefsOpen = false; MLState.openSettings(""); break
+        case "open.search":    MLState.paletteOpen = !MLState.paletteOpen; break
         case "open.help":      MLState.onboardingOpen = !MLState.onboardingOpen; break
         case "close.overlay":
-            if (MLState.planEditing && !MLState.prefsOpen) MLState.planEscape()
+            if (MLState.paletteOpen) MLState.paletteOpen = false
+            else if (MLState.planEditing && !MLState.prefsOpen) MLState.planEscape()
             else if (MLState.prefsOpen) MLState.prefsOpen = false
             else if (MLState.recordsOpen) MLState.recordsOpen = false
             else if (MLState.onboardingOpen) MLState.onboardingOpen = false

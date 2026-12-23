@@ -393,7 +393,7 @@ Item {
     }
 
     // keyboard shortcuts (no flight commands — see MLShortcuts)
-    MLShortcuts { id: mlShortcuts; window: typeof mainWindow !== "undefined" ? mainWindow : null }
+    MLShortcuts { id: mlShortcuts; window: typeof mainWindow !== "undefined" ? mainWindow : null; Component.onCompleted: MLState.shortcuts = mlShortcuts }
     MLVoiceEvents { }
     // v1.3.1: the previous run did not end normally → record + mission restore (shown once)
     MLCrashNotice { }
@@ -536,8 +536,28 @@ Item {
 
     Component.onCompleted: {
         mainWindow.criticalVehicleMessageHandler = function(message) { alertBanner.push(message) }
+        // v1.3.29: the tool views (기체 · 기록·분석 · 설정) get the same top bar and tabs as this view
+        mainWindow.mlDrawerHeaderHeight = Qt.binding(function() { return 52 * MLTheme.u })
+        mainWindow.mlDrawerHeader = drawerBarComponent
     }
-    Component.onDestruction: mainWindow.criticalVehicleMessageHandler = null
+    Component.onDestruction: { mainWindow.criticalVehicleMessageHandler = null; mainWindow.mlDrawerHeader = null }
+    Component { id: drawerBarComponent; MLDrawerBar { } }
+
+    // v1.3.29 통합 검색 (Ctrl+K) and the requests to change screens (설정 from the menu, Ctrl+,)
+    MLCommandPalette { shortcuts: mlShortcuts }
+    Connections {
+        target: MLState
+        function onNavRequested(where, arg) {
+            if (!mainWindow.allowViewSwitch()) return
+            switch (where) {
+            case "fly":      mainWindow.showFlyView(); break
+            case "plan":     mainWindow.showPlanView(); break
+            case "vehicle":  mainWindow.showVehicleConfig(); break
+            case "analyze":  mainWindow.showAnalyzeTool(); break
+            case "settings": mainWindow.showSettingsTool(arg || ""); break
+            }
+        }
+    }
 
     // Map (and video) fill the window under the floating panels
     Item {

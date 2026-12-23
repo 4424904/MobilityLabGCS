@@ -276,6 +276,8 @@ Item {
         map: editorMap
         onOfflineSaveRequested: planOfflineMaps.openSave()
         onOfflineListRequested: planOfflineMaps.openList()
+        onExamplesRequested: planTplPicker.visible ? planTplPicker.close() : planTplPicker.open()
+        examplesAvailable: typeof mlMissionTpl !== "undefined" && mlMissionTpl !== null
     }
 
     Item {
