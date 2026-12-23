@@ -138,7 +138,7 @@ Rectangle {
         anchors.left: logoButton.right
         anchors.top: parent.top; anchors.bottom: parent.bottom
         width: nav.widthFor(nav.mode)
-        MLNavTabs { id: nav; anchors.fill: parent; current: "plan"; mode: _root.width > 1700 * u ? "full" : (_root.width > 1350 * u ? "text" : "icon") }
+        MLNavTabs { id: nav; anchors.fill: parent; current: "plan"; mode: _root.width > 2300 * u ? "full" : (_root.width > 1350 * u ? "text" : "icon") }
     }
     Rectangle { id: sep; anchors.left: navCell.right; anchors.verticalCenter: parent.verticalCenter; width: 1; height: parent.height * 0.5; color: MLTheme.line }
 
@@ -202,7 +202,7 @@ Rectangle {
                 id: moreButton
                 objectName: "planToolbar_hamburgerButton"
                 size: _root._btnH; glyph: "⋯"
-                tip: qsTr("다른 이름으로 저장 · KML 저장")
+                tip: qsTr("다른 이름으로 저장 · KML 저장 · 오프라인 지도")
                 onClicked: { _root.toolbarButtonClicked(); morePopup.open() }
             }
             Rectangle { visible: _root.examplesAvailable; width: 1; height: _root._btnH * 0.6; anchors.verticalCenter: parent.verticalCenter; color: MLTheme.line }
@@ -304,7 +304,7 @@ Rectangle {
         }
         MLMapStatus {
             map: _root.map
-            compact: _root.width < 1500 * u
+            compact: _root.width < 2300 * u
             anchors.verticalCenter: parent.verticalCenter
             width: implicitWidth; height: implicitHeight
             visible: !!_root.map && _root.width > 1100 * u
@@ -325,6 +325,14 @@ Rectangle {
                 size: 32 * u; label: qsTr("다른 이름으로 저장...")
                 enabledState: !_root._syncInProgress && _root._hasPlanItems
                 onClicked: if (enabledState) { morePopup.close(); planMasterController.saveToSelectedFile() }
+            }
+            MLIconButton {
+                size: 32 * u; glyph: "⇩"; label: qsTr("현재 지도 저장 (오프라인)")
+                onClicked: { morePopup.close(); _root.offlineSaveRequested() }
+            }
+            MLIconButton {
+                size: 32 * u; glyph: "☰"; label: qsTr("오프라인 지도 목록")
+                onClicked: { morePopup.close(); _root.offlineListRequested() }
             }
             MLIconButton {
                 size: 32 * u; label: qsTr("KML로 저장")

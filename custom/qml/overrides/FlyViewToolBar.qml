@@ -121,8 +121,9 @@ Item {
         var W = width - _safety
         var c = { rows: 1, stretch: false, brandText: true, utc: MLState.isAdvanced || width > 2000 * u, date: true, clock: true,
                   fc: true, modeCell: true, collapsed: false, ms: true, msCompact: false, tabs: "full", fleet: "full", nav: "full", level: 0 }
+        // the tab labels stay as long as possible: vehicle tabs and the mode switch get smaller first
         var steps = [ { utc: false }, { missions: false }, { nav: "text" }, { fc: false }, { tabs: "mid" }, { collapsed: true }, { modeCell: false },
-                      { nav: "icon" }, { msCompact: true, date: false }, { brandText: false }, { tabs: "small" } ]
+                      { msCompact: true, date: false }, { tabs: "small" }, { nav: "icon" }, { brandText: false } ]
         if (_row1W(c) <= W) return c
         for (var i = 0; i < steps.length; i++) {
             for (var k in steps[i]) c[k] = steps[i][k]
