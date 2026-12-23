@@ -28,13 +28,13 @@ Item {
     function itemW(m, i) {
         var tw = _tw[i]
         if (m === "icon") return 38 * u
-        if (m === "text") return Math.ceil(tw + 22 * u)
+        if (m === "text") return Math.ceil(tw * _small + 16 * u)
         return Math.ceil(tw + 16 * u + 6 * u + 24 * u)
     }
     function widthFor(m) {
         var w = 2 * _pad + (items.length - 1) * _gap
         for (var i = 0; i < items.length; i++) w += itemW(m, i)
-        return w + 16 * u          // tray margin inside the bar cell
+        return w + (m === "full" ? 16 : 8) * u          // tray margin inside the bar cell
     }
     implicitWidth: widthFor(mode)
 
@@ -44,6 +44,8 @@ Item {
     TextMetrics { id: tm3; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold; text: root.items[3].t }
     TextMetrics { id: tm4; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold; text: root.items[4].t }
     readonly property var _tw: [tm0.advanceWidth, tm1.advanceWidth, tm2.advanceWidth, tm3.advanceWidth, tm4.advanceWidth]
+    // v1.3.30: the text-only form uses the smaller size so the labels stay on a 1920 px bar with 2–3 vehicles
+    readonly property real _small: MLTheme.fsSmall / MLTheme.fsBody
 
     function go(k) {
         if (k === current || typeof mainWindow === "undefined") return
@@ -61,7 +63,7 @@ Item {
     Rectangle {
         id: tray
         anchors.centerIn: parent
-        width: root.widthFor(root.mode) - 16 * u
+        width: root.widthFor(root.mode) - (root.mode === "full" ? 16 : 8) * u
         height: 38 * u
         radius: 9 * u
         color: MLTheme.depth ? "#33000000" : MLTheme.alpha(MLTheme.tile, 0.9)
@@ -107,7 +109,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.t
                             elide: Text.ElideNone
-                            font.pixelSize: MLTheme.fsBody
+                            font.pixelSize: root.mode === "text" ? MLTheme.fsSmall : MLTheme.fsBody
                             font.weight: tab.on ? Font.DemiBold : Font.Medium
                             color: tab.on ? (MLTheme.depth ? MLTheme.bright : MLTheme.accent) : MLTheme.label
                         }
