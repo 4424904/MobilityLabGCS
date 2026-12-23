@@ -1,5 +1,5 @@
 // MobilityLab GCS: slim tool strip. Takeoff / Land / RTL / Pause live in the bottom command bar,
-// so they are removed here to avoid two places doing the same thing.
+// so they are removed here to avoid two places doing the same thing. v1.3.28: no gripper button (not used).
 import QtQml.Models
 
 import QGroundControl
@@ -15,7 +15,6 @@ ToolStripActionList {
     model: [
         PreFlightCheckListShowAction { onTriggered: displayPreFlightChecklist() },
         FlyViewAdditionalActionsButton { },
-        FlyViewGripperButton { },
         Viewer3DShowAction { }
     ]
 }
