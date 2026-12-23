@@ -283,13 +283,6 @@ Item {
             // v1.3.3: never more than what leaves the map and side panels usable; the lanes scroll
             maxHeight: _root.height - toolbar.height - commandBar.height - 4 * _m - 360 * _u
         }
-        Loader {        // v1.3.27 frosted glass behind the command bar (고품질)
-            active:         MLTheme.glassBlur
-            anchors.fill:   commandBar
-            z:              commandBar.z - 0.1
-            source:         "qrc:/qml/MobilityLab/Controls/MLGlassBehind.qml"
-            onLoaded:       { item.source = mapControl; item.radius = MLTheme.panelRadius }
-        }
         MLCommandBar {
             id:             commandBar
             width:          parent.width
@@ -299,6 +292,13 @@ Item {
             color:          MLTheme.glassStrong
             radius:         MLTheme.panelRadius
             border.color:   MLTheme.glassEdge
+            Loader {        // v1.3.27 frosted glass behind the command bar (고품질): a child drawn below the bar
+                active:         MLTheme.glassBlur
+                anchors.fill:   parent
+                z:              -1
+                source:         "qrc:/qml/MobilityLab/Controls/MLGlassBehind.qml"
+                onLoaded:       { item.source = mapControl; item.radius = MLTheme.panelRadius }
+            }
         }
     }
 
@@ -1034,6 +1034,7 @@ Item {
         id:     bootIntro
         z:      QGroundControl.zOrderTopMost + 200
         Component.onCompleted: if (MLState.introOnStart && !(typeof mlNoOnboarding !== "undefined" && mlNoOnboarding)) start()
+        onFinished: MLState.bootDone = true     // replaces the older start screen while it runs
     }
 
     // first-run guide, preferences: centred over everything, with a scrim
@@ -1113,7 +1114,7 @@ Item {
     Loader {
         anchors.fill:   parent
         z:              QGroundControl.zOrderTopMost + 100
-        active:         !MLState.bootDone
+        active:         !MLState.bootDone && !bootIntro.running
         sourceComponent: Component { MLBootScreen { } }
     }
 }

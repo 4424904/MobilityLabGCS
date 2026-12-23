@@ -14,7 +14,7 @@ Item {
     readonly property bool show: have && mlCrash.previousAbnormal
     readonly property bool canRestore: typeof mlPlanEdit !== "undefined" && mlPlanEdit.autosaveAvailable
     property bool detail: false
-    visible: show
+    visible: show && MLState.bootDone      // v1.3.27: after the start-up screen, never under it
     z: 9000
 
     Rectangle { anchors.fill: parent; color: "#80000000"; MouseArea { anchors.fill: parent } }

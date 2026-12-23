@@ -599,11 +599,13 @@ Item {
         MLPlanOverlay {
             anchors.fill:           parent
             anchors.rightMargin:    _rightPanelWidth
+            anchors.leftMargin:     mlPlanList.visible ? mlPlanList.width + _toolsMargin - 60 * MLTheme.u : 0    // v1.3.27 beside the item list
             z:                      QGroundControl.zOrderWidgets
             planMasterController:   _planMasterController
             map:                    editorMap
             // v1.3.2: keep the panel above QGC's altitude profile / mission status strip (it overlapped it)
-            bottomReserve:          missionStatus.visible ? missionStatus.height + missionStatus.anchors.margins : 0
+            bottomReserve:          missionStatus.visible ? missionStatus.height + missionStatus.anchors.margins
+                                    : (mlPlanSummary.visible ? mlPlanSummary.height + _toolsMargin : 0)
         }
 
         // v1.3.2: checked first-fix centring (only while the plan is empty) + "기체로" / "전체 기체" in the editor bar

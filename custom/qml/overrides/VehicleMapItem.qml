@@ -47,7 +47,7 @@ MapQuickItem {
 
     sourceItem: Item {
         id:     body
-        readonly property real s: Math.max(_root.size, ScreenTools.defaultFontPixelHeight * 1.6) * (_root._small ? 0.75 : 1.0) * 1.35
+        readonly property real s: Math.max(_root.size, ScreenTools.defaultFontPixelHeight * 1.6) * (_root._small ? 0.75 : 1.0) * 1.7
         width:  s
         height: s
 
