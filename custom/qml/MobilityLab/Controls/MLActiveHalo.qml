@@ -33,7 +33,7 @@ MapQuickItem {
             color: MLTheme.alpha(halo.c, 0.12)
             border.color: halo.c; border.width: 3
             SequentialAnimation on scale {
-                running: halo.visible; loops: Animation.Infinite
+                running: halo.visible && ring.visible; loops: Animation.Infinite
                 NumberAnimation { to: 1.12; duration: 800; easing.type: Easing.InOutQuad }
                 NumberAnimation { to: 1.0; duration: 800; easing.type: Easing.InOutQuad }
             }

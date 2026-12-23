@@ -44,11 +44,7 @@ Rectangle {
             color: root.tone
             border.width: MLTheme.depth ? 3 * u : 0
             border.color: MLTheme.alpha(root.tone, 0.18)
-            SequentialAnimation on opacity {
-                running: root.alarm; loops: Animation.Infinite
-                onStopped: parent.opacity = 1
-                NumberAnimation { to: 0.3; duration: 380 } NumberAnimation { to: 1; duration: 380 }
-            }
+            opacity: MLTheme.blinkOpacity(root.alarm, 0.3)
         }
     }
     component Tag: Text {

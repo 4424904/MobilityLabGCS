@@ -260,13 +260,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: MLState.demoOpen = !MLState.demoOpen
                 }
-                SequentialAnimation on opacity {
-                    running: modeChip.problem && !modeChip.demo
-                    loops: Animation.Infinite
-                    onStopped: modeChip.opacity = 1
-                    NumberAnimation { to: 0.35; duration: 450 }
-                    NumberAnimation { to: 1.0; duration: 450 }
-                }
+                opacity: MLTheme.blinkOpacity(modeChip.problem && !modeChip.demo)
             }
             MouseArea {
                 id:             brandMouse
@@ -736,11 +730,7 @@ Item {
                         width:      Math.max(18 * u, cnt.implicitWidth + 8 * u); height: 18 * u; radius: 9 * u
                         color:      bell.w >= 3 ? MLTheme.warning : (bell.w === 2 ? MLTheme.caution : MLTheme.info)
                         Text { id: cnt; anchors.centerIn: parent; text: bell.n; color: "white"; font.family: MLTheme.mono; font.pixelSize: 11 * u; font.weight: Font.Bold }
-                        SequentialAnimation on opacity {
-                            running: bell.w >= 3 && bell.n > 0; loops: Animation.Infinite
-                            onStopped: parent.opacity = 1
-                            NumberAnimation { to: 0.4; duration: 400 } NumberAnimation { to: 1; duration: 400 }
-                        }
+                        opacity: MLTheme.blinkOpacity(bell.w >= 3 && bell.n > 0, 0.4)
                     }
                     MLAlertCenterPanel {
                         id: alertPop; y: parent.height + 10 * u

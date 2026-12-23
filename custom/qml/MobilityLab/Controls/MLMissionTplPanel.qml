@@ -350,11 +350,7 @@ Item {
             component NextMark: Rectangle {
                 anchors.fill: parent; anchors.margins: -4 * root.u
                 color: "transparent"; radius: 8 * root.u; border.width: 2; border.color: MLTheme.accent
-                SequentialAnimation on opacity {
-                    running: true; loops: Animation.Infinite
-                    NumberAnimation { to: 0.35; duration: 700 }
-                    NumberAnimation { to: 1.0; duration: 700 }
-                }
+                opacity: MLTheme.tick % 3 === 0 ? 0.4 : 1      // v1.3.32 stepped (was a never-stopping animation)
             }
             // step bar
             Column {

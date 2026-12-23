@@ -18,7 +18,8 @@ Item {
     property real   _p: 1       // 0 → 1 while rolling
 
     onTextChanged: {
-        if (!MLTheme.motion || _shown === text) { _shown = text; return }
+        // v1.3.32: no roll while hidden (another tab) — a hidden animation still makes the window redraw
+        if (!MLTheme.motion || !root.visible || _shown === text) { _shown = text; return }
         _old = _shown; _shown = text
         roll.restart()
     }

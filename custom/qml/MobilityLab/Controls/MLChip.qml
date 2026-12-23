@@ -22,11 +22,5 @@ Rectangle {
         font.pixelSize: MLTheme.fsLabel
         font.weight: Font.DemiBold
     }
-    SequentialAnimation on opacity {
-        running: root.blink
-        loops: Animation.Infinite
-        onStopped: root.opacity = 1
-        NumberAnimation { to: 0.35; duration: 420 }
-        NumberAnimation { to: 1.0; duration: 420 }
-    }
+    opacity: MLTheme.blinkOpacity(root.blink)
 }

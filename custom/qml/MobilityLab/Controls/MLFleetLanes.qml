@@ -89,13 +89,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 7 * u; height: width; radius: width / 2
                     color: root._g ? (mlGuard.worstLevel >= 2 ? MLTheme.warning : (mlGuard.worstLevel === 1 || mlGuard.avoiding > 0 ? MLTheme.caution : MLTheme.active)) : (root._gSeen ? MLTheme.warning : MLTheme.faint)
-                    SequentialAnimation on opacity {
-                        running: root._g && (mlGuard.avoiding > 0 || mlGuard.worstLevel > 0)
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 0.25; duration: 350 }
-                        NumberAnimation { to: 1; duration: 350 }
-                        onRunningChanged: if (!running) guardLed.opacity = 1
-                    }
+                    opacity: MLTheme.blinkOpacity(root._g && (mlGuard.avoiding > 0 || mlGuard.worstLevel > 0), 0.25)
                 }
                 Text {
                     id: acactTag

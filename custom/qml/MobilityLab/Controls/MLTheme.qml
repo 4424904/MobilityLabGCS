@@ -77,6 +77,12 @@ QtObject {
     readonly property bool lite:      MLState.gfxQuality === "lite" || MLState.gfxQuality === "low"
     // v1.3.27 motion (short eased transitions) — premium look and not 경량; blurred glass only in 고품질
     readonly property bool motion:    depth && !lite
+    // v1.3.32 one shared blink clock (≈2 steps/s) for every blinking lamp, badge and "waiting" mark.
+    // Stepped, not animated: a running animation keeps the window redrawing at full frame rate even when
+    // the blinking item is hidden; a stepped value redraws only visible items, ~2 times a second.
+    property int tick: 0
+    readonly property Timer _tickTimer: Timer { interval: 450; repeat: true; running: true; onTriggered: tick = (tick + 1) % 6 }
+    function blinkOpacity(on, low) { return on && (tick % 2 === 1) ? (low === undefined ? 0.35 : low) : 1 }
     readonly property bool glassBlur: depth && MLState.gfxQuality === "high"
     readonly property int animFast:   lite ? 0 : 120
     readonly property int anim:       lite ? 0 : 200

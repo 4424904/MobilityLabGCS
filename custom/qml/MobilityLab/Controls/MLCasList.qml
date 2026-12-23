@@ -70,7 +70,7 @@ Column {
                 border.color: root._t && root._t.masterWarning ? MLTheme.warning : MLTheme.caution
                 MLText { id: ackText; anchors.centerIn: parent; text: qsTr("확인"); font.pixelSize: MLTheme.fsLabel; color: parent.border.color }
                 MouseArea { id: ackMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (root._t) root._t.acknowledgeAll() }
-                SequentialAnimation on opacity { running: root._unacked; loops: Animation.Infinite; NumberAnimation { to: 0.35; duration: 450 } NumberAnimation { to: 1; duration: 450 } }
+                opacity: MLTheme.blinkOpacity(root._unacked)
             }
         }
     }
