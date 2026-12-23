@@ -39,7 +39,7 @@ Popup {
         { k: "nav", t: qsTr("미션 계획"), d: qsTr("미션 탭"), w: "plan mission 미션 경로 웨이포인트", go: "plan" },
         { k: "nav", t: qsTr("예시 미션"), d: qsTr("미션 탭 · 예시 미션"), w: "template example 예시 편대 formation", go: "plan" },
         { k: "nav", t: qsTr("기체 설정"), d: qsTr("기체 탭"), w: "vehicle setup 기체 설정 보정", go: "vehicle" },
-        { k: "nav", t: qsTr("기록·분석"), d: qsTr("기록·분석 탭"), w: "analyze log 로그 분석 콘솔", go: "analyze" },
+        { k: "nav", t: qsTr("기록·분석"), d: qsTr("기록·분석 탭"), w: "analyze log 로그 분석 콘솔 비행 기록 records report 보고서 기록부 xlsx", go: "analyze" },
         { k: "nav", t: qsTr("설정"), d: qsTr("설정 탭"), w: "settings 설정 환경", go: "settings" },
         { k: "setup", t: qsTr("센서 보정"), d: qsTr("기체 탭 · 센서"), w: "sensor calibration 가속도계 자이로 나침반 수평 compass accel", comp: 2 },
         { k: "setup", t: qsTr("조종기 보정"), d: qsTr("기체 탭 · 조종기"), w: "radio rc 조종기 송신기 채널", comp: 0 },

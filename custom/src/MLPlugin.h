@@ -75,6 +75,7 @@ public:
     bool mavlinkMessage(Vehicle *vehicle, LinkInterface *link, const mavlink_message_t &message) final;
     bool showInitialSetupVehiclePreferences() const final { return false; }
     bool showInitialSetupMeasurementUnits() const final { return false; }
+    const QVariantList &analyzePages() final;   // v1.3.31: 비행 기록 first in the 기록·분석 tab
 
 private:
     MLOptions *_options = nullptr;
@@ -83,6 +84,7 @@ private:
     MLAcactRuntime *_acact = nullptr;
     QQmlApplicationEngine *_qmlEngine = nullptr;
     class MLOverrideInterceptor *_urlInterceptor = nullptr;
+    QVariantList _analyzePages;
 };
 
 /// Redirects qrc:/qml/... loads to qrc:/Custom/qml/... when an override exists.

@@ -777,9 +777,9 @@ Item {
                     visible:    !control._cfg.collapsed
                     size:       34 * u
                     glyph:      "☰"
-                    tip:        qsTr("비행 기록 — 검색·요약·재생·보고서 (Ctrl+Shift+L)")
+                    tip:        qsTr("비행 기록 — 기록·분석 탭 (Ctrl+Shift+L)")
                     checked:    MLState.recordsOpen
-                    onClicked:  MLState.recordsOpen = !MLState.recordsOpen
+                    onClicked:  { MLState.recordsOpen = false; MLState.navRequested("analyze", "") }
                 }
                 MLIconButton {
                     visible:    !control._cfg.collapsed
@@ -914,7 +914,7 @@ Item {
             MenuRow { visible: control._fleetCmd && control._cfg.fleet === "menu"; glyph: "⇶"; text: qsTr("편대 명령"); on: MLState.fleetOpen; onActivated: { MLState.fleetOpen = !MLState.fleetOpen; morePop.close() } }
             MenuRow { visible: MLState.isAdvanced; glyph: MLTheme.day ? "☀" : "☾"; text: MLTheme.day ? qsTr("주간 테마 — 눌러서 야간으로") : qsTr("야간 테마 — 눌러서 주간으로"); onActivated: MLTheme.setDay(!MLTheme.day) }
             MenuRow { visible: MLState.isAdvanced; glyph: "▦"; text: qsTr("화면 구성 · 레이아웃"); on: layoutMenu.opened; onActivated: { morePop.close(); MLState.layoutMenuOpen = true } }
-            MenuRow { glyph: "☰"; text: qsTr("비행 기록"); hint: "Ctrl+Shift+L"; on: MLState.recordsOpen; onActivated: { MLState.recordsOpen = !MLState.recordsOpen; morePop.close() } }
+            MenuRow { glyph: "☰"; text: qsTr("비행 기록"); hint: "Ctrl+Shift+L"; on: MLState.recordsOpen; onActivated: { morePop.close(); MLState.recordsOpen = false; MLState.navRequested("analyze", "") } }
             MenuRow { glyph: "?"; text: qsTr("시작 안내 · 도움말"); hint: "Shift+F1"; on: MLState.onboardingOpen; onActivated: { MLState.onboardingOpen = !MLState.onboardingOpen; morePop.close() } }
             MenuRow { glyph: "⌕"; text: qsTr("통합 검색"); hint: "Ctrl+K"; on: MLState.paletteOpen; onActivated: { morePop.close(); MLState.paletteOpen = true } }
             MenuRow { glyph: "⚙"; text: qsTr("설정"); hint: "Ctrl+,"; onActivated: { morePop.close(); MLState.openSettings("") } }

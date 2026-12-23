@@ -17,6 +17,7 @@ import QGroundControl.FlightMap
 Rectangle {
     id: root
     signal closeRequested()
+    property bool embedded: false         // v1.3.31: inside the 기록·분석 tab (no close button)
     readonly property real u: MLTheme.u
     readonly property bool _has: typeof mlRecords !== "undefined"
     property string filter: ""            // "" real + SITL · "demo"
@@ -104,7 +105,7 @@ Rectangle {
                 onClicked: recLedger.openFor(mlRecords.stamp)
             }
         }
-        MLIconButton { anchors.right: parent.right; anchors.rightMargin: 14 * u; anchors.verticalCenter: parent.verticalCenter; glyph: "✕"; label: qsTr("닫기"); onClicked: { root.playing = false; root.closeRequested() } }
+        MLIconButton { visible: !root.embedded; anchors.right: parent.right; anchors.rightMargin: 14 * u; anchors.verticalCenter: parent.verticalCenter; glyph: "✕"; label: qsTr("닫기"); onClicked: { root.playing = false; root.closeRequested() } }
     }
     FolderDialog { id: folderDlg; onAccepted: mlRecords.baseDir = selectedFolder }
     MLLedgerDialog { id: recLedger }

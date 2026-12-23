@@ -27,6 +27,7 @@
 #include "QGCApplication.h"
 #include "QGCLoggingCategory.h"
 #include "QGCPalette.h"
+#include "QmlComponentInfo.h"
 
 #include <QGuiApplication>
 #include <QScreen>
@@ -376,4 +377,20 @@ void MLTools::reloadMission(QObject *vehicleObject)
         return;
     }
     vehicle->missionManager()->loadFromVehicle();
+}
+
+/*===========================================================================*/
+
+// v1.3.31 기록·분석 tab: the flight records page first, then every page QGC offers (unchanged).
+const QVariantList &MLPlugin::analyzePages()
+{
+    if (_analyzePages.isEmpty()) {
+        _analyzePages.append(QVariant::fromValue(new QmlComponentInfo(
+            QStringLiteral("비행 기록"),
+            QUrl(QStringLiteral("qrc:/qml/MobilityLab/Controls/MLRecordsPage.qml")),
+            QUrl(QStringLiteral("qrc:/MobilityLab/ui/records.svg")),
+            this)));
+        _analyzePages.append(QGCCorePlugin::analyzePages());
+    }
+    return _analyzePages;
 }

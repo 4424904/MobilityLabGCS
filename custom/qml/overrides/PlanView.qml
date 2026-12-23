@@ -681,6 +681,17 @@ Item {
             map: editorMap
         }
 
+        // v1.3.31 고급 편집: QGC's mission editor on the same panel surface as the rest of the console
+        Rectangle {
+            visible: !mainPlanViewArea._mlPlanPanels && _root.visible
+            anchors.fill: rightPanel
+            anchors.margins: -1
+            radius: MLTheme.panelRadius
+            color: MLTheme.panelSolid
+            border.color: MLTheme.line
+            z: rightPanel.z - 0.5
+            MLPanelChrome { radius: parent.radius }
+        }
         PlanViewRightPanel {
             id: rightPanel
             opacity: mainPlanViewArea._mlPlanPanels ? 0 : 1      // v1.3.27: the simple editor shows its own panel here

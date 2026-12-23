@@ -18,7 +18,7 @@ Item {
         { k: "fly",      t: qsTr("비행"),      icon: "/MobilityLab/ui/target.svg", tip: qsTr("비행 관제 — 지도 · 기체 상태 · 명령") },
         { k: "plan",     t: qsTr("미션"),      icon: "/MobilityLab/ui/pin.svg",    tip: qsTr("미션 계획 — 경로 · 예시 미션 · 기체로 전송") },
         { k: "vehicle",  t: qsTr("기체"),      icon: "/MobilityLab/ui/cube.svg",   tip: qsTr("기체 설정 — 센서 보정 · 조종기 · 비행 모드 · 파라미터") },
-        { k: "analyze",  t: qsTr("기록·분석"), icon: "/MobilityLab/ui/pulse.svg",  tip: qsTr("로그 · 정비 도구") },
+        { k: "analyze",  t: qsTr("기록·분석"), icon: "/MobilityLab/ui/pulse.svg",  tip: qsTr("비행 기록 · 보고서 · FC 로그 · 정비 도구") },
         { k: "settings", t: qsTr("설정"),      icon: "/MobilityLab/ui/gear.svg",   tip: qsTr("설정 — 화면 · 음성 · 연결 · 지도 · 기록 · 고급") }
     ]
 

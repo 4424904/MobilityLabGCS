@@ -97,7 +97,7 @@ Item {
         case "open.timeline":  MLState.acactTimelineOpen = !MLState.acactTimelineOpen; break
         case "open.3d":        MLState.acact3dOpen = !MLState.acact3dOpen; break
         case "open.analysis":  MLState.analysisOpen = !MLState.analysisOpen; break
-        case "open.records":   MLState.recordsOpen = !MLState.recordsOpen; break
+        case "open.records":   MLState.recordsOpen = false; MLState.navRequested("analyze", ""); break   // v1.3.31: 기록·분석 tab
         case "theme.toggle":   MLTheme.setDay(!MLTheme.day); break
         case "theme.contrast": MLTheme.setContrast(!MLTheme.contrast); break
         case "theme.field":    MLTheme.setField(!MLTheme.field); break
