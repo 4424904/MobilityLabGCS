@@ -534,6 +534,8 @@ Item {
         }
     }
 
+    readonly property bool _mlCoveredByTool: typeof mainWindow !== "undefined" && mainWindow.mlToolSource !== ""
+
     Component.onCompleted: {
         mainWindow.criticalVehicleMessageHandler = function(message) { alertBanner.push(message) }
         // v1.3.29: the tool views (기체 · 기록·분석 · 설정) get the same top bar and tabs as this view
@@ -577,7 +579,9 @@ Item {
             toolInsets:             _mapInsets
             mapName:                "FlightDisplayView"
             enabled:                !_is3DMode
-            visible:                !_is3DMode
+            // v1.3.32: not drawn while 기체 · 기록·분석 · 설정 cover the whole window (the map keeps its
+            // data and items; only the drawing stops, and it comes back as before when the tab returns)
+            visible:                !_is3DMode && !_mlCoveredByTool
         }
 
         FlyViewVideo {
