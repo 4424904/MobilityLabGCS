@@ -74,8 +74,13 @@ Item {
 
         // the most serious open alert (from the alert centre) — click: back to the fly view
         Item {
+            id: alertPill
             visible: !!root._top && root._top.level >= 2
-            width: visible ? Math.max(0, Math.min(alertRow.implicitWidth + 28 * u, root.width - leftGroup.width - vehRow.width - searchCell.width - clockCell.width)) : 0
+            // the wanted width comes from text metrics, not from the row inside (whose text width is limited by
+            // this width — measuring the row made the pill collapse to nothing)
+            readonly property string msg: root._top ? (root._top.vid > 0 ? MLTheme.uavName(root._top.vid) + " · " : "") + root._top.title + (root._ac.alerts.length > 1 ? qsTr("  외 %1건").arg(root._ac.alerts.length - 1) : "") : ""
+            TextMetrics { id: alertTm; text: alertPill.msg; font.pixelSize: MLTheme.fsSmall; font.weight: Font.Medium; font.family: MLTheme.sans }
+            width: visible ? Math.max(0, Math.min(alertTm.advanceWidth + 74 * u, root.width - leftGroup.width - vehRow.width - searchCell.width - clockCell.width)) : 0
             clip: true
             height: parent.height
             readonly property color tone: !root._top ? MLTheme.caution : (root._top.level >= 3 ? MLTheme.warning : MLTheme.caution)
@@ -83,12 +88,11 @@ Item {
             Row {
                 id: alertRow
                 x: 18 * u; anchors.verticalCenter: parent.verticalCenter; spacing: 8 * u
-                width: Math.min(implicitWidth, parent.width - 30 * u)
                 MLText { anchors.verticalCenter: parent.verticalCenter; text: root._top ? (root._ac.levelIcons[root._top.level] || "!") : ""; color: parent.parent.tone; font.weight: Font.DemiBold; elide: Text.ElideNone }
                 MLText {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, alertRow.parent.width - 70 * u)
-                    text: root._top ? (root._top.vid > 0 ? MLTheme.uavName(root._top.vid) + " · " : "") + root._top.title + (root._ac.alerts.length > 1 ? qsTr("  외 %1건").arg(root._ac.alerts.length - 1) : "") : ""
+                    width: Math.max(0, Math.min(implicitWidth, alertRow.parent.width - 70 * u))
+                    text: alertPill.msg
                     color: MLTheme.text; font.pixelSize: MLTheme.fsSmall; font.weight: Font.Medium
                 }
             }
