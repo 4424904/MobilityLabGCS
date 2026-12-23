@@ -17,7 +17,6 @@ Popup {
     modal: true
     dim: true
     width: Math.min(640 * u, (parent ? parent.width : 800) - 40 * u)
-    height: Math.min(box.implicitHeight, (parent ? parent.height : 600) - 120 * u)
     x: ((parent ? parent.width : 800) - width) / 2
     y: 84 * u
     padding: 0
@@ -221,7 +220,7 @@ Popup {
         ListView {
             id: list
             width: parent.width
-            height: Math.min(contentHeight, 440 * u)
+            height: Math.min(count * 48 * u + topMargin + bottomMargin, 470 * u, (root.parent ? root.parent.height : 800) - 260 * u)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: root.results

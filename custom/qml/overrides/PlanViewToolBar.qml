@@ -14,7 +14,7 @@ import MobilityLab.Controls
 Rectangle {
     id: _root
     width: parent.width
-    height: 52 * MLTheme.u                              // v1.3.29: same height as the fly view's bar
+    height: ScreenTools.toolbarHeight
     gradient: Gradient {
         GradientStop { position: 0.0; color: MLTheme.depth ? "#1D1F23" : String(MLTheme.panelHeader) }
         GradientStop { position: 1.0; color: MLTheme.depth ? "#101214" : String(MLTheme.panelSolid) }
@@ -210,8 +210,25 @@ Rectangle {
                 objectName: "planToolbar_examplesButton"
                 visible: _root.examplesAvailable
                 size: _root._btnH; glyph: "★"; label: qsTr("예시 미션")
-                tip: qsTr("1대 예시 미션을 계획에 넣습니다 (편대 예시는 비행 화면 위쪽의 예시 미션)")
-                onClicked: { _root.toolbarButtonClicked(); _root.examplesRequested() }
+                tip: qsTr("예시 미션 — 1대 예시를 계획에 넣거나 편대 예시를 엽니다")
+                onClicked: { _root.toolbarButtonClicked(); examplesPopup.opened ? examplesPopup.close() : examplesPopup.open() }
+                Popup {
+                    id: examplesPopup
+                    y: parent.height + 6 * u
+                    padding: 8 * u
+                    background: Rectangle { color: MLTheme.panelSolid; border.color: MLTheme.lineStrong; radius: 10 * u }
+                    contentItem: Column {
+                        spacing: 4 * u
+                        MLIconButton {
+                            size: 34 * u; glyph: "+"; label: qsTr("1대 예시 미션을 이 계획에 넣기")
+                            onClicked: { examplesPopup.close(); _root.examplesRequested() }
+                        }
+                        MLIconButton {
+                            size: 34 * u; glyph: "›"; label: qsTr("편대 예시 미션 (연결된 기체 · 비행 화면)")
+                            onClicked: { examplesPopup.close(); if (mainWindow.allowViewSwitch()) { mainWindow.showFlyView(); MLState.missionTplOpen = true } }
+                        }
+                    }
+                }
             }
             // v1.3.7 offline maps right from the plan bar
             Rectangle { width: 1; height: _root._btnH * 0.6; anchors.verticalCenter: parent.verticalCenter; color: MLTheme.line }

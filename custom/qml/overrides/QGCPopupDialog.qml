@@ -282,7 +282,6 @@ Popup {
             id:                 buttonRow
             Layout.fillWidth:   true
             spacing:            10 * MLTheme.u
-            visible:            rejectButton.visible || acceptButton.visible
 
             QGCButton {
                 id:                     rejectButton

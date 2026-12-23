@@ -27,14 +27,14 @@ Item {
     readonly property real _gap: 2 * u
     function itemW(m, i) {
         var tw = _tw[i]
-        if (m === "icon") return 40 * u
-        if (m === "text") return Math.ceil(tw + 26 * u)
-        return Math.ceil(tw + 16 * u + 7 * u + 30 * u)
+        if (m === "icon") return 38 * u
+        if (m === "text") return Math.ceil(tw + 22 * u)
+        return Math.ceil(tw + 16 * u + 6 * u + 24 * u)
     }
     function widthFor(m) {
         var w = 2 * _pad + (items.length - 1) * _gap
         for (var i = 0; i < items.length; i++) w += itemW(m, i)
-        return w + 20 * u          // tray margin inside the bar cell
+        return w + 16 * u          // tray margin inside the bar cell
     }
     implicitWidth: widthFor(mode)
 
@@ -61,7 +61,7 @@ Item {
     Rectangle {
         id: tray
         anchors.centerIn: parent
-        width: root.widthFor(root.mode) - 20 * u
+        width: root.widthFor(root.mode) - 16 * u
         height: 38 * u
         radius: 9 * u
         color: MLTheme.depth ? "#33000000" : MLTheme.alpha(MLTheme.tile, 0.9)
@@ -93,7 +93,7 @@ Item {
                     }
                     Row {
                         anchors.centerIn: parent
-                        spacing: 7 * u
+                        spacing: 6 * u
                         QGCColoredImage {
                             visible: root.mode !== "text"
                             anchors.verticalCenter: parent.verticalCenter
@@ -112,14 +112,17 @@ Item {
                             color: tab.on ? (MLTheme.depth ? MLTheme.bright : MLTheme.accent) : MLTheme.label
                         }
                     }
+                    property bool _clicked: false
                     MouseArea {
                         id: tMa
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.go(modelData.k)
+                        onClicked: { tab._clicked = true; root.go(modelData.k) }
+                        onExited: tab._clicked = false
                     }
-                    ToolTip.visible: tMa.containsMouse && (root.mode === "icon" || MLState.helpTips)
+                    // no tooltip once clicked (the view changes under the pointer) or while this bar is hidden
+                    ToolTip.visible: tMa.containsMouse && !tab._clicked && tab.visible && (root.mode === "icon" || MLState.helpTips)
                     ToolTip.delay: root.mode === "icon" ? 150 : 600
                     ToolTip.text: root.mode === "icon" ? modelData.t + " — " + modelData.tip : modelData.tip
                 }
