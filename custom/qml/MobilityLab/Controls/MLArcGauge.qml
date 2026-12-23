@@ -31,10 +31,13 @@ Item {
     implicitWidth:  size
     implicitHeight: size * 100 / 132 + titleText.implicitHeight
 
-    onValueChanged: dial.requestPaint()
-    onLevelChanged: dial.requestPaint()
-    onZonesChanged: dial.requestPaint()
-    onSizeChanged:  dial.requestPaint()
+    // v1.3.32: repaint only when what is drawn actually changes. The value is NaN while no data
+    // (NaN never equals NaN, and _spec makes a new object each time), so the old per-property
+    // handlers repainted the dial on every telemetry tick and kept the window redrawing.
+    readonly property string _sig: [isNaN(value) ? "-" : value.toFixed(decimals + 2), level, JSON.stringify(zones), size, min, max,
+        String(MLTheme.line), String(MLTheme.label), String(MLTheme.faint), String(MLTheme.bright)].join("|")
+    on_SigChanged:      if (visible) dial.requestPaint()
+    onVisibleChanged:   if (visible) dial.requestPaint()
 
     Canvas {
         id:             dial
