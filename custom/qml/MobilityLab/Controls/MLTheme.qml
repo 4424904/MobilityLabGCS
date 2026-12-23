@@ -62,6 +62,8 @@ QtObject {
     // ---- type -------------------------------------------------------------------
     readonly property string sans:          "IBM Plex Sans KR"
     readonly property string mono:          "IBM Plex Mono"
+    // v1.3.27 light figures for large values in the premium look (family name from the loaded font file)
+    readonly property string numeric:       typeof mlNumericFamily !== "undefined" ? mlNumericFamily : mono
     readonly property real   fsLabel:       12.5 * u     // captions, units, table heads
     readonly property real   fsSmall:       13.5 * u     // secondary text
     readonly property real   fsBody:        15 * u       // body, buttons
@@ -73,6 +75,9 @@ QtObject {
     // ---- motion -----------------------------------------------------------------
     // performance mode "경량" (lite): no transitions at all
     readonly property bool lite:      MLState.gfxQuality === "lite" || MLState.gfxQuality === "low"
+    // v1.3.27 motion (short eased transitions) — premium look and not 경량; blurred glass only in 고품질
+    readonly property bool motion:    depth && !lite
+    readonly property bool glassBlur: depth && MLState.gfxQuality === "high"
     readonly property int animFast:   lite ? 0 : 120
     readonly property int anim:       lite ? 0 : 200
     readonly property int animSlow:   lite ? 0 : 320
@@ -118,8 +123,8 @@ QtObject {
     readonly property real  radius:         6 * u
 
     // ---- floating panels over the map ----------------------------------------------------
-    readonly property color glass:          hc(pick("#DE15171B", "#F5FFFFFF"), "#FFFFFF")
-    readonly property color glassStrong:    hc(pick("#EB121418", "#FBFFFFFF"), "#FFFFFF")
+    readonly property color glass:          hc(pick(glassBlur ? "#B015171B" : "#DE15171B", "#F5FFFFFF"), "#FFFFFF")
+    readonly property color glassStrong:    hc(pick(glassBlur ? "#BC121418" : "#EB121418", "#FBFFFFFF"), "#FFFFFF")
     readonly property color glassEdge:      hc(pick("#2C3036", "#C9D1D9"), "#1F262C")
     readonly property color glassEdgeHi:    pick("#4A5058", "#9FAAB5")
     readonly property real  panelRadius:    (depth ? 13 : 10) * u

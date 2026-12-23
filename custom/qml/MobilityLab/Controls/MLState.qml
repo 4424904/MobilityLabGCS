@@ -146,10 +146,12 @@ QtObject {
         property alias mapFollow:       root.mapFollow
         property alias flightFocus:     root.flightFocus
         property alias acactPinned:     root.acactPinned
+        property alias introOnStart:    root.introOnStart
     }
     // v1.3.26 ACACT situation panel on the map: shown only when the operator takes it out (rail button,
     // Ctrl+Shift+A) — it comes up by itself when ACACT reports a prediction, HOLD, avoidance or link loss
     property bool acactPinned: false
+    property bool introOnStart: true      // v1.3.27 start-up intro
     // v1.3.22 비행 집중: while any vehicle is flying, the left panel shows only what flying needs (per vehicle:
     // state, mode, altitude, speed, battery, distance home, mission progress, and only the health items that are
     // NOT normal); pre-flight sections, link diagnosis, map search and the position box step aside for the map.

@@ -13,6 +13,8 @@
         <file alias="QGroundControl/FlyView/FlyViewMissionCompleteDialog.qml">qml/overrides/FlyViewMissionCompleteDialog.qml</file>
         <file alias="QGroundControl/Toolbar/SelectViewDropdown.qml">qml/overrides/SelectViewDropdown.qml</file>
         <file alias="QGroundControl/Toolbar/PlanViewToolBar.qml">qml/overrides/PlanViewToolBar.qml</file>
+        <file alias="QGroundControl/FlightMap/MapItems/VehicleMapItem.qml">qml/overrides/VehicleMapItem.qml</file>
+        <file alias="QGroundControl/FlightMap/VehicleMapItem.qml">qml/overrides/VehicleMapItem.qml</file>
     </qresource>
     <!-- Branding overrides -->
     <qresource prefix="/Custom/res">
@@ -30,6 +32,7 @@
         <file alias="fonts/IBMPlexSansKR-SemiBold.ttf">res/fonts/IBMPlexSansKR-SemiBold.ttf</file>
         <file alias="fonts/IBMPlexMono-Regular.ttf">res/fonts/IBMPlexMono-Regular.ttf</file>
         <file alias="fonts/IBMPlexMono-Medium.ttf">res/fonts/IBMPlexMono-Medium.ttf</file>
+        <file alias="fonts/IBMPlexSans-Light.ttf">res/fonts/IBMPlexSans-Light.ttf</file>
         <file alias="logo.svg">res/icons/MobilityLabLogo.svg</file>
         <file alias="instruments/adi_bezel.png">res/instruments/adi_bezel.png</file>
         <file alias="models/quad.png">res/models/quad.png</file>

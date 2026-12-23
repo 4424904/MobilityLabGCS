@@ -106,6 +106,14 @@ Rectangle {
                 }
             }
             RowItem {
+                title: qsTr("시작 화면"); hint: qsTr("켤 때 약 2.6초 로고·점검 화면 (아무 키나 누르면 건너뜀). 성능 모드 경량이면 짧은 로고만")
+                Seg {
+                    value: MLState.introOnStart ? "on" : "off"
+                    options: [{ k: "off", t: qsTr("끔") }, { k: "on", t: qsTr("켬") }]
+                    onPicked: (k) => MLState.introOnStart = (k === "on")
+                }
+            }
+            RowItem {
                 title: qsTr("ACACT 상황 패널"); hint: qsTr("지도 위 ACACT 패널을 필요할 때만 꺼냅니다. 숨겨도 충돌 예측·일시정지·회피 기동·통신 두절 때는 자동으로 나타납니다 (지도 도구 ◈, Ctrl+Shift+K)")
                 Seg {
                     value: MLState.acactPinned ? "on" : "off"

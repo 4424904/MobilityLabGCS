@@ -20,7 +20,9 @@ Item {
     implicitHeight: card.height
     visible:        opacity > 0
     opacity:        shown ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 180 } }
+    Behavior on opacity { NumberAnimation { duration: MLTheme.motion ? 260 : 180; easing.type: Easing.OutCubic } }
+    // v1.3.27: comes down from above as it appears
+    transform: Translate { y: MLTheme.motion ? (1 - root.opacity) * -18 * root.u : 0 }
 
     function push(raw) {
         var text = String(raw).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()

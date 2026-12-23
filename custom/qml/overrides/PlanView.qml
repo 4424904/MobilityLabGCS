@@ -621,12 +621,47 @@ Item {
         }
         Connections { target: MLState; function onPlanAdvancedChanged() { _root._mlSkipTemplate() } }
 
+        // v1.3.27 mission plan (simple editor): item list (left) · current item (right) · summary (bottom)
+        readonly property bool _mlPlanPanels: _root.visible && !MLState.planAdvanced && MLState.uiMode !== "advanced"
+                                              && _editingLayer == _layerMission && !_planMasterController.showCreateFromTemplate
+        MLPlanList {
+            id: mlPlanList
+            visible: mainPlanViewArea._mlPlanPanels
+            anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: mlPlanSummary.top
+            anchors.margins: _toolsMargin
+            width: Math.min(320 * MLTheme.u, parent.width * 0.24)
+            z: QGroundControl.zOrderWidgets + 2
+            planMasterController: _planMasterController
+            onAdvancedRequested: MLState.planAdvanced = true
+        }
+        MLPlanSummary {
+            id: mlPlanSummary
+            visible: mainPlanViewArea._mlPlanPanels
+            anchors.left: parent.left; anchors.right: mlPlanInspector.left; anchors.bottom: parent.bottom
+            anchors.margins: _toolsMargin
+            height: implicitHeight
+            z: QGroundControl.zOrderWidgets + 2
+            planMasterController: _planMasterController
+        }
+        MLPlanInspector {
+            id: mlPlanInspector
+            visible: mainPlanViewArea._mlPlanPanels
+            anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right
+            anchors.margins: _toolsMargin
+            width: _rightPanelWidth - _toolsMargin
+            z: QGroundControl.zOrderWidgets + 2
+            planMasterController: _planMasterController
+            onAdvancedRequested: MLState.planAdvanced = true
+        }
+
         // v1.3 mouse mission editing (right-click menus, continuous add, undo/redo, keys, defaults)
         MLPlanEditor {
             mapFollow: mlPlanMapFollow
             id: mlPlanEditor
             anchors.fill:           parent
             anchors.rightMargin:    _rightPanelWidth
+            anchors.leftMargin:     mlPlanList.visible ? mlPlanList.width + 2 * _toolsMargin : 0      // v1.3.27
+            anchors.bottomMargin:   mlPlanSummary.visible ? mlPlanSummary.height + 2 * _toolsMargin : 0
             z:                      QGroundControl.zOrderWidgets + 1
             visible:                _root.visible && _editingLayer == _layerMission && !_planMasterController.showCreateFromTemplate
             planView:               _root
@@ -644,6 +679,8 @@ Item {
 
         PlanViewRightPanel {
             id: rightPanel
+            opacity: mainPlanViewArea._mlPlanPanels ? 0 : 1      // v1.3.27: the simple editor shows its own panel here
+            enabled: !mainPlanViewArea._mlPlanPanels
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right
@@ -772,7 +809,7 @@ Item {
             anchors.right: rightPanel.left
             anchors.bottom: parent.bottom
             spacing: 0
-            visible: !hidden && _editingLayer == _layerMission && QGroundControl.corePlugin.options.showMissionStatus
+            visible: !hidden && _editingLayer == _layerMission && QGroundControl.corePlugin.options.showMissionStatus && !mainPlanViewArea._mlPlanPanels
 
             readonly property bool hidden: _planViewSettings.showMissionItemStatus.rawValue ? false : true
 

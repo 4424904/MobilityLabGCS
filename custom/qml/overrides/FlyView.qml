@@ -121,6 +121,13 @@ Item {
         MLPanelShadow { target: commandBar }
     }
 
+    Loader {            // v1.3.27 frosted glass behind the left panel (고품질)
+        active:         MLTheme.glassBlur && flightColumn.visible
+        anchors.fill:   flightColumn
+        z:              flightColumn.z - 0.1
+        source:         "qrc:/qml/MobilityLab/Controls/MLGlassBehind.qml"
+        onLoaded:       { item.source = mapControl; item.radius = MLTheme.panelRadius }
+    }
     MLSideDock {
         id:                 flightColumn
         objectName:         "mlpanel_left"
@@ -275,6 +282,13 @@ Item {
             visible: MLState.dockOpen && MLState.isAdvanced
             // v1.3.3: never more than what leaves the map and side panels usable; the lanes scroll
             maxHeight: _root.height - toolbar.height - commandBar.height - 4 * _m - 360 * _u
+        }
+        Loader {        // v1.3.27 frosted glass behind the command bar (고품질)
+            active:         MLTheme.glassBlur
+            anchors.fill:   commandBar
+            z:              commandBar.z - 0.1
+            source:         "qrc:/qml/MobilityLab/Controls/MLGlassBehind.qml"
+            onLoaded:       { item.source = mapControl; item.radius = MLTheme.panelRadius }
         }
         MLCommandBar {
             id:             commandBar
@@ -952,8 +966,13 @@ Item {
             // v1.3.3: stops above the DEMO mark / the bottom of the map on short maps
             maxHeight:                  (demoBanner.visible && demoBanner.x < x + width && demoBanner.x + demoBanner.width > x ? demoBanner.y : parent.height) - y - _gap * 2
             z:                          QGroundControl.zOrderWidgets + 3
-            visible:                    _consoleVisible && MLState.isStandard && (QGroundControl.multiVehicleManager.vehicles.count > 1 || (typeof mlGuard !== "undefined" && mlGuard.active))
+            readonly property bool _show: _consoleVisible && MLState.isStandard && (QGroundControl.multiVehicleManager.vehicles.count > 1 || (typeof mlGuard !== "undefined" && mlGuard.active))
                                         && (MLState.acactPinned || st.level >= 2)    // v1.3.26 on demand; alarms bring it up
+            // v1.3.27 eased in/out (comes down a little and sharpens); instant when motion is off
+            opacity:                    _show ? 1 : 0
+            visible:                    opacity > 0.01
+            Behavior on opacity { enabled: MLTheme.motion; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            transform: [ Translate { y: (1 - acactStrip.opacity) * -12 * _u }, Scale { origin.x: acactStrip.width / 2; xScale: 0.96 + 0.04 * acactStrip.opacity; yScale: xScale } ]
         }
 
         // map tools: search, favourites, measurement, provider, fit / centre / follow, server state
@@ -1008,6 +1027,13 @@ Item {
                 }
             }
         }
+    }
+
+    // v1.3.27 start-up intro (once per launch; 설정 › 시작 화면; not in automated test runs)
+    MLBootIntro {
+        id:     bootIntro
+        z:      QGroundControl.zOrderTopMost + 200
+        Component.onCompleted: if (MLState.introOnStart && !(typeof mlNoOnboarding !== "undefined" && mlNoOnboarding)) start()
     }
 
     // first-run guide, preferences: centred over everything, with a scrim

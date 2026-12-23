@@ -44,6 +44,8 @@
 
 QGC_LOGGING_CATEGORY(MLPluginLog, "MobilityLab.Plugin")
 
+static QString s_numericFamily = QStringLiteral("IBM Plex Mono");
+
 Q_APPLICATION_STATIC(MLPlugin, _mlPluginInstance);
 
 /*===========================================================================*/
@@ -85,6 +87,13 @@ void MLPlugin::init()
         if (QFontDatabase::addApplicationFont(QString::fromLatin1(font)) < 0) {
             qCWarning(MLPluginLog) << "Font not loaded:" << font;
         }
+    }
+    // v1.3.27 light figures for large numbers (IBM Plex Sans Light, SIL OFL)
+    {
+        const int id = QFontDatabase::addApplicationFont(QStringLiteral(":/MobilityLab/fonts/IBMPlexSans-Light.ttf"));
+        const QStringList fams = id < 0 ? QStringList() : QFontDatabase::applicationFontFamilies(id);
+        s_numericFamily = fams.isEmpty() ? QStringLiteral("IBM Plex Mono") : fams.first();
+        if (id < 0) qCWarning(MLPluginLog) << "Font not loaded: IBMPlexSans-Light.ttf";
     }
 
     // QGC reads the language straight from QSettings before plugins load, so a
@@ -252,6 +261,7 @@ QQmlApplicationEngine *MLPlugin::createQmlApplicationEngine(QObject *parent)
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlAcact"), _acact);
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlAnalysis"), new MLFlightAnalysis(this));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlVersion"), QStringLiteral(ML_GCS_VERSION));
+    _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlNumericFamily"), s_numericFamily);
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlMap"), new MLMapService(this));
     // built-in demo (simulated vehicles on an in-process link; real links blocked while it runs)
     auto *demo = new MLDemo(this);

@@ -14,8 +14,13 @@ Rectangle {
     readonly property color tone:   MLAcactStatus.color(st.key)
     readonly property bool  alarm:  st.level >= 3
 
-    implicitWidth:  Math.max(headProbe.implicitWidth + 16 * u, 420 * u) + 150 * u
-    implicitHeight: col.implicitHeight + 20 * u
+    implicitWidth:  Math.max(headProbe.implicitWidth + 16 * u, 420 * u) + 150 * u + (_plotOn ? _plotW : 0)
+    implicitHeight: Math.max(col.implicitHeight + 20 * u, _plotOn ? _plotH + 16 * u : 0)
+    // v1.3.27 3D separation view (premium look, not 경량): vehicles at their positions and heights over the
+    // ACACT site (guard values only), stems to the ground, pair lines coloured by risk level
+    readonly property bool _plotOn: MLTheme.depth && !MLTheme.lite && _g && mlGuard.active && _drones.length > 0
+    readonly property real _plotW: 230 * u
+    readonly property real _plotH: 150 * u
     // v1.3.3: never taller than the map leaves (FlyView); the guidance line is the first to shorten
     property real maxHeight: 1e6
     height: Math.min(implicitHeight, Math.max(46 * u, maxHeight))
@@ -103,10 +108,72 @@ Rectangle {
         Row { id: headProbe; spacing: 12 * u; Dot { } Tag { } StateName { } Closest { } Repeater { model: root._drones.length; Chip { } } }
     }
 
+    Canvas {
+        id: plot
+        visible: root._plotOn
+        x: 6 * u; y: 8 * u
+        width: root._plotW; height: root._plotH
+        renderStrategy: Canvas.Cooperative
+        property var ds: root._drones
+        property var ps: root._g && mlGuard.active ? mlGuard.pairs : []
+        onDsChanged: requestPaint(); onPsChanged: requestPaint(); onVisibleChanged: requestPaint()
+        function pos(d, o) {
+            if (d.f !== undefined && d.f !== null) return [Number(d.r) || 0, Number(d.f) || 0, Number(d.alt) || 0]
+            if (d.lat === null || d.lat === undefined || !o) return null
+            var kx = 111320 * Math.cos(o.lat * Math.PI / 180)
+            return [(d.lon - o.lon) * kx, (d.lat - o.lat) * 110540, Number(d.alt) || 0]
+        }
+        onPaint: {
+            var c = getContext("2d"); c.reset()
+            if (!visible || ds.length === 0) return
+            var u = root.u, W = width, H = height, o = null
+            for (var i = 0; i < ds.length; i++) if (ds[i].lat !== null && ds[i].lat !== undefined) { o = ds[i]; break }
+            var P = [], cxw = 0, cyw = 0, n = 0, zmax = 5
+            for (i = 0; i < ds.length; i++) { var q = pos(ds[i], o); P.push(q); if (q) { cxw += q[0]; cyw += q[1]; zmax = Math.max(zmax, q[2]); n++ } }
+            if (!n) return
+            cxw /= n; cyw /= n
+            var R = 12
+            for (i = 0; i < P.length; i++) if (P[i]) R = Math.max(R, Math.hypot(P[i][0] - cxw, P[i][1] - cyw) * 1.25)
+            var az = -0.55, ca = Math.cos(az), sa = Math.sin(az), tilt = 0.42
+            var k = Math.min(W * 0.42 / R, H * 0.36 / Math.max(zmax, R * 0.5)), gx = W * 0.5, gy = H * 0.72
+            function pr(x, y, z) { var X = (x - cxw) * ca - (y - cyw) * sa, Y = (x - cxw) * sa + (y - cyw) * ca; return [gx + X * k, gy - Y * k * tilt - z * k * 0.85] }
+            // ground: soft disc + rings every 10 m
+            var gg = c.createRadialGradient(gx, gy, 0, gx, gy, R * k)
+            gg.addColorStop(0, "rgba(255,255,255,0.07)"); gg.addColorStop(1, "rgba(255,255,255,0)")
+            c.save(); c.translate(gx, gy); c.scale(1, tilt); c.beginPath(); c.arc(0, 0, R * k, 0, 2 * Math.PI); c.restore(); c.fillStyle = gg; c.fill()
+            c.strokeStyle = "rgba(255,255,255,0.12)"; c.lineWidth = 1
+            for (var rr = 10; rr < R; rr += 10) { c.save(); c.translate(gx, gy); c.scale(1, tilt); c.beginPath(); c.arc(0, 0, rr * k, 0, 2 * Math.PI); c.restore(); c.stroke() }
+            // pair lines
+            for (var j = 0; j < ps.length; j++) {
+                var a = -1, b = -1
+                for (i = 0; i < ds.length; i++) { if (ds[i].id === ps[j].a) a = i; if (ds[i].id === ps[j].b) b = i }
+                if (a < 0 || b < 0 || !P[a] || !P[b]) continue
+                var A = pr(P[a][0], P[a][1], P[a][2]), B = pr(P[b][0], P[b][1], P[b][2])
+                c.setLineDash([3, 3]); c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1])
+                c.strokeStyle = ps[j].level >= 2 ? String(MLTheme.warning) : (ps[j].level >= 1 ? String(MLTheme.caution) : "rgba(255,255,255,0.55)"); c.lineWidth = ps[j].level ? 1.8 : 1.2; c.stroke(); c.setLineDash([])
+            }
+            // vehicles: shadow, stem, body
+            for (i = 0; i < ds.length; i++) {
+                if (!P[i]) continue
+                var col = String(MLTheme.vehicleColor(ds[i].sysid)), G = pr(P[i][0], P[i][1], 0), T = pr(P[i][0], P[i][1], P[i][2])
+                c.save(); c.translate(G[0], G[1]); c.scale(1, tilt); c.beginPath(); c.arc(0, 0, 6 * u, 0, 2 * Math.PI); c.restore()
+                c.fillStyle = "rgba(0,0,0,0.45)"; c.fill()
+                c.beginPath(); c.moveTo(G[0], G[1]); c.lineTo(T[0], T[1]); c.strokeStyle = col; c.globalAlpha = 0.6; c.lineWidth = 1.2; c.stroke(); c.globalAlpha = 1
+                if (ds[i].own || ds[i].phase === "avoid") { c.beginPath(); c.arc(T[0], T[1], 13 * u, 0, 2 * Math.PI); c.fillStyle = "rgba(229,72,77,0.16)"; c.fill(); c.strokeStyle = "rgba(229,72,77,0.7)"; c.lineWidth = 1; c.stroke() }
+                c.beginPath(); c.arc(T[0], T[1], 5.5 * u, 0, 2 * Math.PI); c.fillStyle = "rgba(0,0,0,0.6)"; c.fill()
+                c.beginPath(); c.arc(T[0], T[1], 4.2 * u, 0, 2 * Math.PI); c.fillStyle = col; c.fill(); c.strokeStyle = "#FFFFFF"; c.lineWidth = 1.2; c.stroke()
+                c.font = (10 * u) + "px '" + MLTheme.mono + "'"; c.textBaseline = "middle"; c.textAlign = "left"
+                var lab = ds[i].id + (P[i][2] !== null ? " · " + Math.round(P[i][2]) + "m" : "")
+                c.fillStyle = "rgba(10,12,15,0.7)"; var tw = c.measureText(lab).width; c.fillRect(T[0] + 8 * u, T[1] - 15 * u, tw + 8 * u, 14 * u)
+                c.fillStyle = col; c.fillText(lab, T[0] + 12 * u, T[1] - 8 * u)
+            }
+        }
+    }
+
     Column {
         id: col
-        x: 16 * u; y: 10 * u
-        width: root.width - 16 * u - root._btnW
+        x: (root._plotOn ? root._plotW + 12 * u : 16 * u); y: 10 * u
+        width: root.width - x - root._btnW
         spacing: 6 * u
         Flow {
             id: flowRow

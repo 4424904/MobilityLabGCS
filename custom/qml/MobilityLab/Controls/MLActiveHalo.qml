@@ -20,7 +20,7 @@ MapQuickItem {
     readonly property var v: QGroundControl.multiVehicleManager.activeVehicle
     readonly property bool _show: !!v && QGroundControl.multiVehicleManager.vehicles.count > 1 && v.coordinate.isValid
     readonly property color c: v ? MLTheme.vehicleColor(v.id) : "white"
-    visible: _show
+    visible: false      // v1.3.27: the vehicle marker (VehicleMapItem override) shows the command target itself (double ring + ▶)
     coordinate: _show ? v.coordinate : QtPositioning.coordinate()
     anchorPoint.x: ring.width / 2
     anchorPoint.y: ring.height / 2

@@ -175,6 +175,8 @@ Item {
                     width: col.width
                     height: cardCol.implicitHeight + 24 * u
                     radius: (MLTheme.depth ? 12 : 10) * u
+                    Behavior on color { enabled: MLTheme.motion; ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    Behavior on border.color { enabled: MLTheme.motion; ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     // v1.3.24: the command target stands out — tinted in its own colour, thick border, wide stripe,
                     // a "명령 대상" tag; the others are dimmed slightly
                     color: sel ? Qt.tint(MLTheme.panelRaised, MLTheme.alpha(MLTheme.vehicleColor(v.id), 0.14)) : MLTheme.tile
@@ -293,8 +295,8 @@ Item {
                                     MLText { text: modelData.l; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                                     Row {
                                         spacing: 3 * u
-                                        Text { id: num; text: MLTheme.formatValue(modelData.v, modelData.d); color: card.lost ? MLTheme.faint : MLTheme.bright;   // v1.3.15: last values while the link is lost
-                                        font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBig; font.weight: Font.Medium }
+                                        MLRollText { id: num; text: MLTheme.formatValue(modelData.v, modelData.d); color: card.lost ? MLTheme.faint : MLTheme.bright;   // v1.3.15: last values while the link is lost; v1.3.27 rolls on change
+                                        font.family: MLTheme.depth ? MLTheme.numeric : MLTheme.mono; font.pixelSize: MLTheme.fsBig * (MLTheme.depth ? 1.08 : 1); font.weight: MLTheme.depth ? Font.Light : Font.Medium }
                                         MLText { anchors.baseline: num.baseline; text: modelData.u; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                                     }
                                 }
