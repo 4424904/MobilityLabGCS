@@ -118,7 +118,7 @@ Rectangle {
         anchors.top:    fmaRule.bottom
         anchors.topMargin: 4 * u
         width:          parent.width
-        height:         Math.max(200 * u, Math.min(400 * u * width / (460 * u), root.height - fma.height - root._belowHeight - 8 * u))
+        height:         Math.max(200 * u, Math.min(400 * u * width / (460 * u), root.height - fma.height - root._belowHeight - 24 * u))   // v1.3.33: room for the panel edge (the second number row was cut at 1536×864)
         vehicle:        root.vehicle
         targetSpeed:    MLState.targetSpeed
         targetAlt:      !isNaN(MLState.targetAlt) ? MLState.targetAlt : (root._mission ? root._wpAlt : NaN)
