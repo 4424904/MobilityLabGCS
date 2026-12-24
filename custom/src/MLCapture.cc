@@ -14,7 +14,6 @@
 #include <QtMultimedia/QMediaFormat>
 #include <QtMultimedia/QMediaRecorder>
 #include <QtMultimedia/QVideoFrame>
-#include <QtMultimedia/QVideoFrameFormat>
 #include <QtMultimedia/QVideoFrameInput>
 #include <QtQuick/QQuickWindow>
 
@@ -134,9 +133,7 @@ bool MLCapture::startRecording(QObject *window)
 
     _session  = new QMediaCaptureSession(this);
     _recorder = new QMediaRecorder(this);
-    QVideoFrameFormat frameFormat(QSize(_w, _h), QVideoFrameFormat::Format_RGBX8888);
-    frameFormat.setStreamFrameRate(_fps);
-    _input    = new QVideoFrameInput(frameFormat, this);
+    _input    = new QVideoFrameInput(this);
     _session->setVideoFrameInput(_input);
     _session->setRecorder(_recorder);
 
@@ -201,7 +198,7 @@ void MLCapture::_grabFrame()
     if (img.width() != _w || img.height() != _h) {
         img = img.scaled(_w, _h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     }
-    QVideoFrame frame(img.convertToFormat(QImage::Format_RGBX8888));   // matches the input's stream format
+    QVideoFrame frame(img.convertToFormat(QImage::Format_RGBX8888));
     const qint64 us = _clock.nsecsElapsed() / 1000;
     frame.setStartTime(us);
     frame.setEndTime(us + 1000000 / _fps);
@@ -240,7 +237,7 @@ void MLCapture::_finish()
     if (!_pending.isEmpty()) {
         const QString path = _pending;
         _pending.clear();
-        if (QFileInfo(path).size() > 0) {
+        if (QFileInfo(path).size() > 4096) {      // a header only (no frame encoded) is not a recording
             _lastFile = path;
             emit lastFileChanged();
             emit saved(path, true);
