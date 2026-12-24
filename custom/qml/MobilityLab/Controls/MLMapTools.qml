@@ -29,6 +29,8 @@ Item {
     readonly property real searchBottom: searchBox.visible ? searchBox.y + searchBox.height : topInset
 
     readonly property real u:       MLTheme.u
+    // v1.3.33: STANDARD (and short windows) keep the strip to what flying needs; the rest is in ⋯
+    readonly property bool compact: MLState.isStandard || height < 700 * u
     readonly property bool _hasSvc: typeof mlMap !== "undefined"
     readonly property var  _fm:     QGroundControl.settingsManager.flightMapSettings
     readonly property var  _fly:    QGroundControl.settingsManager.flyViewSettings
@@ -210,7 +212,7 @@ Item {
             id: tools
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 2 * u
-            MLIconButton { size: 38 * root.u; glyph: "⤢"; tip: qsTr("전체 기체 화면 맞춤"); onClicked: MLState.fitAllRequested() }
+            MLIconButton { visible: !root.compact; size: 38 * root.u; glyph: "⤢"; tip: qsTr("전체 기체 화면 맞춤"); onClicked: MLState.fitAllRequested() }
             MLIconButton {
                 size: 38 * root.u; glyph: "◎"; tip: qsTr("선택 기체로 돌아가기 (추적 다시 시작)"); enabledState: !!root._active
                 checked: MLState.mapFollow && MLState.mapFollowPaused
@@ -222,12 +224,13 @@ Item {
                 checked: MLState.mapFollow
                 onClicked: { MLState.mapFollow = !MLState.mapFollow; MLState.mapFollowPaused = false; console.log("MLMAP follow " + MLState.mapFollow) }
             }
-            Rectangle { width: 30 * root.u; height: 1; color: MLTheme.line; anchors.horizontalCenter: parent.horizontalCenter }
-            MLIconButton { id: favBtn; size: 38 * root.u; glyph: "★"; tip: qsTr("비행시험장 즐겨찾기"); checked: favPop.opened; onClicked: favPop.opened ? favPop.close() : favPop.open() }
-            MLIconButton { size: 38 * root.u; glyph: "↔"; tip: qsTr("거리 측정"); checked: measure.mode === "distance"; onClicked: measure.toggle("distance") }
-            MLIconButton { size: 38 * root.u; glyph: "▱"; tip: qsTr("면적 측정"); checked: measure.mode === "area"; onClicked: measure.toggle("area") }
-            Rectangle { width: 30 * root.u; height: 1; color: MLTheme.line; anchors.horizontalCenter: parent.horizontalCenter }
+            Rectangle { visible: !root.compact; width: 30 * root.u; height: 1; color: MLTheme.line; anchors.horizontalCenter: parent.horizontalCenter }
+            MLIconButton { visible: !root.compact; id: favBtn; size: 38 * root.u; glyph: "★"; tip: qsTr("비행시험장 즐겨찾기"); checked: favPop.opened; onClicked: favPop.opened ? favPop.close() : favPop.open() }
+            MLIconButton { visible: !root.compact; size: 38 * root.u; glyph: "↔"; tip: qsTr("거리 측정"); checked: measure.mode === "distance"; onClicked: measure.toggle("distance") }
+            MLIconButton { visible: !root.compact; size: 38 * root.u; glyph: "▱"; tip: qsTr("면적 측정"); checked: measure.mode === "area"; onClicked: measure.toggle("area") }
+            Rectangle { visible: !root.compact; width: 30 * root.u; height: 1; color: MLTheme.line; anchors.horizontalCenter: parent.horizontalCenter }
             MLIconButton {
+                visible: !root.compact
                 size: 38 * root.u; glyph: "◭"; tip: qsTr("3D 지도 (건물·고도)로 전환")
                 onClicked: {
                     var v3 = QGroundControl.settingsManager.viewer3DSettings
@@ -257,7 +260,17 @@ Item {
                     border.color: MLTheme.panelSolid; border.width: 1.5 * root.u
                 }
             }
-            MLIconButton { id: layerBtn; size: 38 * root.u; glyph: "◫"; tip: qsTr("지도 공급자 · 유형"); checked: layerPop.opened; onClicked: layerPop.opened ? layerPop.close() : layerPop.open() }
+            MLIconButton { visible: !root.compact; id: layerBtn; size: 38 * root.u; glyph: "◫"; tip: qsTr("지도 공급자 · 유형"); checked: layerPop.opened; onClicked: layerPop.opened ? layerPop.close() : layerPop.open() }
+            // v1.3.33 compact strip: the tools used less in flight are in ⋯ (same actions, same popups)
+            MLIconButton {
+                id: moreToolsBtn
+                objectName: "mlmap_more"
+                visible: root.compact
+                size: 38 * root.u; glyph: "⋯"; tip: qsTr("지도 도구 더 보기 — 전체 맞춤 · 즐겨찾기 · 측정 · 3D · 지도 종류")
+                checked: morePop.opened || favPop.opened || layerPop.opened || measure.mode !== ""
+                onClicked: morePop.opened ? morePop.close() : morePop.open()
+            }
+            Rectangle { width: 30 * root.u; height: 1; color: MLTheme.line; anchors.horizontalCenter: parent.horizontalCenter }
             MLIconButton { size: 38 * root.u; glyph: "+"; tip: qsTr("확대"); onClicked: if (root.map) root.map.zoomLevel = Math.min(root.map.maximumZoomLevel, root.map.zoomLevel + 1) }
             MLIconButton { size: 38 * root.u; glyph: "−"; tip: qsTr("축소"); onClicked: if (root.map) root.map.zoomLevel = Math.max(root.map.minimumZoomLevel, root.map.zoomLevel - 1) }
         }
@@ -265,6 +278,31 @@ Item {
     }
 
     // ---- favourites ----------------------------------------------------------------------------
+    Popup {
+        id: morePop
+        x: strip.x - width - 8 * u
+        y: Math.max(0, Math.min(strip.y + moreToolsBtn.y, root.height - height - 8 * u))
+        padding: 8 * u
+        background: Rectangle { color: MLTheme.panelSolid; radius: MLTheme.panelRadius; border.color: MLTheme.lineStrong }
+        contentItem: Column {
+            spacing: 2 * root.u
+            MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "⤢"; label: qsTr("전체 기체 화면 맞춤"); onClicked: { morePop.close(); MLState.fitAllRequested() } }
+            MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "★"; label: qsTr("비행시험장 즐겨찾기"); onClicked: { morePop.close(); favPop.open() } }
+            MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "↔"; label: qsTr("거리 측정"); checked: measure.mode === "distance"; onClicked: { morePop.close(); measure.toggle("distance") } }
+            MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "▱"; label: qsTr("면적 측정"); checked: measure.mode === "area"; onClicked: { morePop.close(); measure.toggle("area") } }
+            MLIconButton {
+                size: 34 * root.u; width: 220 * root.u
+                glyph: "◭"; label: qsTr("3D 지도 (건물·고도)")
+                onClicked: {
+                    morePop.close()
+                    var v3 = QGroundControl.settingsManager.viewer3DSettings
+                    if (v3 && !v3.enabled.rawValue) v3.enabled.rawValue = true
+                    QGCViewer3DManager.setDisplayMode(QGCViewer3DManager.View3D)
+                }
+            }
+            MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "◫"; label: qsTr("지도 공급자 · 유형"); onClicked: { morePop.close(); layerPop.open() } }
+        }
+    }
     Popup {
         id: favPop
         x: strip.x - width - 8 * u

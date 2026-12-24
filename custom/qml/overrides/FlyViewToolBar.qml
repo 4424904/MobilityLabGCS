@@ -108,7 +108,7 @@ Item {
         if (!c.clock) return 0
         return Math.ceil(40 * u + Math.max(tmTime.advanceWidth, c.date ? tmDate.advanceWidth : 0) + (c.utc ? 22 * u + tmUtc.advanceWidth : 0))
     }
-    function _cellsW(c) { return (c.modeCell ? cMode.fitW : 0) + cLink.fitW + cGnss.fitW + cBatt.fitW + (c.fc ? cFc.fitW : 0) }
+    function _cellsW(c) { if (c.cells === false) return 0; return (c.modeCell ? cMode.fitW : 0) + cLink.fitW + cGnss.fitW + cBatt.fitW + (c.fc ? cFc.fitW : 0) }
     function _row1W(c) {
         var w = _brandW(c) + _navW(c) + statusSeg.width + _tabsW(c) + _fleetW(c)
               + (c.ms ? (c.msCompact ? modeSwitch.compactWidth : modeSwitch.fullWidth) + 20 * u : 0) + _iconsW(c) + _detailW(c)
@@ -123,7 +123,11 @@ Item {
                   fc: true, modeCell: true, collapsed: false, ms: true, msCompact: false, tabs: "full", fleet: "full", nav: "full", level: 0 }
         // the tab labels stay as long as possible: vehicle tabs and the mode switch get smaller first
         var steps = [ { utc: false }, { missions: false }, { nav: "text" }, { fc: false }, { tabs: "mid" }, { collapsed: true }, { modeCell: false },
-                      { msCompact: true, date: false }, { tabs: "small" }, { nav: "icon" }, { brandText: false } ]
+                      { msCompact: true, date: false } ]
+        // v1.3.33 laptop: in STANDARD the vehicle cards on the left carry link · GNSS · battery, so those cells give
+        // way before the bar would take a second row (the vehicle tabs then show mode · battery)
+        if (_cellsDroppable) steps.push({ cells: false })
+        steps = steps.concat([ { tabs: "small" }, { nav: "icon" }, { brandText: false } ])
         if (_row1W(c) <= W) return c
         for (var i = 0; i < steps.length; i++) {
             for (var k in steps[i]) c[k] = steps[i][k]
@@ -131,7 +135,7 @@ Item {
             if (_row1W(c) <= W) return c
         }
         // two rows: the status cells and the clock move to the second row at full size
-        var d = { rows: 2, stretch: false, brandText: true, utc: MLState.isAdvanced || width > 2000 * u, date: true, clock: true,
+        var d = { rows: 2, cells: true, stretch: false, brandText: true, utc: MLState.isAdvanced || width > 2000 * u, date: true, clock: true,
                   fc: true, modeCell: true, collapsed: false, ms: true, msCompact: false, tabs: "full", fleet: "full", nav: "text", level: 20 }
         var r1 = [ {}, { missions: false }, { tabs: "mid" }, { collapsed: true }, { nav: "icon" }, { brandText: false }, { msCompact: true }, { tabs: "small" },
                    { tabs: "tiny" }, { tabs: "selector" }, { fleet: "short" }, { fleet: "menu" }, { selNarrow: true }, { ms: false } ]
@@ -148,6 +152,7 @@ Item {
         d.overflow = _row1W(d) > W || _row2W(d) > W
         return d
     }
+    readonly property bool _cellsDroppable: MLState.isStandard && MLState.leftOpen && _nV > 0
     readonly property var _cfg: _solve()
     on_CfgChanged: if (typeof mlLayoutTest !== "undefined" && mlLayoutTest)
                        console.log("MLLAYOUT bar " + JSON.stringify({ w: Math.round(width), u: u.toFixed(3), cfg: _cfg }))
@@ -366,6 +371,10 @@ Item {
                             var v = tab.object
                             if (!v) return ""
                             if (tab._lost) return qsTr("통신 두절")
+                            if (control._cfg.cells === false) {
+                                var p = v.batteries.count > 0 ? control._fv(v.batteries.get(0).percentRemaining) : NaN
+                                return v.flightMode + (isNaN(p) ? "" : " · " + p.toFixed(0) + "%")
+                            }
                             if (tab.variant !== "full") return v.flightMode
                             var a = control._fv(v.altitudeRelative), s = control._fv(v.groundSpeed)
                             return v.flightMode + " · " + (isNaN(a) ? "—" : a.toFixed(0) + " m") + " · " + (isNaN(s) ? "—" : s.toFixed(1) + " m/s")
@@ -697,7 +706,7 @@ Item {
 
         CellsGroup {
             id: cells1
-            visible: control._cfg.rows === 1
+            visible: control._cfg.rows === 1 && control._cfg.cells !== false
             height: parent.height
         }
 

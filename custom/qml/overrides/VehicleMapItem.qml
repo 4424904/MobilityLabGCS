@@ -33,6 +33,7 @@ MapQuickItem {
     readonly property bool  _heli:      { var n = MLTheme.vehicleTypeName(vehicle); return n.indexOf("헬") >= 0 || n.toLowerCase().indexOf("heli") >= 0 }
     readonly property color _col:       vehicle ? MLTheme.vehicleColor(vehicle.id) : "white"
     readonly property bool  _small:     size < ScreenTools.defaultFontPixelHeight * 2 || (map && map.zoomLevel < 15)
+    readonly property real  _altRel:    vehicle && vehicle.altitudeRelative && vehicle.altitudeRelative.rawValue !== undefined ? Number(vehicle.altitudeRelative.rawValue) : NaN
     readonly property bool  _guardOn:   typeof mlGuard !== "undefined" && mlGuard.active
     // ACACT: this vehicle avoiding, or in a predicted conflict pair (level ≥ 1) — straight from the guard
     readonly property bool  _alarm: {
@@ -147,7 +148,9 @@ MapQuickItem {
                 id: chip
                 anchors.centerIn: parent
                 text: !_root.vehicle ? "" : (_root._lost ? qsTr("%1 · 통신 두절").arg(String(_root.vehicle.id).padStart(2, "0"))
-                                                         : ((_root._sel ? "▶ " : "") + String(_root.vehicle.id).padStart(2, "0")))
+                                                         : ((_root._sel ? "▶ " : "") + String(_root.vehicle.id).padStart(2, "0")
+                                                            // v1.3.33: altitude beside the number (the cards no longer repeat it); the ACACT tag carries it while the guard runs
+                                                            + (_root._multi && !_root._guardOn && !isNaN(_root._altRel) ? " · " + _root._altRel.toFixed(0) + " m" : "")))
                 color: _root._lost ? "#B8BDC4" : "#EDEBE7"
                 font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold
             }

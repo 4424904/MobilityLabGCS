@@ -64,7 +64,10 @@ Item {
     readonly property bool _consoleVisible: !QGroundControl.videoManager.fullScreen
     readonly property real _u:              MLTheme.u
     // side panel widths: saved by the operator (drag the inner edge), limited to the window
-    readonly property real _leftW:          Math.round(Math.max(300 * _u, Math.min(MLState.leftWidth * _u, width * 0.34)))
+    // v1.3.33: in flight focus (STANDARD, 비행 준비 tab) the compact cards need less width — the map gets the rest
+    readonly property bool _leftCompact:    MLState.flightFocusActive && _stdLeftTab === "ready"
+    readonly property real _leftW:          Math.round(_leftCompact ? Math.max(290 * _u, Math.min(Math.min(MLState.leftWidth, 330) * _u, width * 0.26))
+                                                                    : Math.max(300 * _u, Math.min(MLState.leftWidth * _u, width * 0.34)))
     readonly property real _rightW:         Math.round(Math.max(300 * _u, Math.min(MLState.rightWidth * _u, width * 0.34)))
     readonly property real _profileH:       height > 900 * _u ? 176 * _u : 132 * _u
     readonly property real _gap:            Math.round(ScreenTools.defaultFontPixelWidth * 0.6)

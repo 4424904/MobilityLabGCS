@@ -187,6 +187,8 @@ Item {
                             color: dslot.col; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsSmall
                         }
                         Text {
+                            // v1.3.33: the normal state (감시) is not repeated on every tag — one line until something happens
+                            visible: !!dslot.d && (dslot.lost || dslot.own || dslot.d.yield || dslot.d.lock)
                             text: !dslot.d ? "" : (dslot.lost ? qsTr("링크 두절") : (dslot.own ? qsTr("ACACT 회피 중") : (dslot.d.yield ? qsTr("양보") : (dslot.d.lock ? qsTr("조종기 개입") : qsTr("감시")))))
                             color: dslot.own || dslot.lost ? MLTheme.warning : (dslot.d && dslot.d.lock ? MLTheme.caution : MLTheme.dim)
                             font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.weight: dslot.own ? Font.DemiBold : Font.Normal

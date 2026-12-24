@@ -25,8 +25,13 @@ Item {
     function fv(f) { return MLReadiness.fv(f) }
     function sum(v) { _tick; return MLReadiness.summary(v, _g ? mlGuard.preflight : [], _g ? mlGuard.missionCheck : ({}), _g) }
 
+    // v1.3.33 laptop flight screen: the selected vehicle's instrument stays at the bottom of the panel in flight focus
+    readonly property bool _pfdOn: inFocus && !!_active && height > 420 * u
     Flickable {
-        anchors.fill:   parent
+        anchors.left:   parent.left
+        anchors.right:  parent.right
+        anchors.top:    parent.top
+        anchors.bottom: root._pfdOn ? pfdBox.top : parent.bottom
         contentHeight:  col.implicitHeight + 24 * u
         clip:           true
         boundsBehavior: Flickable.StopAtBounds
@@ -37,7 +42,7 @@ Item {
             x:       14 * u
             y:       12 * u
             width:   root.width - 28 * u
-            spacing: 14 * u
+            spacing: (root.inFocus ? 8 : 14) * u
 
             // ---- v1.3.22 flight focus header ---------------------------------------------------
             Item {
@@ -172,17 +177,29 @@ Item {
                     readonly property color stTone: lost ? MLTheme.warning : (v.flying ? MLTheme.active : v.armed ? MLTheme.caution : (s.level === 2 ? MLTheme.active : (s.level === 1 ? MLTheme.caution : MLTheme.warning)))
                     readonly property string stText: lost ? qsTr("통신 두절") : (v.flying ? qsTr("비행 중") : (v.armed ? qsTr("시동 걸림") : (s.level === 2 ? qsTr("비행 가능") : (s.level === 1 ? qsTr("확인 필요") : qsTr("비행 불가")))))
                     readonly property real pct: v.batteries.count > 0 ? root.fv(v.batteries.get(0).percentRemaining) : NaN
+                    // v1.3.33 flight focus: what the card shows while flying
+                    readonly property real volt:  v.batteries.count > 0 ? root.fv(v.batteries.get(0).voltage) : NaN
+                    readonly property real tRem:  v.batteries.count > 0 ? root.fv(v.batteries.get(0).timeRemaining) : NaN   // only when the FC reports it
+                    readonly property real sats:  root.fv(v.gps.count)
+                    // in flight the pre-flight battery criterion (80 % for an ACACT test) is not a warning; below 30 % is
+                    readonly property var  badItems: s.checks.slice(0, 4).filter(function(c) { return c.s === 0 || (c.s === 1 && !(c.key === "batt" && v.flying)) || (c.key === "rc" && c.s === -1 && !lost) })
+                    readonly property bool battBad: badItems.some(function(c) { return c.key === "batt" && c.s === 0 })
+                    readonly property bool alarm: root.inFocus && (lost || badItems.some(function(c) { return c.s === 0 }))
+                    property real lostAt: 0
+                    onLostChanged: lostAt = lost ? Date.now() : 0
+                    Component.onCompleted: if (lost) lostAt = Date.now()
+                    readonly property int lostSec: { root._tick; return lost && lostAt > 0 ? Math.max(0, Math.round((Date.now() - lostAt) / 1000)) : 0 }
                     width: col.width
-                    height: cardCol.implicitHeight + 24 * u
+                    height: cardCol.implicitHeight + (root.inFocus ? 20 : 24) * u
                     radius: (MLTheme.depth ? 12 : 10) * u
                     Behavior on color { enabled: MLTheme.motion; ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     Behavior on border.color { enabled: MLTheme.motion; ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     // v1.3.24: the command target stands out — tinted in its own colour, thick border, wide stripe,
                     // a "명령 대상" tag; the others are dimmed slightly
-                    color: sel ? Qt.tint(MLTheme.panelRaised, MLTheme.alpha(MLTheme.vehicleColor(v.id), 0.14)) : MLTheme.tile
-                    border.color: sel ? MLTheme.vehicleColor(v.id) : MLTheme.line
-                    border.width: sel ? (MLTheme.depth ? 2 : 3) : 1
-                    opacity: sel || root._vs.count < 2 ? 1 : 0.82
+                    color: alarm ? Qt.tint(MLTheme.panelRaised, MLTheme.alpha(MLTheme.warning, 0.16)) : (sel ? Qt.tint(MLTheme.panelRaised, MLTheme.alpha(MLTheme.vehicleColor(v.id), 0.14)) : MLTheme.tile)
+                    border.color: alarm ? MLTheme.warning : (sel ? MLTheme.vehicleColor(v.id) : MLTheme.line)
+                    border.width: alarm ? 2 : (sel ? (MLTheme.depth ? 2 : 3) : 1)
+                    opacity: sel || alarm || root._vs.count < 2 ? 1 : 0.82
                     Rectangle { x: 0; y: sel ? 0 : 10 * u; width: (sel ? 8 : 4) * u; height: sel ? parent.height : parent.height - 20 * u; radius: (sel ? 4 : 2) * u; color: MLTheme.vehicleColor(card.v.id) }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -193,10 +210,10 @@ Item {
 
                     Column {
                         id: cardCol
-                        x: 16 * u; y: 12 * u; width: parent.width - 30 * u
-                        spacing: 8 * u
+                        x: 16 * u; y: (root.inFocus ? 10 : 12) * u; width: parent.width - 30 * u
+                        spacing: (root.inFocus ? 6 : 8) * u
                         Item {
-                            width: parent.width; height: (MLTheme.depth ? 38 : 30) * u
+                            width: parent.width; height: (MLTheme.depth && !root.inFocus ? 38 : 30) * u
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 8 * u
@@ -204,14 +221,14 @@ Item {
                                 Image {
                                     id: modelPic
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: MLTheme.depth && source != ""
-                                    source: MLTheme.depth ? MLTheme.vehicleModelImage(card.v) : ""
+                                    visible: MLTheme.depth && source != "" && !root.inFocus
+                                    source: MLTheme.depth && !root.inFocus ? MLTheme.vehicleModelImage(card.v) : ""
                                     width: 58 * u; height: 36 * u
                                     fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true
                                     opacity: card.sel ? 1 : 0.75
                                 }
                                 Text { anchors.verticalCenter: parent.verticalCenter; text: MLTheme.uavName(card.v.id); color: MLTheme.vehicleColor(card.v.id); font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
-                                MLText { anchors.verticalCenter: parent.verticalCenter; visible: !modelPic.visible; text: MLTheme.vehicleTypeName(card.v); color: MLTheme.text; font.pixelSize: MLTheme.fsBody }
+                                MLText { anchors.verticalCenter: parent.verticalCenter; visible: !modelPic.visible && !root.inFocus; text: MLTheme.vehicleTypeName(card.v); color: MLTheme.text; font.pixelSize: MLTheme.fsBody }
                                 MLChip { anchors.verticalCenter: parent.verticalCenter; visible: root._demo && mlDemo.isDemoSysid(card.v.id); text: "DEMO"; tone: MLTheme.demo }
                                 Rectangle {
                                     visible: card.sel && root._vs.count > 1
@@ -221,7 +238,16 @@ Item {
                                     MLText { id: selLab; anchors.centerIn: parent; text: qsTr("▶ 명령 대상"); color: "white"; font.pixelSize: MLTheme.fsSmall; font.weight: Font.DemiBold }
                                 }
                             }
+                            // v1.3.33 flight focus: the flight mode in its place (after a link loss: the last mode reported)
+                            Row {
+                                visible: root.inFocus && card.v.flying && !card.lost || root.inFocus && card.lost
+                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                spacing: 4 * u
+                                MLText { visible: card.lost; anchors.baseline: modeBig.baseline; text: qsTr("마지막"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
+                                MLText { id: modeBig; text: card.v.flightMode; color: card.lost ? MLTheme.dim : MLTheme.bright; font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold }
+                            }
                             Rectangle {
+                                visible: !(root.inFocus && (card.v.flying || card.lost))
                                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                                 width: stLab.implicitWidth + 20 * u; height: 28 * u; radius: 14 * u
                                 color: MLTheme.alpha(card.stTone, 0.16); border.color: card.stTone
@@ -247,11 +273,14 @@ Item {
                             visible: root.inFocus
                             width: parent.width
                             spacing: 10 * u
-                            readonly property var bad: card.s.checks.slice(0, 4).filter(function(c) { return c.s === 0 || c.s === 1 || (c.key === "rc" && c.s === -1 && !card.lost) })
-                            MLText { text: card.v.flightMode; color: MLTheme.text; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
+                            readonly property var bad: card.badItems
+                            MLText {
+                                visible: !card.v.flying && !card.lost
+                                text: card.v.flightMode; color: MLTheme.text; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold
+                            }
                             MLText {
                                 visible: parent.bad.length === 0 && !card.lost
-                                text: qsTr("✓ 통신·조종기·GNSS·배터리 정상"); color: MLTheme.active; font.pixelSize: MLTheme.fsSmall
+                                text: qsTr("✓ 통신·조종기·GNSS·배터리 정상"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
                             }
                             Repeater {
                                 model: parent.bad
@@ -284,7 +313,12 @@ Item {
                             visible: card.sel || root.inFocus
                             spacing: 18 * u
                             Repeater {
-                                model: [
+                                // v1.3.33 flight focus: altitude and speed are on the instrument below (and beside each
+                                // vehicle on the map); the card keeps what decides "go on or come back"
+                                model: root.inFocus ? [
+                                    { l: qsTr("배터리"), v: card.pct, d: 0, u: "%" + (card.tRem > 0 ? " · " + MLTheme.duration(card.tRem) : ""), warn: card.battBad },
+                                    { l: qsTr("홈 거리"), v: root.fv(card.v.distanceToHome), d: 0, u: "m" }
+                                ] : [
                                     { l: qsTr("고도"), v: root.fv(card.v.altitudeRelative), d: 1, u: "m" },
                                     { l: qsTr("속도"), v: root.fv(card.v.groundSpeed), d: 1, u: "m/s" },
                                     { l: qsTr("배터리"), v: card.pct, d: 0, u: "%" },
@@ -295,7 +329,7 @@ Item {
                                     MLText { text: modelData.l; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                                     Row {
                                         spacing: 3 * u
-                                        MLRollText { id: num; text: MLTheme.formatValue(modelData.v, modelData.d); color: card.lost ? MLTheme.faint : MLTheme.bright;   // v1.3.15: last values while the link is lost; v1.3.27 rolls on change
+                                        MLRollText { id: num; text: MLTheme.formatValue(modelData.v, modelData.d); color: card.lost ? MLTheme.faint : (modelData.warn ? MLTheme.warning : MLTheme.bright);   // v1.3.15: last values while the link is lost; v1.3.27 rolls on change
                                         font.family: MLTheme.depth ? MLTheme.numeric : MLTheme.mono; font.pixelSize: MLTheme.fsBig * (MLTheme.depth ? 1.08 : 1); font.weight: MLTheme.depth ? Font.Light : Font.Medium }
                                         MLText { anchors.baseline: num.baseline; text: modelData.u; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                                     }
@@ -304,7 +338,7 @@ Item {
                         }
                         // v1.3.26 premium: battery as a fine segmented gauge
                         Row {
-                            visible: MLTheme.depth && (card.sel || root.inFocus) && !isNaN(card.pct)
+                            visible: MLTheme.depth && card.sel && !root.inFocus && !isNaN(card.pct)
                             width: parent.width
                             spacing: 10 * u
                             readonly property color c: card.pct <= 20 ? MLTheme.warning : (card.pct <= 35 ? MLTheme.caution : MLTheme.active)
@@ -324,6 +358,49 @@ Item {
                                 }
                             }
                             Text { anchors.verticalCenter: parent.verticalCenter; width: 42 * u; horizontalAlignment: Text.AlignRight; text: MLTheme.formatValue(card.pct, 0) + "%"; color: MLTheme.text; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; font.weight: Font.Medium }
+                        }
+                        // v1.3.33 flight focus: the small numbers (GNSS satellites, battery voltage), quiet grey
+                        MLText {
+                            visible: root.inFocus && !card.lost
+                            text: "GNSS " + (isNaN(card.sats) ? "—" : card.sats.toFixed(0)) + "  ·  " + (isNaN(card.volt) ? "—" : card.volt.toFixed(1) + " V")
+                            color: MLTheme.faint; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel
+                        }
+                        // v1.3.33 alarm: what it means and what can be done, in plain words (no command from here —
+                        // 복귀·착륙 stay on the command bar with their confirmation)
+                        Column {
+                            visible: card.alarm
+                            width: parent.width
+                            spacing: 6 * u
+                            Rectangle { width: parent.width; height: 1; color: MLTheme.alpha(MLTheme.warning, 0.4) }
+                            MLText {
+                                visible: card.lost
+                                width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: MLTheme.fsSmall; color: MLTheme.text
+                                text: qsTr("통신 두절 %1초 — 위 값은 마지막 수신값입니다. 지금 기체 상태는 GCS에서 알 수 없고, FC에 설정된 페일세이프에 따라 동작합니다. 링크가 돌아오면 알려 드립니다.").arg(card.lostSec)
+                            }
+                            MLText {
+                                visible: !card.lost && card.battBad
+                                width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: MLTheme.fsSmall; color: MLTheme.text
+                                text: card.sel ? qsTr("배터리가 경고 기준 아래입니다. 복귀·착륙은 아래 명령 바에서 — 이 기체가 명령 대상입니다.")
+                                               : qsTr("배터리가 경고 기준 아래입니다. 복귀·착륙하려면 먼저 이 기체를 명령 대상으로 바꾸세요.")
+                            }
+                            MLText {
+                                visible: !card.lost && !card.battBad
+                                width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: MLTheme.fsSmall; color: MLTheme.text
+                                text: qsTr("위 빨간 항목을 확인하세요. 자세한 내용은 경고 센터(🔔)에 있습니다.")
+                            }
+                            Flow {
+                                width: parent.width; spacing: 6 * u
+                                MLIconButton {
+                                    visible: card.v.coordinate.isValid
+                                    size: 28 * u; label: card.lost ? qsTr("마지막 위치로 지도 이동") : qsTr("지도에서 보기")
+                                    onClicked: MLState.centerRequested(card.v.coordinate)
+                                }
+                                MLIconButton {
+                                    visible: !card.sel
+                                    size: 28 * u; label: qsTr("명령 대상으로"); tone: MLTheme.accent
+                                    onClicked: QGroundControl.multiVehicleManager.activeVehicle = card.v
+                                }
+                            }
                         }
                         // v1.3.25 [연결 끊기] on the card itself: this vehicle only (also on a Wi-Fi modem shared with
                         // others); two presses; not while armed or flying. [다시 연결] in "1 기체 연결" brings it back.
@@ -380,6 +457,35 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // v1.3.33: the selected vehicle's flight instrument (the same 3D PFD as the 비행 계기 tab), always in view in flight focus
+    Item {
+        id: pfdBox
+        visible: root._pfdOn
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: visible ? pfdTitle.height + 4 * u + Math.min((width - 12 * u) * 400 / 460, root.height * 0.48) + 8 * u : 0
+        Rectangle { width: parent.width; height: 1; color: MLTheme.line }
+        MLText {
+            id: pfdTitle
+            x: 14 * u; y: 6 * u
+            text: root._active ? qsTr("%1 비행 계기").arg(MLTheme.uavName(root._active.id)) : ""
+            color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel
+        }
+        MLPfd {
+            x: 6 * u
+            anchors.top: pfdTitle.bottom
+            anchors.topMargin: 4 * u
+            width: parent.width - 12 * u
+            height: Math.min(width * 400 / 460, root.height * 0.48)
+            vehicle: root._active
+            targetSpeed: MLState.targetSpeed
+            targetAlt: MLState.targetAlt
+            targetHeading: MLState.targetHeading
+            opacity: root._active && root._active.vehicleLinkManager.communicationLost ? 0.45 : 1
         }
     }
 }
