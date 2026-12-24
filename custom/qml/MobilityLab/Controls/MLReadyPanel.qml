@@ -280,7 +280,13 @@ Item {
                             }
                             MLText {
                                 visible: parent.bad.length === 0 && !card.lost
-                                text: qsTr("✓ 통신·조종기·GNSS·배터리 정상"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                                text: qsTr("✓ 모두 정상"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                            }
+                            // v1.3.33: the small numbers on the same line, quiet grey
+                            MLText {
+                                visible: !card.lost
+                                text: "GNSS " + (isNaN(card.sats) ? "—" : card.sats.toFixed(0)) + "  ·  " + (isNaN(card.volt) ? "—" : card.volt.toFixed(1) + " V")
+                                color: MLTheme.faint; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel
                             }
                             Repeater {
                                 model: parent.bad
@@ -360,11 +366,6 @@ Item {
                             Text { anchors.verticalCenter: parent.verticalCenter; width: 42 * u; horizontalAlignment: Text.AlignRight; text: MLTheme.formatValue(card.pct, 0) + "%"; color: MLTheme.text; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall; font.weight: Font.Medium }
                         }
                         // v1.3.33 flight focus: the small numbers (GNSS satellites, battery voltage), quiet grey
-                        MLText {
-                            visible: root.inFocus && !card.lost
-                            text: "GNSS " + (isNaN(card.sats) ? "—" : card.sats.toFixed(0)) + "  ·  " + (isNaN(card.volt) ? "—" : card.volt.toFixed(1) + " V")
-                            color: MLTheme.faint; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel
-                        }
                         // v1.3.33 alarm: what it means and what can be done, in plain words (no command from here —
                         // 복귀·착륙 stay on the command bar with their confirmation)
                         Column {
@@ -467,7 +468,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: visible ? pfdTitle.height + 4 * u + Math.min((width - 12 * u) * 400 / 460, root.height * 0.48) + 8 * u : 0
+        height: visible ? pfdTitle.height + 4 * u + Math.min((width - 12 * u) * 400 / 460, root.height * 0.42, 250 * u) + 8 * u : 0
         Rectangle { width: parent.width; height: 1; color: MLTheme.line }
         MLText {
             id: pfdTitle
@@ -480,7 +481,7 @@ Item {
             anchors.top: pfdTitle.bottom
             anchors.topMargin: 4 * u
             width: parent.width - 12 * u
-            height: Math.min(width * 400 / 460, root.height * 0.48)
+            height: Math.min(width * 400 / 460, root.height * 0.42, 250 * u)
             vehicle: root._active
             targetSpeed: MLState.targetSpeed
             targetAlt: MLState.targetAlt

@@ -469,6 +469,7 @@
  "● 기록 중 %1": "● Recording %1",
  "● 문제": "● Problem",
  "✓ 도착 · 대기": "✓ Arrived · waiting",
+ "✓ 모두 정상": "✓ All normal",
  "✓ 통신·조종기·GNSS·배터리 정상": "✓ Link · RC · GNSS · battery normal",
  "✖ 기체 기수 방향이 서로 %1° 넘게 다릅니다 [%2] — 모든 기체 기수가 비행 방향을 똑같이 보게 놓고 다시": "✖ vehicle headings differ by more than %1° [%2] — point every vehicle's nose the same way along the flight direction and try again",
  "가드 개입 이력": "Guard interventions",

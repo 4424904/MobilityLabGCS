@@ -51,6 +51,9 @@ Item {
                     }
                     continue
                 }
+                // v1.3.33 layout checks: demo-only faults ("<n> demobatt <sysid> <pct>", "<n> democut <sysid> 1|0")
+                if (p[1] === "demobatt" && typeof mlDemo !== "undefined" && mlDemo.active) { mlDemo.setBattery(Number(p[2]), Number(p[3])); continue }
+                if (p[1] === "democut" && typeof mlDemo !== "undefined" && mlDemo.active) { mlDemo.setLinkCut(Number(p[2]), Number(p[3]) > 0); continue }
                 if (p[1] === "status") { MLState.statusRequested(Number(p[2])); continue }
                 if (p[1] === "brief") { MLState.briefRequested(); continue }
                 if (p[1] === "connpanel") { MLState.connInfoOpen = Number(p[2]) > 0; continue }
