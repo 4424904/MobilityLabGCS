@@ -61,6 +61,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLLinkWatch.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLConnInfo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLConnInfo.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLCapture.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLCapture.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLMissionTemplates.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLMissionTemplates.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFcLog.h

@@ -44,6 +44,8 @@ Item {
         { id: "voice.status4",  name: qsTr("4번 기체 상태 듣기"),         def: "F8" },
         { id: "voice.brief",    name: qsTr("배터리 현황 듣기"),           def: "F9" },
         { id: "voice.replay",   name: qsTr("마지막 경고 다시 듣기"),      def: "F10" },
+        { id: "capture.shot",   name: qsTr("화면 캡처 (그림 저장)"),     def: "F12" },
+        { id: "capture.rec",    name: qsTr("화면 녹화 시작 · 멈춤"),      def: "Ctrl+F12" },
         { id: "close.overlay",  name: qsTr("열린 창 닫기 · 시연 종료"),   def: "Esc" }
     ]
 
@@ -64,6 +66,8 @@ Item {
 
     function run(id) {
         switch (id) {
+        case "capture.shot":   if (typeof mlCapture !== "undefined" && window) mlCapture.screenshot(window); break
+        case "capture.rec":    if (typeof mlCapture !== "undefined" && window) { if (mlCapture.recording) mlCapture.stopRecording(); else mlCapture.startRecording(window) } break
         case "open.missions":  MLState.missionTplOpen = !MLState.missionTplOpen; break
         case "voice.status1":  MLState.statusRequested(1); break
         case "voice.status2":  MLState.statusRequested(2); break

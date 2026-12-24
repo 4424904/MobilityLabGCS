@@ -101,8 +101,10 @@ Item {
     // v1.3.23 [예시 미션]: always on the bar (any vehicle count, STANDARD and ADVANCED); folds into ≡ with the fleet cell
     // v1.3.29: gives way first (the 미션 tab has it too, and ⋯ · Ctrl+Shift+M · 통합 검색)
     function _missionsW(c) { return c.fleet === "menu" || c.missions === false ? 0 : Math.ceil((c.fleet === "short" ? tmMissionsShort.advanceWidth : tmMissions.advanceWidth) + 32 * u) }
-    function _iconCount(c) { return c.collapsed ? 3 : (MLState.isAdvanced ? 7 : 5) }
-    function _iconsW(c) { var n = _iconCount(c); return n * 34 * u + (n - 1) * 4 * u + 20 * u }
+    // v1.3.34: + capture and record (always on the bar; while recording the record button carries the time)
+    readonly property bool _cap: typeof mlCapture !== "undefined" && mlCapture !== null
+    function _iconCount(c) { return (c.collapsed ? 3 : (MLState.isAdvanced ? 7 : 5)) + (_cap ? 2 : 0) }
+    function _iconsW(c) { var n = _iconCount(c); return n * 34 * u + (n - 1) * 4 * u + 20 * u + (_cap && mlCapture.recording ? 64 * u : 0) }
     function _detailW(c) { return MLState.isAdvanced && !c.collapsed ? Math.ceil(tmMore.advanceWidth + 28 * u) : 0 }
     function _clockW(c) {
         if (!c.clock) return 0
@@ -720,6 +722,36 @@ Item {
                 id: viewRow
                 anchors.centerIn: parent
                 spacing: 4 * u
+                // v1.3.34 capture (PNG of this window, also on the clipboard) and screen recording (MP4)
+                MLIconButton {
+                    id:         capBtn
+                    objectName: "mlbar_capture"
+                    visible:    control._cap
+                    size:       34 * u
+                    glyph:      "📷"
+                    tip:        qsTr("화면 캡처 — 이 창을 그림으로 저장 · 클립보드에도 복사 (F12)")
+                    onClicked:  if (!mlCapture.screenshot(mainWindow)) capSaved.show("", false)
+                }
+                MLIconButton {
+                    id:         recBtn
+                    objectName: "mlbar_record"
+                    visible:    control._cap
+                    size:       34 * u
+                    readonly property bool on: control._cap && mlCapture.recording
+                    glyph:      on ? "■" : "⏺"
+                    label:      on ? MLTheme.duration(mlCapture.elapsedSec) : ""
+                    tone:       MLTheme.warning
+                    checked:    on
+                    tip:        on ? qsTr("녹화 중 — 눌러서 멈추고 저장 (Ctrl+F12)") : qsTr("화면 녹화 시작 — 이 창만 MP4로 저장 (Ctrl+F12)")
+                    onClicked:  on ? mlCapture.stopRecording() : (mlCapture.startRecording(mainWindow) || capSaved.show("", false))
+                    Rectangle {      // recording lamp
+                        visible: recBtn.on
+                        anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 4 * u
+                        width: 8 * u; height: width; radius: width / 2
+                        color: MLTheme.warning
+                        opacity: MLTheme.blinkOpacity(true, 0.3)
+                    }
+                }
                 // alert centre: bell with the number of unacknowledged alerts, coloured by the worst
                 MLIconButton {
                     id:         bell
@@ -993,5 +1025,42 @@ Item {
     ParameterDownloadProgress {
         width:  parent.width
         height: control._rowH
+    }
+
+    // v1.3.34: where the capture / recording went, for a few seconds (open the file or its folder)
+    Connections {
+        target: control._cap ? mlCapture : null
+        function onSaved(path, video) { console.log("MLCAPTURE saved " + path); capSaved.show(path, video) }
+    }
+    Popup {
+        id: capSaved
+        property string path: ""
+        property bool video: false
+        function show(p, v) { path = p; video = v; open(); capClose.restart() }
+        parent: capBtn
+        x: capBtn.width - width
+        y: capBtn.height + 10 * u
+        padding: 12 * u
+        background: Rectangle { color: MLTheme.panelSolid; radius: MLTheme.panelRadius; border.color: capSaved.path === "" ? MLTheme.warning : MLTheme.lineStrong }
+        Timer { id: capClose; interval: 7000; onTriggered: capSaved.close() }
+        contentItem: Column {
+            spacing: 8 * u
+            MLText {
+                text: capSaved.path === "" ? qsTr("저장하지 못했습니다") : (capSaved.video ? qsTr("녹화 저장됨") : qsTr("캡처 저장됨 · 클립보드에도 복사"))
+                font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold
+                color: capSaved.path === "" ? MLTheme.warning : MLTheme.text
+            }
+            MLText {
+                width: Math.min(implicitWidth, 420 * u); elide: Text.ElideMiddle
+                text: capSaved.path !== "" ? capSaved.path : (control._cap ? mlCapture.error : "")
+                font.pixelSize: MLTheme.fsSmall; color: MLTheme.dim
+            }
+            Row {
+                visible: capSaved.path !== ""
+                spacing: 6 * u
+                MLIconButton { size: 28 * u; label: qsTr("열기"); onClicked: { mlCapture.openFile(capSaved.path); capSaved.close() } }
+                MLIconButton { size: 28 * u; label: qsTr("폴더 열기"); onClicked: { mlCapture.openFolder(); capSaved.close() } }
+            }
+        }
     }
 }

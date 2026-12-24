@@ -5,6 +5,7 @@
 #include "MLSystem.h"
 #include "MLLinkWatch.h"
 #include "MLConnInfo.h"
+#include "MLCapture.h"
 #include "MLMissionTemplates.h"
 #include "MLPlanEdit.h"
 #include "MLVoice.h"
@@ -275,6 +276,7 @@ QQmlApplicationEngine *MLPlugin::createQmlApplicationEngine(QObject *parent)
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlSystem"), new MLSystem(this));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlLinkWatch"), new MLLinkWatch(this));   // v1.3.15
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlConnInfo"), new MLConnInfo(this));     // v1.3.17
+    _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlCapture"), new MLCapture(this));       // v1.3.34 screen capture · recording
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlMissionTpl"), new MLMissionTemplates(this));   // v1.3.19
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlPlanEdit"), new MLPlanEdit(this));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlVoice"), new MLVoice(this));

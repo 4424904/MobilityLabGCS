@@ -146,9 +146,26 @@ Item {
         }
         Item {
             id: searchCell
-            width: 54 * u; height: parent.height
+            readonly property bool cap: typeof mlCapture !== "undefined" && mlCapture !== null
+            width: searchRow.implicitWidth + 20 * u; height: parent.height
             Rectangle { anchors.left: parent.left; width: 1; height: parent.height; color: MLTheme.line }
-            MLIconButton { anchors.centerIn: parent; size: 34 * u; glyph: "⌕"; tip: qsTr("통합 검색 (Ctrl+K)"); checked: MLState.paletteOpen; onClicked: MLState.paletteOpen = !MLState.paletteOpen }
+            Row {
+                id: searchRow
+                anchors.centerIn: parent
+                spacing: 4 * u
+                // v1.3.34 capture · recording also here (setup · records · settings screens)
+                MLIconButton { visible: searchCell.cap; size: 34 * u; glyph: "📷"; tip: qsTr("화면 캡처 (F12)"); onClicked: mlCapture.screenshot(mainWindow) }
+                MLIconButton {
+                    visible: searchCell.cap
+                    size: 34 * u
+                    readonly property bool on: searchCell.cap && mlCapture.recording
+                    glyph: on ? "■" : "⏺"; label: on ? MLTheme.duration(mlCapture.elapsedSec) : ""
+                    tone: MLTheme.warning; checked: on
+                    tip: on ? qsTr("녹화 중 — 눌러서 멈추고 저장 (Ctrl+F12)") : qsTr("화면 녹화 시작 (Ctrl+F12)")
+                    onClicked: on ? mlCapture.stopRecording() : mlCapture.startRecording(mainWindow)
+                }
+                MLIconButton { size: 34 * u; glyph: "⌕"; tip: qsTr("통합 검색 (Ctrl+K)"); checked: MLState.paletteOpen; onClicked: MLState.paletteOpen = !MLState.paletteOpen }
+            }
         }
         Item {
             id: clockCell

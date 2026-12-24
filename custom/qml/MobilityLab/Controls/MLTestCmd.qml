@@ -54,6 +54,13 @@ Item {
                 // v1.3.33 layout checks: demo-only faults ("<n> demobatt <sysid> <pct>", "<n> democut <sysid> 1|0")
                 if (p[1] === "demobatt" && typeof mlDemo !== "undefined" && mlDemo.active) { mlDemo.setBattery(Number(p[2]), Number(p[3])); continue }
                 if (p[1] === "democut" && typeof mlDemo !== "undefined" && mlDemo.active) { mlDemo.setLinkCut(Number(p[2]), Number(p[3]) > 0); continue }
+                // v1.3.34: "<n> capture shot 0", "<n> capture rec 1|0" (the main window)
+                if (p[1] === "capture" && typeof mlCapture !== "undefined") {
+                    if (p[2] === "shot") console.log("MLCAPTURE shot " + mlCapture.screenshot(mainWindow) + " " + mlCapture.error)
+                    else if (p[2] === "rec" && Number(p[3]) > 0) console.log("MLCAPTURE rec start " + mlCapture.startRecording(mainWindow) + " " + mlCapture.error)
+                    else if (p[2] === "rec") mlCapture.stopRecording()
+                    continue
+                }
                 if (p[1] === "status") { MLState.statusRequested(Number(p[2])); continue }
                 if (p[1] === "brief") { MLState.briefRequested(); continue }
                 if (p[1] === "connpanel") { MLState.connInfoOpen = Number(p[2]) > 0; continue }
