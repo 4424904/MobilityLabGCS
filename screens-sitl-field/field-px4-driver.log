@@ -1,0 +1,15 @@
+FC mode AUTO.LOITER
+FC mode POSCTL
+FC mode ALTCTL
+FC mode MANUAL
+FC mode STABILIZED
+FC mode AUTO.LOITER
+FC mode POSCTL
+FC mode AUTO.TAKEOFF
+FC mode AUTO.LOITER
+FC mode OFFBOARD
+FC mode AUTO.LOITER
+FC mode AUTO.RTL
+FC mode AUTO.LOITER
+FC mode AUTO.LAND
+{"fw": "px4", "heartbeat": true, "requested": ["POSCTL", "ALTCTL", "MANUAL", "STABILIZED", "AUTO.LOITER", "POSCTL", "POSCTL", "AUTO.TAKEOFF", "OFFBOARD", "AUTO.LOITER", "AUTO.RTL", "AUTO.LAND"], "reported": [[0.2, "AUTO.LOITER"], [1.2, "POSCTL"], [28.7, "ALTCTL"], [35.8, "MANUAL"], [43.0, "STABILIZED"], [49.1, "AUTO.LOITER"], [56.2, "POSCTL"], [72.5, "AUTO.TAKEOFF"], [82.7, "AUTO.LOITER"], [101.0, "OFFBOARD"], [109.1, "AUTO.LOITER"], [114.2, "AUTO.RTL"], [135.6, "AUTO.LOITER"], [144.8, "AUTO.LAND"]], "gps_events": [[174.2, "gps off"], [194.2, "gps ok"]]}

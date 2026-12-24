@@ -1,0 +1,72 @@
+{
+  "case": "user",
+  "checks": {
+    "bad_mission_blocked": true,
+    "check_warns_crossing": true,
+    "both_airborne": true,
+    "takeover": true,
+    "separation": true,
+    "returned": true,
+    "completed": true
+  },
+  "notes": [],
+  "metrics": {
+    "spawn_separation_m": 14.8,
+    "min_horizontal_same_layer_m": 9.82,
+    "min_at_s": 37.4,
+    "takeovers": [
+      "D1",
+      "D2"
+    ],
+    "returned": [
+      "D1",
+      "D2"
+    ],
+    "mission_total": {
+      "D1": 3,
+      "D2": 4
+    },
+    "max_alt": {
+      "D1": 10.0,
+      "D2": 10.2
+    },
+    "modes": {
+      "D1": [
+        [
+          0.8,
+          "HOLD"
+        ],
+        [
+          18.1,
+          "MISSION"
+        ],
+        [
+          36.4,
+          "OFFBOARD"
+        ],
+        [
+          51.6,
+          "MISSION"
+        ]
+      ],
+      "D2": [
+        [
+          0.8,
+          "HOLD"
+        ],
+        [
+          13.0,
+          "MISSION"
+        ],
+        [
+          36.4,
+          "OFFBOARD"
+        ],
+        [
+          50.6,
+          "MISSION"
+        ]
+      ]
+    }
+  }
+}

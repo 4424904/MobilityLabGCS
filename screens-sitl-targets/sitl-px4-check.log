@@ -1,0 +1,48 @@
+[10:21:46] waiting for heartbeat on udpin:0.0.0.0:14540
+[10:21:47] heartbeat from system 1 type 2
+[10:21:57] position 37.209999 126.8300019
+[10:21:58]   mission item 0 requested
+[10:21:58]   mission item 1 requested
+[10:21:58]   mission item 2 requested
+[10:21:58]   mission item 3 requested
+[10:21:58]   mission item 4 requested
+[10:21:58]   mission item 5 requested
+[10:21:58] mission ack 0
+[10:22:00] armed
+[10:22:00] mission started, mode LOITER
+[10:22:00] mode=LOITER     alt=   0.0 gs=  0.2 hdg=  360 seq=0 armed=True
+[10:22:05] mode=MISSION    alt=   1.4 gs=  0.2 hdg=  359 seq=0 armed=True
+[10:22:10] mode=MISSION    alt=   8.7 gs=  0.3 hdg=  359 seq=0 armed=True
+[10:22:15] mode=MISSION    alt=  17.8 gs=  0.2 hdg=    0 seq=0 armed=True
+[10:22:20] mode=MISSION    alt=  19.8 gs=  3.8 hdg=  101 seq=1 armed=True
+[10:22:25] mode=MISSION    alt=  20.0 gs=  4.3 hdg=   90 seq=1 armed=True
+[10:22:30] mode=MISSION    alt=  20.1 gs=  2.6 hdg=   89 seq=1 armed=True
+[10:22:35] mode=MISSION    alt=  19.8 gs=  2.4 hdg=   90 seq=1 armed=True
+[10:22:37] CHECK speed_in_mission OK (gs 2.5 m/s, mode MISSION, alt 19.7)
+[10:22:40] mode=MISSION    alt=  19.6 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:22:45] mode=MISSION    alt=  19.5 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:22:50] mode=MISSION    alt=  19.6 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:22:55] mode=MISSION    alt=  19.9 gs=  0.7 hdg=  170 seq=0 armed=True
+[10:23:00] mode=MISSION    alt=  20.4 gs=  2.0 hdg=   90 seq=1 armed=True
+[10:23:05] mode=MISSION    alt=  21.2 gs=  2.3 hdg=   90 seq=1 armed=True
+[10:23:10] mode=MISSION    alt=  22.1 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:23:15] mode=MISSION    alt=  22.8 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:23:20] CHECK altitude_in_mission climbing (19.7 -> 23.7 m, mode MISSION, seq 1)
+[10:23:20] mode=MISSION    alt=  23.7 gs=  2.6 hdg=   90 seq=1 armed=True
+[10:23:25] mode=MISSION    alt=  24.6 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:23:30] mode=MISSION    alt=  25.5 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:23:35] mode=MISSION    alt=  26.4 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:23:40] mode=MISSION    alt=  27.2 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:23:45] mode=MISSION    alt=  28.1 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:23:50] mode=MISSION    alt=  28.9 gs=  2.5 hdg=   90 seq=1 armed=True
+[10:23:55] mode=MISSION    alt=  30.0 gs=  2.4 hdg=  177 seq=1 armed=True
+[10:23:59] CHECK heading_in_mission OK (heading 227°, mode MISSION)
+[10:24:00] mode=MISSION    alt=  31.0 gs=  2.4 hdg=  225 seq=1 armed=True
+[10:24:05] mode=MISSION    alt=  32.1 gs=  2.5 hdg=  225 seq=1 armed=True
+[10:24:10] mode=MISSION    alt=  32.6 gs=  2.6 hdg=  225 seq=1 armed=True
+[10:24:15] mode=MISSION    alt=  33.8 gs=  2.4 hdg=  225 seq=1 armed=True
+[10:24:20] mode=MISSION    alt=  34.4 gs=  2.6 hdg=  226 seq=1 armed=True
+[10:24:23] mission paused by GCS: mode LOITER at 34.7 m
+[10:24:25] mode=LOITER     alt=  37.5 gs=  0.2 hdg=  226 seq=1 armed=True
+[10:24:28] CHECK altitude_paused OK (34.7 -> 41.8 m)
+[10:24:28] RESULT {"speed_in_mission": true, "altitude_in_mission": true, "heading_in_mission": true, "altitude_paused": true}
