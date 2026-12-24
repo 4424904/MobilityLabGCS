@@ -14,6 +14,7 @@
 #include <QtMultimedia/QMediaFormat>
 #include <QtMultimedia/QMediaRecorder>
 #include <QtMultimedia/QVideoFrame>
+#include <QtMultimedia/QVideoFrameFormat>
 #include <QtMultimedia/QVideoFrameInput>
 #include <QtQuick/QQuickWindow>
 
@@ -133,7 +134,9 @@ bool MLCapture::startRecording(QObject *window)
 
     _session  = new QMediaCaptureSession(this);
     _recorder = new QMediaRecorder(this);
-    _input    = new QVideoFrameInput(this);
+    QVideoFrameFormat frameFormat(QSize(_w, _h), QVideoFrameFormat::Format_RGBX8888);
+    frameFormat.setStreamFrameRate(_fps);
+    _input    = new QVideoFrameInput(frameFormat, this);
     _session->setVideoFrameInput(_input);
     _session->setRecorder(_recorder);
 
@@ -147,7 +150,10 @@ bool MLCapture::startRecording(QObject *window)
         format.setVideoCodec(QMediaFormat::VideoCodec::MPEG4);
     }
     _recorder->setMediaFormat(format);
-    _recorder->setQuality(QMediaRecorder::NormalQuality);
+    // screen content (thin lines, small text) needs a higher bitrate than camera video: ~0.35 bit per pixel
+    _recorder->setQuality(QMediaRecorder::HighQuality);
+    _recorder->setEncodingMode(QMediaRecorder::AverageBitRateEncoding);
+    _recorder->setVideoBitRate(int(qMin<qint64>(qint64(_w) * _h * _fps * 35 / 100, 12000000)));
     _recorder->setVideoFrameRate(_fps);
     _recorder->setVideoResolution(QSize(_w, _h));
     _pending = _newPath(QStringLiteral("mp4"));
@@ -195,7 +201,7 @@ void MLCapture::_grabFrame()
     if (img.width() != _w || img.height() != _h) {
         img = img.scaled(_w, _h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     }
-    QVideoFrame frame(img.convertToFormat(QImage::Format_RGBX8888));
+    QVideoFrame frame(img.convertToFormat(QImage::Format_RGBX8888));   // matches the input's stream format
     const qint64 us = _clock.nsecsElapsed() / 1000;
     frame.setStartTime(us);
     frame.setEndTime(us + 1000000 / _fps);
