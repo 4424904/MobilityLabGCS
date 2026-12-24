@@ -1,0 +1,1 @@
+{"case": "multi-dup2", "ok": true, "checks": {"same ID 1 from two FCs reported (twoLinks)": true, "same-ID alert spoken for vehicle 1": true, "no same-ID report for another ID": true, "no QML errors from MobilityLab files (0)": true}, "metrics": {}}
