@@ -66,8 +66,8 @@ Item {
         width: root.widthFor(root.mode) - (root.mode === "full" ? 16 : 8) * u
         height: 38 * u
         radius: 9 * u
-        color: MLTheme.depth ? "#33000000" : MLTheme.alpha(MLTheme.tile, 0.9)
-        border.color: MLTheme.depth ? "#0FFFFFFF" : MLTheme.line
+        color: MLTheme.depth ? MLTheme.wellFill : MLTheme.alpha(MLTheme.tile, 0.9)
+        border.color: MLTheme.depth ? MLTheme.wellEdge : MLTheme.line
         Row {
             x: root._pad; anchors.verticalCenter: parent.verticalCenter
             spacing: root._gap
@@ -87,10 +87,10 @@ Item {
                         visible: tab.on
                         radius: parent.radius
                         gradient: Gradient {
-                            GradientStop { position: 0; color: MLTheme.depth ? "#4C515A" : String(MLTheme.alpha(MLTheme.accent, 0.20)) }
-                            GradientStop { position: 1; color: MLTheme.depth ? "#2B2E34" : String(MLTheme.alpha(MLTheme.accent, 0.14)) }
+                            GradientStop { position: 0; color: MLTheme.depth ? MLTheme.tabOnTop : String(MLTheme.alpha(MLTheme.accent, 0.20)) }
+                            GradientStop { position: 1; color: MLTheme.depth ? MLTheme.tabOnBottom : String(MLTheme.alpha(MLTheme.accent, 0.14)) }
                         }
-                        border.color: MLTheme.depth ? "#22FFFFFF" : MLTheme.alpha(MLTheme.accent, 0.55)
+                        border.color: MLTheme.depth ? MLTheme.keyEdge : MLTheme.alpha(MLTheme.accent, 0.55)
                         Rectangle { visible: MLTheme.depth; x: 1; y: 1; width: parent.width - 2; height: 1; color: "#26FFFFFF"; radius: 1 }
                     }
                     Row {

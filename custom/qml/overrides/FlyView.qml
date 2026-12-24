@@ -616,6 +616,35 @@ Item {
             visible:      _is3DMode && !_mlCoveredByTool
         }
 
+        // v1.3.35: the way back from the 3D view in the GCS's own style (QGC's "3D 보기 / Fly" button is gone
+        // from the tool strip; the 3D view opens from the map tools)
+        Rectangle {
+            objectName:     "mlmap_back2d"
+            visible:        _is3DMode && _consoleVisible
+            z:              QGroundControl.zOrderWidgets + 2
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top:    parent.top
+            anchors.topMargin: 12 * _u
+            width:          back2dRow.implicitWidth + 20 * _u
+            height:         44 * _u
+            radius:         MLTheme.panelRadius
+            color:          MLTheme.glassStrong
+            border.color:   MLTheme.glassEdge
+            Row {
+                id: back2dRow
+                anchors.centerIn: parent
+                spacing: 10 * _u
+                MLText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("3D 보기"); font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold; color: MLTheme.bright }
+                MLCommandButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    compact: true; twoStep: false; width: 150 * _u; height: 32 * _u
+                    text: qsTr("2D 지도로 돌아가기")
+                    onClicked: QGCViewer3DManager.setDisplayMode(QGCViewer3DManager.Map)
+                }
+            }
+            MLPanelChrome { }
+        }
+
         // ACACT Guard overlay (safety rings, pair distances, avoiding drones)
         MLGuardMapLayer {
             map: mapControl

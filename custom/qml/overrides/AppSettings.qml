@@ -229,10 +229,10 @@ Rectangle {
                         Rectangle {
                             width: 70 * u; height: 40 * u; radius: 8 * u
                             gradient: Gradient {
-                                GradientStop { position: 0; color: MLTheme.depth ? "#3E424A" : String(MLTheme.panelRaised) }
-                                GradientStop { position: 1; color: MLTheme.depth ? "#1E2025" : String(MLTheme.panelRaised) }
+                                GradientStop { position: 0; color: MLTheme.depth ? MLTheme.tabOnTop : String(MLTheme.panelRaised) }
+                                GradientStop { position: 1; color: MLTheme.depth ? MLTheme.tabOnBottom : String(MLTheme.panelRaised) }
                             }
-                            border.color: MLTheme.depth ? "#22FFFFFF" : MLTheme.line
+                            border.color: MLTheme.depth ? MLTheme.keyEdge : MLTheme.line
                             MLText { anchors.centerIn: parent; text: modelData; font.pixelSize: MLTheme.fsSmall; color: MLTheme.text; elide: Text.ElideNone }
                         }
                     }

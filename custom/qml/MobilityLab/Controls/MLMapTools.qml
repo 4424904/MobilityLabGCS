@@ -230,8 +230,8 @@ Item {
             MLIconButton { visible: !root.compact; size: 38 * root.u; glyph: "▱"; tip: qsTr("면적 측정"); checked: measure.mode === "area"; onClicked: measure.toggle("area") }
             Rectangle { visible: !root.compact; width: 30 * root.u; height: 1; color: MLTheme.line; anchors.horizontalCenter: parent.horizontalCenter }
             MLIconButton {
-                visible: !root.compact
-                size: 38 * root.u; glyph: "◭"; tip: qsTr("3D 지도 (건물·고도)로 전환")
+                objectName: "mlmap_3d"
+                size: 38 * root.u; glyph: "3D"; tip: qsTr("3D 지도 (건물·고도)로 전환 — 돌아올 때는 위쪽 [2D 지도로 돌아가기]")
                 onClicked: {
                     var v3 = QGroundControl.settingsManager.viewer3DSettings
                     if (v3 && !v3.enabled.rawValue) v3.enabled.rawValue = true
@@ -266,7 +266,7 @@ Item {
                 id: moreToolsBtn
                 objectName: "mlmap_more"
                 visible: root.compact
-                size: 38 * root.u; glyph: "⋯"; tip: qsTr("지도 도구 더 보기 — 전체 맞춤 · 즐겨찾기 · 측정 · 3D · 지도 종류")
+                size: 38 * root.u; glyph: "⋯"; tip: qsTr("지도 도구 더 보기 — 전체 맞춤 · 즐겨찾기 · 측정 · 지도 종류")
                 checked: morePop.opened || favPop.opened || layerPop.opened || measure.mode !== ""
                 onClicked: morePop.opened ? morePop.close() : morePop.open()
             }
@@ -290,16 +290,6 @@ Item {
             MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "★"; label: qsTr("비행시험장 즐겨찾기"); onClicked: { morePop.close(); favPop.open() } }
             MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "↔"; label: qsTr("거리 측정"); checked: measure.mode === "distance"; onClicked: { morePop.close(); measure.toggle("distance") } }
             MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "▱"; label: qsTr("면적 측정"); checked: measure.mode === "area"; onClicked: { morePop.close(); measure.toggle("area") } }
-            MLIconButton {
-                size: 34 * root.u; width: 220 * root.u
-                glyph: "◭"; label: qsTr("3D 지도 (건물·고도)")
-                onClicked: {
-                    morePop.close()
-                    var v3 = QGroundControl.settingsManager.viewer3DSettings
-                    if (v3 && !v3.enabled.rawValue) v3.enabled.rawValue = true
-                    QGCViewer3DManager.setDisplayMode(QGCViewer3DManager.View3D)
-                }
-            }
             MLIconButton { size: 34 * root.u; width: 220 * root.u; glyph: "◫"; label: qsTr("지도 공급자 · 유형"); onClicked: { morePop.close(); layerPop.open() } }
         }
     }

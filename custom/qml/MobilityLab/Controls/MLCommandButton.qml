@@ -58,7 +58,7 @@ Rectangle {
         if (!available) return String(MLTheme.tile)
         if (_pending)   return Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.22)
         if (selected)   return Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.12)
-        if (MLTheme.depth) return mouse.pressed ? "#1E2025" : (_hover ? "#34383F" : "#2B2E34")   // satin key
+        if (MLTheme.depth) return mouse.pressed ? String(MLTheme.keyPress) : (_hover ? String(MLTheme.keyHover) : String(MLTheme.keyFace))   // satin key
         if (mouse.pressed) return String(MLTheme.pressed)
         if (_hover)     return String(MLTheme.hover)
         return _plain ? String(MLTheme.hover) : Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.06)
@@ -66,7 +66,7 @@ Rectangle {
     border.width:   _pending ? 2 : 1
     border.color:   !available ? MLTheme.line
                   : (_pending ? _toneColor
-                  : (MLTheme.depth ? (selected ? Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.6) : "#1AFFFFFF")
+                  : (MLTheme.depth ? (selected ? Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, 0.6) : MLTheme.keyEdge)
                   : (_plain ? MLTheme.lineStrong : Qt.rgba(_toneColor.r, _toneColor.g, _toneColor.b, _hover || selected ? 0.9 : 0.45))))
     opacity:        available ? 1 : 0.45
     clip:           true
@@ -92,7 +92,7 @@ Rectangle {
             gradient: Gradient {
                 GradientStop { position: 0.0;  color: mouse.pressed ? "#06FFFFFF" : "#1CFFFFFF" }
                 GradientStop { position: 0.5;  color: "#05FFFFFF" }
-                GradientStop { position: 1.0;  color: mouse.pressed ? "#10000000" : "#30000000" }
+                GradientStop { position: 1.0;  color: mouse.pressed ? "#10000000" : MLTheme.keyShade }
             }
         }
         Rectangle {

@@ -134,11 +134,25 @@ QtObject {
     readonly property color glassEdge:      hc(pick("#2C3036", "#C9D1D9"), "#1F262C")
     readonly property color glassEdgeHi:    pick("#4A5058", "#9FAAB5")
     readonly property real  panelRadius:    (depth ? 13 : 10) * u
-    // v1.3.26 depth (night theme only; day / high contrast keep flat surfaces for legibility)
-    // v1.3.26 premium 3D look — night theme with "3D 효과" on (MLPrefsMenu); off = the flat 2D look
+    // v1.3.26 premium 3D look with "3D 효과" on (MLPrefsMenu); off = the flat 2D look
+    // v1.3.35: also in the day theme (light satin keys, light bars; instruments keep their dark face as in a
+    // real cockpit). Only high contrast (direct sunlight) stays flat.
     property bool effects3d: true
     property Settings _fx: Settings { category: "MLDisplay"; property alias effects3d: t.effects3d }
-    readonly property bool  depth:          !day && !contrast && effects3d
+    readonly property bool  depth:          !contrast && effects3d
+    // surfaces of the 3D look, night / day
+    readonly property color barTop:         pick("#1D1F23", "#FBFCFD")
+    readonly property color barBottom:      pick("#101214", "#E6E9ED")
+    readonly property color barEdge:        pick("#000000", "#B9C0C8")
+    readonly property color keyFace:        pick("#2B2E34", "#F1F3F5")
+    readonly property color keyHover:       pick("#34383F", "#FFFFFF")
+    readonly property color keyPress:       pick("#1E2025", "#D9DDE2")
+    readonly property color keyEdge:        pick("#1AFFFFFF", "#26000000")
+    readonly property color keyShade:       pick("#30000000", "#1A000000")
+    readonly property color wellFill:       pick("#33000000", "#12000000")
+    readonly property color wellEdge:       pick("#0FFFFFFF", "#1A000000")
+    readonly property color tabOnTop:       pick("#4C515A", "#FFFFFF")
+    readonly property color tabOnBottom:    pick("#2B2E34", "#E2E6EA")
 
     // ---- vehicle identity colours (map, cards, event log) — distinct from status colours ----
     readonly property var vehiclePalette: day

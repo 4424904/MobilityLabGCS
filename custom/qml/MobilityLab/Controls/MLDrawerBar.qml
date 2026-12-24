@@ -30,10 +30,10 @@ Item {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: MLTheme.depth ? "#1D1F23" : String(MLTheme.panelHeader) }
-            GradientStop { position: 1.0; color: MLTheme.depth ? "#101214" : String(MLTheme.panelSolid) }
+            GradientStop { position: 0.0; color: MLTheme.depth ? MLTheme.barTop : String(MLTheme.panelHeader) }
+            GradientStop { position: 1.0; color: MLTheme.depth ? MLTheme.barBottom : String(MLTheme.panelSolid) }
         }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: MLTheme.depth ? "#000000" : MLTheme.line }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: MLTheme.depth ? MLTheme.barEdge : MLTheme.line }
     }
 
     Row {
