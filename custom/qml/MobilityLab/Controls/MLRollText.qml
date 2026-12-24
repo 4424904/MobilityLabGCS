@@ -17,9 +17,14 @@ Item {
     property string _old: ""
     property real   _p: 1       // 0 → 1 while rolling
 
+    property double _lastChange: 0
     onTextChanged: {
         // v1.3.32: no roll while hidden (another tab) — a hidden animation still makes the window redraw
-        if (!MLTheme.motion || !root.visible || _shown === text) { _shown = text; return }
+        // v1.3.36: and no roll for a value that keeps changing (home distance in flight): it rolls only after
+        // a second without change, otherwise it would animate without pause and keep the window redrawing
+        const now = Date.now(), quiet = now - _lastChange > 1000
+        _lastChange = now
+        if (!MLTheme.motion || !root.visible || _shown === text || !quiet) { _shown = text; if (roll.running && !quiet) { roll.stop(); _p = 1 } return }
         _old = _shown; _shown = text
         roll.restart()
     }

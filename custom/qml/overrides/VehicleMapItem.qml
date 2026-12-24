@@ -56,14 +56,19 @@ MapQuickItem {
             id: cv
             anchors.fill: parent
             renderStrategy: Canvas.Cooperative
+            // v1.3.36: the icon is painted once (nose up) and turned as a whole — a heading change is a cheap
+            // transform instead of a repaint at the telemetry rate (up to 50 per second per vehicle)
             property real hd: isNaN(_root.heading) ? 0 : _root.heading
+            rotation: hd
+            antialiasing: true
+            smooth: true
             property bool sel: _root._sel
             property bool alarm: _root._alarm
             property bool lost: _root._lost
             property bool small: _root._small
             property bool heli: _root._heli
             property color col: _root._col
-            onHdChanged: requestPaint(); onSelChanged: requestPaint(); onAlarmChanged: requestPaint()
+            onSelChanged: requestPaint(); onAlarmChanged: requestPaint()
             onLostChanged: requestPaint(); onSmallChanged: requestPaint(); onHeliChanged: requestPaint(); onColChanged: requestPaint()
             onWidthChanged: requestPaint()
 
@@ -83,7 +88,7 @@ MapQuickItem {
                     c.strokeStyle = alarm ? "rgba(229,72,77,0.45)" : String(Qt.rgba(col.r, col.g, col.b, 0.38)); c.lineWidth = 1.2 * k; c.stroke()
                 }
                 if (alarm) { c.beginPath(); c.arc(cx, cy, R, 0, 2 * Math.PI); c.fillStyle = "rgba(229,72,77,0.13)"; c.fill() }
-                c.save(); c.translate(cx, cy); c.rotate(hd * Math.PI / 180)
+                c.save(); c.translate(cx, cy)      // heading: the item's rotation (see above)
                 if (!small) {
                     // bearing ring with a gap at the nose
                     var gap = 0.36

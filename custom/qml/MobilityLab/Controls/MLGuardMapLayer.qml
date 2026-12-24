@@ -143,7 +143,9 @@ Item {
             property var  _last
             function sample() {
                 if (!ok) return
-                if (!_last || !_last.isValid || _last.distanceTo(c) > 1.0) {
+                // v1.3.36: a point every 3 m (was 1 m): the same line on the map, a third of the re-drawing of a
+                // 900-point path at the guard rate
+                if (!_last || !_last.isValid || _last.distanceTo(c) > 3.0) {
                     trail.addCoordinate(c)
                     if (trail.pathLength() > 900) trail.removeCoordinate(0)
                     _last = c
@@ -157,9 +159,9 @@ Item {
                     if (avoidTrails[_avoidIdx].pathLength() > 600) avoidTrails[_avoidIdx].removeCoordinate(0)   // long-session memory bound
                 }
                 _wasOwn = own
-                for (var i = 0; i < avoidTrails.length; i++) {
-                    avoidTrails[i].visible = MLState.showTrails
-                    avoidTrails[i].line.color = String(MLTheme.warning)
+                for (var i = 0; i < avoidTrails.length; i++) {       // set only on a change (each set redraws the line)
+                    if (avoidTrails[i].visible !== MLState.showTrails) avoidTrails[i].visible = MLState.showTrails
+                    if (String(avoidTrails[i].line.color) !== String(MLTheme.warning)) avoidTrails[i].line.color = String(MLTheme.warning)
                 }
             }
             onDChanged: sample()

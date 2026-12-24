@@ -112,7 +112,11 @@ Rectangle {
         renderStrategy: Canvas.Cooperative
         property var ds: root._drones
         property var ps: root._g && mlGuard.active ? mlGuard.pairs : []
-        onDsChanged: requestPaint(); onPsChanged: requestPaint(); onVisibleChanged: requestPaint()
+        // v1.3.36: the guard updates 20× a second; the small plot repaints at most 8× (it is a picture of
+        // where the vehicles are, the numbers next to it stay live)
+        property bool dirty: true
+        onDsChanged: dirty = true; onPsChanged: dirty = true; onVisibleChanged: requestPaint()
+        Timer { interval: 125; repeat: true; running: plot.visible; onTriggered: if (plot.dirty) { plot.dirty = false; plot.requestPaint() } }
         function pos(d, o) {
             if (d.f !== undefined && d.f !== null) return [Number(d.r) || 0, Number(d.f) || 0, Number(d.alt) || 0]
             if (d.lat === null || d.lat === undefined || !o) return null
