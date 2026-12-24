@@ -26,7 +26,11 @@ Item {
     function sum(v) { _tick; return MLReadiness.summary(v, _g ? mlGuard.preflight : [], _g ? mlGuard.missionCheck : ({}), _g) }
 
     // v1.3.33 laptop flight screen: the selected vehicle's instrument stays at the bottom of the panel in flight focus
-    readonly property bool _pfdOn: inFocus && !!_active && height > 420 * u
+    // the cards come first: when an alarm makes them taller than the room left, the instrument steps aside
+    // (it stays on the 비행 계기 tab) rather than pushing a card out of sight
+    // instrument height: its own aspect, at most ~36 % of the panel, and only what the cards leave free (≥ 150 px)
+    readonly property real _pfdH: Math.min((width - 12 * u) * 400 / 460, height * 0.36, height - col.implicitHeight - 24 * u - 30 * u)
+    readonly property bool _pfdOn: inFocus && !!_active && _pfdH >= 150 * u
     Flickable {
         anchors.left:   parent.left
         anchors.right:  parent.right
@@ -229,7 +233,7 @@ Item {
                                 }
                                 Text { anchors.verticalCenter: parent.verticalCenter; text: MLTheme.uavName(card.v.id); color: MLTheme.vehicleColor(card.v.id); font.family: MLTheme.mono; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
                                 MLText { anchors.verticalCenter: parent.verticalCenter; visible: !modelPic.visible && !root.inFocus; text: MLTheme.vehicleTypeName(card.v); color: MLTheme.text; font.pixelSize: MLTheme.fsBody }
-                                MLChip { anchors.verticalCenter: parent.verticalCenter; visible: root._demo && mlDemo.isDemoSysid(card.v.id); text: "DEMO"; tone: MLTheme.demo }
+                                MLChip { anchors.verticalCenter: parent.verticalCenter; visible: root._demo && mlDemo.isDemoSysid(card.v.id) && !root.inFocus; text: "DEMO"; tone: MLTheme.demo }   // in flight focus the bar and the banner say DEMO
                                 Rectangle {
                                     visible: card.sel && root._vs.count > 1
                                     anchors.verticalCenter: parent.verticalCenter
@@ -381,8 +385,8 @@ Item {
                             MLText {
                                 visible: !card.lost && card.battBad
                                 width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: MLTheme.fsSmall; color: MLTheme.text
-                                text: card.sel ? qsTr("배터리가 경고 기준 아래입니다. 복귀·착륙은 아래 명령 바에서 — 이 기체가 명령 대상입니다.")
-                                               : qsTr("배터리가 경고 기준 아래입니다. 복귀·착륙하려면 먼저 이 기체를 명령 대상으로 바꾸세요.")
+                                text: card.sel ? qsTr("배터리 경고 기준 아래 — 복귀·착륙은 아래 명령 바에서 (명령 대상이 이 기체)")
+                                               : qsTr("배터리 경고 기준 아래 — 복귀·착륙하려면 먼저 이 기체를 명령 대상으로")
                             }
                             MLText {
                                 visible: !card.lost && !card.battBad
@@ -468,7 +472,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: visible ? pfdTitle.height + 4 * u + Math.min((width - 12 * u) * 400 / 460, root.height * 0.35, 220 * u) + 8 * u : 0
+        height: visible ? pfdTitle.height + 4 * u + root._pfdH + 8 * u : 0
         Rectangle { width: parent.width; height: 1; color: MLTheme.line }
         MLText {
             id: pfdTitle
@@ -481,7 +485,7 @@ Item {
             anchors.top: pfdTitle.bottom
             anchors.topMargin: 4 * u
             width: parent.width - 12 * u
-            height: Math.min(width * 400 / 460, root.height * 0.35, 220 * u)
+            height: root._pfdH
             vehicle: root._active
             targetSpeed: MLState.targetSpeed
             targetAlt: MLState.targetAlt
