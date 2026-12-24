@@ -336,7 +336,7 @@ Item {
                                     Row {
                                         spacing: 3 * u
                                         MLRollText { id: num; text: MLTheme.formatValue(modelData.v, modelData.d); color: card.lost ? MLTheme.faint : (modelData.warn ? MLTheme.warning : MLTheme.bright);   // v1.3.15: last values while the link is lost; v1.3.27 rolls on change
-                                        font.family: MLTheme.depth ? MLTheme.numeric : MLTheme.mono; font.pixelSize: MLTheme.fsBig * (MLTheme.depth ? 1.08 : 1); font.weight: MLTheme.depth ? Font.Light : Font.Medium }
+                                        font.family: MLTheme.depth ? MLTheme.numeric : MLTheme.mono; font.pixelSize: root.inFocus ? MLTheme.fsTitle * 1.15 : MLTheme.fsBig * (MLTheme.depth ? 1.08 : 1); font.weight: MLTheme.depth ? Font.Light : Font.Medium }
                                         MLText { anchors.baseline: num.baseline; text: modelData.u; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
                                     }
                                 }
@@ -468,7 +468,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: visible ? pfdTitle.height + 4 * u + Math.min((width - 12 * u) * 400 / 460, root.height * 0.42, 250 * u) + 8 * u : 0
+        height: visible ? pfdTitle.height + 4 * u + Math.min((width - 12 * u) * 400 / 460, root.height * 0.35, 220 * u) + 8 * u : 0
         Rectangle { width: parent.width; height: 1; color: MLTheme.line }
         MLText {
             id: pfdTitle
@@ -481,7 +481,7 @@ Item {
             anchors.top: pfdTitle.bottom
             anchors.topMargin: 4 * u
             width: parent.width - 12 * u
-            height: Math.min(width * 400 / 460, root.height * 0.42, 250 * u)
+            height: Math.min(width * 400 / 460, root.height * 0.35, 220 * u)
             vehicle: root._active
             targetSpeed: MLState.targetSpeed
             targetAlt: MLState.targetAlt
