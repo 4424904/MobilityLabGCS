@@ -64,7 +64,11 @@ void MLMapService::probe(const QString &type, double lat, double lon, int zoom)
     const int y = UrlFactory::lat2tileY(type, lat, zoom);
     const QUrl url = provider->getTileURL(x, y, zoom);
     if (!url.isValid() || url.isEmpty()) {
-        _setStatus(QStringLiteral("error"), tr("이 지도 유형은 인증키가 필요합니다 (설정 › 일반에서 입력)"));
+        if (type.contains(QStringLiteral("VWorld"), Qt::CaseInsensitive)) {
+            _setStatus(QStringLiteral("error"), tr("VWorld 지도는 한국 지역에서 확대 5~19 단계로만 나옵니다 — 지도를 한국으로 옮기거나 확대해 보세요"));
+        } else {
+            _setStatus(QStringLiteral("error"), tr("이 지도 유형은 인증키가 필요합니다 (설정 › 일반에서 입력)"));
+        }
         return;
     }
     QNetworkRequest req(url);
@@ -92,8 +96,23 @@ void MLMapService::probe(const QString &type, double lat, double lon, int zoom)
         _latency = static_cast<int>(_probeClock.elapsed());
         const int http = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         const QByteArray body = r->readAll();
-        if (r->error() == QNetworkReply::NoError && http >= 200 && http < 300 && body.size() > 64) {
+        // v1.3.35: a real tile is an image. Some servers (VWorld) answer 200 with an XML / HTML error page
+        // for a wrong or unregistered key — that used to read as "정상" while the map stayed grey.
+        const bool isImage = body.startsWith("\x89PNG") || body.startsWith("\xFF\xD8") || body.startsWith("GIF8")
+                             || body.startsWith("RIFF") || (body.size() > 12 && body.mid(4, 8).startsWith("ftyp"));
+        if (r->error() == QNetworkReply::NoError && http >= 200 && http < 300 && body.size() > 64 && isImage) {
             _setStatus(QStringLiteral("ok"), tr("지도 서버 정상 · %1 ms").arg(_latency));
+            return;
+        }
+        if (r->error() == QNetworkReply::NoError && http >= 200 && http < 300 && !isImage) {
+            QString text = QString::fromUtf8(body.left(600));
+            text.remove(QRegularExpression(QStringLiteral("<[^>]*>")));
+            text = text.simplified().left(160);
+            const bool vworld = _checkedType.contains(QStringLiteral("VWorld"), Qt::CaseInsensitive);
+            _setStatus(QStringLiteral("error"),
+                       (vworld ? tr("VWorld가 지도 대신 오류를 보냄 — 인증키(유효기간 · 서비스 URL 등록)를 확인하세요")
+                               : tr("지도 서버가 그림 대신 다른 응답을 보냄"))
+                       + (text.isEmpty() ? QString() : QStringLiteral(" · ") + tr("서버 응답: %1").arg(text)));
             return;
         }
         QString why;
