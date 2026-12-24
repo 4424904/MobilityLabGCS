@@ -544,6 +544,17 @@ Item {
         // v1.3.29: the tool views (기체 · 기록·분석 · 설정) get the same top bar and tabs as this view
         mainWindow.mlDrawerHeaderHeight = Qt.binding(function() { return 52 * MLTheme.u })
         mainWindow.mlDrawerHeader = drawerBarComponent
+        // v1.3.36 screen refresh limit (성능 모드): 경량 12 · 자동 30 (no graphics driver: 12) · 균형 30 · 고품질 no limit
+        if (typeof mlFrames !== "undefined" && mlFrames) {
+            mlFrames.attach(mainWindow)
+            mlFrames.maxFps = Qt.binding(function() {
+                var q = MLState.gfxQuality
+                if (q === "high") return 0
+                if (q === "lite" || q === "low") return 12
+                if (q === "balanced") return 30
+                return mlFrames.software ? 12 : 30
+            })
+        }
     }
     Component.onDestruction: { mainWindow.criticalVehicleMessageHandler = null; mainWindow.mlDrawerHeader = null }
     Component { id: drawerBarComponent; MLDrawerBar { } }

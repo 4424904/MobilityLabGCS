@@ -171,7 +171,7 @@ Rectangle {
             }
             RowItem {
                 visible: root.shows("display", title + " " + hint)
-                title: qsTr("성능 모드"); hint: qsTr("지도·3D·애니메이션 부하만 바뀝니다. 비행 통신, ACACT 계산, 안전 기능은 어떤 모드에서도 같습니다")
+                title: qsTr("성능 모드"); hint: qsTr("지도·3D·애니메이션 부하와 초당 화면 갱신(경량 12 · 자동·균형 30 · 고품질 제한 없음, 마우스 조작 중에는 제한 없음)만 바뀝니다. 비행 통신, ACACT 계산, 경고·음성, 안전 기능은 어떤 모드에서도 같습니다")
                 Seg {
                     value: MLState.gfxQuality === "low" ? "lite" : MLState.gfxQuality
                     options: [{ k: "auto", t: qsTr("자동") }, { k: "lite", t: qsTr("경량") }, { k: "balanced", t: qsTr("균형") }, { k: "high", t: qsTr("고품질") }]
