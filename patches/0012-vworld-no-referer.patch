@@ -1,0 +1,13 @@
+diff --git a/src/QtLocationPlugin/Providers/GenericMapProvider.h b/src/QtLocationPlugin/Providers/GenericMapProvider.h
+index 348b7e6..42261ca 100644
+--- a/src/QtLocationPlugin/Providers/GenericMapProvider.h
++++ b/src/QtLocationPlugin/Providers/GenericMapProvider.h
+@@ -254,7 +254,7 @@ protected:
+     VWorldMapProvider(const QString &mapName, const QString &mapTypeId, const QString &imageFormat, quint32 averageSize, MapProvider::MapStyle mapStyle)
+         : MapProvider(
+             mapName,
+-            QStringLiteral("www.vworld.kr"),
++            QString(),      // MobilityLab: no Referer (VWorld checks it against the key; requests without one, as from a browser address bar, work)
+             imageFormat,
+             averageSize,
+             mapStyle)
