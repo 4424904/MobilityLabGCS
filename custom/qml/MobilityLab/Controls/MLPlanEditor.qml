@@ -524,6 +524,12 @@ Item {
                         onClicked: root.mapFollow.fitVehicles()
                     }
                     MLIconButton { label: qsTr("불러오기"); glyph: "↑"; size: 28 * root.u; enabledState: !root.busy; onClicked: root.planMasterController.loadFromSelectedFile() }
+                    MLIconButton {     // v1.3.37 drag the whole route with the ✥ handle (MLPlanMoveHandle)
+                        label: qsTr("전체 이동"); glyph: "✥"; size: 28 * root.u; checked: MLState.planMoveAll
+                        tip: qsTr("경로 가운데 ✥ 손잡이를 끌어 경유점 전체를 함께 옮기기 (이륙·착륙·Home은 그대로)")
+                        enabledState: !root.busy
+                        onClicked: MLState.planMoveAll = !MLState.planMoveAll
+                    }
                     MLIconButton {
                         label: qsTr("일괄 변경"); glyph: "≡"; size: 28 * root.u; checked: defaults.visible
                         onClicked: defaults.visible = !defaults.visible

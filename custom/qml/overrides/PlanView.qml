@@ -515,8 +515,8 @@ Item {
                         iconSource: "/res/waypoint.svg"
                         visible: toolStrip._isMissionLayer && typeof mlMissionTpl !== "undefined" && mlMissionTpl !== null
                         checkable: true
-                        checked: planMoveHandle.active
-                        onTriggered: planMoveHandle.active = !planMoveHandle.active
+                        checked: MLState.planMoveAll
+                        onTriggered: MLState.planMoveAll = !MLState.planMoveAll
                     },
                     ToolStripAction {
                         objectName: "planToolStrip_patternButton"
@@ -589,23 +589,24 @@ Item {
 
         MLPlanTplPicker {
             id: planTplPicker
-            anchors.left: toolStrip.right
+            // v1.3.37 beside the item list and above every plan panel (it opened underneath them, see-through)
+            anchors.left: mlPlanList.visible ? mlPlanList.right : toolStrip.right
             anchors.leftMargin: _toolsMargin
             anchors.top: parent.top
             anchors.topMargin: _toolsMargin
-            z: QGroundControl.zOrderWidgets + 2
+            z: QGroundControl.zOrderWidgets + 10
             missionController: _missionController
             planMasterController: _planMasterController
             map: editorMap
-            onLoaded: { _planMasterController.userSelectedManualCreation = true; mapFitFunctions.fitMapViewportToMissionItems(); planMoveHandle.active = true }
+            onLoaded: { _planMasterController.userSelectedManualCreation = true; mapFitFunctions.fitMapViewportToMissionItems(); MLState.planMoveAll = true }
         }
 
         MLPlanMoveHandle {
             id: planMoveHandle
-            z: QGroundControl.zOrderWidgets + 1
+            z: QGroundControl.zOrderWidgets + 3      // above the editor overlay
             missionController: _missionController
             map: editorMap
-            visible: _editingLayer == _layerMission
+            active: MLState.planMoveAll && _editingLayer == _layerMission && !_planMasterController.syncInProgress
         }
 
         MapScale {

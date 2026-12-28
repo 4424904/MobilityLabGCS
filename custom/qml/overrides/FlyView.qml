@@ -817,6 +817,8 @@ Item {
 
         // ACACT 가드 콘솔 (start / stop / scenario / commands / terminal)
         MLGuardConsole {
+            id:                     flyGuardConsole
+            clip:                   true        // v1.3.37 its last lines spilled over the command bar
             anchors.top:            parent.top
             anchors.right:          parent.right
             anchors.bottom:         parent.bottom
@@ -924,7 +926,11 @@ Item {
             }
         }
         MLPreflightView {
-            anchors.fill:       parent
+            // v1.3.37 beside the ACACT console when that is open (it used to cover it)
+            anchors.left:       parent.left
+            anchors.top:        parent.top
+            anchors.bottom:     parent.bottom
+            anchors.right:      flyGuardConsole.visible ? flyGuardConsole.left : parent.right
             anchors.margins:    _gap * 2
             z:                  QGroundControl.zOrderTopMost + 2
             visible:            _consoleVisible && MLState.preflightOpen

@@ -29,7 +29,7 @@ Rectangle {
     width: 380 * u
     height: col.implicitHeight + 24 * u
     radius: MLTheme.panelRadius
-    color: MLTheme.glassStrong
+    color: MLTheme.panelSolid      // v1.3.37 opaque: the plan underneath used to show through
     border.color: MLTheme.glassEdge
     visible: false
 
