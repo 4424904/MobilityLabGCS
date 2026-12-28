@@ -508,6 +508,16 @@ Item {
                         visible: toolStrip._isMissionLayer && typeof mlMissionTpl !== "undefined" && mlMissionTpl !== null
                         onTriggered: planTplPicker.visible ? planTplPicker.close() : planTplPicker.open()
                     },
+                    // v1.3.37 drag the whole drawn route (MLPlanMoveHandle)
+                    ToolStripAction {
+                        objectName: "planToolStrip_moveAllButton"
+                        text: qsTr("전체 이동")
+                        iconSource: "/res/waypoint.svg"
+                        visible: toolStrip._isMissionLayer && typeof mlMissionTpl !== "undefined" && mlMissionTpl !== null
+                        checkable: true
+                        checked: planMoveHandle.active
+                        onTriggered: planMoveHandle.active = !planMoveHandle.active
+                    },
                     ToolStripAction {
                         objectName: "planToolStrip_patternButton"
                         text: _singleComplexItem ? _missionController.complexMissionItems[0].translatedName : qsTr("Pattern")
@@ -587,7 +597,15 @@ Item {
             missionController: _missionController
             planMasterController: _planMasterController
             map: editorMap
-            onLoaded: { _planMasterController.userSelectedManualCreation = true; mapFitFunctions.fitMapViewportToMissionItems() }
+            onLoaded: { _planMasterController.userSelectedManualCreation = true; mapFitFunctions.fitMapViewportToMissionItems(); planMoveHandle.active = true }
+        }
+
+        MLPlanMoveHandle {
+            id: planMoveHandle
+            z: QGroundControl.zOrderWidgets + 1
+            missionController: _missionController
+            map: editorMap
+            visible: _editingLayer == _layerMission
         }
 
         MapScale {

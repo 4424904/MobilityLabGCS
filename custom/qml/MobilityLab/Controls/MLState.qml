@@ -279,4 +279,29 @@ QtObject {
 
     readonly property var _vehicle: QGroundControl.multiVehicleManager.activeVehicle
     on_VehicleChanged: { targetSpeed = NaN; targetAlt = NaN; targetHeading = NaN }
+
+    // v1.3.37 floating windows: one at a time. Opening one closes the others (they used to pile up on each other,
+    // e.g. the alert list over 비행 전 통합 점검). Switching tab closes them. Docked panels (ACACT console, profile,
+    // timeline, 3D) are not touched — in ADVANCED they are laid out side by side on purpose.
+    readonly property var _floating: ["alertPanelOpen", "preflightOpen", "fleetOpen", "missionTplOpen", "connInfoOpen", "paramCompareOpen", "demoOpen", "setpointsOpen", "paletteOpen", "layoutMenuOpen", "acactDetailOpen"]
+    property bool _closing: false
+    function only(name) {
+        if (_closing) return
+        _closing = true
+        for (var i = 0; i < _floating.length; i++) if (_floating[i] !== name && root[_floating[i]]) root[_floating[i]] = false
+        _closing = false
+    }
+    function closeFloating() { only("") }
+    onNavRequested: closeFloating()
+    onAlertPanelOpenChanged: if (alertPanelOpen) only("alertPanelOpen")
+    onPreflightOpenChanged: if (preflightOpen) only("preflightOpen")
+    onFleetOpenChanged: if (fleetOpen) only("fleetOpen")
+    onMissionTplOpenChanged: if (missionTplOpen) only("missionTplOpen")
+    onConnInfoOpenChanged: if (connInfoOpen) only("connInfoOpen")
+    onParamCompareOpenChanged: if (paramCompareOpen) only("paramCompareOpen")
+    onDemoOpenChanged: if (demoOpen) only("demoOpen")
+    onSetpointsOpenChanged: if (setpointsOpen) only("setpointsOpen")
+    onPaletteOpenChanged: if (paletteOpen) only("paletteOpen")
+    onLayoutMenuOpenChanged: if (layoutMenuOpen) only("layoutMenuOpen")
+    onAcactDetailOpenChanged: if (acactDetailOpen) only("acactDetailOpen")
 }

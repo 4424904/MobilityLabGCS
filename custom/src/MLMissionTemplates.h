@@ -47,6 +47,12 @@ public:
     // v1.3.23 미션 계획 창: put a 1-vehicle template into the plan editor (appended after what is there) as
     // takeoff → waypoints (altitude, hold, speed) → waypoint above home → land; the operator edits and uploads as usual
     Q_INVOKABLE QVariantMap loadToPlan(QObject *missionController, const QString &id, const QVariantMap &params, double homeLat, double homeLon);
+    // v1.3.37 미션 계획 창 [전체 이동]: the drawn route moves as one piece. Takeoff, land, return and points
+    // sitting at the planned home stay where they are (the vehicle takes off and lands there); pattern items
+    // (survey etc.) are not moved. planMovable → {count, skipped, lat, lon (centre of the moving points)}
+    Q_INVOKABLE QVariantMap planMovable(QObject *missionController) const;
+    /// move those points by distance (m) towards azimuth (deg) → number moved
+    Q_INVOKABLE int planTranslate(QObject *missionController, double distance, double azimuth);
     /// true when sysid holds the template mission this panel sent (same item count on the vehicle)
     Q_INVOKABLE bool holdsSent(int sysid) const;
     /// formation sent last: where each vehicle is — {active, ready, vehicles:[{sysid, state: ground|moving|waiting|gone, dist}]}

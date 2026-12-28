@@ -48,7 +48,8 @@ Rectangle {
         var r = mlMissionTpl.loadToPlan(missionController, tplId, { scale: scale, baseAlt: baseAlt, speed: speed, heading: heading },
                                         h.latitude, h.longitude)
         resultOk = !!r.ok
-        result = r.ok ? qsTr("계획에 %1개 항목을 넣었습니다 — 지점을 옮기거나 고도를 바꾼 뒤 [업로드]하세요").arg(r.count)
+        result = r.ok ? qsTr("계획에 %1개 항목을 넣었습니다 — 가운데 ✥ 손잡이를 끌어 전체를 원하는 곳으로 옮긴 뒤 [업로드]하세요").arg(r.count)
+                        + ((r.warnings || []).length ? "\n⚠ " + r.warnings.join("\n⚠ ") : "")
                       : (r.errors || []).join(" · ")
         if (r.ok) loaded()
     }
@@ -101,7 +102,7 @@ Rectangle {
             }
         }
         Seg { title: qsTr("크기"); value: root.scale; options: [{ v: 0.5, t: "×0.5" }, { v: 1, t: "×1" }, { v: 1.5, t: "×1.5" }, { v: 2, t: "×2" }]; onPicked: (v) => root.scale = v }
-        Seg { title: qsTr("고도"); value: root.baseAlt; options: [{ v: 8, t: "8 m" }, { v: 12, t: "12 m" }, { v: 15, t: "15 m" }, { v: 20, t: "20 m" }]; onPicked: (v) => root.baseAlt = v }
+        Seg { title: qsTr("고도"); value: root.baseAlt; options: [{ v: 5, t: "5 m" }, { v: 8, t: "8 m" }, { v: 12, t: "12 m" }, { v: 15, t: "15 m" }, { v: 20, t: "20 m" }]; onPicked: (v) => root.baseAlt = v }
         Seg { title: qsTr("속도"); value: root.speed; options: [{ v: 2, t: "2 m/s" }, { v: 3, t: "3 m/s" }, { v: 5, t: "5 m/s" }]; onPicked: (v) => root.speed = v }
         Seg { title: qsTr("방향"); value: root.heading; options: [{ v: 0, t: qsTr("북") }, { v: 90, t: qsTr("동") }, { v: 180, t: qsTr("남") }, { v: 270, t: qsTr("서") }]; onPicked: (v) => root.heading = v }
         MLCommandButton {

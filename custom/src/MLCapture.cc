@@ -2,7 +2,10 @@
 
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QTimer>
+#include <QtCore/QDebug>
 #include <QtCore/QList>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QUrl>
@@ -141,10 +144,13 @@ bool MLCapture::startRecording(QObject *window)
     // which the bundled FFmpeg always encodes; both play in the usual players
     QMediaFormat format(QMediaFormat::MPEG4);
     const QList<QMediaFormat::VideoCodec> codecs = format.supportedVideoCodecs(QMediaFormat::Encode);
-    if (codecs.contains(QMediaFormat::VideoCodec::H264)) {
+    _codec = QStringLiteral("default");
+    if (!_mpeg4Only && codecs.contains(QMediaFormat::VideoCodec::H264)) {
         format.setVideoCodec(QMediaFormat::VideoCodec::H264);
+        _codec = QStringLiteral("H.264");
     } else if (codecs.contains(QMediaFormat::VideoCodec::MPEG4)) {
         format.setVideoCodec(QMediaFormat::VideoCodec::MPEG4);
+        _codec = QStringLiteral("MPEG-4");
     }
     _recorder->setMediaFormat(format);
     // screen content (thin lines, small text) needs a higher bitrate than camera video: ~0.35 bit per pixel
@@ -158,14 +164,30 @@ bool MLCapture::startRecording(QObject *window)
 
     connect(_input, &QVideoFrameInput::readyToSendVideoFrame, this, [this]() { _ready = true; });
     connect(_recorder, &QMediaRecorder::errorOccurred, this, [this](QMediaRecorder::Error, const QString &msg) {
-        _setError(tr("녹화 오류: %1").arg(msg));
+        qWarning().noquote() << "MLCAPTURE rec error" << _codec << msg << "after" << _clock.elapsed() << "ms";
+        if (!_mpeg4Only && _codec == QLatin1String("H.264") && _clock.elapsed() < 10000) {
+            _mpeg4Only = true;    // this PC's H.264 encoder does not work: go on with MPEG-4 from now on
+            _retry = true;
+        } else {
+            _setError(tr("녹화 오류 (%1): %2").arg(_codec, msg));
+        }
         stopRecording();
     });
     connect(_recorder, &QMediaRecorder::recorderStateChanged, this, [this](QMediaRecorder::RecorderState st) {
         if (st == QMediaRecorder::StoppedState) {
+            if (_recording) {     // stopped by itself, not by the operator
+                qWarning().noquote() << "MLCAPTURE rec stopped by itself" << _codec << "after" << _clock.elapsed() << "ms";
+                if (!_mpeg4Only && _codec == QLatin1String("H.264") && _clock.elapsed() < 10000) {
+                    _mpeg4Only = true;
+                    _retry = true;
+                } else if (_error.isEmpty()) {
+                    _setError(tr("녹화가 저절로 멈췄습니다 (%1) — 저장 공간과 화면 녹화 권한을 확인하세요").arg(_codec));
+                }
+            }
             _finish();
         }
     });
+    qWarning().noquote() << "MLCAPTURE rec start" << _codec << _w << "x" << _h << "@" << _fps;
 
     _ready = true;
     _recorder->record();
@@ -233,6 +255,19 @@ void MLCapture::_finish()
         _secTimer.stop();
         emit recordingChanged();
         emit elapsedChanged();
+    }
+    if (_retry) {               // start again with MPEG-4; the failed file is dropped
+        _retry = false;
+        if (!_pending.isEmpty()) {
+            QFile::remove(_pending);
+            _pending.clear();
+        }
+        qWarning().noquote() << "MLCAPTURE rec retry with MPEG-4";
+        QTimer::singleShot(300, this, [this]() {
+            if (_window && !_recording) {
+                startRecording(_window);
+            }
+        });
     }
     if (!_pending.isEmpty()) {
         const QString path = _pending;

@@ -1031,6 +1031,8 @@ Item {
     Connections {
         target: control._cap ? mlCapture : null
         function onSaved(path, video) { console.log("MLCAPTURE saved " + path); capSaved.show(path, video) }
+        // v1.3.37: a recording that ends by itself says why (it used to just turn off)
+        function onErrorChanged() { if (mlCapture.error !== "" && !mlCapture.recording) capSaved.show("", false) }
     }
     Popup {
         id: capSaved

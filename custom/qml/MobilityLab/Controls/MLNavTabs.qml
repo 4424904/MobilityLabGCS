@@ -51,6 +51,7 @@ Item {
         if (k === current || typeof mainWindow === "undefined") return
         if (!mainWindow.allowViewSwitch()) return
         if (typeof mainWindow.closeIndicatorDrawer === "function") mainWindow.closeIndicatorDrawer()
+        MLState.closeFloating()     // v1.3.37 no floating window left over the next tab
         switch (k) {
         case "fly":      mainWindow.showFlyView(); break
         case "plan":     mainWindow.showPlanView(); break

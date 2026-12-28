@@ -74,4 +74,9 @@ private:
     int                    _h         = 0;
     bool                   _recording = false;
     bool                   _ready     = true;
+    // v1.3.37: a PC whose H.264 encoder (often a laptop GPU encoder) refuses to start used to end the recording
+    // at once without a word. Now the first such failure restarts it with MPEG-4 (software, always there).
+    bool                   _mpeg4Only = false;
+    bool                   _retry     = false;
+    QString                _codec;
 };

@@ -235,7 +235,7 @@ Item {
             Flow {
                 width: rightCol.width; spacing: 6 * root.u
                 Choice { title: qsTr("크기"); value: root.scale; options: [{ v: 0.5, t: "×0.5" }, { v: 0.75, t: "×0.75" }, { v: 1, t: "×1" }, { v: 1.5, t: "×1.5" }, { v: 2, t: "×2" }]; onPicked: (v) => { root.scale = v; root.refresh() } }
-                Choice { title: qsTr("기준 고도"); value: root.baseAlt; options: [{ v: 8, t: "8 m" }, { v: 10, t: "10 m" }, { v: 12, t: "12 m" }, { v: 15, t: "15 m" }, { v: 20, t: "20 m" }]; onPicked: (v) => { root.baseAlt = v; root.refresh() } }
+                Choice { title: qsTr("기준 고도"); value: root.baseAlt; options: [{ v: 5, t: "5 m" }, { v: 8, t: "8 m" }, { v: 10, t: "10 m" }, { v: 12, t: "12 m" }, { v: 15, t: "15 m" }, { v: 20, t: "20 m" }]; onPicked: (v) => { root.baseAlt = v; root.refresh() } }
                 MLIconButton {
                     size: 24 * root.u; checked: root.showAdv; onClicked: root.showAdv = !root.showAdv
                     label: root.showAdv ? qsTr("상세 설정 ▾") : qsTr("상세 설정 ▸")

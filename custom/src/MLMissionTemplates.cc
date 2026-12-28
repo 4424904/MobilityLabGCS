@@ -12,6 +12,7 @@
 #include "MissionController.h"
 #include "SimpleMissionItem.h"
 #include "SpeedSection.h"
+#include "ComplexMissionItem.h"
 #include "QmlObjectListModel.h"
 
 #include <QtCore/QTimer>
@@ -552,6 +553,9 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
     if (maxAlt > kSiteAltLimit) {
         p.warnings << tr("최고 고도 %1 m — 시험장 고도 기준(25 m 이하)을 확인하세요").arg(maxAlt, 0, 'f', 0);
     }
+    if (baseAlt < 8.0) {     // v1.3.37 5 m option: a low pass is allowed, the operator checks what stands around
+        p.warnings << tr("기준 고도 %1 m — 낮은 고도입니다. 나무·전선·건물 등 주변 장애물 높이를 확인하세요").arg(baseAlt, 0, 'f', 0);
+    }
     if (p.extent > kFarM) {
         p.warnings << tr("중심에서 %1 m까지 갑니다 — 비행 구역 안인지 확인하세요").arg(p.extent, 0, 'f', 0);
     }
@@ -706,6 +710,63 @@ QVariantMap MLMissionTemplates::loadToPlan(QObject *missionController, const QSt
     if (mc->insertLandItem(home, idx++)) added++;
     qCInfo(MLMissionTplLog).noquote() << "MLPLANTPL" << id << added << "items";
     return QVariantMap{{QStringLiteral("ok"), true}, {QStringLiteral("count"), added}, {QStringLiteral("warnings"), p.warnings}};
+}
+
+namespace {
+// the plan items [전체 이동] moves: points with a position that are not takeoff / land / return and not at home
+bool movableItem(SimpleMissionItem *s, const QGeoCoordinate &home)
+{
+    if (!s || !s->specifiesCoordinate()) return false;
+    switch (s->mavCommand()) {
+    case MAV_CMD_NAV_TAKEOFF: case MAV_CMD_NAV_VTOL_TAKEOFF: case MAV_CMD_NAV_LAND: case MAV_CMD_NAV_VTOL_LAND:
+    case MAV_CMD_NAV_RETURN_TO_LAUNCH:
+        return false;
+    default: break;
+    }
+    const QGeoCoordinate c = s->coordinate();
+    if (home.isValid() && c.isValid() && QGeoCoordinate(c.latitude(), c.longitude()).distanceTo(QGeoCoordinate(home.latitude(), home.longitude())) < 1.0) return false;
+    return c.isValid();
+}
+}
+
+QVariantMap MLMissionTemplates::planMovable(QObject *missionController) const
+{
+    QVariantMap r{{QStringLiteral("count"), 0}, {QStringLiteral("skipped"), 0}};
+    auto *mc = qobject_cast<MissionController *>(missionController);
+    if (!mc || !mc->visualItems()) return r;
+    const QGeoCoordinate home = mc->plannedHomePosition();
+    int n = 0, skipped = 0;
+    double la = 0, lo = 0;
+    for (int i = 1; i < mc->visualItems()->count(); i++) {        // 0 = planned home
+        QObject *o = mc->visualItems()->get(i);
+        if (qobject_cast<ComplexMissionItem *>(o)) { skipped++; continue; }
+        auto *s = qobject_cast<SimpleMissionItem *>(o);
+        if (!movableItem(s, home)) continue;
+        la += s->coordinate().latitude(); lo += s->coordinate().longitude(); n++;
+    }
+    r.insert(QStringLiteral("count"), n);
+    r.insert(QStringLiteral("skipped"), skipped);
+    if (n) { r.insert(QStringLiteral("lat"), la / n); r.insert(QStringLiteral("lon"), lo / n); }
+    return r;
+}
+
+int MLMissionTemplates::planTranslate(QObject *missionController, double distance, double azimuth)
+{
+    auto *mc = qobject_cast<MissionController *>(missionController);
+    if (!mc || !mc->visualItems() || !(distance > 0.0) || distance > 5000.0) return 0;
+    const QGeoCoordinate home = mc->plannedHomePosition();
+    QList<SimpleMissionItem *> items;      // decide first, then move (a moved point must not change the choice)
+    for (int i = 1; i < mc->visualItems()->count(); i++) {
+        auto *s = qobject_cast<SimpleMissionItem *>(mc->visualItems()->get(i));
+        if (movableItem(s, home)) items << s;
+    }
+    for (SimpleMissionItem *s : items) {
+        const QGeoCoordinate c = s->coordinate();
+        QGeoCoordinate m = c.atDistanceAndAzimuth(distance, azimuth);
+        m.setAltitude(c.altitude());
+        s->setCoordinate(m);
+    }
+    return items.size();
 }
 
 bool MLMissionTemplates::send(const QString &id, const QVariantMap &params, const QVariantList &sysids)
