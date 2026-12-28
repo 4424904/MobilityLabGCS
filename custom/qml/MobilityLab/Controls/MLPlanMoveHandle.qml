@@ -26,7 +26,9 @@ Item {
     function refresh() {
         if (!have || !missionController || dragging) return
         info = mlMissionTpl.planMovable(missionController)
-        coord = info.count > 0 ? QtPositioning.coordinate(info.lat, info.lon) : QtPositioning.coordinate()
+        var c = info.count > 0 ? QtPositioning.coordinate(info.lat, info.lon) : QtPositioning.coordinate()
+        if (!c.isValid || !coord.isValid || coord.distanceTo(c) > 0.5) moved = 0     // moved by something else (undo, editing)
+        coord = c
     }
     onActiveChanged: { moved = 0; refresh() }
     Timer { interval: 400; repeat: true; running: root.active && !root.dragging; onTriggered: root.refresh() }
@@ -72,7 +74,7 @@ Item {
                 root.moved = root._start.distanceTo(c)
             }
             onCanceled: if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false)
-            onReleased: { root.refresh(); if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false) }     // one undo step (Ctrl+Z)
+            onReleased: { var m = root.moved; root.refresh(); root.moved = m; if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false) }     // one undo step (Ctrl+Z)
         }
     }
 
