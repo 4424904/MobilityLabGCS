@@ -140,6 +140,8 @@ QtObject {
     property bool effects3d: true
     property Settings _fx: Settings { category: "MLDisplay"; property alias effects3d: t.effects3d }
     readonly property bool  depth:          !contrast && effects3d
+    // v1.3.38 the 3D attitude instrument (MLPfd) also in high contrast: its dark face reads well in sunlight too
+    readonly property bool  instr3d:        effects3d
     // surfaces of the 3D look, night / day
     readonly property color barTop:         pick("#1D1F23", "#FBFCFD")
     readonly property color barBottom:      pick("#101214", "#E6E9ED")

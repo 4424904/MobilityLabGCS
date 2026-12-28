@@ -40,7 +40,7 @@ Item {
         antialiasing:   true
         renderTarget:   Canvas.Image
 
-        Connections { target: MLTheme; function onDepthChanged() { canvas.requestPaint() } }
+        Connections { target: MLTheme; function onDepthChanged() { canvas.requestPaint() } function onInstr3dChanged() { canvas.requestPaint() } function onContrastChanged() { canvas.requestPaint() } }
         readonly property string bezelSrc: "qrc:/MobilityLab/instruments/adi_bezel.png"
         property bool bezelReady: false
         Component.onCompleted: loadImage(bezelSrc)
@@ -65,7 +65,7 @@ Item {
             }
 
             // ---- attitude -------------------------------------------------
-            if (MLTheme.depth && bezelReady) {
+            if (MLTheme.instr3d && bezelReady) {
                 // v1.3.26 premium: attitude sphere in a machined bezel. The ball is drawn as a real
                 // sphere (orthographic): the horizon and pitch lines are circles of latitude turned by
                 // pitch, so they bend toward the rim; pitch is scaled ×2.2 on the ball (like a real ADI
@@ -177,7 +177,7 @@ Item {
             }
 
             // aircraft symbol (premium: a dark under-stroke so it reads as a raised part over the ball)
-            if (MLTheme.depth) {
+            if (MLTheme.instr3d) {
                 c.strokeStyle = "rgba(0,0,0,0.55)"; c.lineWidth = 6.5; c.lineJoin = "round"; c.lineCap = "round"
                 c.beginPath(); c.moveTo(150, cy + 1.5); c.lineTo(198, cy + 1.5); c.lineTo(198, cy + 11.5); c.stroke()
                 c.beginPath(); c.moveTo(294, cy + 1.5); c.lineTo(246, cy + 1.5); c.lineTo(246, cy + 11.5); c.stroke()
