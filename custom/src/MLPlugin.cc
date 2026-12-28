@@ -148,10 +148,12 @@ void MLPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaData 
             // Default UI scale from the primary screen's logical size (Qt already applies the OS DPI
             // setting): QHD and 4K panels left at 100 % Windows scaling get larger text by default.
             // The operator can still change it in Settings; a stored value always wins.
+            // v1.3.37: a laptop panel with 125–150 % Windows scaling has a small logical screen (1536×864,
+            // 1280×720, 1366×768): the windows were too large to work with → start smaller there
             int pct = 100;
             if (const QScreen *scr = QGuiApplication::primaryScreen()) {
                 const int h = scr->size().height();
-                pct = h >= 2000 ? 150 : (h >= 1400 ? 120 : 100);
+                pct = h >= 2000 ? 150 : (h >= 1400 ? 120 : (h >= 1000 ? 100 : (h >= 850 ? 90 : 80)));
             }
             metaData.setRawDefaultValue(pct);
         } else if (metaData.name() == AppSettings::savePathName && qEnvironmentVariableIsSet("MLGCS_PORTABLE_DIR")) {

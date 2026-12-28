@@ -153,10 +153,10 @@ Rectangle {
             }
             RowItem {
                 visible: root.shows("display", title + " " + hint)
-                title: qsTr("UI 배율 · 글자 크기"); hint: qsTr("FHD 노트북은 100–110%, QHD 120%, 4K 150%를 권장")
+                title: qsTr("UI 배율 · 글자 크기"); hint: qsTr("작은 노트북 화면(Windows 배율 125–150%)은 80–90%. 키보드 Ctrl − / Ctrl + 로 바로 바꿀 수 있습니다")
                 Seg {
                     value: root._scale ? String(root._scale.rawValue) : "100"
-                    options: [{ k: "90", t: "90%" }, { k: "100", t: "100%" }, { k: "110", t: "110%" }, { k: "120", t: "120%" }, { k: "135", t: "135%" }, { k: "150", t: "150%" }]
+                    options: [{ k: "75", t: "75%" }, { k: "80", t: "80%" }, { k: "85", t: "85%" }, { k: "90", t: "90%" }, { k: "100", t: "100%" }, { k: "110", t: "110%" }, { k: "120", t: "120%" }, { k: "135", t: "135%" }, { k: "150", t: "150%" }]
                     onPicked: (k) => { if (root._scale) root._scale.rawValue = Number(k) }
                 }
             }

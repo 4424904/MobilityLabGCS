@@ -304,7 +304,7 @@ Rectangle {
                             MLState.introOnStart = true; MLState.acactPinned = false; MLState.flightFocus = true
                             MLState.gfxQuality = "auto"; MLState.helpTips = true
                             var sc = QGroundControl.settingsManager.appSettings.uiScalePercent
-                            if (sc) sc.rawValue = 100
+                            if (sc) sc.rawValue = sc.defaultValue      // v1.3.37 the size picked for this screen
                         } else if (MLState.settingsGroup === "voice") {
                             MLState.voiceAlerts = true; MLState.voiceMinLevel = 3
                             MLState.briefMinutes = 2; MLState.proxWarn = true; MLState.proxDist = 8

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import QtQuick.Controls
 
 import QGroundControl
 
@@ -46,6 +47,9 @@ Item {
         { id: "voice.replay",   name: qsTr("마지막 경고 다시 듣기"),      def: "F10" },
         { id: "capture.shot",   name: qsTr("화면 캡처 (그림 저장)"),     def: "F12" },
         { id: "capture.rec",    name: qsTr("화면 녹화 시작 · 멈춤"),      def: "Ctrl+F12" },
+        { id: "ui.smaller",     name: qsTr("화면 배율 줄이기"),           def: "Ctrl+-" },
+        { id: "ui.larger",      name: qsTr("화면 배율 키우기"),           def: "Ctrl+=" },
+        { id: "ui.reset",       name: qsTr("화면 배율 기본값"),           def: "Ctrl+0" },
         { id: "close.overlay",  name: qsTr("열린 창 닫기 · 시연 종료"),   def: "Esc" }
     ]
 
@@ -64,8 +68,26 @@ Item {
         return null
     }
 
+    // v1.3.37 화면 배율 (Settings › 화면 › UI 배율) by keyboard, like a web browser — a laptop screen at 125–150 %
+    // Windows scaling made the windows too large to work with
+    readonly property var scaleSteps: [75, 80, 85, 90, 100, 110, 120, 135, 150]
+    function stepScale(dir) {
+        var f = QGroundControl.settingsManager.appSettings.uiScalePercent
+        if (!f) return
+        var cur = Number(f.rawValue), next = cur
+        if (dir === 0) next = Number(f.defaultValue !== undefined ? f.defaultValue : 100)
+        else if (dir < 0) { for (var i = scaleSteps.length - 1; i >= 0; i--) if (scaleSteps[i] < cur) { next = scaleSteps[i]; break } }
+        else { for (var j = 0; j < scaleSteps.length; j++) if (scaleSteps[j] > cur) { next = scaleSteps[j]; break } }
+        f.rawValue = next
+        scaleTip.text = qsTr("화면 배율 %1%  (Ctrl − / Ctrl + / Ctrl 0)").arg(next)
+        scaleTip.open(); scaleTipClose.restart()
+    }
+
     function run(id) {
         switch (id) {
+        case "ui.smaller":     stepScale(-1); break
+        case "ui.larger":      stepScale(1); break
+        case "ui.reset":       stepScale(0); break
         case "capture.shot":   if (typeof mlCapture !== "undefined" && window) mlCapture.screenshot(window); break
         case "capture.rec":    if (typeof mlCapture !== "undefined" && window) { if (mlCapture.recording) mlCapture.stopRecording(); else mlCapture.startRecording(window) } break
         case "open.missions":  MLState.missionTplOpen = !MLState.missionTplOpen; break
@@ -134,5 +156,17 @@ Item {
                 onActivated: root.run(modelData.id)
             }
         }
+    }
+
+    Popup {
+        id: scaleTip
+        property string text: ""
+        parent: root.window && root.window.contentItem ? root.window.contentItem : root
+        x: (parent.width - width) / 2; y: parent.height * 0.18
+        padding: 12 * MLTheme.u
+        closePolicy: Popup.NoAutoClose
+        background: Rectangle { color: MLTheme.panelSolid; radius: MLTheme.panelRadius; border.color: MLTheme.lineStrong }
+        contentItem: MLText { text: scaleTip.text; font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
+        Timer { id: scaleTipClose; interval: 1600; onTriggered: scaleTip.close() }
     }
 }
