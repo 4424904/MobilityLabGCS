@@ -58,7 +58,7 @@ Item {
         radius: MLTheme.panelRadius
         color: MLTheme.glassStrong
         border.color: MLTheme.lineStrong
-        MouseArea { anchors.fill: parent }
+        MouseArea { anchors.fill: parent; onWheel: (wheel) => wheel.accepted = true }     // v1.3.38 the mouse wheel stays here (it moved the map behind)
         Flickable {
             x: 18 * root.u; y: 16 * root.u; width: card.width - 36 * root.u; height: card.height - 32 * root.u
             contentHeight: body.implicitHeight

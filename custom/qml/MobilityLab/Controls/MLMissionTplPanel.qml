@@ -146,7 +146,7 @@ Item {
         radius: MLTheme.panelRadius
         color: MLTheme.glassStrong
         border.color: MLTheme.lineStrong
-        MouseArea { anchors.fill: parent }
+        MouseArea { anchors.fill: parent; onWheel: (wheel) => wheel.accepted = true }     // v1.3.38 the mouse wheel stays here (it moved the map behind)
         MLPanelChrome { radius: card.radius }
 
         // ---- header

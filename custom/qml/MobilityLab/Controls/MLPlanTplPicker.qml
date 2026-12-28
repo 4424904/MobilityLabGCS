@@ -58,7 +58,7 @@ Rectangle {
         if (r.ok) loaded()
     }
 
-    MouseArea { anchors.fill: parent }     // keep clicks off the map
+    MouseArea { anchors.fill: parent; onWheel: (wheel) => wheel.accepted = true }     // v1.3.38 the mouse wheel stays here (it moved the map behind)     // keep clicks off the map
 
     component Seg: Row {
         id: seg

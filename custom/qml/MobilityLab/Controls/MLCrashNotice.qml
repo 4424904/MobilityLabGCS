@@ -17,7 +17,7 @@ Item {
     visible: show && MLState.bootDone      // v1.3.27: after the start-up screen, never under it
     z: 9000
 
-    Rectangle { anchors.fill: parent; color: "#80000000"; MouseArea { anchors.fill: parent } }
+    Rectangle { anchors.fill: parent; color: "#80000000"; MouseArea { anchors.fill: parent; onWheel: (wheel) => wheel.accepted = true } }     // v1.3.38 the mouse wheel stays here (it moved the map behind)
 
     Rectangle {
         id: card

@@ -72,7 +72,7 @@ Item {
     }
     function fmtNum(v, unit) { return (v === undefined || v === "") ? "—" : v + unit }
 
-    Rectangle { anchors.fill: parent; color: "#80000000"; MouseArea { anchors.fill: parent } }
+    Rectangle { anchors.fill: parent; color: "#80000000"; MouseArea { anchors.fill: parent; onWheel: (wheel) => wheel.accepted = true } }     // v1.3.38 the mouse wheel stays here (it moved the map behind)
 
     component Pick: Rectangle {
         id: pk

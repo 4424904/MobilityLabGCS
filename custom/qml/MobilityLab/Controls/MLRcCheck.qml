@@ -123,7 +123,7 @@ Item {
         color: MLTheme.glassStrong
         border.color: root.step === "fail" ? MLTheme.warning : root.step === "done" ? MLTheme.ok : MLTheme.accent
         border.width: 2
-        MouseArea { anchors.fill: parent }
+        MouseArea { anchors.fill: parent; onWheel: (wheel) => wheel.accepted = true }     // v1.3.38 the mouse wheel stays here (it moved the map behind)
         Column {
             id: col
             x: 14 * root.u; y: 12 * root.u; width: parent.width - 28 * root.u
