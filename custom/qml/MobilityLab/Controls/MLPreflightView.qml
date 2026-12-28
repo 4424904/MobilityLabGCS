@@ -41,11 +41,14 @@ Rectangle {
         id: head
         width: parent.width; height: 64 * u
         Column {
+            // v1.3.37 narrow (beside the ACACT console): the subtitle is cut short instead of running under the GO badge
             x: 18 * u; anchors.verticalCenter: parent.verticalCenter
-            MLText { text: qsTr("비행 전 통합 점검"); font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold }
-            MLText { text: qsTr("통신 · GNSS · 배터리 · 기체 · 펌웨어 · 미션 · ACACT — 기체별 판정"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
+            width: Math.max(0, headRow.x - x - 10 * u)
+            MLText { width: parent.width; elide: Text.ElideRight; text: qsTr("비행 전 통합 점검"); font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold }
+            MLText { width: parent.width; elide: Text.ElideRight; text: qsTr("통신 · GNSS · 배터리 · 기체 · 펌웨어 · 미션 · ACACT — 기체별 판정"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
         }
         Row {
+            id: headRow
             anchors.right: parent.right; anchors.rightMargin: 12 * u; anchors.verticalCenter: parent.verticalCenter
             spacing: 10 * u
             Rectangle {
@@ -56,7 +59,7 @@ Rectangle {
                 Text { id: goText; anchors.centerIn: parent; color: parent.tone; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsBody; font.weight: Font.Bold
                     text: root._worst < 0 ? qsTr("기체 없음") : (root._worst === 0 ? qsTr("NO-GO · 비행 불가 항목 있음") : (root._worst === 1 ? qsTr("주의 · 확인 후 진행") : qsTr("GO · 모든 항목 정상"))) }
             }
-            MLIconButton { label: qsTr("점검 실행"); glyph: "↻"; size: 36 * root.u; enabledState: root._g; onClicked: mlGuard.runPreflight() }
+            MLIconButton { label: root.width < 760 * root.u ? "" : qsTr("점검 실행"); tip: qsTr("점검 실행"); glyph: "↻"; size: 36 * root.u; enabledState: root._g; onClicked: mlGuard.runPreflight() }
             MLIconButton { glyph: "✕"; size: 36 * root.u; tip: qsTr("닫기"); onClicked: root.closeRequested() }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: MLTheme.line }
