@@ -34,6 +34,8 @@ public:
     Q_INVOKABLE void detach();
     /// take a snapshot now (before a menu action, so it becomes one undo step)
     Q_INVOKABLE void checkpoint();
+    /// v1.3.37 while a drag runs (전체 이동): no snapshots in between, so the whole drag is one undo step
+    Q_INVOKABLE void setHold(bool hold);
     Q_INVOKABLE bool undo();
     Q_INVOKABLE bool redo();
     Q_INVOKABLE void clearHistory();
@@ -70,5 +72,6 @@ private:
     QVector<QByteArray> _stack;
     int _pos = -1;
     bool _restoring = false;
+    bool _hold = false;
     static constexpr int kMax = 60;
 };

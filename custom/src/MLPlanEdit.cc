@@ -156,9 +156,17 @@ QByteArray MLPlanEdit::_snap() const
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
+void MLPlanEdit::setHold(bool hold)
+{
+    _hold = hold;
+    if (!hold) {
+        _poll();       // the state after the drag: one step
+    }
+}
+
 void MLPlanEdit::_poll()
 {
-    if (!_mc || _busy()) {
+    if (!_mc || _busy() || _hold) {
         return;
     }
     const QByteArray s = _snap();

@@ -59,7 +59,7 @@ Item {
                 var pt = mapToItem(root.map, mouse.x, mouse.y)
                 return root.map.toCoordinate(Qt.point(pt.x, pt.y), false)
             }
-            onPressed: (mouse) => { if (typeof mlPlanEdit !== "undefined") mlPlanEdit.checkpoint(); root._last = root.coord; root._start = root.coord; root.moved = 0 }
+            onPressed: (mouse) => { if (typeof mlPlanEdit !== "undefined") { mlPlanEdit.checkpoint(); mlPlanEdit.setHold(true) } root._last = root.coord; root._start = root.coord; root.moved = 0 }
             onPositionChanged: (mouse) => {
                 if (!pressed || !root._last.isValid) return
                 var c = at(mouse)
@@ -71,7 +71,8 @@ Item {
                 root.coord = c
                 root.moved = root._start.distanceTo(c)
             }
-            onReleased: { root.refresh(); if (typeof mlPlanEdit !== "undefined") mlPlanEdit.checkpoint() }     // one undo step (Ctrl+Z)
+            onCanceled: if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false)
+            onReleased: { root.refresh(); if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false) }     // one undo step (Ctrl+Z)
         }
     }
 
