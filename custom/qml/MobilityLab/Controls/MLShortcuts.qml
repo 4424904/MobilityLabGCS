@@ -80,7 +80,24 @@ Item {
         else { for (var j = 0; j < scaleSteps.length; j++) if (scaleSteps[j] > cur) { next = scaleSteps[j]; break } }
         f.rawValue = next
         scaleTip.text = qsTr("화면 배율 %1%  (Ctrl − / Ctrl + / Ctrl 0)").arg(next)
-        scaleTip.open(); scaleTipClose.restart()
+        scaleTip.open(); scaleTipClose.interval = 1600; scaleTipClose.restart()
+    }
+
+    // v1.3.37 once: a small laptop screen still at the old default 100 % gets the size picked for it (80–90 %)
+    Timer {
+        interval: 1500; running: true
+        onTriggered: {
+            if (MLState.scaleFit137) return
+            MLState.scaleFit137 = true
+            var f = QGroundControl.settingsManager.appSettings.uiScalePercent
+            if (!f) return
+            var d = Number(f.defaultValue)
+            if (Number(f.rawValue) === 100 && d < 100) {
+                f.rawValue = d
+                scaleTip.text = qsTr("작은 화면에 맞춰 화면 배율을 %1%로 줄였습니다 — Ctrl + 로 키우거나 설정 › 화면에서 바꿀 수 있습니다").arg(d)
+                scaleTip.open(); scaleTipClose.interval = 7000; scaleTipClose.restart()
+            }
+        }
     }
 
     function run(id) {

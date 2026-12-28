@@ -1958,6 +1958,7 @@
  "작성 중이던 미션이 임시 저장되어 있습니다 (%1 · 항목 %2개).": "The mission being written was saved automatically (%1 · %2 items).",
  "작성일": "Date of issue",
  "작은 노트북 화면(Windows 배율 125–150%)은 80–90%. 키보드 Ctrl − / Ctrl + 로 바로 바꿀 수 있습니다": "Small laptop screens (Windows scaling 125–150%): 80–90%. Change it any time with Ctrl − / Ctrl +",
+ "작은 화면에 맞춰 화면 배율을 %1%로 줄였습니다 — Ctrl + 로 키우거나 설정 › 화면에서 바꿀 수 있습니다": "UI scale reduced to %1% to fit this small screen — Ctrl + makes it larger, or change it in Settings › Display",
  "잔량 15% 미만": "Below 15%",
  "잔량 30% 미만": "Below 30%",
  "장소 · 주소 · 좌표(위도, 경도 / MGRS) 검색": "Search place · address · coordinates (lat, lon / MGRS)",

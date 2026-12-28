@@ -141,6 +141,7 @@ QtObject {
         property alias onboardingDone:  root.onboardingDone
         property alias helpTips:        root.helpTips
         property alias shortcutsJson:   root.shortcutsJson
+        property alias scaleFit137:     root.scaleFit137
         property alias modeBeforeShowcase: root._modeBeforeShowcase
         property alias gfxQuality:      root.gfxQuality
         property alias voiceAlerts:     root.voiceAlerts
@@ -228,7 +229,8 @@ QtObject {
     property bool connInfoOpen: false       // v1.3.17 연결 정보 (MLConnPanel)
     // v1.3.19 예시 미션 (MLMissionTplPanel) and voice assist (MLVoiceAssist)
     property bool missionTplOpen: false
-    property bool planMoveAll: false        // v1.3.37 미션 계획 창 [전체 이동] handle shown
+    property bool planMoveAll: false
+    property bool scaleFit137: false        // v1.3.37 the one-time fit of the UI scale to a small laptop screen was done        // v1.3.37 미션 계획 창 [전체 이동] handle shown
     property int  briefMinutes: 2            // battery briefing while flying: 0 = off, 1 / 2 / 5 min
     property bool proxWarn: true             // spacing warning between flying vehicles (advice only)
     property int  proxDist: 8                // m, horizontal (and closer than 4 m in height)
