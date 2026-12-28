@@ -744,14 +744,16 @@ QVariantMap MLMissionTemplates::planMovable(QObject *missionController) const
     if (!mc || !mc->visualItems()) return r;
     const QGeoCoordinate home = mc->plannedHomePosition();
     int n = 0, skipped = 0;
-    double la = 0, lo = 0;
+    double la = 0, lo = 0, sig = 0;
     for (int i = 1; i < mc->visualItems()->count(); i++) {        // 0 = planned home
         QObject *o = mc->visualItems()->get(i);
         if (qobject_cast<ComplexMissionItem *>(o)) { skipped++; continue; }
         auto *s = qobject_cast<SimpleMissionItem *>(o);
         if (!movableItem(s, home)) continue;
         la += s->coordinate().latitude(); lo += s->coordinate().longitude(); n++;
+        sig += (s->coordinate().latitude() * 1.7 + s->coordinate().longitude() * 3.1) * (i + 1);
     }
+    r.insert(QStringLiteral("sig"), sig);      // changes when any of these points moves (undo, editing)
     r.insert(QStringLiteral("count"), n);
     r.insert(QStringLiteral("skipped"), skipped);
     if (n) { r.insert(QStringLiteral("lat"), la / n); r.insert(QStringLiteral("lon"), lo / n); }

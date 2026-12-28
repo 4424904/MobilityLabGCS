@@ -28,14 +28,17 @@ Item {
     readonly property real armLen: 78 * u
     readonly property bool dragging: ma.pressed || rma.pressed
 
-    function refresh() {
+    property real _sig: NaN
+    function refresh(own) {
         if (!have || !missionController || dragging) return
         info = mlMissionTpl.planMovable(missionController)
         var c = info.count > 0 ? QtPositioning.coordinate(info.lat, info.lon) : QtPositioning.coordinate()
-        if (!c.isValid || !coord.isValid || coord.distanceTo(c) > 0.5) { moved = 0; turned = 0 }     // moved by something else (undo, editing)
+        // the points changed by something else (undo, editing): the move/turn readout and the ↻ arm start over
+        if (!own && info.sig !== _sig) { moved = 0; turned = 0; armDeg = 0 }
+        _sig = info.sig !== undefined ? info.sig : NaN
         coord = c
     }
-    onActiveChanged: { moved = 0; turned = 0; armDeg = 0; refresh() }
+    onActiveChanged: { moved = 0; turned = 0; armDeg = 0; refresh(true) }
     Timer { interval: 400; repeat: true; running: root.active && !root.dragging; onTriggered: root.refresh() }
 
     readonly property point _p: {
@@ -79,7 +82,7 @@ Item {
                 root.moved = root._start.distanceTo(c)
             }
             onCanceled: if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false)
-            onReleased: { var m = root.moved; root.refresh(); root.moved = m; if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false) }     // one undo step (Ctrl+Z)
+            onReleased: { root.refresh(true); if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false) }     // one undo step (Ctrl+Z)
         }
     }
 
@@ -133,7 +136,7 @@ Item {
                 root.armDeg = a
             }
             onCanceled: if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false)
-            onReleased: { var t = root.turned; root.refresh(); root.turned = t; if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false) }
+            onReleased: { root.refresh(true); if (typeof mlPlanEdit !== "undefined") mlPlanEdit.setHold(false) }
         }
     }
 
