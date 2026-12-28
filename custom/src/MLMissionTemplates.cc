@@ -777,6 +777,29 @@ int MLMissionTemplates::planTranslate(QObject *missionController, double distanc
     return items.size();
 }
 
+int MLMissionTemplates::planRotate(QObject *missionController, double lat, double lon, double deg)
+{
+    auto *mc = qobject_cast<MissionController *>(missionController);
+    const QGeoCoordinate centre(lat, lon);
+    if (!mc || !mc->visualItems() || !centre.isValid() || !qIsFinite(deg) || qAbs(deg) < 1e-6 || qAbs(deg) > 360.0) return 0;
+    const QGeoCoordinate home = mc->plannedHomePosition();
+    QList<SimpleMissionItem *> items;
+    for (int i = 1; i < mc->visualItems()->count(); i++) {
+        auto *s = qobject_cast<SimpleMissionItem *>(mc->visualItems()->get(i));
+        if (movableItem(s, home)) items << s;
+    }
+    for (SimpleMissionItem *s : items) {
+        const QGeoCoordinate c = s->coordinate();
+        const QGeoCoordinate flat(c.latitude(), c.longitude());
+        const double d = centre.distanceTo(flat);
+        if (d < 0.01) continue;
+        QGeoCoordinate m = centre.atDistanceAndAzimuth(d, centre.azimuthTo(flat) + deg);
+        m.setAltitude(c.altitude());
+        s->setCoordinate(m);
+    }
+    return items.size();
+}
+
 bool MLMissionTemplates::send(const QString &id, const QVariantMap &params, const QVariantList &sysids)
 {
     if (!_busy.isEmpty()) return false;

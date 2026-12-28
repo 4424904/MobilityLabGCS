@@ -53,6 +53,8 @@ public:
     Q_INVOKABLE QVariantMap planMovable(QObject *missionController) const;
     /// move those points by distance (m) towards azimuth (deg) → number moved
     Q_INVOKABLE int planTranslate(QObject *missionController, double distance, double azimuth);
+    /// v1.3.38 turn those points about (lat, lon) by deg (clockwise, as a compass) → number turned
+    Q_INVOKABLE int planRotate(QObject *missionController, double lat, double lon, double deg);
     /// true when sysid holds the template mission this panel sent (same item count on the vehicle)
     Q_INVOKABLE bool holdsSent(int sysid) const;
     /// formation sent last: where each vehicle is — {active, ready, vehicles:[{sysid, state: ground|moving|waiting|gone, dist}]}

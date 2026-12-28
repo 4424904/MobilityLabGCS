@@ -52,7 +52,7 @@ Rectangle {
         var r = mlMissionTpl.loadToPlan(missionController, tplId, { scale: scale, baseAlt: baseAlt, speed: speed, heading: heading },
                                         h.latitude, h.longitude)
         resultOk = !!r.ok
-        result = r.ok ? qsTr("계획에 %1개 항목을 넣었습니다 — 가운데 ✥ 손잡이를 끌어 전체를 원하는 곳으로 옮긴 뒤 [업로드]하세요").arg(r.count)
+        result = r.ok ? qsTr("계획에 %1개 항목을 넣었습니다 — 가운데 ✥ 손잡이로 옮기고 ↻ 손잡이로 방향을 돌린 뒤 [업로드]하세요").arg(r.count)
                         + ((r.warnings || []).length ? "\n⚠ " + r.warnings.join("\n⚠ ") : "")
                       : (r.errors || []).join(" · ")
         if (r.ok) loaded()
