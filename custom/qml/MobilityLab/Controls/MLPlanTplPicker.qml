@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtPositioning
 
 import QGroundControl
 
@@ -42,7 +43,10 @@ Rectangle {
     }
     function load() {
         if (!have || tplId === "") return
-        var h = home()
+        // v1.3.37 a copy: the planned home read back after removeAll() was empty (NaN) and loading crashed the program
+        var h0 = home()
+        var h = QtPositioning.coordinate(h0.latitude, h0.longitude, h0.altitude)
+        if (!h.isValid) { resultOk = false; result = qsTr("홈 위치가 없어 넣을 수 없습니다 — 지도에서 홈 위치를 정하세요"); return }
         if (planHasItems && planMasterController) planMasterController.removeAll()
         if (missionController) missionController.setHomePosition(h)
         var r = mlMissionTpl.loadToPlan(missionController, tplId, { scale: scale, baseAlt: baseAlt, speed: speed, heading: heading },

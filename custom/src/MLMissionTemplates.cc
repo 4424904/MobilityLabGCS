@@ -473,6 +473,10 @@ MLMissionTemplates::Plan MLMissionTemplates::_plan(const QString &id, const QVar
         }
         if (sum < bestSum) { bestSum = sum; best = perm; }
     } while (std::next_permutation(perm.begin(), perm.end()));
+    if (best.size() != ids.size()) {      // v1.3.37 a position that is not a number (no home): refuse, never index an empty list
+        p.errors << tr("경로 위치를 계산하지 못했습니다 — 홈 위치(GPS)를 확인하세요");
+        return p;
+    }
 
     double maxAlt = 0;
     for (int i = 0; i < ids.size(); i++) {
@@ -670,6 +674,10 @@ QVariantMap MLMissionTemplates::loadToPlan(QObject *missionController, const QSt
     auto fail = [](const QStringList &e) { return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("errors"), e}}; };
     auto *mc = qobject_cast<MissionController *>(missionController);
     if (!mc) return fail({tr("미션 계획을 열 수 없습니다")});
+    if (!qIsFinite(homeLat) || !qIsFinite(homeLon) || (homeLat == 0.0 && homeLon == 0.0)) {
+        qCWarning(MLMissionTplLog).noquote() << "MLPLANTPL refused: no home" << homeLat << homeLon;
+        return fail({tr("홈 위치가 없어 넣을 수 없습니다 — 지도에서 홈 위치를 정하세요")});
+    }
     QVariantMap pp = params;
     pp.insert(QStringLiteral("virtual"), true);       // one stand-in launch point exactly at the planned home
     pp.insert(QStringLiteral("originLat"), homeLat);
