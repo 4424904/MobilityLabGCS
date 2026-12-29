@@ -23,6 +23,7 @@
 
 #include "AppSettings.h"
 #include "FlyViewSettings.h"
+#include "PlanViewSettings.h"
 #include "MissionManager.h"
 #include "Vehicle.h"
 #include "Fact.h"
@@ -161,6 +162,12 @@ void MLPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaData 
         } else if (metaData.name() == AppSettings::savePathName && qEnvironmentVariableIsSet("MLGCS_PORTABLE_DIR")) {
             // portable build: logs, missions, maps cache next to the program (see patches/0004)
             metaData.setRawDefaultValue(qEnvironmentVariable("MLGCS_PORTABLE_DIR") + QStringLiteral("/data/MobilityLabGCS"));
+        }
+    } else if (settingsGroup == PlanViewSettings::settingsGroup) {
+        // v1.3.45 the altitude profile strip under the advanced mission editor starts hidden (laptop screens);
+        // the mission tools still have the button to show it
+        if (metaData.name() == PlanViewSettings::showMissionItemStatusName) {
+            metaData.setRawDefaultValue(false);
         }
     } else if (settingsGroup == FlyViewSettings::settingsGroup) {
         if (metaData.name() == FlyViewSettings::enableAutomaticMissionPopupsName) {

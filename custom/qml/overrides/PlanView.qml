@@ -619,8 +619,8 @@ Item {
 
         MLPlanOverlay {
             anchors.fill:           parent
-            anchors.rightMargin:    _rightPanelWidth
-            anchors.leftMargin:     mlPlanList.visible ? mlPlanList.width + _toolsMargin - 60 * MLTheme.u : 0    // v1.3.27 beside the item list
+            anchors.rightMargin:    mlPlanList.visible ? mainPlanViewArea._mlColW + 2 * _toolsMargin : _rightPanelWidth   // v1.3.45
+            anchors.leftMargin:     mlPlanList.visible ? _toolsMargin - 60 * MLTheme.u : 0
             z:                      QGroundControl.zOrderWidgets
             planMasterController:   _planMasterController
             map:                    editorMap
@@ -647,12 +647,16 @@ Item {
         // v1.3.27 mission plan (simple editor): item list (left) · current item (right) · summary (bottom)
         readonly property bool _mlPlanPanels: _root.visible && !MLState.planAdvanced && MLState.uiMode !== "advanced"
                                               && _editingLayer == _layerMission && !_planMasterController.showCreateFromTemplate
+        // v1.3.45 one column on the right (laptop first): the item list above, the chosen item's settings below;
+        // the map keeps the rest. Summary is a small card at the bottom left.
+        readonly property real _mlColW: Math.min(330 * MLTheme.u, Math.max(270 * MLTheme.u, width * 0.27))
         MLPlanList {
             id: mlPlanList
             visible: mainPlanViewArea._mlPlanPanels
-            anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: mlPlanSummary.top
+            anchors.right: parent.right; anchors.top: parent.top
             anchors.margins: _toolsMargin
-            width: Math.min(320 * MLTheme.u, parent.width * 0.24)
+            height: (parent.height - 3 * _toolsMargin) * 0.5
+            width: mainPlanViewArea._mlColW
             z: QGroundControl.zOrderWidgets + 2
             planMasterController: _planMasterController
             onAdvancedRequested: MLState.planAdvanced = true
@@ -660,8 +664,10 @@ Item {
         MLPlanSummary {
             id: mlPlanSummary
             visible: mainPlanViewArea._mlPlanPanels
-            anchors.left: parent.left; anchors.right: mlPlanInspector.left; anchors.bottom: parent.bottom
+            anchors.left: parent.left; anchors.bottom: parent.bottom
             anchors.margins: _toolsMargin
+            compact: true
+            width: implicitWidth
             height: implicitHeight
             z: QGroundControl.zOrderWidgets + 2
             planMasterController: _planMasterController
@@ -669,9 +675,9 @@ Item {
         MLPlanInspector {
             id: mlPlanInspector
             visible: mainPlanViewArea._mlPlanPanels
-            anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right
+            anchors.top: mlPlanList.bottom; anchors.bottom: parent.bottom; anchors.right: parent.right
             anchors.margins: _toolsMargin
-            width: _rightPanelWidth - _toolsMargin
+            width: mainPlanViewArea._mlColW
             z: QGroundControl.zOrderWidgets + 2
             planMasterController: _planMasterController
             onAdvancedRequested: MLState.planAdvanced = true
@@ -682,9 +688,7 @@ Item {
             mapFollow: mlPlanMapFollow
             id: mlPlanEditor
             anchors.fill:           parent
-            anchors.rightMargin:    _rightPanelWidth
-            anchors.leftMargin:     mlPlanList.visible ? mlPlanList.width + 2 * _toolsMargin : 0      // v1.3.27
-            anchors.bottomMargin:   mlPlanSummary.visible ? mlPlanSummary.height + 2 * _toolsMargin : 0
+            anchors.rightMargin:    mlPlanList.visible ? mainPlanViewArea._mlColW + 2 * _toolsMargin : _rightPanelWidth   // v1.3.45
             z:                      QGroundControl.zOrderWidgets + 1
             visible:                _root.visible && _editingLayer == _layerMission && !_planMasterController.showCreateFromTemplate
             planView:               _root

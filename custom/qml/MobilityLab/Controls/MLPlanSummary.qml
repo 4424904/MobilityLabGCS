@@ -16,7 +16,10 @@ Rectangle {
     radius: MLTheme.panelRadius
     color: MLTheme.glassStrong
     border.color: MLTheme.glassEdge
-    implicitHeight: 76 * u
+    // v1.3.45 compact: a small card (laptop layout) instead of a bar across the bottom
+    property bool compact: false
+    implicitHeight: compact ? 54 * u : 76 * u
+    implicitWidth: kvs.x + kvs.width + 24 * u + (compact ? checksCol.implicitWidth + 36 * u : 0)
 
     property int _rev: 0
     Connections { target: root.mc; function onVisualItemsReset() { root._rev++ } function onMissionTotalDistanceChanged() { root._rev++ } }
@@ -43,11 +46,12 @@ Rectangle {
         property string k
         property string v
         property string unit
+        property real fs: MLTheme.fsBig
         spacing: 2 * u
         Text { text: parent.k; color: MLTheme.dim; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel; font.letterSpacing: 0.5 * u }
         Row {
             spacing: 3 * u
-            Text { id: vv; text: parent.parent.v; color: MLTheme.bright; font.family: MLTheme.depth ? MLTheme.numeric : MLTheme.mono; font.weight: MLTheme.depth ? Font.Light : Font.Normal; font.pixelSize: MLTheme.fsBig }
+            Text { id: vv; text: parent.parent.v; color: MLTheme.bright; font.family: MLTheme.depth ? MLTheme.numeric : MLTheme.mono; font.weight: MLTheme.depth ? Font.Light : Font.Normal; font.pixelSize: parent.parent.fs }
             Text { anchors.baseline: vv.baseline; text: parent.parent.unit; color: MLTheme.dim; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel }
         }
     }
@@ -62,14 +66,15 @@ Rectangle {
     Row {
         id: kvs
         x: 22 * u; anchors.verticalCenter: parent.verticalCenter
-        spacing: 26 * u
-        Kv { k: qsTr("거리"); v: root.mc && root.mc.missionTotalDistance > 0 ? (root.mc.missionTotalDistance >= 1000 ? (root.mc.missionTotalDistance / 1000).toFixed(2) : Math.round(root.mc.missionTotalDistance) + "") : "—"; unit: root.mc && root.mc.missionTotalDistance >= 1000 ? "km" : "m" }
-        Kv { k: qsTr("예상 시간"); v: root.fmtTime(root.mc ? root.mc.missionTime : 0); unit: qsTr("분") }
-        Kv { k: qsTr("최고 고도"); v: isNaN(root.stats.maxAlt) ? "—" : Math.round(root.stats.maxAlt) + ""; unit: "m" }
-        Kv { k: qsTr("경유점"); v: root.stats.wps + ""; unit: qsTr("개") }
+        spacing: root.compact ? 18 * u : 26 * u
+        Kv { fs: root.compact ? MLTheme.fsValue : MLTheme.fsBig; k: qsTr("거리"); v: root.mc && root.mc.missionTotalDistance > 0 ? (root.mc.missionTotalDistance >= 1000 ? (root.mc.missionTotalDistance / 1000).toFixed(2) : Math.round(root.mc.missionTotalDistance) + "") : "—"; unit: root.mc && root.mc.missionTotalDistance >= 1000 ? "km" : "m" }
+        Kv { fs: root.compact ? MLTheme.fsValue : MLTheme.fsBig; k: qsTr("예상 시간"); v: root.fmtTime(root.mc ? root.mc.missionTime : 0); unit: qsTr("분") }
+        Kv { fs: root.compact ? MLTheme.fsValue : MLTheme.fsBig; k: qsTr("최고 고도"); v: isNaN(root.stats.maxAlt) ? "—" : Math.round(root.stats.maxAlt) + ""; unit: "m" }
+        Kv { fs: root.compact ? MLTheme.fsValue : MLTheme.fsBig; k: qsTr("경유점"); v: root.stats.wps + ""; unit: qsTr("개") }
     }
     Rectangle { id: sep; anchors.left: kvs.right; anchors.leftMargin: 24 * u; anchors.verticalCenter: parent.verticalCenter; width: 1; height: parent.height - 24 * u; color: "#14FFFFFF" }
     Column {
+        id: checksCol
         anchors.left: sep.right; anchors.leftMargin: 20 * u; anchors.right: parent.right; anchors.rightMargin: 16 * u
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4 * u

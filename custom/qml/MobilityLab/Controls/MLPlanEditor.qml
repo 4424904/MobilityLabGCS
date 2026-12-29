@@ -27,6 +27,8 @@ Item {
     property var planMasterController     // QML PlanMasterController (save/load helpers)
     property var fitFunctions             // MapFitFunctions
     readonly property real u: MLTheme.u
+    // v1.3.45 small map area (laptop): one tool row; rarely used buttons in the "⋯" menu
+    readonly property bool compactBar: height < 900 * u || width < 1150 * u
     readonly property var mc: planMasterController ? planMasterController.missionController : null
     readonly property var items: mc ? mc.visualItems : null
     readonly property bool continuous: planView ? planView._addWaypointOnClick : false
@@ -370,27 +372,76 @@ Item {
         }
     }
 
+    // ---- "⋯" (laptop): the buttons the compact bar leaves out, same actions ----------------------------
+    Popup {
+        id: moreMenu
+        parent: bar
+        x: Math.min(moreBtn.mapToItem(bar, 0, 0).x, bar.width - width); y: bar.height + 4 * root.u
+        padding: 6 * root.u
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle { color: MLTheme.panelSolid; radius: 9 * root.u; border.color: MLTheme.lineStrong }
+        Column {
+            spacing: 2 * root.u
+            MLIconButton { size: 30 * root.u;
+                label: qsTr("이륙고도 %1 m").arg(Number(root.takeoffItem && root.takeoffItem.altitude ? root.takeoffItem.altitude.rawValue : MLState.planTakeoffAlt).toFixed(0))
+                glyph: "↑"; enabledState: !root.busy
+                onClicked: { moreMenu.close(); valueBox.askAt("tkalt", -1, qsTr("이륙고도 (m, 이륙지점 기준)"), root.takeoffItem && root.takeoffItem.altitude ? root.takeoffItem.altitude.rawValue : MLState.planTakeoffAlt, addBtn) }
+            }
+            MLIconButton { size: 30 * root.u;
+                label: qsTr("비행고도 %1 m").arg(root.appSettings ? Number(root.appSettings.defaultMissionItemAltitude.rawValue).toFixed(0) : "—")
+                glyph: "↕"; enabledState: !root.busy
+                onClicked: { moreMenu.close(); valueBox.askAt("fltalt", -1, qsTr("비행고도 (m) — 모든 웨이포인트에 적용"), root.appSettings.defaultMissionItemAltitude.rawValue, addBtn) }
+            }
+            MLIconButton { size: 30 * root.u;
+                label: isFinite(root.defaultSpeed) ? qsTr("비행속도 %1 m/s").arg(Number(root.defaultSpeed).toFixed(1)) : qsTr("비행속도 기체값")
+                glyph: "»"; enabledState: !root.busy
+                onClicked: { moreMenu.close(); valueBox.askAt("dspd", -1, qsTr("비행속도 (m/s) — 미션 전체"), isFinite(root.defaultSpeed) ? root.defaultSpeed : "", addBtn) }
+            }
+            MLIconButton { size: 30 * root.u; label: qsTr("일괄 변경"); glyph: "≡"; onClicked: { moreMenu.close(); defaults.visible = !defaults.visible } }
+            MLIconButton { size: 30 * root.u; label: qsTr("미션 저장"); glyph: "↓"; enabledState: !root.busy; onClicked: { moreMenu.close(); root.save() } }
+            MLIconButton { size: 30 * root.u; label: qsTr("불러오기"); glyph: "↑"; enabledState: !root.busy; onClicked: { moreMenu.close(); root.planMasterController.loadFromSelectedFile() } }
+            MLIconButton { size: 30 * root.u;
+                label: qsTr("기체로"); glyph: "◎"
+                enabledState: !!root.mapFollow && !!root.editVehicle && root.mapFollow.coordOk
+                onClicked: { moreMenu.close(); root.mapFollow.goToVehicle() }
+            }
+            MLIconButton { size: 30 * root.u;
+                label: qsTr("전체 기체"); glyph: "⊞"
+                visible: QGroundControl.multiVehicleManager.vehicles.count > 1
+                onClicked: { moreMenu.close(); root.mapFollow.fitVehicles() }
+            }
+            MLIconButton { size: 30 * root.u;
+                label: qsTr("전체 초기화"); glyph: "✕"; tone: MLTheme.caution; enabledState: !root.busy && root.items && root.items.count > 1
+                onClicked: { moreMenu.close(); QGroundControl.showMessageDialog(root.planView, qsTr("전체 경로 초기화"),
+                               qsTr("편집 중인 미션의 모든 항목을 지웁니다. 기체에 올라간 미션은 전송하기 전까지 그대로입니다. Ctrl+Z 로 되돌릴 수 있습니다."),
+                               Dialog.Ok | Dialog.Cancel, function() { mlPlanEdit.checkpoint(); root.planMasterController.removeAll(); root._homeFromVehicle = false; root.planMasterController.userSelectedManualCreation = true; root.takeoffFromHome(false); console.log("MLPLAN clear") }) }
+            }
+        }
+    }
+
     // ---- edit bar (top centre, under QGC's plan toolbar) -------------------------------------------
     Rectangle {
         id: bar
         anchors.top: parent.top
         anchors.topMargin: 8 * u
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(Math.max(stepRow.implicitWidth, barRow.implicitWidth) + 20 * u, parent.width - 40 * u)
+        width: root.compactBar ? Math.min(stepRow.implicitWidth + barRow.implicitWidth + 6 * u + 20 * u, parent.width - 24 * u)
+                               : Math.min(Math.max(stepRow.implicitWidth, barRow.implicitWidth) + 20 * u, parent.width - 40 * u)
         height: barCol.implicitHeight + 14 * u
         radius: MLTheme.panelRadius
         color: MLTheme.glassStrong
         border.color: root.continuous ? root.editColor : MLTheme.glassEdge
         border.width: root.continuous ? 2 : 1
         clip: true
-        Column {
+        // v1.3.45 laptop: the two tool rows side by side when they fit (Flow), rarely used buttons under "⋯"
+        Flow {
             id: barCol
             x: 10 * root.u; y: 7 * root.u
             width: bar.width - 20 * root.u
             spacing: 6 * root.u
             // ---- row 1: the simple mission steps (v1.3.1) ----------------------------------------------
             Flickable {
-                width: parent.width; height: stepRow.implicitHeight
+                width: root.compactBar ? Math.min(stepRow.implicitWidth, parent.width) : parent.width; height: stepRow.implicitHeight
                 contentWidth: stepRow.implicitWidth; clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Row {
@@ -436,16 +487,19 @@ Item {
                         }
                     }
                     MLIconButton {
+                        visible: !root.compactBar
                         label: qsTr("이륙고도 %1 m").arg(Number(root.takeoffItem && root.takeoffItem.altitude ? root.takeoffItem.altitude.rawValue : MLState.planTakeoffAlt).toFixed(0))
                         glyph: "↑"; size: 34 * root.u; enabledState: !root.busy
                         onClicked: valueBox.askAt("tkalt", -1, qsTr("이륙고도 (m, 이륙지점 기준)"), root.takeoffItem && root.takeoffItem.altitude ? root.takeoffItem.altitude.rawValue : MLState.planTakeoffAlt, addBtn)
                     }
                     MLIconButton {
+                        visible: !root.compactBar
                         label: qsTr("비행고도 %1 m").arg(root.appSettings ? Number(root.appSettings.defaultMissionItemAltitude.rawValue).toFixed(0) : "—")
                         glyph: "↕"; size: 34 * root.u; enabledState: !root.busy
                         onClicked: valueBox.askAt("fltalt", -1, qsTr("비행고도 (m) — 모든 웨이포인트에 적용"), root.appSettings.defaultMissionItemAltitude.rawValue, addBtn)
                     }
                     MLIconButton {
+                        visible: !root.compactBar
                         label: isFinite(root.defaultSpeed) ? qsTr("비행속도 %1 m/s").arg(Number(root.defaultSpeed).toFixed(1)) : qsTr("비행속도 기체값")
                         glyph: "»"; size: 34 * root.u; enabledState: !root.busy
                         onClicked: valueBox.askAt("dspd", -1, qsTr("비행속도 (m/s) — 미션 전체"), isFinite(root.defaultSpeed) ? root.defaultSpeed : "", addBtn)
@@ -459,14 +513,15 @@ Item {
                     }
                     Rectangle { width: 1; height: 24 * root.u; color: MLTheme.line; anchors.verticalCenter: parent.verticalCenter }
                     MLIconButton {
+                        visible: !root.compactBar
                         label: qsTr("전체 초기화"); glyph: "✕"; tone: MLTheme.caution; size: 34 * root.u; enabledState: !root.busy && root.items && root.items.count > 1
                         onClicked: QGroundControl.showMessageDialog(root.planView, qsTr("전체 경로 초기화"),
                                        qsTr("편집 중인 미션의 모든 항목을 지웁니다. 기체에 올라간 미션은 전송하기 전까지 그대로입니다. Ctrl+Z 로 되돌릴 수 있습니다."),
                                        Dialog.Ok | Dialog.Cancel, function() { mlPlanEdit.checkpoint(); root.planMasterController.removeAll(); root._homeFromVehicle = false; root.planMasterController.userSelectedManualCreation = true; root.takeoffFromHome(false); console.log("MLPLAN clear") })
                     }
-                    MLIconButton { label: qsTr("미션 저장"); glyph: "↓"; tip: qsTr("파일로 저장 (Ctrl+S)"); size: 34 * root.u; enabledState: !root.busy; onClicked: root.save() }
+                    MLIconButton { visible: !root.compactBar; label: qsTr("미션 저장"); glyph: "↓"; tip: qsTr("파일로 저장 (Ctrl+S)"); size: 34 * root.u; enabledState: !root.busy; onClicked: root.save() }
                     MLIconButton {
-                        label: root.busy ? qsTr("전송 중…") : qsTr("미션 전송")
+                        label: root.busy ? qsTr("전송 중…") : qsTr("기체로 보내기")
                         glyph: "▶"; size: 34 * root.u
                         checked: !!root.editVehicle && root.planMasterController && root.planMasterController.dirtyForUpload && root.wpCount > 0
                         tone: MLTheme.active
@@ -478,7 +533,7 @@ Item {
             }
             // ---- row 2: vehicle · tools · advanced ------------------------------------------------------
             Flickable {
-                width: parent.width; height: barRow.implicitHeight
+                width: root.compactBar ? Math.min(barRow.implicitWidth, parent.width) : parent.width; height: barRow.implicitHeight
                 contentWidth: barRow.implicitWidth; clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 Row {
@@ -514,16 +569,17 @@ Item {
                     MLIconButton { glyph: "↻"; tip: qsTr("다시 실행 (Ctrl+Y)"); size: 28 * root.u; enabledState: mlPlanEdit.canRedo && !root.busy; onClicked: mlPlanEdit.redo() }
                     MLIconButton { glyph: "⤢"; tip: qsTr("전체 경로 화면 맞춤"); size: 28 * root.u; onClicked: root.fitFunctions.fitMapViewportToMissionItems() }
                     MLIconButton {
+                        visible: !root.compactBar
                         label: qsTr("기체로"); glyph: "◎"; size: 28 * root.u; tip: qsTr("편집 기체 위치로 지도 이동 (미션·Home 은 그대로)")
                         enabledState: !!root.mapFollow && !!root.editVehicle && root.mapFollow.coordOk
                         onClicked: root.mapFollow.goToVehicle()
                     }
                     MLIconButton {
                         label: qsTr("전체 기체"); glyph: "⊞"; size: 28 * root.u; tip: qsTr("연결된 모든 기체가 보이게")
-                        visible: QGroundControl.multiVehicleManager.vehicles.count > 1
+                        visible: QGroundControl.multiVehicleManager.vehicles.count > 1 && !root.compactBar
                         onClicked: root.mapFollow.fitVehicles()
                     }
-                    MLIconButton { label: qsTr("불러오기"); glyph: "↑"; size: 28 * root.u; enabledState: !root.busy; onClicked: root.planMasterController.loadFromSelectedFile() }
+                    MLIconButton { visible: !root.compactBar; label: qsTr("불러오기"); glyph: "↑"; size: 28 * root.u; enabledState: !root.busy; onClicked: root.planMasterController.loadFromSelectedFile() }
                     MLIconButton {     // v1.3.37 drag the whole route with the ✥ handle (MLPlanMoveHandle)
                         label: qsTr("전체 이동"); glyph: "✥"; size: 28 * root.u; checked: MLState.planMoveAll
                         tip: qsTr("경로 가운데 ✥ 손잡이로 경유점 전체를 옮기고, ↻ 손잡이로 돌리기 (Shift: 15° 단위 · 이륙·착륙·Home은 그대로)")
@@ -531,6 +587,7 @@ Item {
                         onClicked: MLState.planMoveAll = !MLState.planMoveAll
                     }
                     MLIconButton {
+                        visible: !root.compactBar
                         label: qsTr("일괄 변경"); glyph: "≡"; size: 28 * root.u; checked: defaults.visible
                         onClicked: defaults.visible = !defaults.visible
                     }
@@ -539,6 +596,13 @@ Item {
                         enabledState: MLState.uiMode !== "advanced"
                         tip: qsTr("고급 미션 도구(이륙·패턴·ROI·착륙 버튼, 템플릿)를 함께 표시")
                         onClicked: MLState.planAdvanced = !MLState.planAdvanced
+                    }
+                    MLIconButton {
+                        id: moreBtn
+                        visible: root.compactBar
+                        glyph: "⋯"; size: 28 * root.u; checked: moreMenu.visible
+                        tip: qsTr("이륙고도 · 비행고도 · 비행속도 · 일괄 변경 · 저장 · 불러오기 · 지우기 · 지도 이동")
+                        onClicked: moreMenu.visible ? moreMenu.close() : moreMenu.open()
                     }
                 }
             }
@@ -565,6 +629,7 @@ Item {
             }
             // status line: mode · selected waypoint · totals · not sent
             MLText {
+                visible: !root.compactBar || root.continuous || root.wpCount === 0
                 width: parent.width
                 wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 font.pixelSize: MLTheme.fsLabel; color: MLTheme.label

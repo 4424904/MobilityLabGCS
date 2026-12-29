@@ -24,6 +24,8 @@ Item {
     readonly property var  _pairs: _chk && _chk.pairs ? _chk.pairs : []
     readonly property var  _active: QGroundControl.multiVehicleManager.activeVehicle
     property bool expanded: true
+    // v1.3.45 short map area (laptop): start folded — one line with the check result, [+] opens it
+    Component.onCompleted: Qt.callLater(function() { if (root.height > 0 && root.height < 820 * MLTheme.u) root.expanded = false })
     property real bottomReserve: 0
 
     function sevColor(l) { return l >= 2 ? MLTheme.warning : (l === 1 ? MLTheme.caution : MLTheme.active) }
