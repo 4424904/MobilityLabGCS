@@ -2055,6 +2055,213 @@
    "group": "safety"
   },
   {
+   "id": "cal_mag_start",
+   "file": "cal_mag_start.wav",
+   "text": "나침반 보정 시작. 금속에서 떨어진 곳에서 진행하세요.",
+   "speak": "나침반 보정 시작. 금속에서 떨어진 곳에서 진행하세요.",
+   "en": "Compass calibration started. Stay away from metal.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_gyro_start",
+   "file": "cal_gyro_start.wav",
+   "text": "자이로 보정 시작. 기체를 움직이지 마세요.",
+   "speak": "자이로 보정 시작. 기체를 움직이지 마세요.",
+   "en": "Gyro calibration started. Keep the vehicle still.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_acc_start",
+   "file": "cal_acc_start.wav",
+   "text": "가속도계 보정 시작.",
+   "speak": "가속도계 보정 시작.",
+   "en": "Accelerometer calibration started.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_level_start",
+   "file": "cal_level_start.wav",
+   "text": "수평 보정 시작. 기체를 수평으로 두고 움직이지 마세요.",
+   "speak": "수평 보정 시작. 기체를 수평으로 두고 움직이지 마세요.",
+   "en": "Level calibration started. Keep the vehicle level and still.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_air_start",
+   "file": "cal_air_start.wav",
+   "text": "대기속도 보정 시작. 센서를 바람에서 가려 주세요.",
+   "speak": "대기속도 보정 시작. 센서를 바람에서 가려 주세요.",
+   "en": "Airspeed calibration started. Shield the sensor from wind.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_air_blow",
+   "file": "cal_air_blow.wav",
+   "text": "센서 앞쪽으로 바람을 불어 주세요.",
+   "speak": "센서 앞쪽으로 바람을 불어 주세요.",
+   "en": "Blow across the front of the sensor.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_side_down",
+   "file": "cal_side_down.wav",
+   "text": "기체를 바로 놓으세요.",
+   "speak": "기체를 바로 놓으세요.",
+   "en": "Place the vehicle upright.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_side_up",
+   "file": "cal_side_up.wav",
+   "text": "기체를 뒤집어 놓으세요.",
+   "speak": "기체를 뒤집어 놓으세요.",
+   "en": "Place the vehicle upside down.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_side_left",
+   "file": "cal_side_left.wav",
+   "text": "왼쪽 면이 아래로 가게 세우세요.",
+   "speak": "왼쪽 면이 아래로 가게 세우세요.",
+   "en": "Left side down.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_side_right",
+   "file": "cal_side_right.wav",
+   "text": "오른쪽 면이 아래로 가게 세우세요.",
+   "speak": "오른쪽 면이 아래로 가게 세우세요.",
+   "en": "Right side down.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_side_front",
+   "file": "cal_side_front.wav",
+   "text": "기수가 아래로 가게 세우세요.",
+   "speak": "기수가 아래로 가게 세우세요.",
+   "en": "Nose down.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_side_back",
+   "file": "cal_side_back.wav",
+   "text": "꼬리가 아래로 가게 세우세요.",
+   "speak": "꼬리가 아래로 가게 세우세요.",
+   "en": "Tail down.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_hold",
+   "file": "cal_hold.wav",
+   "text": "감지. 그대로 멈추세요.",
+   "speak": "감지. 그대로 멈추세요.",
+   "en": "Detected. Hold still.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_rotate",
+   "file": "cal_rotate.wav",
+   "text": "감지. 천천히 한 바퀴 돌려 주세요.",
+   "speak": "감지. 천천히 한 바퀴 돌려 주세요.",
+   "en": "Detected. Rotate slowly one full turn.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_side_done",
+   "file": "cal_side_done.wav",
+   "text": "이 방향 완료.",
+   "speak": "이 방향 완료.",
+   "en": "This side is done.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_side_already",
+   "file": "cal_side_already.wav",
+   "text": "이미 끝난 방향입니다. 다른 방향으로 놓으세요.",
+   "speak": "이미 끝난 방향입니다. 다른 방향으로 놓으세요.",
+   "en": "That side is already done. Use another side.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_done_mag",
+   "file": "cal_done_mag.wav",
+   "text": "나침반 보정 완료. 기체를 재부팅하세요.",
+   "speak": "나침반 보정 완료. 기체를 재부팅하세요.",
+   "en": "Compass calibration complete. Reboot the vehicle.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_done_gyro",
+   "file": "cal_done_gyro.wav",
+   "text": "자이로 보정 완료.",
+   "speak": "자이로 보정 완료.",
+   "en": "Gyro calibration complete.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_done_acc",
+   "file": "cal_done_acc.wav",
+   "text": "가속도계 보정 완료.",
+   "speak": "가속도계 보정 완료.",
+   "en": "Accelerometer calibration complete.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_done_level",
+   "file": "cal_done_level.wav",
+   "text": "수평 보정 완료.",
+   "speak": "수평 보정 완료.",
+   "en": "Level calibration complete.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_done_air",
+   "file": "cal_done_air.wav",
+   "text": "대기속도 보정 완료.",
+   "speak": "대기속도 보정 완료.",
+   "en": "Airspeed calibration complete.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_fail",
+   "file": "cal_fail.wav",
+   "text": "주의. 보정 실패. 다시 시도하세요.",
+   "speak": "주의. 보정 실패. 다시 시도하세요.",
+   "en": "Caution. Calibration failed. Try again.",
+   "level": 2,
+   "group": "cal"
+  },
+  {
+   "id": "cal_cancel",
+   "file": "cal_cancel.wav",
+   "text": "보정 취소.",
+   "speak": "보정 취소.",
+   "en": "Calibration cancelled.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
    "id": "mission_saved",
    "file": "mission_saved.wav",
    "text": "미션 저장 완료.",
