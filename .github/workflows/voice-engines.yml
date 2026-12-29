@@ -44,13 +44,13 @@ jobs:
           openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:k -in edge.tgz -out edge.tgz.enc
           openssl pkeyutl -encrypt -pubin -inkey tools/voice/sample_pub.pem -in k -out k.enc
           rm -f k edge.tgz; rm -rf edge
-      - uses: actions/upload-artifact@v4
-        with:
-          name: edge-enc
-          path: |
-            edge.tgz.enc
-            k.enc
-          retention-days: 3
+      - name: Publish (encrypted) → voice-engines-edge
+        run: |
+          mkdir pub && mv edge.tgz.enc k.enc pub/ && cd pub
+          git init -q . && git checkout -q -b voice-engines-edge
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A && git commit -qm "edge samples (encrypted) ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" voice-engines-edge
 
   cosy:
     runs-on: ubuntu-22.04
@@ -96,8 +96,11 @@ jobs:
                   print(p['id'], k, wav.shape, flush=True)
           PY
           ls ../cosy | wc -l
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cosy
-          path: cosy
-          retention-days: 3
+      - name: Publish → voice-engines-cosy
+        run: |
+          cd cosy
+          echo "CosyVoice2-0.5B (Apache-2.0) zero-shot from a Supertonic prompt · ${GITHUB_SHA::7}" > README.txt
+          git init -q . && git checkout -q -b voice-engines-cosy
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A && git commit -qm "cosy samples ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" voice-engines-cosy
