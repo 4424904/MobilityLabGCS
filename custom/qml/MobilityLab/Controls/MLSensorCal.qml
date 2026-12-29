@@ -37,11 +37,10 @@ Item {
     property int logRev: 0
     property bool showLog: false
     readonly property bool active: controller.calibrationActive
-    // v1.3.43 picture of the vehicle in the orientation tiles: helicopter (clear nose and tail) unless the vehicle
-    // is a fixed wing; the operator can pick another, remembered
+    // v1.3.43 picture of the vehicle in the orientation tiles: fixed wing by default (nose and tail obvious from any
+    // side); the operator can pick helicopter or multicopter, remembered
     Settings { id: calArt; category: "MLCal"; property string art: "" }
-    readonly property string artModel: calArt.art !== "" ? calArt.art
-                                       : (!!controller.vehicle && controller.vehicle.fixedWing ? "plane" : "heli")
+    readonly property string artModel: calArt.art !== "" ? calArt.art : "plane"
     readonly property var order: ["down", "up", "left", "right", "front", "back"]
 
     onSectionIdFilterChanged: {
@@ -449,7 +448,7 @@ Item {
                             color: MLTheme.faint; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel
                         }
                         Repeater {
-                            model: [{ k: "heli", t: qsTr("헬기") }, { k: "plane", t: qsTr("고정익") }, { k: "quad", t: qsTr("멀티콥터") }]
+                            model: [{ k: "plane", t: qsTr("고정익") }, { k: "heli", t: qsTr("헬기") }, { k: "quad", t: qsTr("멀티콥터") }]
                             Rectangle {
                                 readonly property bool on: root.artModel === modelData.k
                                 width: at.implicitWidth + 16 * root.u; height: 24 * root.u; radius: 12 * root.u
