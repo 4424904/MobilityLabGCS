@@ -1,0 +1,103 @@
+name: Voice engine comparison — Edge neural (encrypted) and CosyVoice2
+
+# The same sample sentences from two Korean speech engines, for a listening comparison after offline
+# voice conversion (done off CI). No person's voice is used as input.
+#  * edge: Microsoft Edge read-aloud voice (ko-KR-SunHiNeural). Its terms are for reading aloud, not for
+#    redistribution: the output is encrypted to a local key (tools/voice/sample_pub.pem) before it leaves the job.
+#  * cosy: CosyVoice2-0.5B (Apache-2.0), zero-shot from a Supertonic prompt (synthetic, no person).
+
+on:
+  push:
+    branches: ['voice-engines-run']
+
+permissions:
+  contents: write
+
+jobs:
+  edge:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Synthesize
+        run: |
+          pip install -q edge-tts
+          mkdir -p edge
+          python - <<'PY'
+          import asyncio, json, edge_tts
+          ph = json.load(open("tools/voice/samples_v5.json", encoding="utf-8"))["phrases"]
+          async def main():
+              for p in ph:
+                  for v, tag in (("ko-KR-SunHiNeural", "sunhi"),):
+                      await edge_tts.Communicate(p["text"], v).save(f"edge/{tag}_{p['id']}.mp3")
+          asyncio.run(main())
+          PY
+          for f in edge/*.mp3; do ffmpeg -loglevel error -y -i "$f" -ar 24000 -ac 1 "${f%.mp3}.wav" && rm "$f"; done
+          ls edge | wc -l
+      - name: Encrypt
+        run: |
+          tar czf edge.tgz edge
+          openssl rand -hex 32 > k
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:k -in edge.tgz -out edge.tgz.enc
+          openssl pkeyutl -encrypt -pubin -inkey tools/voice/sample_pub.pem -in k -out k.enc
+          rm -f k edge.tgz; rm -rf edge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edge-enc
+          path: |
+            edge.tgz.enc
+            k.enc
+          retention-days: 3
+
+  cosy:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install CosyVoice2 (CPU)
+        run: |
+          git clone --recursive --depth 1 https://github.com/FunAudioLLM/CosyVoice.git cv
+          grep -viE "tensorrt|deepspeed|onnxruntime-gpu|^torch|^torchaudio|wetextprocessing|openai-whisper" cv/requirements.txt > req.txt
+          pip install -q torch==2.3.1 torchaudio==2.3.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r req.txt onnxruntime || pip install -q -r req.txt onnxruntime --no-deps
+          pip install -q supertonic soundfile huggingface_hub
+          python -c "from huggingface_hub import snapshot_download; snapshot_download('FunAudioLLM/CosyVoice2-0.5B', local_dir='cv/pretrained_models/CosyVoice2-0.5B')"
+      - name: Prompt (synthetic, Supertonic F4)
+        run: |
+          python - <<'PY'
+          import json
+          json.dump({"phrases":[{"id":"prompt","file":"prompt.wav","text":"안녕하세요. 오늘 비행 준비를 함께 도와드릴게요.","speak":"안녕하세요. 오늘 비행 준비를 함께 도와드릴게요."}]}, open("prompt.json","w"), ensure_ascii=False)
+          PY
+          OUT_SR=16000 python tools/voice/make_base_supertonic.py prompt.json prompt supertonic-3 F4 1.0 32
+      - name: Synthesize
+        run: |
+          mkdir -p cosy
+          cd cv
+          python - <<'PY'
+          import sys, json, torchaudio
+          sys.path.append('third_party/Matcha-TTS')
+          from cosyvoice.cli.cosyvoice import CosyVoice2
+          from cosyvoice.utils.file_utils import load_wav
+          cv = CosyVoice2('pretrained_models/CosyVoice2-0.5B', load_jit=False, load_trt=False, fp16=False)
+          prompt = load_wav('../prompt/prompt.wav', 16000)
+          ph = json.load(open('../tools/voice/samples_v5.json', encoding='utf-8'))['phrases']
+          for p in ph:
+              for k in range(2):
+                  outs = list(cv.inference_zero_shot(p['text'], '안녕하세요. 오늘 비행 준비를 함께 도와드릴게요.', prompt, stream=False))
+                  import torch
+                  wav = torch.cat([o['tts_speech'] for o in outs], dim=1)
+                  torchaudio.save(f"../cosy/cosy{k+1}_{p['id']}.wav", wav, cv.sample_rate)
+                  print(p['id'], k, wav.shape, flush=True)
+          PY
+          ls ../cosy | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cosy
+          path: cosy
+          retention-days: 3
