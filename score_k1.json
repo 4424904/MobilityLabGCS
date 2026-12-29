@@ -1,0 +1,39 @@
+{
+ "mean_cer": 0.0357,
+ "mean_logprob": -0.1743,
+ "mean_sec": 2.367,
+ "rows": [
+  {
+   "id": "w_min",
+   "speak": "분 정도입니다.",
+   "heard": "분정도입니다.",
+   "cer": 0.0,
+   "logprob": -0.123,
+   "sec": 1.95
+  },
+  {
+   "id": "sw_unassigned",
+   "speak": "이 칸은 지정된 모드가 없습니다.",
+   "heard": "이 칸은 지정된 모드가 없습니다.",
+   "cer": 0.0,
+   "logprob": -0.071,
+   "sec": 3.13
+  },
+  {
+   "id": "motor_next",
+   "speak": "다음 모터입니다.",
+   "heard": "다음부터입니다.",
+   "cer": 0.143,
+   "logprob": -0.214,
+   "sec": 2.02
+  },
+  {
+   "id": "motor_test_off",
+   "speak": "모터 시험을 껐습니다.",
+   "heard": "모터시험을 껐습니다.",
+   "cer": 0.0,
+   "logprob": -0.289,
+   "sec": 2.37
+  }
+ ]
+}
