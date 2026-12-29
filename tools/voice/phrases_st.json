@@ -4468,7 +4468,7 @@
    "id": "acact_glost",
    "file": "acact_glost.wav",
    "text": "경고. ACACT 위치 수신 끊김.",
-   "speak": "경고. 에이캑트 위치 수신 끊김.",
+   "speak": "경고. 에이씨에이씨티 위치 수신 끊김.",
    "en": "Warning. Vehicle ACACT position lost.",
    "level": 3,
    "group": "safety"
@@ -4477,7 +4477,7 @@
    "id": "acact_glost@1",
    "file": "acact_glost@1.wav",
    "text": "경고. 1번 기체, ACACT 위치 수신 끊김.",
-   "speak": "경고. 일번 기체, 에이캑트 위치 수신 끊김.",
+   "speak": "경고. 일번 기체, 에이씨에이씨티 위치 수신 끊김.",
    "en": "Warning. Vehicle 1 ACACT position lost.",
    "level": 3,
    "group": "safety"
@@ -4486,7 +4486,7 @@
    "id": "acact_glost@2",
    "file": "acact_glost@2.wav",
    "text": "경고. 2번 기체, ACACT 위치 수신 끊김.",
-   "speak": "경고. 이번 기체, 에이캑트 위치 수신 끊김.",
+   "speak": "경고. 이번 기체, 에이씨에이씨티 위치 수신 끊김.",
    "en": "Warning. Vehicle 2 ACACT position lost.",
    "level": 3,
    "group": "safety"
@@ -4495,7 +4495,7 @@
    "id": "acact_glost@3",
    "file": "acact_glost@3.wav",
    "text": "경고. 3번 기체, ACACT 위치 수신 끊김.",
-   "speak": "경고. 삼번 기체, 에이캑트 위치 수신 끊김.",
+   "speak": "경고. 삼번 기체, 에이씨에이씨티 위치 수신 끊김.",
    "en": "Warning. Vehicle 3 ACACT position lost.",
    "level": 3,
    "group": "safety"
@@ -4504,7 +4504,7 @@
    "id": "acact_glost@4",
    "file": "acact_glost@4.wav",
    "text": "경고. 4번 기체, ACACT 위치 수신 끊김.",
-   "speak": "경고. 사번 기체, 에이캑트 위치 수신 끊김.",
+   "speak": "경고. 사번 기체, 에이씨에이씨티 위치 수신 끊김.",
    "en": "Warning. Vehicle 4 ACACT position lost.",
    "level": 3,
    "group": "safety"
