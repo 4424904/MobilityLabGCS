@@ -1,0 +1,1847 @@
+{
+ "mean_cer": 0.4219,
+ "mean_logprob": -0.3471,
+ "mean_sec": 2.327,
+ "rows": [
+  {
+   "id": "rc_lost",
+   "speak": "위험. 조종기 신호 끊김.",
+   "heard": "위험 조정기 신호 끊김",
+   "cer": 0.111,
+   "logprob": -0.092,
+   "sec": 3.27
+  },
+  {
+   "id": "rc_lost@1",
+   "speak": "위험. 일번 기체, 조종기 신호 끊김.",
+   "heard": "위험 1번 기체 조정기 신호 끊김",
+   "cer": 0.077,
+   "logprob": -0.135,
+   "sec": 4.11
+  },
+  {
+   "id": "rc_lost@2",
+   "speak": "위험. 이번 기체, 조종기 신호 끊김.",
+   "heard": "위험 2번 기체 조정기 신호 끊김",
+   "cer": 0.077,
+   "logprob": -0.178,
+   "sec": 4.11
+  },
+  {
+   "id": "rc_lost@3",
+   "speak": "위험. 삼번 기체, 조종기 신호 끊김.",
+   "heard": "위험 3번 기체 조정기 신호 끊김",
+   "cer": 0.077,
+   "logprob": -0.101,
+   "sec": 4.18
+  },
+  {
+   "id": "rc_lost@4",
+   "speak": "위험. 사번 기체, 조종기 신호 끊김.",
+   "heard": "위험 4번 기체 조정기 신호 끊김",
+   "cer": 0.077,
+   "logprob": -0.079,
+   "sec": 4.11
+  },
+  {
+   "id": "rc_back",
+   "speak": "조종기 신호 복구.",
+   "heard": "조정기 신호 복구",
+   "cer": 0.143,
+   "logprob": -0.121,
+   "sec": 2.23
+  },
+  {
+   "id": "rc_back@1",
+   "speak": "일번 기체, 조종기 신호 복구.",
+   "heard": "일반 기체 조정기 신호복구",
+   "cer": 0.182,
+   "logprob": -0.166,
+   "sec": 3.2
+  },
+  {
+   "id": "rc_back@2",
+   "speak": "이번 기체, 조종기 신호 복구.",
+   "heard": "이번 기체의 조종기 신호복구",
+   "cer": 0.091,
+   "logprob": -0.17,
+   "sec": 3.13
+  },
+  {
+   "id": "rc_back@3",
+   "speak": "삼번 기체, 조종기 신호 복구.",
+   "heard": "3번 기체 조정기 신호복구",
+   "cer": 0.091,
+   "logprob": -0.169,
+   "sec": 3.27
+  },
+  {
+   "id": "rc_back@4",
+   "speak": "사번 기체, 조종기 신호 복구.",
+   "heard": "4번 기체 조정기 신호복구",
+   "cer": 0.091,
+   "logprob": -0.156,
+   "sec": 3.2
+  },
+  {
+   "id": "dup_id",
+   "speak": "주의. 기체 아이디 중복.",
+   "heard": "주의 기체 ID 중복",
+   "cer": 0.333,
+   "logprob": -0.243,
+   "sec": 3.34
+  },
+  {
+   "id": "dup_id@1",
+   "speak": "주의. 일번 기체, 아이디 중복.",
+   "heard": "주의 1번 기체 ID 중복",
+   "cer": 0.273,
+   "logprob": -0.184,
+   "sec": 3.76
+  },
+  {
+   "id": "dup_id@2",
+   "speak": "주의. 이번 기체, 아이디 중복.",
+   "heard": "주의 2번 기체 ID 중복",
+   "cer": 0.273,
+   "logprob": -0.276,
+   "sec": 3.69
+  },
+  {
+   "id": "dup_id@3",
+   "speak": "주의. 삼번 기체, 아이디 중복.",
+   "heard": "주의 3번 기체 ID 중복",
+   "cer": 0.273,
+   "logprob": -0.168,
+   "sec": 3.76
+  },
+  {
+   "id": "dup_id@4",
+   "speak": "주의. 사번 기체, 아이디 중복.",
+   "heard": "주의 4번 기체 ID 중복",
+   "cer": 0.273,
+   "logprob": -0.159,
+   "sec": 3.69
+  },
+  {
+   "id": "target_changed",
+   "speak": "명령 대상이 바뀌었습니다.",
+   "heard": "명령 대상이 바뀌었습니다.",
+   "cer": 0.0,
+   "logprob": -0.054,
+   "sec": 2.79
+  },
+  {
+   "id": "target_changed@1",
+   "speak": "명령 대상, 일번 기체로 변경.",
+   "heard": "명령 대상 1번 기체로 변경.",
+   "cer": 0.0,
+   "logprob": -0.085,
+   "sec": 3.27
+  },
+  {
+   "id": "target_changed@2",
+   "speak": "명령 대상, 이번 기체로 변경.",
+   "heard": "명령 대상 2번 기체로 변경.",
+   "cer": 0.0,
+   "logprob": -0.141,
+   "sec": 3.2
+  },
+  {
+   "id": "target_changed@3",
+   "speak": "명령 대상, 삼번 기체로 변경.",
+   "heard": "명령 대상 3번 기체로 변경.",
+   "cer": 0.0,
+   "logprob": -0.087,
+   "sec": 3.27
+  },
+  {
+   "id": "target_changed@4",
+   "speak": "명령 대상, 사번 기체로 변경.",
+   "heard": "명령 대상 4번 기체로 변경.",
+   "cer": 0.0,
+   "logprob": -0.097,
+   "sec": 3.2
+  },
+  {
+   "id": "rc_check_off",
+   "speak": "조종기를 끄세요.",
+   "heard": "조정기를 끄세요.",
+   "cer": 0.143,
+   "logprob": -0.138,
+   "sec": 2.16
+  },
+  {
+   "id": "rc_check_off@1",
+   "speak": "일번 기체, 조종기를 끄세요.",
+   "heard": "1번 기체 조종기를 끄세요.",
+   "cer": 0.0,
+   "logprob": -0.148,
+   "sec": 3.13
+  },
+  {
+   "id": "rc_check_off@2",
+   "speak": "이번 기체, 조종기를 끄세요.",
+   "heard": "이번 기체 조종기를 끄세요.",
+   "cer": 0.0,
+   "logprob": -0.175,
+   "sec": 3.06
+  },
+  {
+   "id": "rc_check_off@3",
+   "speak": "삼번 기체, 조종기를 끄세요.",
+   "heard": "3번 기체 조정기를 끄세요.",
+   "cer": 0.091,
+   "logprob": -0.107,
+   "sec": 3.2
+  },
+  {
+   "id": "rc_check_off@4",
+   "speak": "사번 기체, 조종기를 끄세요.",
+   "heard": "4번 기체, 조정기를 끄세요.",
+   "cer": 0.091,
+   "logprob": -0.179,
+   "sec": 3.13
+  },
+  {
+   "id": "rc_check_on",
+   "speak": "끊김 확인. 조종기를 켜세요.",
+   "heard": "끊김 확인 조종기를 켜세요.",
+   "cer": 0.0,
+   "logprob": -0.159,
+   "sec": 3.55
+  },
+  {
+   "id": "rc_check_on@1",
+   "speak": "일번 기체, 끊김 확인. 조종기를 켜세요.",
+   "heard": "1번 기체, 끊김 확인 조정기를 켜세요.",
+   "cer": 0.067,
+   "logprob": -0.182,
+   "sec": 4.6
+  },
+  {
+   "id": "rc_check_on@2",
+   "speak": "이번 기체, 끊김 확인. 조종기를 켜세요.",
+   "heard": "이번 기체 끊김 확인 조종기를 켜세요.",
+   "cer": 0.0,
+   "logprob": -0.152,
+   "sec": 4.53
+  },
+  {
+   "id": "rc_check_on@3",
+   "speak": "삼번 기체, 끊김 확인. 조종기를 켜세요.",
+   "heard": "3번 기체 끊김 확인 조종기를 켜세요.",
+   "cer": 0.0,
+   "logprob": -0.202,
+   "sec": 4.67
+  },
+  {
+   "id": "rc_check_on@4",
+   "speak": "사번 기체, 끊김 확인. 조종기를 켜세요.",
+   "heard": "4번 기체 끊김 확인, 조종기를 켜세요.",
+   "cer": 0.0,
+   "logprob": -0.192,
+   "sec": 4.6
+  },
+  {
+   "id": "rc_check_ok",
+   "speak": "조종기 점검 완료.",
+   "heard": "조정기 점검 완료.",
+   "cer": 0.143,
+   "logprob": -0.111,
+   "sec": 2.3
+  },
+  {
+   "id": "rc_check_ok@1",
+   "speak": "일번 기체, 조종기 점검 완료.",
+   "heard": "1번 기체 조종기 점검 완료.",
+   "cer": 0.0,
+   "logprob": -0.164,
+   "sec": 3.27
+  },
+  {
+   "id": "rc_check_ok@2",
+   "speak": "이번 기체, 조종기 점검 완료.",
+   "heard": "이번 기체의 조정기 점검 완료.",
+   "cer": 0.182,
+   "logprob": -0.179,
+   "sec": 3.27
+  },
+  {
+   "id": "rc_check_ok@3",
+   "speak": "삼번 기체, 조종기 점검 완료.",
+   "heard": "3번 기체 조종기 점검 완료.",
+   "cer": 0.0,
+   "logprob": -0.144,
+   "sec": 3.41
+  },
+  {
+   "id": "rc_check_ok@4",
+   "speak": "사번 기체, 조종기 점검 완료.",
+   "heard": "4번 기체 조종기 점검 완료.",
+   "cer": 0.0,
+   "logprob": -0.147,
+   "sec": 3.27
+  },
+  {
+   "id": "rc_check_fail",
+   "speak": "주의. 조종기 끊김 미감지.",
+   "heard": "주의 조정기 끊긴 미감지",
+   "cer": 0.2,
+   "logprob": -0.194,
+   "sec": 3.41
+  },
+  {
+   "id": "rc_check_fail@1",
+   "speak": "주의. 일번 기체, 조종기 끊김 미감지.",
+   "heard": "주의 1번 기체 조종기 끊김 미감지",
+   "cer": 0.0,
+   "logprob": -0.15,
+   "sec": 4.32
+  },
+  {
+   "id": "rc_check_fail@2",
+   "speak": "주의. 이번 기체, 조종기 끊김 미감지.",
+   "heard": "주의. 이번 기체 조정기 끊긴 미감지.",
+   "cer": 0.143,
+   "logprob": -0.183,
+   "sec": 4.25
+  },
+  {
+   "id": "rc_check_fail@3",
+   "speak": "주의. 삼번 기체, 조종기 끊김 미감지.",
+   "heard": "주의 3번 기체 조정기 끊김 미감지",
+   "cer": 0.071,
+   "logprob": -0.172,
+   "sec": 4.32
+  },
+  {
+   "id": "rc_check_fail@4",
+   "speak": "주의. 사번 기체, 조종기 끊김 미감지.",
+   "heard": "주의 4번 기체 조정기 끊긴 미감지",
+   "cer": 0.143,
+   "logprob": -0.166,
+   "sec": 4.25
+  },
+  {
+   "id": "conn_wifi",
+   "speak": "와이파이로 연결.",
+   "heard": "와이파이로 연결",
+   "cer": 0.0,
+   "logprob": -0.161,
+   "sec": 2.09
+  },
+  {
+   "id": "conn_wifi@1",
+   "speak": "일번 기체, 와이파이로 연결.",
+   "heard": "1번 기체 와이파이로 연결.",
+   "cer": 0.0,
+   "logprob": -0.21,
+   "sec": 3.06
+  },
+  {
+   "id": "conn_wifi@2",
+   "speak": "이번 기체, 와이파이로 연결.",
+   "heard": "이번 기체 와이파이로 연결.",
+   "cer": 0.0,
+   "logprob": -0.137,
+   "sec": 3.0
+  },
+  {
+   "id": "conn_wifi@3",
+   "speak": "삼번 기체, 와이파이로 연결.",
+   "heard": "3번 기체 와이파이로 연결",
+   "cer": 0.0,
+   "logprob": -0.191,
+   "sec": 3.13
+  },
+  {
+   "id": "conn_wifi@4",
+   "speak": "사번 기체, 와이파이로 연결.",
+   "heard": "4번 기체 와이파이로 연결",
+   "cer": 0.0,
+   "logprob": -0.143,
+   "sec": 3.06
+  },
+  {
+   "id": "conn_usb",
+   "speak": "유에스비로 연결.",
+   "heard": "USB로 연결",
+   "cer": 0.571,
+   "logprob": -0.196,
+   "sec": 2.09
+  },
+  {
+   "id": "conn_usb@1",
+   "speak": "일번 기체, 유에스비로 연결.",
+   "heard": "1번 기체 USB로 연결.",
+   "cer": 0.364,
+   "logprob": -0.152,
+   "sec": 3.0
+  },
+  {
+   "id": "conn_usb@2",
+   "speak": "이번 기체, 유에스비로 연결.",
+   "heard": "이번 기체 USB로 연결.",
+   "cer": 0.364,
+   "logprob": -0.122,
+   "sec": 3.0
+  },
+  {
+   "id": "conn_usb@3",
+   "speak": "삼번 기체, 유에스비로 연결.",
+   "heard": "3번 기체 USB로 연결.",
+   "cer": 0.364,
+   "logprob": -0.142,
+   "sec": 3.13
+  },
+  {
+   "id": "conn_usb@4",
+   "speak": "사번 기체, 유에스비로 연결.",
+   "heard": "4번 기체 USB로 연결.",
+   "cer": 0.364,
+   "logprob": -0.114,
+   "sec": 3.0
+  },
+  {
+   "id": "conn_radio",
+   "speak": "무선 모뎀으로 연결.",
+   "heard": "무선 모델으로 연결.",
+   "cer": 0.125,
+   "logprob": -0.134,
+   "sec": 2.37
+  },
+  {
+   "id": "conn_radio@1",
+   "speak": "일번 기체, 무선 모뎀으로 연결.",
+   "heard": "1번 기체 무선 모델으로 연결.",
+   "cer": 0.083,
+   "logprob": -0.165,
+   "sec": 3.41
+  },
+  {
+   "id": "conn_radio@2",
+   "speak": "이번 기체, 무선 모뎀으로 연결.",
+   "heard": "이번 기체 무선 모델으로 연결.",
+   "cer": 0.083,
+   "logprob": -0.122,
+   "sec": 3.34
+  },
+  {
+   "id": "conn_radio@3",
+   "speak": "삼번 기체, 무선 모뎀으로 연결.",
+   "heard": "3번 기체 무선 모델으로 연결.",
+   "cer": 0.083,
+   "logprob": -0.096,
+   "sec": 3.48
+  },
+  {
+   "id": "conn_radio@4",
+   "speak": "사번 기체, 무선 모뎀으로 연결.",
+   "heard": "4번 기체 무선 모델으로 연결.",
+   "cer": 0.083,
+   "logprob": -0.129,
+   "sec": 3.41
+  },
+  {
+   "id": "conn_net",
+   "speak": "네트워크로 연결.",
+   "heard": "네트워크로 연결.",
+   "cer": 0.0,
+   "logprob": -0.12,
+   "sec": 2.02
+  },
+  {
+   "id": "conn_net@1",
+   "speak": "일번 기체, 네트워크로 연결.",
+   "heard": "1번 기체의 네트워크로 연결.",
+   "cer": 0.091,
+   "logprob": -0.128,
+   "sec": 3.06
+  },
+  {
+   "id": "conn_net@2",
+   "speak": "이번 기체, 네트워크로 연결.",
+   "heard": "이번 기체 네트워크로 연결.",
+   "cer": 0.0,
+   "logprob": -0.142,
+   "sec": 3.0
+  },
+  {
+   "id": "conn_net@3",
+   "speak": "삼번 기체, 네트워크로 연결.",
+   "heard": "3번 기체, 네트워크로 연결.",
+   "cer": 0.0,
+   "logprob": -0.128,
+   "sec": 3.13
+  },
+  {
+   "id": "conn_net@4",
+   "speak": "사번 기체, 네트워크로 연결.",
+   "heard": "4번 기체의 네트워크로 연결.",
+   "cer": 0.091,
+   "logprob": -0.142,
+   "sec": 3.06
+  },
+  {
+   "id": "conn_unstable",
+   "speak": "주의. 통신 불안정.",
+   "heard": "주의 통신 불안정",
+   "cer": 0.0,
+   "logprob": -0.168,
+   "sec": 3.0
+  },
+  {
+   "id": "conn_unstable@1",
+   "speak": "주의. 일번 기체, 통신 불안정.",
+   "heard": "주의 1번 기체 통신 불안정",
+   "cer": 0.0,
+   "logprob": -0.122,
+   "sec": 3.83
+  },
+  {
+   "id": "conn_unstable@2",
+   "speak": "주의. 이번 기체, 통신 불안정.",
+   "heard": "주의. 이번 기체 통신 불안정.",
+   "cer": 0.0,
+   "logprob": -0.16,
+   "sec": 3.83
+  },
+  {
+   "id": "conn_unstable@3",
+   "speak": "주의. 삼번 기체, 통신 불안정.",
+   "heard": "주의 3번 기체 통신 불안정",
+   "cer": 0.0,
+   "logprob": -0.096,
+   "sec": 3.9
+  },
+  {
+   "id": "conn_unstable@4",
+   "speak": "주의. 사번 기체, 통신 불안정.",
+   "heard": "주의 4번 기체 통신 불안정",
+   "cer": 0.0,
+   "logprob": -0.16,
+   "sec": 3.83
+  },
+  {
+   "id": "other_gcs",
+   "speak": "주의. 다른 관제 프로그램이 실행 중입니다.",
+   "heard": "주의 다른 관제 프로그램이 실행 중입니다.",
+   "cer": 0.0,
+   "logprob": -0.078,
+   "sec": 4.53
+  },
+  {
+   "id": "st_head",
+   "speak": "기체 상태.",
+   "heard": "기체 상태",
+   "cer": 0.0,
+   "logprob": -0.225,
+   "sec": 1.67
+  },
+  {
+   "id": "st_head@1",
+   "speak": "일번 기체 상태.",
+   "heard": "1번 기체 상태",
+   "cer": 0.0,
+   "logprob": -0.13,
+   "sec": 2.09
+  },
+  {
+   "id": "st_head@2",
+   "speak": "이번 기체 상태.",
+   "heard": "이번 기체 상태",
+   "cer": 0.0,
+   "logprob": -0.251,
+   "sec": 2.02
+  },
+  {
+   "id": "st_head@3",
+   "speak": "삼번 기체 상태.",
+   "heard": "3번 기체 상태",
+   "cer": 0.0,
+   "logprob": -0.127,
+   "sec": 2.16
+  },
+  {
+   "id": "st_head@4",
+   "speak": "사번 기체 상태.",
+   "heard": "4번 기체 상태",
+   "cer": 0.0,
+   "logprob": -0.127,
+   "sec": 2.09
+  },
+  {
+   "id": "uav_n",
+   "speak": "기체.",
+   "heard": "기체",
+   "cer": 0.0,
+   "logprob": -0.173,
+   "sec": 1.53
+  },
+  {
+   "id": "uav_n@1",
+   "speak": "일번 기체.",
+   "heard": "1번 기체",
+   "cer": 0.0,
+   "logprob": -0.134,
+   "sec": 1.67
+  },
+  {
+   "id": "uav_n@2",
+   "speak": "이번 기체.",
+   "heard": "이번 기체",
+   "cer": 0.0,
+   "logprob": -0.244,
+   "sec": 1.67
+  },
+  {
+   "id": "uav_n@3",
+   "speak": "삼번 기체.",
+   "heard": "3번 기체",
+   "cer": 0.0,
+   "logprob": -0.111,
+   "sec": 1.74
+  },
+  {
+   "id": "uav_n@4",
+   "speak": "사번 기체.",
+   "heard": "4번 기체",
+   "cer": 0.0,
+   "logprob": -0.081,
+   "sec": 1.74
+  },
+  {
+   "id": "w_batt",
+   "speak": "배터리",
+   "heard": "배터리",
+   "cer": 0.0,
+   "logprob": -0.051,
+   "sec": 1.6
+  },
+  {
+   "id": "w_pct",
+   "speak": "퍼센트.",
+   "heard": "%",
+   "cer": 1.0,
+   "logprob": -0.474,
+   "sec": 1.6
+  },
+  {
+   "id": "w_alt",
+   "speak": "고도",
+   "heard": "고도",
+   "cer": 0.0,
+   "logprob": -0.374,
+   "sec": 1.53
+  },
+  {
+   "id": "w_m",
+   "speak": "미터.",
+   "heard": "미터.",
+   "cer": 0.0,
+   "logprob": -1.09,
+   "sec": 1.53
+  },
+  {
+   "id": "w_sats",
+   "speak": "위성",
+   "heard": "위성",
+   "cer": 0.0,
+   "logprob": -0.48,
+   "sec": 1.53
+  },
+  {
+   "id": "w_cnt",
+   "speak": "개.",
+   "heard": "ké",
+   "cer": 1.0,
+   "logprob": -1.264,
+   "sec": 1.53
+  },
+  {
+   "id": "w_from_home",
+   "speak": "이륙 지점에서",
+   "heard": "이륙지점에서",
+   "cer": 0.0,
+   "logprob": -0.271,
+   "sec": 1.95
+  },
+  {
+   "id": "w_dist",
+   "speak": "거리",
+   "heard": "코리",
+   "cer": 0.5,
+   "logprob": -0.645,
+   "sec": 1.53
+  },
+  {
+   "id": "w_nodata",
+   "speak": "데이터 없음.",
+   "heard": "테이톱슴",
+   "cer": 0.8,
+   "logprob": -0.745,
+   "sec": 1.74
+  },
+  {
+   "id": "w_ground",
+   "speak": "지상.",
+   "heard": "시상",
+   "cer": 0.5,
+   "logprob": -0.472,
+   "sec": 1.6
+  },
+  {
+   "id": "dir_n",
+   "speak": "북쪽",
+   "heard": "북쪽",
+   "cer": 0.0,
+   "logprob": -0.077,
+   "sec": 1.6
+  },
+  {
+   "id": "dir_ne",
+   "speak": "북동쪽",
+   "heard": "북동쪽",
+   "cer": 0.0,
+   "logprob": -0.116,
+   "sec": 1.67
+  },
+  {
+   "id": "dir_e",
+   "speak": "동쪽",
+   "heard": "동쪽",
+   "cer": 0.0,
+   "logprob": -0.069,
+   "sec": 1.6
+  },
+  {
+   "id": "dir_se",
+   "speak": "남동쪽",
+   "heard": "남동쪽",
+   "cer": 0.0,
+   "logprob": -0.197,
+   "sec": 1.67
+  },
+  {
+   "id": "dir_s",
+   "speak": "남쪽",
+   "heard": "남쪽",
+   "cer": 0.0,
+   "logprob": -0.134,
+   "sec": 1.6
+  },
+  {
+   "id": "dir_sw",
+   "speak": "남서쪽",
+   "heard": "남서쪽",
+   "cer": 0.0,
+   "logprob": -0.166,
+   "sec": 1.67
+  },
+  {
+   "id": "dir_w",
+   "speak": "서쪽",
+   "heard": "첫 쪽",
+   "cer": 0.5,
+   "logprob": -0.367,
+   "sec": 1.6
+  },
+  {
+   "id": "dir_nw",
+   "speak": "북서쪽",
+   "heard": "북서쪽",
+   "cer": 0.0,
+   "logprob": -0.247,
+   "sec": 1.67
+  },
+  {
+   "id": "brief_batt",
+   "speak": "배터리 현황.",
+   "heard": "배터리 현황.",
+   "cer": 0.0,
+   "logprob": -0.167,
+   "sec": 1.74
+  },
+  {
+   "id": "prox_warn",
+   "speak": "주의. 기체 간격 좁음.",
+   "heard": "주의 기체 간격 좁음",
+   "cer": 0.0,
+   "logprob": -0.192,
+   "sec": 3.27
+  },
+  {
+   "id": "tpl_ready",
+   "speak": "예시 미션 준비 완료.",
+   "heard": "예시 미션 준비 완료.",
+   "cer": 0.0,
+   "logprob": -0.173,
+   "sec": 2.44
+  },
+  {
+   "id": "tpl_fail",
+   "speak": "주의. 예시 미션 전송 실패.",
+   "heard": "주의, 예심 미션 전송 실패.",
+   "cer": 0.1,
+   "logprob": -0.268,
+   "sec": 3.48
+  },
+  {
+   "id": "num_0",
+   "speak": "영",
+   "heard": "용",
+   "cer": 1.0,
+   "logprob": -0.706,
+   "sec": 1.53
+  },
+  {
+   "id": "num_1",
+   "speak": "일",
+   "heard": "이어",
+   "cer": 2.0,
+   "logprob": -0.962,
+   "sec": 1.53
+  },
+  {
+   "id": "num_2",
+   "speak": "이",
+   "heard": "2.",
+   "cer": 0.0,
+   "logprob": -0.853,
+   "sec": 1.53
+  },
+  {
+   "id": "num_3",
+   "speak": "삼",
+   "heard": "참",
+   "cer": 1.0,
+   "logprob": -0.301,
+   "sec": 1.53
+  },
+  {
+   "id": "num_4",
+   "speak": "사",
+   "heard": "차",
+   "cer": 1.0,
+   "logprob": -0.467,
+   "sec": 1.53
+  },
+  {
+   "id": "num_5",
+   "speak": "오",
+   "heard": "어",
+   "cer": 1.0,
+   "logprob": -0.778,
+   "sec": 1.53
+  },
+  {
+   "id": "num_6",
+   "speak": "육",
+   "heard": "육!",
+   "cer": 0.0,
+   "logprob": -0.803,
+   "sec": 1.53
+  },
+  {
+   "id": "num_7",
+   "speak": "칠",
+   "heard": "2",
+   "cer": 1.0,
+   "logprob": -0.326,
+   "sec": 1.53
+  },
+  {
+   "id": "num_8",
+   "speak": "팔",
+   "heard": "팟",
+   "cer": 1.0,
+   "logprob": -0.964,
+   "sec": 1.53
+  },
+  {
+   "id": "num_9",
+   "speak": "구",
+   "heard": "쿨",
+   "cer": 1.0,
+   "logprob": -1.338,
+   "sec": 1.53
+  },
+  {
+   "id": "num_10",
+   "speak": "십",
+   "heard": "ship",
+   "cer": 4.0,
+   "logprob": -0.967,
+   "sec": 1.53
+  },
+  {
+   "id": "num_11",
+   "speak": "십일",
+   "heard": "shibir",
+   "cer": 3.0,
+   "logprob": -0.822,
+   "sec": 1.6
+  },
+  {
+   "id": "num_12",
+   "speak": "십이",
+   "heard": "시비",
+   "cer": 1.0,
+   "logprob": -0.388,
+   "sec": 1.53
+  },
+  {
+   "id": "num_13",
+   "speak": "십삼",
+   "heard": "씹쌈",
+   "cer": 1.0,
+   "logprob": -0.473,
+   "sec": 1.6
+  },
+  {
+   "id": "num_14",
+   "speak": "십사",
+   "heard": "씹사",
+   "cer": 0.5,
+   "logprob": -0.764,
+   "sec": 1.6
+  },
+  {
+   "id": "num_15",
+   "speak": "십오",
+   "heard": "15.",
+   "cer": 1.0,
+   "logprob": -1.069,
+   "sec": 1.53
+  },
+  {
+   "id": "num_16",
+   "speak": "십육",
+   "heard": "16",
+   "cer": 1.0,
+   "logprob": -0.292,
+   "sec": 1.6
+  },
+  {
+   "id": "num_17",
+   "speak": "십칠",
+   "heard": "십쇼",
+   "cer": 0.5,
+   "logprob": -1.228,
+   "sec": 1.6
+  },
+  {
+   "id": "num_18",
+   "speak": "십팔",
+   "heard": "슈퍼",
+   "cer": 1.0,
+   "logprob": -0.655,
+   "sec": 1.6
+  },
+  {
+   "id": "num_19",
+   "speak": "십구",
+   "heard": "쉽고",
+   "cer": 1.0,
+   "logprob": -0.297,
+   "sec": 1.53
+  },
+  {
+   "id": "num_20",
+   "speak": "이십",
+   "heard": "이십",
+   "cer": 0.0,
+   "logprob": -0.493,
+   "sec": 1.53
+  },
+  {
+   "id": "num_21",
+   "speak": "이십일",
+   "heard": "이시 비어",
+   "cer": 1.0,
+   "logprob": -0.918,
+   "sec": 1.6
+  },
+  {
+   "id": "num_22",
+   "speak": "이십이",
+   "heard": "이십이",
+   "cer": 0.0,
+   "logprob": -0.628,
+   "sec": 1.6
+  },
+  {
+   "id": "num_23",
+   "speak": "이십삼",
+   "heard": "23",
+   "cer": 0.333,
+   "logprob": -0.29,
+   "sec": 1.6
+  },
+  {
+   "id": "num_24",
+   "speak": "이십사",
+   "heard": "24.",
+   "cer": 0.333,
+   "logprob": -0.425,
+   "sec": 1.6
+  },
+  {
+   "id": "num_25",
+   "speak": "이십오",
+   "heard": "이시 보",
+   "cer": 0.667,
+   "logprob": -0.584,
+   "sec": 1.6
+  },
+  {
+   "id": "num_26",
+   "speak": "이십육",
+   "heard": "26",
+   "cer": 0.667,
+   "logprob": -0.27,
+   "sec": 1.6
+  },
+  {
+   "id": "num_27",
+   "speak": "이십칠",
+   "heard": "20실.",
+   "cer": 0.667,
+   "logprob": -1.081,
+   "sec": 1.6
+  },
+  {
+   "id": "num_28",
+   "speak": "이십팔",
+   "heard": "28",
+   "cer": 0.667,
+   "logprob": -0.431,
+   "sec": 1.6
+  },
+  {
+   "id": "num_29",
+   "speak": "이십구",
+   "heard": "이십구",
+   "cer": 0.0,
+   "logprob": -0.595,
+   "sec": 1.6
+  },
+  {
+   "id": "num_30",
+   "speak": "삼십",
+   "heard": "30",
+   "cer": 0.5,
+   "logprob": -0.281,
+   "sec": 1.6
+  },
+  {
+   "id": "num_31",
+   "speak": "삼십일",
+   "heard": "참시비",
+   "cer": 1.0,
+   "logprob": -0.651,
+   "sec": 1.67
+  },
+  {
+   "id": "num_32",
+   "speak": "삼십이",
+   "heard": "32",
+   "cer": 0.333,
+   "logprob": -0.456,
+   "sec": 1.6
+  },
+  {
+   "id": "num_33",
+   "speak": "삼십삼",
+   "heard": "33",
+   "cer": 0.333,
+   "logprob": -0.361,
+   "sec": 1.67
+  },
+  {
+   "id": "num_34",
+   "speak": "삼십사",
+   "heard": "34",
+   "cer": 0.333,
+   "logprob": -0.397,
+   "sec": 1.67
+  },
+  {
+   "id": "num_35",
+   "speak": "삼십오",
+   "heard": "35",
+   "cer": 0.667,
+   "logprob": -0.24,
+   "sec": 1.67
+  },
+  {
+   "id": "num_36",
+   "speak": "삼십육",
+   "heard": "36",
+   "cer": 0.667,
+   "logprob": -0.232,
+   "sec": 1.67
+  },
+  {
+   "id": "num_37",
+   "speak": "삼십칠",
+   "heard": "37",
+   "cer": 0.667,
+   "logprob": -0.456,
+   "sec": 1.67
+  },
+  {
+   "id": "num_38",
+   "speak": "삼십팔",
+   "heard": "38",
+   "cer": 0.667,
+   "logprob": -0.245,
+   "sec": 1.67
+  },
+  {
+   "id": "num_39",
+   "speak": "삼십구",
+   "heard": "39",
+   "cer": 0.667,
+   "logprob": -0.368,
+   "sec": 1.67
+  },
+  {
+   "id": "num_40",
+   "speak": "사십",
+   "heard": "40",
+   "cer": 0.5,
+   "logprob": -0.219,
+   "sec": 1.6
+  },
+  {
+   "id": "num_41",
+   "speak": "사십일",
+   "heard": "差시 비밀",
+   "cer": 1.0,
+   "logprob": -1.036,
+   "sec": 1.6
+  },
+  {
+   "id": "num_42",
+   "speak": "사십이",
+   "heard": "42",
+   "cer": 0.333,
+   "logprob": -0.322,
+   "sec": 1.6
+  },
+  {
+   "id": "num_43",
+   "speak": "사십삼",
+   "heard": "43",
+   "cer": 0.333,
+   "logprob": -0.325,
+   "sec": 1.67
+  },
+  {
+   "id": "num_44",
+   "speak": "사십사",
+   "heard": "44",
+   "cer": 0.333,
+   "logprob": -0.19,
+   "sec": 1.6
+  },
+  {
+   "id": "num_45",
+   "speak": "사십오",
+   "heard": "45",
+   "cer": 0.667,
+   "logprob": -0.116,
+   "sec": 1.6
+  },
+  {
+   "id": "num_46",
+   "speak": "사십육",
+   "heard": "46",
+   "cer": 0.667,
+   "logprob": -0.164,
+   "sec": 1.6
+  },
+  {
+   "id": "num_47",
+   "speak": "사십칠",
+   "heard": "47",
+   "cer": 0.667,
+   "logprob": -0.31,
+   "sec": 1.67
+  },
+  {
+   "id": "num_48",
+   "speak": "사십팔",
+   "heard": "48",
+   "cer": 0.667,
+   "logprob": -0.192,
+   "sec": 1.6
+  },
+  {
+   "id": "num_49",
+   "speak": "사십구",
+   "heard": "49",
+   "cer": 0.667,
+   "logprob": -0.236,
+   "sec": 1.6
+  },
+  {
+   "id": "num_50",
+   "speak": "오십",
+   "heard": "우쉣",
+   "cer": 1.0,
+   "logprob": -1.271,
+   "sec": 1.53
+  },
+  {
+   "id": "num_51",
+   "speak": "오십일",
+   "heard": "오십일.",
+   "cer": 0.0,
+   "logprob": -0.831,
+   "sec": 1.6
+  },
+  {
+   "id": "num_52",
+   "speak": "오십이",
+   "heard": "오십이.",
+   "cer": 0.0,
+   "logprob": -0.595,
+   "sec": 1.6
+  },
+  {
+   "id": "num_53",
+   "speak": "오십삼",
+   "heard": "53",
+   "cer": 0.667,
+   "logprob": -0.344,
+   "sec": 1.67
+  },
+  {
+   "id": "num_54",
+   "speak": "오십사",
+   "heard": "54",
+   "cer": 0.667,
+   "logprob": -0.314,
+   "sec": 1.6
+  },
+  {
+   "id": "num_55",
+   "speak": "오십오",
+   "heard": "오십오",
+   "cer": 0.0,
+   "logprob": -0.667,
+   "sec": 1.6
+  },
+  {
+   "id": "num_56",
+   "speak": "오십육",
+   "heard": "56",
+   "cer": 1.0,
+   "logprob": -0.416,
+   "sec": 1.6
+  },
+  {
+   "id": "num_57",
+   "speak": "오십칠",
+   "heard": "57",
+   "cer": 1.0,
+   "logprob": -0.396,
+   "sec": 1.6
+  },
+  {
+   "id": "num_58",
+   "speak": "오십팔",
+   "heard": "58",
+   "cer": 1.0,
+   "logprob": -0.205,
+   "sec": 1.6
+  },
+  {
+   "id": "num_59",
+   "speak": "오십구",
+   "heard": "오십구",
+   "cer": 0.0,
+   "logprob": -0.676,
+   "sec": 1.6
+  },
+  {
+   "id": "num_60",
+   "speak": "육십",
+   "heard": "육십",
+   "cer": 0.0,
+   "logprob": -0.525,
+   "sec": 1.6
+  },
+  {
+   "id": "num_61",
+   "speak": "육십일",
+   "heard": "61.",
+   "cer": 0.667,
+   "logprob": -0.468,
+   "sec": 1.6
+  },
+  {
+   "id": "num_62",
+   "speak": "육십이",
+   "heard": "62",
+   "cer": 0.667,
+   "logprob": -0.627,
+   "sec": 1.6
+  },
+  {
+   "id": "num_63",
+   "speak": "육십삼",
+   "heard": "63.",
+   "cer": 0.667,
+   "logprob": -0.459,
+   "sec": 1.67
+  },
+  {
+   "id": "num_64",
+   "speak": "육십사",
+   "heard": "육십사",
+   "cer": 0.0,
+   "logprob": -0.336,
+   "sec": 1.6
+  },
+  {
+   "id": "num_65",
+   "speak": "육십오",
+   "heard": "육시 보호",
+   "cer": 1.0,
+   "logprob": -0.572,
+   "sec": 1.6
+  },
+  {
+   "id": "num_66",
+   "speak": "육십육",
+   "heard": "66.",
+   "cer": 1.0,
+   "logprob": -0.563,
+   "sec": 1.6
+  },
+  {
+   "id": "num_67",
+   "speak": "육십칠",
+   "heard": "67",
+   "cer": 1.0,
+   "logprob": -0.661,
+   "sec": 1.67
+  },
+  {
+   "id": "num_68",
+   "speak": "육십팔",
+   "heard": "68",
+   "cer": 1.0,
+   "logprob": -0.498,
+   "sec": 1.6
+  },
+  {
+   "id": "num_69",
+   "speak": "육십구",
+   "heard": "69.",
+   "cer": 1.0,
+   "logprob": -0.67,
+   "sec": 1.6
+  },
+  {
+   "id": "num_70",
+   "speak": "칠십",
+   "heard": "출시",
+   "cer": 1.0,
+   "logprob": -0.492,
+   "sec": 1.6
+  },
+  {
+   "id": "num_71",
+   "speak": "칠십일",
+   "heard": "투샤비어",
+   "cer": 1.333,
+   "logprob": -1.03,
+   "sec": 1.67
+  },
+  {
+   "id": "num_72",
+   "speak": "칠십이",
+   "heard": "출시비",
+   "cer": 1.0,
+   "logprob": -0.559,
+   "sec": 1.6
+  },
+  {
+   "id": "num_73",
+   "speak": "칠십삼",
+   "heard": "213",
+   "cer": 0.667,
+   "logprob": -0.328,
+   "sec": 1.67
+  },
+  {
+   "id": "num_74",
+   "speak": "칠십사",
+   "heard": "추십사.",
+   "cer": 0.333,
+   "logprob": -0.813,
+   "sec": 1.67
+  },
+  {
+   "id": "num_75",
+   "speak": "칠십오",
+   "heard": "퓨시볼",
+   "cer": 1.0,
+   "logprob": -1.089,
+   "sec": 1.6
+  },
+  {
+   "id": "num_76",
+   "speak": "칠십육",
+   "heard": "76",
+   "cer": 1.0,
+   "logprob": -0.42,
+   "sec": 1.67
+  },
+  {
+   "id": "num_77",
+   "speak": "칠십칠",
+   "heard": "22",
+   "cer": 1.0,
+   "logprob": -0.453,
+   "sec": 1.67
+  },
+  {
+   "id": "num_78",
+   "speak": "칠십팔",
+   "heard": "78",
+   "cer": 1.0,
+   "logprob": -0.261,
+   "sec": 1.67
+  },
+  {
+   "id": "num_79",
+   "speak": "칠십구",
+   "heard": "79",
+   "cer": 1.0,
+   "logprob": -0.229,
+   "sec": 1.6
+  },
+  {
+   "id": "num_80",
+   "speak": "팔십",
+   "heard": "80",
+   "cer": 1.0,
+   "logprob": -0.22,
+   "sec": 1.6
+  },
+  {
+   "id": "num_81",
+   "speak": "팔십일",
+   "heard": "80일",
+   "cer": 0.667,
+   "logprob": -0.494,
+   "sec": 1.6
+  },
+  {
+   "id": "num_82",
+   "speak": "팔십이",
+   "heard": "80이",
+   "cer": 0.667,
+   "logprob": -0.582,
+   "sec": 1.6
+  },
+  {
+   "id": "num_83",
+   "speak": "팔십삼",
+   "heard": "83",
+   "cer": 0.667,
+   "logprob": -0.293,
+   "sec": 1.67
+  },
+  {
+   "id": "num_84",
+   "speak": "팔십사",
+   "heard": "84",
+   "cer": 0.667,
+   "logprob": -0.288,
+   "sec": 1.6
+  },
+  {
+   "id": "num_85",
+   "speak": "팔십오",
+   "heard": "85",
+   "cer": 1.0,
+   "logprob": -0.287,
+   "sec": 1.6
+  },
+  {
+   "id": "num_86",
+   "speak": "팔십육",
+   "heard": "86",
+   "cer": 1.0,
+   "logprob": -0.272,
+   "sec": 1.67
+  },
+  {
+   "id": "num_87",
+   "speak": "팔십칠",
+   "heard": "82",
+   "cer": 1.0,
+   "logprob": -0.416,
+   "sec": 1.67
+  },
+  {
+   "id": "num_88",
+   "speak": "팔십팔",
+   "heard": "88",
+   "cer": 1.0,
+   "logprob": -0.155,
+   "sec": 1.67
+  },
+  {
+   "id": "num_89",
+   "speak": "팔십구",
+   "heard": "89",
+   "cer": 1.0,
+   "logprob": -0.512,
+   "sec": 1.6
+  },
+  {
+   "id": "num_90",
+   "speak": "구십",
+   "heard": "KUSHIP",
+   "cer": 3.0,
+   "logprob": -0.906,
+   "sec": 1.53
+  },
+  {
+   "id": "num_91",
+   "speak": "구십일",
+   "heard": "91.",
+   "cer": 0.667,
+   "logprob": -0.728,
+   "sec": 1.6
+  },
+  {
+   "id": "num_92",
+   "speak": "구십이",
+   "heard": "9시비",
+   "cer": 1.0,
+   "logprob": -0.812,
+   "sec": 1.6
+  },
+  {
+   "id": "num_93",
+   "speak": "구십삼",
+   "heard": "93",
+   "cer": 0.667,
+   "logprob": -0.29,
+   "sec": 1.67
+  },
+  {
+   "id": "num_94",
+   "speak": "구십사",
+   "heard": "94",
+   "cer": 0.667,
+   "logprob": -0.513,
+   "sec": 1.6
+  },
+  {
+   "id": "num_95",
+   "speak": "구십오",
+   "heard": "95",
+   "cer": 1.0,
+   "logprob": -0.22,
+   "sec": 1.6
+  },
+  {
+   "id": "num_96",
+   "speak": "구십육",
+   "heard": "96",
+   "cer": 1.0,
+   "logprob": -0.397,
+   "sec": 1.6
+  },
+  {
+   "id": "num_97",
+   "speak": "구십칠",
+   "heard": "97",
+   "cer": 1.0,
+   "logprob": -0.203,
+   "sec": 1.6
+  },
+  {
+   "id": "num_98",
+   "speak": "구십팔",
+   "heard": "구십하러.",
+   "cer": 0.667,
+   "logprob": -1.23,
+   "sec": 1.6
+  },
+  {
+   "id": "num_99",
+   "speak": "구십구",
+   "heard": "99",
+   "cer": 1.0,
+   "logprob": -0.332,
+   "sec": 1.6
+  },
+  {
+   "id": "num_100",
+   "speak": "백",
+   "heard": "100",
+   "cer": 3.0,
+   "logprob": -0.64,
+   "sec": 1.53
+  },
+  {
+   "id": "num_200",
+   "speak": "이백",
+   "heard": "이백.",
+   "cer": 0.0,
+   "logprob": -0.278,
+   "sec": 1.53
+  },
+  {
+   "id": "num_300",
+   "speak": "삼백",
+   "heard": "300",
+   "cer": 1.0,
+   "logprob": -0.356,
+   "sec": 1.6
+  },
+  {
+   "id": "num_400",
+   "speak": "사백",
+   "heard": "사백.",
+   "cer": 0.0,
+   "logprob": -0.872,
+   "sec": 1.6
+  },
+  {
+   "id": "num_500",
+   "speak": "오백",
+   "heard": "오백.",
+   "cer": 0.0,
+   "logprob": -0.834,
+   "sec": 1.53
+  },
+  {
+   "id": "num_600",
+   "speak": "육백",
+   "heard": "육백",
+   "cer": 0.0,
+   "logprob": -0.401,
+   "sec": 1.53
+  },
+  {
+   "id": "num_700",
+   "speak": "칠백",
+   "heard": "투백",
+   "cer": 0.5,
+   "logprob": -0.688,
+   "sec": 1.6
+  },
+  {
+   "id": "num_800",
+   "speak": "팔백",
+   "heard": "800",
+   "cer": 1.5,
+   "logprob": -0.344,
+   "sec": 1.6
+  },
+  {
+   "id": "num_900",
+   "speak": "구백",
+   "heard": "구백",
+   "cer": 0.0,
+   "logprob": -0.601,
+   "sec": 1.53
+  },
+  {
+   "id": "cal_mag_start",
+   "speak": "나침반 보정 시작. 금속에서 떨어진 곳에서 진행하세요.",
+   "heard": "나침반 보정 시작. 금속에서 떨어진 곳에서 진행하세요.",
+   "cer": 0.0,
+   "logprob": -0.142,
+   "sec": 5.92
+  },
+  {
+   "id": "cal_gyro_start",
+   "speak": "자이로 보정 시작. 기체를 움직이지 마세요.",
+   "heard": "자이로 보정 시작. 기체를 움직이지 마세요.",
+   "cer": 0.0,
+   "logprob": -0.163,
+   "sec": 4.88
+  },
+  {
+   "id": "cal_acc_start",
+   "speak": "가속도계 보정 시작.",
+   "heard": "가속독의 보정시작",
+   "cer": 0.25,
+   "logprob": -0.249,
+   "sec": 2.37
+  },
+  {
+   "id": "cal_level_start",
+   "speak": "수평 보정 시작. 기체를 수평으로 두고 움직이지 마세요.",
+   "heard": "수평 보정 시작. 기체를 수평으로 두고 움직이지 마세요.",
+   "cer": 0.0,
+   "logprob": -0.098,
+   "sec": 5.78
+  },
+  {
+   "id": "cal_air_start",
+   "speak": "대기속도 보정 시작. 센서를 바람에서 가려 주세요.",
+   "heard": "대기 속도 보정 시작. 센서를 바람에서 가려주세요.",
+   "cer": 0.0,
+   "logprob": -0.117,
+   "sec": 5.29
+  },
+  {
+   "id": "cal_air_blow",
+   "speak": "센서 앞쪽으로 바람을 불어 주세요.",
+   "heard": "센서 앞쪽으로 바람을 불어주세요.",
+   "cer": 0.0,
+   "logprob": -0.046,
+   "sec": 3.69
+  },
+  {
+   "id": "cal_side_down",
+   "speak": "기체를 바로 놓으세요.",
+   "heard": "기체를 바로 놓으세요.",
+   "cer": 0.0,
+   "logprob": -0.058,
+   "sec": 2.37
+  },
+  {
+   "id": "cal_side_up",
+   "speak": "기체를 뒤집어 놓으세요.",
+   "heard": "기체를 뒤집어 놓으세요.",
+   "cer": 0.0,
+   "logprob": -0.101,
+   "sec": 2.44
+  },
+  {
+   "id": "cal_side_left",
+   "speak": "왼쪽 면이 아래로 가게 세우세요.",
+   "heard": "왼쪽 면이 아래로 가게 세우세요.",
+   "cer": 0.0,
+   "logprob": -0.103,
+   "sec": 3.34
+  },
+  {
+   "id": "cal_side_right",
+   "speak": "오른쪽 면이 아래로 가게 세우세요.",
+   "heard": "오른쪽 면이 아래로 가게 세우세요.",
+   "cer": 0.0,
+   "logprob": -0.045,
+   "sec": 3.48
+  },
+  {
+   "id": "cal_side_front",
+   "speak": "기수가 아래로 가게 세우세요.",
+   "heard": "기수가 아래로 가게 세우세요.",
+   "cer": 0.0,
+   "logprob": -0.032,
+   "sec": 2.93
+  },
+  {
+   "id": "cal_side_back",
+   "speak": "꼬리가 아래로 가게 세우세요.",
+   "heard": "꼬리가 아래로 가게 세우세요.",
+   "cer": 0.0,
+   "logprob": -0.043,
+   "sec": 2.93
+  },
+  {
+   "id": "cal_hold",
+   "speak": "감지. 그대로 멈추세요.",
+   "heard": "감지 그대로 멈추세요.",
+   "cer": 0.0,
+   "logprob": -0.082,
+   "sec": 3.2
+  },
+  {
+   "id": "cal_rotate",
+   "speak": "감지. 천천히 한 바퀴 돌려 주세요.",
+   "heard": "감지 천천히 한 바퀴 돌려주세요.",
+   "cer": 0.0,
+   "logprob": -0.106,
+   "sec": 4.11
+  },
+  {
+   "id": "cal_side_done",
+   "speak": "이 방향 완료.",
+   "heard": "이 방향 완료.",
+   "cer": 0.0,
+   "logprob": -0.057,
+   "sec": 1.88
+  },
+  {
+   "id": "cal_side_already",
+   "speak": "이미 끝난 방향입니다. 다른 방향으로 놓으세요.",
+   "heard": "이미 끝난 방향입니다. 다른 방향으로 놓으세요.",
+   "cer": 0.0,
+   "logprob": -0.043,
+   "sec": 4.81
+  },
+  {
+   "id": "cal_done_mag",
+   "speak": "나침반 보정 완료. 기체를 재부팅하세요.",
+   "heard": "나침반 보정 완료 기체를 재부팅하세요.",
+   "cer": 0.0,
+   "logprob": -0.13,
+   "sec": 4.53
+  },
+  {
+   "id": "cal_done_gyro",
+   "speak": "자이로 보정 완료.",
+   "heard": "자이로 보정 완료.",
+   "cer": 0.0,
+   "logprob": -0.186,
+   "sec": 2.23
+  },
+  {
+   "id": "cal_done_acc",
+   "speak": "가속도계 보정 완료.",
+   "heard": "가속도계 보정 완료.",
+   "cer": 0.0,
+   "logprob": -0.228,
+   "sec": 2.37
+  },
+  {
+   "id": "cal_done_level",
+   "speak": "수평 보정 완료.",
+   "heard": "수평 보정 완료.",
+   "cer": 0.0,
+   "logprob": -0.164,
+   "sec": 2.09
+  },
+  {
+   "id": "cal_done_air",
+   "speak": "대기속도 보정 완료.",
+   "heard": "대기 속도 보정 완료.",
+   "cer": 0.0,
+   "logprob": -0.117,
+   "sec": 2.3
+  },
+  {
+   "id": "cal_fail",
+   "speak": "주의. 보정 실패. 다시 시도하세요.",
+   "heard": "주의, 보정 실패 다시 시도하세요",
+   "cer": 0.0,
+   "logprob": -0.169,
+   "sec": 4.18
+  },
+  {
+   "id": "cal_cancel",
+   "speak": "보정 취소.",
+   "heard": "보정 취소",
+   "cer": 0.0,
+   "logprob": -0.05,
+   "sec": 1.74
+  }
+ ]
+}
