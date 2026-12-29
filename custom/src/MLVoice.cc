@@ -1252,7 +1252,7 @@ void MLVoice::_callouts(Vehicle *v)
                     QString text = _phrases.value(parts.first()).text;
                     if (mins > 0) {
                         parts << QStringLiteral("w_time_left") << QStringLiteral("num_%1").arg(mins) << QStringLiteral("w_min");
-                        text += QLatin1Char(' ') + tr("남은 비행 시간 약 %1분.").arg(mins);
+                        text += QLatin1Char(' ') + tr("남은 비행 시간 약 %1분 정도입니다.").arg(mins);
                     }
                     if (!_muted.contains(QStringLiteral("battery"))) sayParts(head, parts, 1, text, id, true);
                 }
