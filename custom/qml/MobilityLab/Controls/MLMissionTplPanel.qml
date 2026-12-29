@@ -152,13 +152,13 @@ Item {
         var tl = root.mapToItem(map, 0, 0)
         var left = Math.max(0, tl.x) + m, right = Math.min(map.width, root.mapToItem(map, card.x, 0).x) - m
         var top = Math.max(0, tl.y) + m, bottom = Math.min(map.height, tl.y + root.height) - m
-        if (right - left < 120 * u || bottom - top < 120 * u) return
         var inside = true
         for (var i = 0; i < cs.length && inside; i++) {
             var p = map.fromCoordinate(cs[i], false)
             if (!(p.x >= left && p.x <= right && p.y >= top && p.y <= bottom)) inside = false
         }
-        if (inside) return
+        console.log("MLTPLFIT area " + Math.round(left) + "," + Math.round(top) + "-" + Math.round(right) + "," + Math.round(bottom) + " points " + cs.length + " inside " + inside)
+        if (inside || right - left < 120 * u || bottom - top < 120 * u) return
         var minLa = 90, maxLa = -90, minLo = 180, maxLo = -180
         for (i = 0; i < cs.length; i++) { minLa = Math.min(minLa, cs[i].latitude); maxLa = Math.max(maxLa, cs[i].latitude); minLo = Math.min(minLo, cs[i].longitude); maxLo = Math.max(maxLo, cs[i].longitude) }
         var mid = QtPositioning.coordinate((minLa + maxLa) / 2, (minLo + maxLo) / 2)
@@ -189,12 +189,12 @@ Item {
     // drawn on the map itself (MLTplMapPreview) and the map moves to show them in the open part on the left
     Rectangle {
         id: card
-        anchors.right: parent.right; anchors.rightMargin: 10 * root.u
+        anchors.right: parent.right; anchors.rightMargin: 66 * root.u     // the map tools (zoom, 3D …) stay usable
         anchors.top: parent.top; anchors.topMargin: 10 * root.u
         anchors.bottom: parent.bottom; anchors.bottomMargin: 10 * root.u
         width: Math.min(560 * root.u, parent.width * 0.5)
         radius: MLTheme.panelRadius
-        color: MLTheme.glassStrong
+        color: MLTheme.panelSolid      // opaque: the map buttons behind showed through
         border.color: MLTheme.lineStrong
         MouseArea { anchors.fill: parent; onWheel: (wheel) => wheel.accepted = true }     // v1.3.38 the mouse wheel stays here (it moved the map behind)
         MLPanelChrome { radius: card.radius }
