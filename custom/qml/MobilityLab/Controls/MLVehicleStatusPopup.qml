@@ -112,7 +112,7 @@ Popup {
                         width: root.width - 28 * root.u
                         readonly property bool b: root.bad(modelData.status)
                         MLText { width: parent.width * 0.62; elide: Text.ElideRight; text: (parent.b ? "✗ " : "✓ ") + modelData.name; color: parent.b ? MLTheme.warning : MLTheme.ok }
-                        MLText { width: parent.width * 0.38; horizontalAlignment: Text.AlignRight; text: modelData.status; color: parent.b ? MLTheme.warning : MLTheme.dim; font.pixelSize: MLTheme.fsSmall }
+                        MLText { width: parent.width * 0.38; horizontalAlignment: Text.AlignRight; text: parent.b ? modelData.status : qsTr("정상"); color: parent.b ? MLTheme.warning : MLTheme.dim; font.pixelSize: MLTheme.fsSmall }
                     }
                 }
                 MLText {

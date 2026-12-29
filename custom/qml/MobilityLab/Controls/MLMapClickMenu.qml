@@ -27,6 +27,7 @@ Popup {
     y: Math.max(6 * u, Math.min(clickRect.y - 20 * u, (parent ? parent.height : 800) - height - 6 * u))
     width: 270 * u
     padding: 6 * u
+    contentHeight: col.implicitHeight     // two children (copy helper + list): the popup cannot size itself
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onClosed: destroy()
     background: Rectangle { color: MLTheme.panelSolid; radius: 10 * root.u; border.color: MLTheme.lineStrong }

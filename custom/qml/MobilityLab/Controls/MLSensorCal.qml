@@ -93,11 +93,12 @@ Item {
     }
     // sides shown: while running, the ones the FC asked for; before, what the chosen sensor will ask for
     function sidesShown() {
-        var t = active ? runType : typeOfSel(sel)
+        var on = controller.calibrationActive
+        var t = on ? runType : typeOfSel(sel)
         var out = []
         for (var i = 0; i < order.length; i++) {
             var k = order[i]
-            if (active ? sideVisibleNow(k) : (t === "accel" || (t === "mag" && magSideWanted(k)) || (t === "gyro" && k === "down"))) out.push(k)
+            if (on ? sideVisibleNow(k) : (t === "accel" || (t === "mag" && magSideWanted(k)) || (t === "gyro" && k === "down"))) out.push(k)
         }
         return out
     }
@@ -127,19 +128,25 @@ Item {
     // ---- FC events → screen and voice ------------------------------------------------------------------
     function _fcText(t) {
         var l = fcLog.slice(-79)
-        l.push({ time: new Date(), orig: t, ko: typeof mlFcMsgs !== "undefined" ? mlFcMsgs.ko(t) : t })
+        var shown = t.replace(/^\[[^\]]{1,16}\]\s*/, "")
+        l.push({ time: new Date(), orig: t, ko: typeof mlFcMsgs !== "undefined" ? mlFcMsgs.ko(shown) : shown })
         fcLog = l; logRev++
         var m = /calibration started: *\d+ +(\w+)/.exec(t)
         if (m) {
             runType = m[1] === "accel" ? "accel" : m[1] === "mag" ? "mag" : m[1] === "gyro" ? "gyro" : m[1] === "level" ? "level" : m[1] === "airspeed" ? "airspeed" : m[1]
             starting = false; blowAsked = false
         }
-        if (active && /side already completed/.test(t)) speak(["cal_side_already"])
-        if (active && runType === "airspeed" && !blowAsked && /(blow|airflow|create air)/i.test(t)) { blowAsked = true; speak(["cal_air_blow"]) }
+        if (controller.calibrationActive && /side already completed/.test(t)) speak(["cal_side_already"])
+        if (controller.calibrationActive && runType === "airspeed" && !blowAsked && /(blow|airflow|create air)/i.test(t)) { blowAsked = true; speak(["cal_air_blow"]) }
     }
+    // the controller's own value: the "active" binding above may not have caught up yet inside its signal
+    property bool wasActive: false
     function _activeChanged() {
-        if (typeof globals !== "undefined") globals.navigationBlockedReason = active ? qsTr("진행 중인 보정을 끝내거나 취소한 뒤 이동하세요") : ""
-        if (active) {
+        var on = controller.calibrationActive
+        if (on === wasActive) return
+        wasActive = on
+        if (typeof globals !== "undefined") globals.navigationBlockedReason = on ? qsTr("진행 중인 보정을 끝내거나 취소한 뒤 이동하세요") : ""
+        if (on) {
             result = ""; cancelAsked = false; starting = false
             var st = {}
             for (var i = 0; i < order.length; i++) st[order[i]] = sideState(order[i])
@@ -160,7 +167,7 @@ Item {
         }
     }
     function _sidesChanged() {
-        if (!active) return
+        if (!controller.calibrationActive) return
         var now = {}, toDone = [], toNow = []
         for (var i = 0; i < order.length; i++) {
             var k = order[i]
