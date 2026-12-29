@@ -229,7 +229,8 @@ QtObject {
     property bool connInfoOpen: false       // v1.3.17 연결 정보 (MLConnPanel)
     // v1.3.19 예시 미션 (MLMissionTplPanel) and voice assist (MLVoiceAssist)
     property bool missionTplOpen: false
-    signal ledgerTestRequested(string stamp)     // test hook (MLTestCmd "ledger")
+    signal ledgerTestRequested(string stamp)      // test hook (MLTestCmd "ledger")
+    signal calTestRequested(string type)          // v1.3.42 test command: start a sensor calibration
     property var tplPreview: ({})          // v1.3.40 예시 미션 preview drawn on the map (MLTplMapPreview)
     property bool planMoveAll: false
     property bool scaleFit137: false        // v1.3.37 the one-time fit of the UI scale to a small laptop screen was done        // v1.3.37 미션 계획 창 [전체 이동] handle shown

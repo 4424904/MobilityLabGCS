@@ -88,6 +88,9 @@ public:
     // v1.3.19 voice assist: several recorded parts in one announcement; replay the last warning
     Q_INVOKABLE void sayParts(const QString &key, const QStringList &parts, int level, const QString &text, int sysid = 0, bool force = true);
     Q_INVOKABLE bool replayLast();
+    // v1.3.42: step guidance (sensor calibration): the phrases in order as one announcement, spoken at once
+    // (no hold-off); a newer guidance replaces one still waiting. Callers speak only on the FC's own messages.
+    Q_INVOKABLE void guide(const QStringList &ids, int level = 1);
     QString lastAlertText() const { return _lastAlert.text.isEmpty() ? _lastAlert.id : _lastAlert.text; }
     bool hasLastAlert() const { return !_lastAlert.files.isEmpty() || !_lastAlert.text.isEmpty(); }
     /// copy a voice pack folder (with voicepack.json) into the app's voice pack folder; returns "" or an error

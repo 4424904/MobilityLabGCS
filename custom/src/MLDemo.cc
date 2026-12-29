@@ -194,6 +194,8 @@ MLDemo::MLDemo(QObject *parent)
     }
     _timer.setInterval(20);
     connect(&_timer, &QTimer::timeout, this, &MLDemo::_step);
+    _calTimer.setInterval(100);
+    connect(&_calTimer, &QTimer::timeout, this, &MLDemo::_calTick);
     LinkManager::setCustomLinkFactory([this](SharedLinkConfigurationPtr &cfg) -> SharedLinkInterfacePtr {
         if (dynamic_cast<MLDemoLinkConfiguration *>(cfg.get())) {
             return std::make_shared<MLDemoLink>(cfg, this);
@@ -476,6 +478,8 @@ void MLDemo::stop()
         return;
     }
     _timer.stop();
+    _calTimer.stop();
+    _cal = Cal();
     if (_config && _config->link()) {
         LinkManager::instance()->disconnectLink(_config->link());
     }
@@ -827,6 +831,28 @@ void MLDemo::_command(MLDemoVehicle &v, int cmd, const float p[7], double x, dou
 {
     Q_UNUSED(frame)
     switch (cmd) {
+    case MAV_CMD_PREFLIGHT_CALIBRATION: {
+        // demo only: PX4's message sequence, sides "turned" by the simulator itself
+        const bool cancel = p[0] == 0 && p[1] == 0 && p[2] == 0 && p[3] == 0 && p[4] == 0 && p[5] == 0;
+        if (cancel) {
+            _ack(v, cmd, MAV_RESULT_ACCEPTED, sysid, compid);
+            if (!_cal.type.isEmpty() && _cal.sysid == v.sysid) _calEnd(QStringLiteral("[cal] calibration cancelled"), MAV_SEVERITY_CRITICAL);
+            break;
+        }
+        if (v.armed || !_cal.type.isEmpty()) {
+            _ack(v, cmd, MAV_RESULT_TEMPORARILY_REJECTED, sysid, compid);
+            break;
+        }
+        const QString type = p[0] == 1 ? QStringLiteral("gyro") : p[1] == 1 ? QStringLiteral("mag") : p[4] == 1 ? QStringLiteral("accel")
+                           : p[4] == 2 ? QStringLiteral("level") : (p[5] == 1 || p[5] == 2) ? QStringLiteral("airspeed") : QString();
+        if (type.isEmpty()) {
+            _ack(v, cmd, MAV_RESULT_UNSUPPORTED, sysid, compid);
+            break;
+        }
+        _ack(v, cmd, MAV_RESULT_ACCEPTED, sysid, compid);
+        _calStart(v, type);
+        break;
+    }
     case MAV_CMD_COMPONENT_ARM_DISARM:
         if (p[0] > 0.5f) {
             if (v.armed) {
@@ -1578,5 +1604,104 @@ void MLDemo::_sendTelemetry(MLDemoVehicle &v, bool fast, bool slow)
                            : (v.main == MAIN_AUTO && v.sub == AUTO_MISSION ? MISSION_STATE_ACTIVE : MISSION_STATE_NOT_STARTED));
         mavlink_msg_mission_current_encode_chan(static_cast<uint8_t>(v.sysid), kComp, _oc(), &m, &mc);
         _send(v, m);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// demo sensor calibration
+// ---------------------------------------------------------------------------
+void MLDemo::_calStart(MLDemoVehicle &v, const QString &type)
+{
+    _cal = Cal();
+    _cal.sysid = v.sysid;
+    _cal.type = type;
+    if (type == QLatin1String("accel") || type == QLatin1String("mag")) {
+        _cal.sides = {QStringLiteral("down"), QStringLiteral("up"), QStringLiteral("left"), QStringLiteral("right"),
+                      QStringLiteral("front"), QStringLiteral("back")};
+    }
+    _sendText(v, MAV_SEVERITY_INFO, QStringLiteral("[cal] calibration started: 2 ") + type);
+    if (type == QLatin1String("airspeed")) _sendText(v, MAV_SEVERITY_INFO, QStringLiteral("[cal] Ensure sensor is not measuring wind"));
+    _calTimer.start();
+}
+
+void MLDemo::calFail()
+{
+    if (!_cal.type.isEmpty()) _calEnd(QStringLiteral("[cal] calibration failed: demo test"), MAV_SEVERITY_CRITICAL);
+}
+
+void MLDemo::_calEnd(const QString &text, int severity)
+{
+    MLDemoVehicle *v = _veh(_cal.sysid);
+    _calTimer.stop();
+    _cal = Cal();
+    if (v) _sendText(*v, severity, text);
+}
+
+void MLDemo::_calTick()
+{
+    MLDemoVehicle *v = _veh(_cal.sysid);
+    if (!v || _cal.type.isEmpty()) {
+        _calTimer.stop();
+        _cal = Cal();
+        return;
+    }
+    _cal.tick++;
+    const bool sided = !_cal.sides.isEmpty();
+    if (!sided) {
+        // gyro / level / airspeed: progress only (airspeed asks for airflow half way)
+        const int total = _cal.type == QLatin1String("airspeed") ? 60 : 40;
+        if (_cal.type == QLatin1String("airspeed") && _cal.tick == 25) {
+            _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] Blow into front of pitot without touching"));
+        }
+        if (_cal.tick % 5 == 0 && _cal.tick < total) {
+            _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] progress <%1>").arg(_cal.tick * 100 / total));
+        }
+        if (_cal.tick >= total) {
+            _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] progress <100>"));
+            _calEnd(QStringLiteral("[cal] calibration done: ") + _cal.type, MAV_SEVERITY_INFO);
+        }
+        return;
+    }
+    const int perSide = _cal.type == QLatin1String("mag") ? 50 : 25;
+    switch (_cal.phase) {
+    case 0:   // the operator is turning the vehicle
+        if (_cal.tick < 35) return;
+        _cal.tick = 0;
+        if (_cal.idx >= _cal.sides.size()) {
+            _cal.phase = 3;
+            return;
+        }
+        // once, after two sides: the operator puts it back on a side already done
+        if (_cal.idx == 2 && !_cal.repeatShown) {
+            _cal.repeatShown = true;
+            _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] %1 side already completed").arg(_cal.sides.at(0)));
+            return;
+        }
+        _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] %1 orientation detected").arg(_cal.sides.at(_cal.idx)));
+        if (_cal.type == QLatin1String("accel")) {
+            _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] Hold still, measuring %1 side").arg(_cal.sides.at(_cal.idx)));
+        }
+        _cal.phase = 1;
+        return;
+    case 1: {  // measuring this side
+        const int n = static_cast<int>(_cal.sides.size());
+        if (_cal.tick < perSide) {
+            if (_cal.tick % 5 == 0) {
+                const int progress = (_cal.idx * 100 / n) + ((100 / n) * _cal.tick / perSide);
+                _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] %1 side calibration: progress <%2>").arg(_cal.sides.at(_cal.idx)).arg(progress));
+            }
+            return;
+        }
+        _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] %1 side done, rotate to a different side").arg(_cal.sides.at(_cal.idx)));
+        _cal.idx++;
+        _cal.tick = 0;
+        _cal.phase = _cal.idx >= n ? 3 : 0;
+        return;
+    }
+    case 3:   // computing
+        if (_cal.tick < 12) return;
+        _sendText(*v, MAV_SEVERITY_INFO, QStringLiteral("[cal] progress <100>"));
+        _calEnd(QStringLiteral("[cal] calibration done: ") + _cal.type, MAV_SEVERITY_INFO);
+        return;
     }
 }

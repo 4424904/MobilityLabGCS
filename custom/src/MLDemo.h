@@ -163,6 +163,9 @@ public:
     QVariantList origin() const;
     /// is this vehicle one of the demo's (false for anything on a real link)
     Q_INVOKABLE bool isDemoSysid(int sysid) const;
+    // v1.3.42: demo-only sensor calibration (PX4 message formats) — the "operator" turns the vehicle by itself;
+    // calFail ends a running one with a failure message, for testing the screen
+    Q_INVOKABLE void calFail();
     static bool isDemoLink(const LinkInterface *link);
     static MLDemo *instance() { return _instance; }
 
@@ -224,4 +227,11 @@ private:
     std::shared_ptr<LinkInterface> _link;
     SharedLinkConfigurationPtr _config;
     QString _prevOpMode;
+    // demo sensor calibration (one at a time)
+    struct Cal { int sysid = 0; QString type; QStringList sides; int idx = 0; int phase = 0; int tick = 0; bool repeatShown = false; };
+    Cal _cal;
+    QTimer _calTimer;
+    void _calStart(MLDemoVehicle &v, const QString &type);
+    void _calTick();
+    void _calEnd(const QString &text, int severity);
 };

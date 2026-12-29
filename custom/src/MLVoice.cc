@@ -535,7 +535,7 @@ void MLVoice::_pollVehicles()
 void MLVoice::setEnabled(bool v) { if (v != _enabled) { _enabled = v; if (!v) stop(); _applyQgcMute(); _save(); emit settingsChanged(); } }
 bool MLVoice::general() const
 {
-    for (const char *k : {"conn", "arm", "flight", "mission", "mode", "plan", "demo"}) {
+    for (const char *k : {"conn", "arm", "flight", "mission", "mode", "plan", "demo", "cal"}) {
         if (_muted.contains(QLatin1String(k))) return false;
     }
     return true;
@@ -558,6 +558,7 @@ QVariantList MLVoice::topics() const
         {"mission", QT_TR_NOOP("임무 진행"), "Mission progress", false},
         {"mode", QT_TR_NOOP("비행 모드"), "Flight modes", false},
         {"plan", QT_TR_NOOP("미션 저장·전송"), "Mission files and upload", false},
+        {"cal", QT_TR_NOOP("센서 보정 안내"), "Sensor calibration", false},
         {"acact", QT_TR_NOOP("ACACT 안내"), "ACACT", false},
         {"demo", QT_TR_NOOP("데모·기록"), "Demo and records", false},
         {"battery", QT_TR_NOOP("배터리 경고"), "Battery warnings", true},
@@ -600,6 +601,7 @@ QString MLVoice::topicOf(const QString &id)
     };
     const QString base = id.section(QLatin1Char('@'), 0, 0);
     if (base.startsWith(QLatin1String("mode_"))) return QStringLiteral("mode");
+    if (base.startsWith(QLatin1String("cal_"))) return QStringLiteral("cal");
     if (base.startsWith(QLatin1String("acact_")) || base == QLatin1String("operator_ctrl")) return QStringLiteral("acact");
     return m.value(base, QStringLiteral("danger"));
 }
@@ -853,6 +855,47 @@ void MLVoice::sayParts(const QString &key, const QStringList &parts, int level, 
         _lastAlert = it;
         emit lastAlertChanged();
     }
+    _insert(it);
+}
+
+void MLVoice::guide(const QStringList &ids, int level)
+{
+    if (!_enabled || ids.isEmpty()) return;
+    if (_muted.contains(topicOf(ids.first()))) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE muted topic guide" << ids.join(QLatin1Char(' '));
+        return;
+    }
+    const bool english = QSettings().value(QStringLiteral("MobilityLab/uiLanguage")).toString() == QLatin1String("en");
+    Item it;
+    it.id = QStringLiteral("guide:") + ids.join(QLatin1Char('+'));
+    it.level = level;
+    it.queuedAt = _clock.elapsed();
+    it.slot = QStringLiteral("guide");
+    QStringList texts;
+    for (const QString &id : ids) {
+        const Phrase p = _phrases.value(id);
+        texts << ((english && !p.en.isEmpty()) ? p.en : p.text);
+    }
+    if (!_packPath.isEmpty()) {
+        for (const QString &id : ids) {
+            const QString f = _clip(id, 0);
+            if (f.isEmpty()) {
+                // one voice per announcement: a pack without the phrase (made before it existed) → the system voice reads all of it
+                qCWarning(MLVoiceLog).noquote() << "MLVOICE pack has no" << id << "- system voice for the guidance";
+                it.files.clear();
+                break;
+            }
+            it.files << f;
+        }
+    }
+    if (it.files.isEmpty()) {
+        it.text = texts.join(QLatin1Char(' ')).trimmed();
+        if (it.text.isEmpty()) return;
+        if (_demo) it.text = (english ? QStringLiteral("Demo. ") : QStringLiteral("데모. ")) + it.text;
+    } else if (_demo && !_packFiles.value(QStringLiteral("pre_demo")).isEmpty()) {
+        it.files.prepend(_packFiles.value(QStringLiteral("pre_demo")));   // demo vehicles: "데모." first, as other announcements
+    }
+    qCWarning(MLVoiceLog).noquote() << "MLVOICE queue" << it.id << "level" << level << (it.files.isEmpty() ? QStringLiteral("tts") : QStringLiteral("wav ") + QString::number(it.files.size()));
     _insert(it);
 }
 
