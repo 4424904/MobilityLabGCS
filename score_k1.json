@@ -1,0 +1,47 @@
+{
+ "mean_cer": 0.3716,
+ "mean_logprob": -0.251,
+ "mean_sec": 4.918,
+ "rows": [
+  {
+   "id": "acact_glost",
+   "speak": "경고. 에이씨에이씨티 위치 수신 끊김.",
+   "heard": "경고, ACACT 위치 수신 끊김.",
+   "cer": 0.333,
+   "logprob": -0.299,
+   "sec": 4.11
+  },
+  {
+   "id": "acact_glost@1",
+   "speak": "경고. 일번 기체, 에이씨에이씨티 위치 수신 끊김.",
+   "heard": "경고. 일반 기체 ACHT 위치 수신 끊김.",
+   "cer": 0.421,
+   "logprob": -0.252,
+   "sec": 5.15
+  },
+  {
+   "id": "acact_glost@2",
+   "speak": "경고. 이번 기체, 에이씨에이씨티 위치 수신 끊김.",
+   "heard": "경고 2번 기체 ACHT 위치 수신 끊김.",
+   "cer": 0.368,
+   "logprob": -0.227,
+   "sec": 5.09
+  },
+  {
+   "id": "acact_glost@3",
+   "speak": "경고. 삼번 기체, 에이씨에이씨티 위치 수신 끊김.",
+   "heard": "경고 3번 기체 ACHT 위치 수신 끊김",
+   "cer": 0.368,
+   "logprob": -0.187,
+   "sec": 5.15
+  },
+  {
+   "id": "acact_glost@4",
+   "speak": "경고. 사번 기체, 에이씨에이씨티 위치 수신 끊김.",
+   "heard": "경고 4번 기체 ACHT 위치 수신 끊김.",
+   "cer": 0.368,
+   "logprob": -0.29,
+   "sec": 5.09
+  }
+ ]
+}
