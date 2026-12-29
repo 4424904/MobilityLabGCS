@@ -89,7 +89,7 @@ jobs:
           ph = json.load(open('../tools/voice/samples_v5.json', encoding='utf-8'))['phrases']
           for p in ph:
               for k in range(2):
-                  outs = list(cv.inference_zero_shot(p['text'], '관제 시스템입니다. 비행 준비 상태를 확인하겠습니다.', prompt, stream=False))
+                  outs = list(cv.inference_zero_shot(p['text'], '관제 시스템입니다. 비행 준비 상태를 확인하겠습니다.', '../prompt/prompt.wav', stream=False))
                   import torch
                   wav = torch.cat([o['tts_speech'] for o in outs], dim=1)
                   torchaudio.save(f"../cosy/cosy{k+1}_{p['id']}.wav", wav, cv.sample_rate)
