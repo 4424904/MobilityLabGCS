@@ -20,7 +20,12 @@ QGCPopupDialog {
         var m = String(text).match(_techRe)
         return m ? m.map(function(x) { return x.replace(/[()]/g, "") }).join(" · ") : ""
     }
-    readonly property string _body: String(text).replace(_techRe, "").replace(/\s{2,}/g, " ").replace(/\s+([.,:])/g, "$1").trim()
+    // v1.3.44 QGC sentences its Korean translation leaves half in English
+    function _ko(t) {
+        return t.replace(/\s*Click Ok to reboot the vehicle now\.?/i, " [확인]을 누르면 지금 재부팅합니다.")
+                .replace(/^Reboot the vehicle for changes to take effect\.?/i, "변경 내용을 적용하려면 기체를 재부팅하세요.")
+    }
+    readonly property string _body: _ko(String(text)).replace(_techRe, "").replace(/\s{2,}/g, " ").replace(/\s+([.,:])/g, "$1").trim()
     readonly property bool _unsupported: /지원하지 않|not supported|unsupported/i.test(text)
     // a title that is only the program name says nothing: name what the window is about (set once — the caller
     // gives the title when it creates the window)

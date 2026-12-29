@@ -25,6 +25,7 @@
         <file alias="QGroundControl/AutoPilotPlugins/Common/RadioComponent.qml">qml/overrides/RadioComponent.qml</file>
         <file alias="QGroundControl/AutoPilotPlugins/PX4/PX4FlightModes.qml">qml/overrides/PX4FlightModes.qml</file>
         <file alias="QGroundControl/AutoPilotPlugins/PX4/ActuatorComponent.qml">qml/overrides/ActuatorComponent.qml</file>
+        <file alias="QGroundControl/AutoPilotPlugins/Common/MotorComponent.qml">qml/overrides/MotorComponent.qml</file>
         <file alias="QGroundControl/VehicleSetup/FirmwareUpgrade.qml">qml/overrides/FirmwareUpgrade.qml</file>
         <file alias="QGroundControl/VehicleSetup/VehicleSummary.qml">qml/overrides/VehicleSummary.qml</file>
         <file alias="QGroundControl/AnalyzeView/AnalyzeView.qml">qml/overrides/AnalyzeView.qml</file>
