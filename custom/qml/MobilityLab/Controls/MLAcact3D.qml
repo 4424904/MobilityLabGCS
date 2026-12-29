@@ -658,11 +658,20 @@ Rectangle {
         width: parent.width; height: 40 * u
         color: MLTheme.alpha(MLTheme.panelSolid, 0.88)
         Row {
+            // v1.3.39 the hint is cut short (or hidden) when the buttons need the room — it ran under them
             x: 12 * u; anchors.verticalCenter: parent.verticalCenter; spacing: 10 * u
-            MLText { text: root.replay ? qsTr("3D 리플레이") : qsTr("ACACT 3D 상황도"); font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
-            MLText { text: root.replay && !root.replayGeo ? qsTr("격자 10 m · 빨간 화살표 = 전방 F (시연 좌표계)") : qsTr("빨간 화살표 북쪽 · 키보드 +/− ←→ ↑↓ R F T S"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; anchors.verticalCenter: parent.verticalCenter }
+            width: Math.max(0, hdrBtns.x - x - 8 * u)
+            clip: true
+            MLText { id: hdrTitle; text: root.replay ? qsTr("3D 리플레이") : qsTr("ACACT 3D 상황도"); font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
+            MLText {
+                width: Math.max(0, parent.width - hdrTitle.implicitWidth - parent.spacing)
+                visible: width > 80 * u
+                elide: Text.ElideRight
+                text: root.replay && !root.replayGeo ? qsTr("격자 10 m · 빨간 화살표 = 전방 F (시연 좌표계)") : qsTr("빨간 화살표 북쪽 · 키보드 +/− ←→ ↑↓ R F T S"); color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; anchors.verticalCenter: parent.verticalCenter
+            }
         }
         Row {
+            id: hdrBtns
             anchors.right: parent.right; anchors.rightMargin: 6 * u; anchors.verticalCenter: parent.verticalCenter
             spacing: 2 * u
             MLIconButton { label: qsTr("기본"); size: 30 * u; tip: qsTr("기본 시점"); onClicked: root.viewPreset("persp") }

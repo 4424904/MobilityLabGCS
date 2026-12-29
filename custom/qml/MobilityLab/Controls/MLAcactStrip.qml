@@ -18,7 +18,10 @@ Rectangle {
     implicitHeight: Math.max(col.implicitHeight + 20 * u, _plotOn ? _plotH + 16 * u : 0)
     // v1.3.27 3D separation view (premium look, not 경량): vehicles at their positions and heights over the
     // ACACT site (guard values only), stems to the ground, pair lines coloured by risk level
-    readonly property bool _plotOn: MLTheme.depth && !MLTheme.lite && _g && mlGuard.active && _drones.length > 0
+    // v1.3.39 only on a tall map (a monitor): on a laptop the strip covered a third of the map, right where the
+    // vehicles are — the map itself shows them there
+    property bool allowPlot: true
+    readonly property bool _plotOn: allowPlot && MLTheme.depth && !MLTheme.lite && _g && mlGuard.active && _drones.length > 0
     readonly property real _plotW: 210 * u
     readonly property real _plotH: 124 * u
     // v1.3.3: never taller than the map leaves (FlyView); the guidance line is the first to shorten

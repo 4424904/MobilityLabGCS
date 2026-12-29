@@ -128,6 +128,16 @@ Rectangle {
                 text: "MOBILITY LAB"; elide: Text.ElideNone
                 font.pixelSize: 13 * u; font.weight: Font.DemiBold; font.letterSpacing: 2.3 * u
             }
+            // v1.3.39 the DEMO mark here too (every other tab shows it): a plan made now is for simulated vehicles
+            Rectangle {
+                readonly property bool on: typeof mlDemo !== "undefined" && mlDemo.active
+                visible: on
+                anchors.verticalCenter: parent.verticalCenter
+                width: demoTxt.implicitWidth + 16 * u; height: 20 * u; radius: 3 * u
+                color: Qt.rgba(MLTheme.demo.r, MLTheme.demo.g, MLTheme.demo.b, 0.14)
+                border.color: MLTheme.demo
+                MLText { id: demoTxt; anchors.centerIn: parent; text: "DEMO"; color: MLTheme.demo; font.family: MLTheme.mono; font.pixelSize: MLTheme.fsLabel; font.weight: Font.DemiBold; font.letterSpacing: 1.2 * u }
+            }
         }
         MouseArea { id: logoMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: mainWindow.showToolSelectDialog() }
         Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: MLTheme.line }

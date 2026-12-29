@@ -951,6 +951,7 @@ Item {
             onCloseRequested:   MLState.acactTimelineOpen = false
         }
         Loader {
+            id:                 acact3dDock
             anchors.left:       parent.left
             anchors.top:        parent.top
             anchors.topMargin:  60 * _u
@@ -1004,12 +1005,14 @@ Item {
             objectName:                 "mlmap_demobanner"
             // v1.3.3: above the vehicle HUD when they would meet
             readonly property bool _overHud: vehicleHud.visible && vehicleHud.x < 78 * _u + width && vehicleHud.x + vehicleHud.width > 78 * _u
-            anchors.bottom:             _overHud ? vehicleHud.top : parent.bottom
+            // v1.3.39 above the ACACT timeline / altitude profile, and right of the docked 3D view (it covered them)
+            anchors.bottom:             acactTimeline.visible ? acactTimeline.top : (profile.visible ? profile.top : (_overHud ? vehicleHud.top : parent.bottom))
             anchors.bottomMargin:       _gap * 2
             anchors.left:               parent.left
             // v1.3.3: clear of QGC's tool strip on the map's left edge (short maps) and of the right tools
-            anchors.leftMargin:         78 * _u
-            maxWidth:                   parent.width - 78 * _u - Math.max(66 * _u, profileToggle.visible ? profileToggle.width + 2 * _gap + 10 * _u : 0)
+            readonly property bool _by3d: acact3dDock.active && acact3dDock.item !== null
+            anchors.leftMargin:         _by3d ? acact3dDock.x + acact3dDock.width + _gap * 2 : 78 * _u
+            maxWidth:                   parent.width - anchors.leftMargin - Math.max(66 * _u, profileToggle.visible ? profileToggle.width + 2 * _gap + 10 * _u : 0)
             z:                          QGroundControl.zOrderTopMost
         }
         MLDemoPanel {
@@ -1025,6 +1028,7 @@ Item {
         MLAcactStrip {
             id:                         acactStrip
             objectName:                 "mlmap_acactstrip"
+            allowPlot:                  parent.height >= 820 * _u
             // top-left of the map, under the search bar (which itself moves under a dropped confirm);
             // v1.3.3: never under the position HUD or the right tool strip
             // beside the HUD when there is room for a usable strip, otherwise under it at full width
