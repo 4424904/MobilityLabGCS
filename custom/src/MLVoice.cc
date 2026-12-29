@@ -759,6 +759,13 @@ void MLVoice::_enqueue(const QString &id, int sysid, int level, const QString &f
             it.files << clip;
         }
     }
+    // v1.3.43 one voice: with a voice pack, an information announcement that the pack has no clip for (a pack made
+    // before the phrase existed) is not read by the system voice in the middle of the pack's voice; it is skipped and
+    // the screen still shows it. Warnings (level 2+) already fall back to the pack's "알림을 확인하세요." (alert()).
+    if (it.files.isEmpty() && !_packPath.isEmpty() && level < 2 && !force) {
+        qCWarning(MLVoiceLog).noquote() << "MLVOICE pack has no" << id << "- skipped (one voice)";
+        return;
+    }
     if (it.files.isEmpty()) {
         if (text.isEmpty()) return;
         // the generic phrase for a vehicle event names the vehicle in front when spoken by the system voice
@@ -880,8 +887,10 @@ void MLVoice::guide(const QStringList &ids, int level)
         for (const QString &id : ids) {
             const QString f = _clip(id, 0);
             if (f.isEmpty()) {
-                // one voice per announcement: a pack without the phrase (made before it existed) → the system voice reads all of it
-                qCWarning(MLVoiceLog).noquote() << "MLVOICE pack has no" << id << "- system voice for the guidance";
+                // v1.3.43 one voice: a pack without the phrase (made before it existed) → nothing is said for an
+                // information step (the screen shows it); a warning step is read by the system voice
+                qCWarning(MLVoiceLog).noquote() << "MLVOICE pack has no" << id << (level < 2 ? "- guidance skipped (one voice)" : "- system voice for the guidance");
+                if (level < 2) return;
                 it.files.clear();
                 break;
             }
