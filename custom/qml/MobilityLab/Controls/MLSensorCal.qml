@@ -424,15 +424,20 @@ Item {
                             model: root.sidesShown()
                             MLCalSide {
                                 width: sideGrid.columns === 1 ? Math.min(sideGrid.width, 260 * root.u) : sideGrid.cw
-                                height: 120 * root.u
+                                height: 150 * root.u
                                 side: modelData
                                 calState: { controller.orientationCalSidesStateChanged; return root.sideState(modelData) }
                                 next: root.active && root.sided(root.runType) && root.nowSide() === "" && root.nextSide() === modelData
-                                rotating: root.runType === "mag"
+                                rotating: (root.active ? root.runType : root.typeOfSel(root.sel)) === "mag"
                             }
                         }
                     }
 
+                    Text {
+                        visible: sideGrid.visible
+                        text: qsTr("그림의 빨간 부분이 기체 앞쪽(기수)입니다")
+                        color: MLTheme.faint; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel
+                    }
                     // progress
                     Column {
                         width: parent.width; spacing: 6 * root.u
