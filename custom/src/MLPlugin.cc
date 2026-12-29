@@ -21,6 +21,7 @@
 #endif
 
 #include "AppSettings.h"
+#include "FlyViewSettings.h"
 #include "MissionManager.h"
 #include "Vehicle.h"
 #include "Fact.h"
@@ -159,6 +160,12 @@ void MLPlugin::adjustSettingMetaData(const QString &settingsGroup, FactMetaData 
         } else if (metaData.name() == AppSettings::savePathName && qEnvironmentVariableIsSet("MLGCS_PORTABLE_DIR")) {
             // portable build: logs, missions, maps cache next to the program (see patches/0004)
             metaData.setRawDefaultValue(qEnvironmentVariable("MLGCS_PORTABLE_DIR") + QStringLiteral("/data/MobilityLabGCS"));
+        }
+    } else if (settingsGroup == FlyViewSettings::settingsGroup) {
+        if (metaData.name() == FlyViewSettings::enableAutomaticMissionPopupsName) {
+            // v1.3.40: no 'mission start / continue' confirm box that the operator did not ask for (QGC offers one
+            // by itself after an upload or a pause; it stayed at the top of the map). The buttons still ask.
+            metaData.setRawDefaultValue(false);
         }
     } else if (settingsGroup == FlightMapSettings::settingsGroup) {
         if (metaData.name() == FlightMapSettings::mapProviderName) {

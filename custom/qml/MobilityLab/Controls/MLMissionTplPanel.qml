@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtPositioning
 
 import QGroundControl
 
@@ -72,7 +73,8 @@ Item {
     function refresh() {
         pv = have && tplId !== "" ? mlMissionTpl.preview(tplId, previewParams(), chosen) : ({})
         _rev++
-        canvas.requestPaint()
+        MLState.tplPreview = MLState.missionTplOpen ? pv : ({})     // v1.3.40 drawn on the map (MLTplMapPreview)
+        Qt.callLater(fitMap)
     }
     function toggle(id) {
         var c = chosen.slice()
@@ -124,7 +126,53 @@ Item {
     }
     function minutes(sec) { return sec >= 60 ? qsTr("약 %1분 %2초").arg(Math.floor(sec / 60)).arg(sec % 60) : qsTr("약 %1초").arg(sec) }
 
-    onVisibleChanged: if (visible) { count = Math.max(1, Math.min(4, connectedIds().length || 1)); resetChoice() }
+    onVisibleChanged: { if (visible) { count = Math.max(1, Math.min(4, connectedIds().length || 1)); resetChoice() } else MLState.tplPreview = ({}) }
+
+    // v1.3.40 the map shows the whole preview in the open part left of this panel (moves only when something is
+    // outside it, so the operator's own pan/zoom is kept while the preview fits)
+    property var map: null
+    function _pvCoords() {
+        var out = []
+        if (!pv || !pv.center || !pv.vehicles) return out
+        var c0 = QtPositioning.coordinate(pv.center.lat, pv.center.lon)
+        if (!c0.isValid) return out
+        function at(p) { var d = Math.sqrt(p.x * p.x + p.y * p.y); return d < 0.01 ? c0 : c0.atDistanceAndAzimuth(d, Math.atan2(p.x, p.y) * 180 / Math.PI) }
+        for (var i = 0; i < pv.vehicles.length; i++) {
+            var v = pv.vehicles[i]
+            for (var j = 0; j < v.path.length; j++) out.push(at(v.path[j]))
+            if (v.home) out.push(at(v.home))
+        }
+        return out
+    }
+    function fitMap() {
+        if (!map || !visible) return
+        var cs = _pvCoords()
+        if (cs.length === 0) return
+        var m = 30 * u
+        var tl = root.mapToItem(map, 0, 0)
+        var left = Math.max(0, tl.x) + m, right = Math.min(map.width, root.mapToItem(map, card.x, 0).x) - m
+        var top = Math.max(0, tl.y) + m, bottom = Math.min(map.height, tl.y + root.height) - m
+        if (right - left < 120 * u || bottom - top < 120 * u) return
+        var inside = true
+        for (var i = 0; i < cs.length && inside; i++) {
+            var p = map.fromCoordinate(cs[i], false)
+            if (!(p.x >= left && p.x <= right && p.y >= top && p.y <= bottom)) inside = false
+        }
+        if (inside) return
+        var minLa = 90, maxLa = -90, minLo = 180, maxLo = -180
+        for (i = 0; i < cs.length; i++) { minLa = Math.min(minLa, cs[i].latitude); maxLa = Math.max(maxLa, cs[i].latitude); minLo = Math.min(minLo, cs[i].longitude); maxLo = Math.max(maxLo, cs[i].longitude) }
+        var mid = QtPositioning.coordinate((minLa + maxLa) / 2, (minLo + maxLo) / 2)
+        var ew = QtPositioning.coordinate(mid.latitude, minLo).distanceTo(QtPositioning.coordinate(mid.latitude, maxLo))
+        var ns = QtPositioning.coordinate(minLa, mid.longitude).distanceTo(QtPositioning.coordinate(maxLa, mid.longitude))
+        var mpp = Math.max(Math.max(ew, 20) * 1.2 / (right - left), Math.max(ns, 20) * 1.2 / (bottom - top))
+        var z = Math.log(156543.03392 * Math.cos(mid.latitude * Math.PI / 180) / mpp) / Math.LN2
+        map.zoomLevel = Math.max(3, Math.min(20, z))
+        map.center = mid
+        // put the preview's middle in the middle of the open part
+        var want = Qt.point((left + right) / 2, (top + bottom) / 2)
+        var c = map.toCoordinate(Qt.point(map.width - want.x, map.height - want.y), false)
+        if (c.isValid) map.center = c
+    }
     onCountChanged: resetChoice()
     Connections {
         target: root.have ? mlMissionTpl : null
@@ -137,12 +185,14 @@ Item {
     Timer { interval: 2000; running: root.visible; repeat: true; onTriggered: root.refresh() }
     Timer { interval: 500; running: root.visible && root.have; repeat: true; onTriggered: root.form = mlMissionTpl.formationState() }
 
-    Rectangle { anchors.fill: parent; color: "#80000000"; MouseArea { anchors.fill: parent; onClicked: MLState.missionTplOpen = false } }
+    // v1.3.40 a side panel on the right of the map (it covered the whole screen at 1280×720); the routes are
+    // drawn on the map itself (MLTplMapPreview) and the map moves to show them in the open part on the left
     Rectangle {
         id: card
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 30 * root.u, 1180 * root.u)
-        height: Math.min(parent.height - 30 * root.u, 760 * root.u)
+        anchors.right: parent.right; anchors.rightMargin: 10 * root.u
+        anchors.top: parent.top; anchors.topMargin: 10 * root.u
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 10 * root.u
+        width: Math.min(560 * root.u, parent.width * 0.5)
         radius: MLTheme.panelRadius
         color: MLTheme.glassStrong
         border.color: MLTheme.lineStrong
@@ -150,17 +200,18 @@ Item {
         MLPanelChrome { radius: card.radius }
 
         // ---- header
-        Row {
+        Flow {
             id: head
             x: 18 * root.u; y: 14 * root.u
-            spacing: 10 * root.u
+            width: card.width - x - 80 * root.u
+            spacing: 8 * root.u
             MLText { text: qsTr("예시 미션"); font.pixelSize: MLTheme.fsTitle; font.weight: Font.DemiBold }
-            MLText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("기체 수"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall }
+            MLText { height: 26 * root.u; verticalAlignment: Text.AlignVCenter; text: qsTr("기체 수"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall }
             Repeater {
                 model: [1, 2, 3, 4]
                 MLIconButton { size: 26 * root.u; label: qsTr("%1대").arg(modelData); checked: root.count === modelData; onClicked: root.count = modelData }
             }
-            MLText { anchors.verticalCenter: parent.verticalCenter; text: qsTr("· 기체"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall }
+            MLText { height: 26 * root.u; verticalAlignment: Text.AlignVCenter; text: qsTr("· 기체"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall }
             Repeater {
                 model: { root._rev; return root.connectedIds() }
                 MLIconButton { size: 26 * root.u; label: MLTheme.uavName(modelData); checked: root.chosen.indexOf(modelData) >= 0; onClicked: root.toggle(modelData) }
@@ -187,7 +238,8 @@ Item {
         ListView {
             id: list
             x: 18 * root.u; y: kinds.y + kinds.height + 8 * root.u
-            width: 330 * root.u; height: card.height - y - 16 * root.u
+            width: card.width - 2 * x
+            height: Math.min(contentHeight, Math.max(120 * root.u, (card.height - y) * 0.36))
             clip: true; spacing: 6 * root.u
             model: { root._rev; return root.filtered() }
             ScrollBar.vertical: ScrollBar { }
@@ -212,11 +264,19 @@ Item {
             MLText { visible: list.count === 0; width: list.width; wrapMode: Text.WordWrap; text: root.count === 1 && root.kindFilter === "formation" ? qsTr("편대 비행은 2대부터입니다") : qsTr("목록 없음"); color: MLTheme.dim }
         }
 
-        // ---- right side
+        // ---- settings, vehicles, checks (scroll) · steps and buttons stay at the bottom
+        Flickable {
+            id: bodyFl
+            x: 18 * root.u; y: list.y + list.height + 10 * root.u
+            width: card.width - 2 * x
+            height: Math.max(0, bottomCol.y - y - 8 * root.u)
+            contentHeight: rightCol.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { }
         Column {
             id: rightCol
-            x: list.x + list.width + 16 * root.u; y: list.y
-            width: card.width - x - 18 * root.u
+            width: bodyFl.width - 10 * root.u
             spacing: 8 * root.u
 
             // parameters
@@ -252,49 +312,6 @@ Item {
                 Choice { visible: root.showAdv; title: qsTr("방향"); value: root.heading; options: [{ v: 0, t: qsTr("북") }, { v: 45, t: qsTr("북동") }, { v: 90, t: qsTr("동") }, { v: 135, t: qsTr("남동") }, { v: 180, t: qsTr("남") }, { v: 225, t: qsTr("남서") }, { v: 270, t: qsTr("서") }, { v: 315, t: qsTr("북서") }]; onPicked: (v) => { root.heading = v; root.refresh() } }
             }
 
-            // preview (north up)
-            Rectangle {
-                width: rightCol.width; height: Math.max(220 * root.u, card.height - rightCol.y - legend.height - checks.height - stepCol.height - (formRow.visible ? formRow.height : 0) - actions.height - 150 * root.u)
-                radius: 6 * root.u; color: MLTheme.tile; border.color: MLTheme.line
-                Canvas {
-                    id: canvas
-                    anchors.fill: parent; anchors.margins: 8 * root.u
-                    onPaint: {
-                        var ctx = getContext("2d")
-                        ctx.reset()
-                        var vs = root.pv && root.pv.vehicles ? root.pv.vehicles : []
-                        var ext = 20
-                        for (var i = 0; i < vs.length; i++) for (var j = 0; j < vs[i].path.length; j++) ext = Math.max(ext, Math.abs(vs[i].path[j].x), Math.abs(vs[i].path[j].y))
-                        ext *= 1.12
-                        var cx = width / 2, cy = height / 2, k = Math.min(width, height) / 2 / ext
-                        // 10 m grid
-                        ctx.strokeStyle = MLTheme.alpha(MLTheme.text, 0.08); ctx.lineWidth = 1
-                        var step = ext > 120 ? 50 : 10
-                        for (var g = -Math.floor(ext / step) * step; g <= ext; g += step) {
-                            ctx.beginPath(); ctx.moveTo(cx + g * k, 0); ctx.lineTo(cx + g * k, height); ctx.stroke()
-                            ctx.beginPath(); ctx.moveTo(0, cy - g * k); ctx.lineTo(width, cy - g * k); ctx.stroke()
-                        }
-                        ctx.fillStyle = MLTheme.dim; ctx.font = Math.round(11 * root.u) + "px sans-serif"
-                        ctx.fillText(qsTr("N ↑  · 칸 %1 m").arg(step), 6, 14)
-                        for (i = 0; i < vs.length; i++) {
-                            var c = MLTheme.vehicleColor(vs[i].sysid)
-                            ctx.strokeStyle = c; ctx.lineWidth = 2.5
-                            ctx.beginPath()
-                            for (j = 0; j < vs[i].path.length; j++) {
-                                var px = cx + vs[i].path[j].x * k, py = cy - vs[i].path[j].y * k
-                                if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
-                            }
-                            ctx.stroke()
-                            ctx.fillStyle = c
-                            for (j = 1; j < vs[i].path.length - 1; j++) { ctx.beginPath(); ctx.arc(cx + vs[i].path[j].x * k, cy - vs[i].path[j].y * k, 2.5, 0, 2 * Math.PI); ctx.fill() }
-                            var hx = cx + vs[i].home.x * k, hy = cy - vs[i].home.y * k
-                            ctx.fillRect(hx - 6, hy - 6, 12, 12)
-                            ctx.fillStyle = MLTheme.text
-                            ctx.fillText(("0" + vs[i].sysid).slice(-2) + " · " + vs[i].alt + " m", hx + 9, hy + 4)
-                        }
-                    }
-                }
-            }
             // per vehicle
             Column {
                 id: legend
@@ -347,6 +364,14 @@ Item {
                     text: qsTr("기체마다 고도 층을 따로 씁니다(낮은 ID가 아래). 각자 이륙 지점 위에서 이륙 → 경로 → 이륙 지점 위로 돌아와 그 자리에 착륙합니다. 지오펜스·파라미터는 바꾸지 않습니다. 실제 비행 전 지도에서 경로와 주변 장애물을 확인하세요.")
                 }
             }
+        }
+        }
+        Column {
+            id: bottomCol
+            x: 18 * root.u
+            width: card.width - 2 * x
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 14 * root.u
+            spacing: 8 * root.u
             component NextMark: Rectangle {
                 anchors.fill: parent; anchors.margins: -4 * root.u
                 color: "transparent"; radius: 8 * root.u; border.width: 2; border.color: MLTheme.accent
@@ -355,8 +380,9 @@ Item {
             // step bar
             Column {
                 id: stepCol
-                width: rightCol.width; spacing: 4 * root.u
-                Row {
+                width: bottomCol.width; spacing: 4 * root.u
+                Flow {
+                    width: bottomCol.width
                     spacing: 4 * root.u
                     Repeater {
                         model: root.steps
@@ -375,15 +401,16 @@ Item {
                         }
                     }
                 }
-                MLText { width: rightCol.width; wrapMode: Text.WordWrap; text: root.nextHint; font.weight: Font.DemiBold; color: MLTheme.text }
+                MLText { width: bottomCol.width; wrapMode: Text.WordWrap; text: root.nextHint; font.weight: Font.DemiBold; color: MLTheme.text }
                 MLText {
-                    width: rightCol.width; wrapMode: Text.WordWrap; color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
+                    width: bottomCol.width; wrapMode: Text.WordWrap; color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall
                     text: qsTr("예시 미션은 이 창의 버튼으로 진행하세요 — 화면 아래 명령 바는 선택한 한 대에만 명령합니다.")
                 }
             }
             // formation: one tile per vehicle
-            Row {
+            Flow {
                 id: formRow
+                width: bottomCol.width
                 visible: !!root.form.active
                 spacing: 6 * root.u
                 Repeater {
@@ -411,7 +438,7 @@ Item {
             // actions
             Flow {
                 id: actions
-                width: rightCol.width; spacing: 8 * root.u
+                width: bottomCol.width; spacing: 8 * root.u
                 MLCommandButton {
                     compact: true
                     text: root.have && mlMissionTpl.busy !== "" ? mlMissionTpl.busy : qsTr("기체에 보내기")

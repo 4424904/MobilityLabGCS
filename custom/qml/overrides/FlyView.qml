@@ -406,7 +406,6 @@ Item {
     MLRcCheck { }
     MLParamCompare { }
     MLConnPanel { }
-    MLMissionTplPanel { }
     MLVoiceAssist { alertBanner: alertBanner }
     // v1.3.15: the command target went away (its link closed) — QGC moved the target to another vehicle: say so
     Connections {
@@ -432,7 +431,40 @@ Item {
         target: typeof mlRecords !== "undefined" ? mlRecords : null
         function onFlightEnded(stamp, kind, flights) {
             if (MLState.recordsOpen) return          // 비행 기록 view open: its own [기록부에 추가] is used
+            // v1.3.39→40: never over the screen while a vehicle is armed, flying or out of contact (a link loss
+            // also ends the record) — a small button waits instead, and the window opens once all is quiet
+            if (_ledgerBusy()) { _ledgerPending = stamp; return }
             ledgerDlg.openFor(stamp)
+        }
+    }
+    Connections {
+        target: MLState
+        function onLedgerTestRequested(stamp) {
+            var st = stamp !== "" ? stamp : (typeof mlRecords !== "undefined" ? mlRecords.stamp : "")
+            console.log("MLLEDGERTEST " + st + " busy " + _ledgerBusy())
+            if (_ledgerBusy()) { _ledgerPending = st; return }
+            ledgerDlg.openFor(st)
+        }
+    }
+    property string _ledgerPending: ""
+    function _ledgerBusy() {
+        var vs = QGroundControl.multiVehicleManager.vehicles
+        for (var i = 0; i < vs.count; i++) {
+            var v = vs.get(i)
+            if (v && (v.armed || v.flying || (v.vehicleLinkManager && v.vehicleLinkManager.communicationLost))) return true
+        }
+        return false
+    }
+    Timer {
+        interval: 2000; repeat: true
+        running: _ledgerPending !== ""
+        property int quiet: 0
+        onRunningChanged: quiet = 0
+        onTriggered: {
+            if (_ledgerBusy() || ledgerDlg.visible) { quiet = 0; return }
+            if (++quiet < 3) return                  // 6 s with every vehicle down and in contact
+            var st = _ledgerPending; _ledgerPending = ""
+            if (!MLState.recordsOpen) ledgerDlg.openFor(st)
         }
     }
 
@@ -660,6 +692,8 @@ Item {
         MLGuardMapLayer {
             map: mapControl
         }
+        // v1.3.40 예시 미션 routes while its panel is open
+        MLTplMapPreview { map: mapControl }
 
         // v1.3.24 command target ring on the map (2+ vehicles)
         MLActiveHalo { map: mapControl }
@@ -716,6 +750,9 @@ Item {
         anchors.leftMargin: _consoleVisible ? _m : 0
         anchors.right:      _consoleVisible ? systemsColumn.left : parent.right
         anchors.rightMargin: _consoleVisible ? _m : 0
+
+        // v1.3.40 예시 미션: a side panel inside the map area (the routes are drawn on the map, MLTplMapPreview)
+        MLMissionTplPanel { map: mapControl; z: QGroundControl.zOrderTopMost + 2 }
 
         // 고도 단면 (mission altitude profile), toggled from the map
         MLProfile {
@@ -1000,6 +1037,32 @@ Item {
         }
 
         // built-in demo: banner (always while running) and the control panel
+        // v1.3.40 the flight-log check waiting for every vehicle to be down (see _ledgerPending)
+        Rectangle {
+            id:                         ledgerWait
+            visible:                    _ledgerPending !== "" && !ledgerDlg.visible
+            z:                          QGroundControl.zOrderTopMost
+            anchors.horizontalCenter:   parent.horizontalCenter
+            anchors.top:                parent.top
+            anchors.topMargin:          _gap * 2
+            width:                      lwRow.implicitWidth + 24 * _u
+            height:                     32 * _u
+            radius:                     height / 2
+            color:                      MLTheme.panelSolid
+            border.color:               MLTheme.accent
+            Row {
+                id: lwRow
+                anchors.centerIn: parent
+                spacing: 8 * _u
+                MLText { text: qsTr("비행 기록 확인"); font.weight: Font.DemiBold; color: MLTheme.accent; anchors.verticalCenter: parent.verticalCenter }
+                MLText { text: qsTr("모든 기체가 내려오면 열립니다 · 지금 열기"); color: MLTheme.dim; font.pixelSize: MLTheme.fsSmall; anchors.verticalCenter: parent.verticalCenter }
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { var st = _ledgerPending; _ledgerPending = ""; ledgerDlg.openFor(st) }
+            }
+        }
         MLDemoBanner {
             id:                         demoBanner
             objectName:                 "mlmap_demobanner"
