@@ -1,0 +1,13 @@
+diff --git a/src/AutoPilotPlugins/PX4/SensorsComponentController.cc b/src/AutoPilotPlugins/PX4/SensorsComponentController.cc
+index 103aa8b..27dbcc1 100644
+--- a/src/AutoPilotPlugins/PX4/SensorsComponentController.cc
++++ b/src/AutoPilotPlugins/PX4/SensorsComponentController.cc
+@@ -137,7 +137,7 @@ void SensorsComponentController::_stopCalibration(SensorsComponentController::St
+         default:
+             // Assume failed
+             _hideAllCalAreas();
+-            QGC::showAppMessage(tr("Calibration failed. Calibration log will be displayed."));
++            // MobilityLab: the calibration screen shows the failure and opens the FC messages itself
+             break;
+     }
+ 
