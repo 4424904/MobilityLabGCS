@@ -4782,8 +4782,8 @@
   {
    "id": "w_min",
    "file": "w_min.wav",
-   "text": "분.",
-   "speak": "분.",
+   "text": "분 정도입니다.",
+   "speak": "분 정도입니다.",
    "en": "minutes left.",
    "level": 0,
    "group": "assist"
@@ -5070,8 +5070,8 @@
   {
    "id": "sw_unassigned",
    "file": "sw_unassigned.wav",
-   "text": "모드 지정 안 됨.",
-   "speak": "모드 지정 안 됨.",
+   "text": "이 칸은 지정된 모드가 없습니다.",
+   "speak": "이 칸은 지정된 모드가 없습니다.",
    "en": "No mode assigned.",
    "level": 1,
    "group": "setup"
@@ -5097,8 +5097,8 @@
   {
    "id": "motor_next",
    "file": "motor_next.wav",
-   "text": "다음 모터.",
-   "speak": "다음 모터.",
+   "text": "다음 모터입니다.",
+   "speak": "다음 모터입니다.",
    "en": "Next motor.",
    "level": 1,
    "group": "setup"
@@ -5133,8 +5133,8 @@
   {
    "id": "motor_test_off",
    "file": "motor_test_off.wav",
-   "text": "모터 시험 꺼짐.",
-   "speak": "모터 시험 꺼짐.",
+   "text": "모터 시험을 껐습니다.",
+   "speak": "모터 시험을 껐습니다.",
    "en": "Motor test off.",
    "level": 1,
    "group": "setup"
