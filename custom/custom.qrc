@@ -19,6 +19,7 @@
         <file alias="QGroundControl/FlightMap/PlanMapItems.qml">qml/overrides/PlanMapItems.qml</file>
         <file alias="QGroundControl/Controls/AppSettings.qml">qml/overrides/AppSettings.qml</file>
         <file alias="QGroundControl/Controls/QGCPopupDialog.qml">qml/overrides/QGCPopupDialog.qml</file>
+        <file alias="QGroundControl/Controls/QGCSimpleMessageDialog.qml">qml/overrides/QGCSimpleMessageDialog.qml</file>
         <file alias="QGroundControl/VehicleSetup/VehicleConfigView.qml">qml/overrides/VehicleConfigView.qml</file>
         <file alias="QGroundControl/VehicleSetup/VehicleSummary.qml">qml/overrides/VehicleSummary.qml</file>
         <file alias="QGroundControl/AnalyzeView/AnalyzeView.qml">qml/overrides/AnalyzeView.qml</file>

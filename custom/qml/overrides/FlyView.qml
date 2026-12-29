@@ -573,6 +573,7 @@ Item {
 
     Component.onCompleted: {
         mainWindow.criticalVehicleMessageHandler = function(message) { alertBanner.push(message) }
+        mainWindow.title = "MOBILITY LAB GCS"      // v1.3.41 the window title (was the program file name)
         // v1.3.29: the tool views (기체 · 기록·분석 · 설정) get the same top bar and tabs as this view
         mainWindow.mlDrawerHeaderHeight = Qt.binding(function() { return 52 * MLTheme.u })
         mainWindow.mlDrawerHeader = drawerBarComponent

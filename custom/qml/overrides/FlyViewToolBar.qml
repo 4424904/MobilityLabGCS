@@ -63,8 +63,12 @@ Item {
 
     QGCPalette { id: qgcPal }
 
+    // v1.3.41 QGC asks for its status drawer (e.g. after a refused arm): our vehicle status window instead
+    MLModeMenu { id: modeMenu }
+    MLVehicleStatusPopup { id: vStatusPop }
+
     function dropMainStatusIndicatorTool() {
-        mainStatusIndicator.dropMainStatusIndicator();
+        if (_activeVehicle) vStatusPop.openFor(_activeVehicle, null)
     }
 
     function _fv(fact) { if (!fact) return NaN; var v = fact.rawValue; return (v === undefined || v === null) ? NaN : Number(v) }
@@ -85,7 +89,7 @@ Item {
 
     readonly property int  _nV:         _vehicles ? _vehicles.count : 0
     readonly property bool _fleetCmd:   _nV > 1 && MLState.isAdvanced
-    readonly property var  _tabW:       ({ full: (MLState.isStandard ? 168 : 196) * u, mid: 132 * u, small: 100 * u, tiny: 60 * u })
+    readonly property var  _tabW:       ({ full: 214 * u, mid: 168 * u, small: 118 * u, tiny: 60 * u })   // v1.3.41 mode chip + state line
     readonly property real _selW:       176 * u
     readonly property real _selNarrowW: 116 * u
     readonly property real _safety:     12 * u          // never plan to the last pixel (rounding, font hinting)
@@ -292,7 +296,10 @@ Item {
         Item {
             id:     statusSeg
             objectName: "mlbar_status"
-            width:  Math.ceil(statusRow.implicitWidth + 24 * u)
+            // v1.3.41 QGC's main status + flight-mode menu are no longer shown: each vehicle tab carries its own
+            // state, mode (menu) and messages. Kept (hidden) for QGC code that still reads them.
+            visible: false
+            width:  0
             height: parent.height
             Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: MLTheme.line }
             Rectangle { anchors.bottom: parent.bottom; width: parent.width - 1; height: 2 * u; color: control._mainStatusBGColor }
@@ -339,51 +346,120 @@ Item {
                 Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: MLTheme.line }
                 // the selected vehicle is the command target: accent underline in every form
                 Rectangle { visible: tab._active; anchors.bottom: parent.bottom; width: parent.width; height: 3 * u; color: MLTheme.accent }
+                // v1.3.41 vehicle colour stripe (same colour as on the map)
+                Rectangle {
+                    visible: tab.variant !== "tiny"
+                    x: 6 * u; anchors.verticalCenter: parent.verticalCenter
+                    width: 3 * u; height: parent.height - 18 * u; radius: 1.5 * u
+                    color: tab.object ? MLTheme.vehicleColor(tab.object.id) : "transparent"
+                }
+                readonly property var _st: MLReadiness.stateOf(object)
+                readonly property real _batt: object && object.batteries.count > 0 ? control._fv(object.batteries.get(0).percentRemaining) : NaN
+                property int _msgRev: 0
+                readonly property int _probs: { _msgRev; return object && typeof mlFcMsgs !== "undefined" ? mlFcMsgs.unreadProblems(object.id) : 0 }
+                Connections {
+                    target: typeof mlFcMsgs !== "undefined" ? mlFcMsgs : null
+                    function onChanged(sysid) { if (tab.object && sysid === tab.object.id) tab._msgRev++ }
+                }
                 Column {
+                    z:                      2       // the mode chip and the state line take their own clicks
                     visible:                tab.variant !== "tiny"
                     anchors.left:           parent.left
-                    anchors.leftMargin:     (tab.variant === "full" ? 18 : 12) * u
+                    anchors.leftMargin:     16 * u
                     anchors.right:          parent.right
                     anchors.rightMargin:    8 * u
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing:                2 * u
+                    spacing:                3 * u
+                    // line 1: UAV nn · [mode ▾]
                     Row {
                         width: parent.width
-                        spacing: 8 * u
+                        spacing: 7 * u
                         Text {
                             id:             tabNum
+                            anchors.verticalCenter: parent.verticalCenter
                             text:           "UAV " + tab._num
-                            color:          tab._lost ? MLTheme.warning : (tab._active ? MLTheme.accent : MLTheme.label)
+                            color:          tab._lost ? MLTheme.warning : (tab._active ? MLTheme.bright : MLTheme.label)
                             font.family:    MLTheme.mono
                             font.pixelSize: MLTheme.fsSmall
-                            font.weight:    tab._active ? Font.DemiBold : Font.Normal
+                            font.weight:    Font.DemiBold
                         }
-                        MLText {
-                            visible:        tab.variant === "full" || tab.variant === "mid"
-                            width:          Math.max(0, parent.width - tabNum.implicitWidth - 8 * u)
-                            text:           tab.object ? MLTheme.vehicleTypeName(tab.object) : ""
-                            color:          tab._active ? MLTheme.bright : MLTheme.label
-                            font.weight:    tab._active ? Font.DemiBold : Font.Normal
+                        Rectangle {
+                            id: modeChip2
+                            objectName: "mlbar_mode"
+                            visible: !!tab.object && !tab._lost
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(mTxt.implicitWidth + 22 * u, parent.width - tabNum.implicitWidth - 8 * u)
+                            height: 20 * u; radius: 10 * u
+                            color: modeMa.containsMouse ? MLTheme.tile : "transparent"
+                            border.color: MLTheme.alpha(tab._st.key === "flying" ? MLTheme.ok : MLTheme.label, 0.6)
+                            MLText {
+                                id: mTxt
+                                anchors.verticalCenter: parent.verticalCenter; x: 8 * u
+                                width: parent.width - 20 * u; elide: Text.ElideRight
+                                text: tab.object ? tab.object.flightMode : ""
+                                color: tab._st.key === "flying" ? MLTheme.ok : MLTheme.text
+                                font.pixelSize: MLTheme.fsLabel
+                            }
+                            Text { anchors.right: parent.right; anchors.rightMargin: 6 * u; anchors.verticalCenter: parent.verticalCenter; text: "▾"; color: MLTheme.dim; font.pixelSize: 10 * u }
+                            MouseArea {
+                                id: modeMa; z: 3
+                                anchors.fill: parent; anchors.margins: -3 * u
+                                hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: modeMenu.openFor(tab.object, modeChip2)
+                            }
                         }
                     }
-                    Text {
-                        width:          parent.width
-                        elide:          Text.ElideRight
-                        text: {
-                            var v = tab.object
-                            if (!v) return ""
-                            if (tab._lost) return qsTr("통신 두절")
-                            if (control._cfg.cells === false) {
-                                var p = v.batteries.count > 0 ? control._fv(v.batteries.get(0).percentRemaining) : NaN
-                                return v.flightMode + (isNaN(p) ? "" : " · " + p.toFixed(0) + "%")
+                    // line 2: ● state · alt · battery · messages
+                    Item {
+                        width: parent.width; height: 16 * u
+                        Row {
+                            id: stRow
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6 * u
+                            Rectangle { width: 7 * u; height: width; radius: width / 2; color: tab._st.tone; anchors.verticalCenter: parent.verticalCenter }
+                            MLText {
+                                id: stTxt
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: tab._st.text; color: tab._st.key === "notready" || tab._st.key === "lost" ? MLTheme.warning : MLTheme.label
+                                font.pixelSize: MLTheme.fsLabel
                             }
-                            if (tab.variant !== "full") return v.flightMode
-                            var a = control._fv(v.altitudeRelative), s = control._fv(v.groundSpeed)
-                            return v.flightMode + " · " + (isNaN(a) ? "—" : a.toFixed(0) + " m") + " · " + (isNaN(s) ? "—" : s.toFixed(1) + " m/s")
+                            MLText {
+                                visible: tab.variant === "full" && tab._st.key !== "lost" && !!tab.object && (tab.object.armed || tab.object.flying)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: { var a = tab.object ? control._fv(tab.object.altitudeRelative) : NaN; return isNaN(a) ? "" : a.toFixed(0) + " m" }
+                                color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; font.family: MLTheme.mono
+                            }
+                            Row {
+                                visible: !isNaN(tab._batt) && tab.variant !== "small" && tab._st.key !== "lost"
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 3 * u
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 20 * u; height: 8 * u; radius: 2 * u; color: "transparent"; border.color: MLTheme.dim
+                                    Rectangle {
+                                        x: 1.5 * u; y: 1.5 * u; height: parent.height - 3 * u
+                                        width: Math.max(0, (parent.width - 3 * u) * Math.min(100, Math.max(0, tab._batt)) / 100)
+                                        radius: 1 * u
+                                        color: tab._batt < 25 ? MLTheme.warning : (tab._batt < 40 ? MLTheme.caution : MLTheme.ok)
+                                    }
+                                }
+                                MLText { anchors.verticalCenter: parent.verticalCenter; text: tab._batt.toFixed(0) + "%"; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel; font.family: MLTheme.mono }
+                            }
                         }
-                        color:          tab._lost ? MLTheme.warning : MLTheme.dim
-                        font.family:    MLTheme.mono
-                        font.pixelSize: MLTheme.fsLabel
+                        Rectangle {
+                            visible: tab._probs > 0 && tab.variant !== "small"
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                            width: pTxt.implicitWidth + 10 * u; height: 15 * u; radius: 7.5 * u
+                            color: MLTheme.alpha(MLTheme.warning, 0.18); border.color: MLTheme.alpha(MLTheme.warning, 0.6)
+                            Text { id: pTxt; anchors.centerIn: parent; text: tab._probs; color: MLTheme.warning; font.pixelSize: MLTheme.fsLabel; font.family: MLTheme.mono; font.weight: Font.DemiBold }
+                        }
+                        MouseArea {
+                            id: stMa; z: 3
+                            objectName: "mlbar_state"
+                            anchors.fill: parent
+                            hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: vStatusPop.openFor(tab.object, tab)
+                        }
                     }
                 }
                 // tiny: number and a state dot (green ready, cyan armed, red link lost)
@@ -411,9 +487,9 @@ Item {
                     cursorShape:    Qt.PointingHandCursor
                     onClicked:      QGroundControl.multiVehicleManager.activeVehicle = tab.object
                 }
-                ToolTip.visible: tab.variant !== "full" && tabMouse.containsMouse
+                ToolTip.visible: tab.variant !== "full" && tabMouse.containsMouse && !modeMa.containsMouse && !stMa.containsMouse
                 ToolTip.delay:   400
-                ToolTip.text:    tab.object ? MLTheme.uavName(tab.object.id) + " · " + MLTheme.vehicleTypeName(tab.object) + "\n" + (tab._lost ? qsTr("통신 두절") : tab.object.flightMode) + (tab._active ? "\n" + qsTr("선택됨 · 명령 대상") : "") : ""
+                ToolTip.text:    tab.object ? MLTheme.uavName(tab.object.id) + " · " + MLTheme.vehicleTypeName(tab.object) + "\n" + (tab._lost ? qsTr("통신 두절") : tab.object.flightMode + " · " + tab._st.text) + (tab._active ? "\n" + qsTr("선택됨 · 명령 대상") : "\n" + qsTr("누르면 명령 대상")) : ""
             }
         }
 

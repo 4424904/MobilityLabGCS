@@ -62,6 +62,8 @@ set(CUSTOM_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLConnInfo.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLConnInfo.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLCapture.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFcMessages.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFcMessages.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLCapture.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFrameLimiter.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/src/MLFrameLimiter.h

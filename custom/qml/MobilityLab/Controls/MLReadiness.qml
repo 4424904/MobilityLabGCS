@@ -18,6 +18,25 @@ QtObject {
     }
 
     // the seven checks of the integrated pre-flight check (unchanged from v1.0)
+    // v1.3.41 one vehicle's state in a word for the top-bar tab (replaces QGC's main status text):
+    // { key: lost|flying|landing|armed|ready|caution|notready|wait, text, tone }
+    function stateOf(v) {
+        if (!v) return { key: "none", text: "", tone: MLTheme.dim }
+        if (v.vehicleLinkManager && v.vehicleLinkManager.communicationLost) return { key: "lost", text: qsTr("통신 두절"), tone: MLTheme.warning }
+        if (v.armed) {
+            if (v.flying) return { key: "flying", text: qsTr("비행 중"), tone: MLTheme.ok }
+            if (v.landing) return { key: "landing", text: qsTr("착륙 중"), tone: MLTheme.caution }
+            return { key: "armed", text: qsTr("시동 걸림"), tone: MLTheme.accent }
+        }
+        var hc = v.healthAndArmingCheckReport
+        if (hc && hc.supported) {
+            if (!hc.canArm) return { key: "notready", text: qsTr("준비 안 됨"), tone: MLTheme.warning }
+            if (hc.hasWarningsOrErrors) return { key: "caution", text: qsTr("준비됨 · 주의"), tone: MLTheme.caution }
+            return { key: "ready", text: qsTr("이륙 준비됨"), tone: MLTheme.accent }
+        }
+        if (v.readyToFlyAvailable) return v.readyToFly ? { key: "ready", text: qsTr("이륙 준비됨"), tone: MLTheme.accent } : { key: "notready", text: qsTr("준비 안 됨"), tone: MLTheme.warning }
+        return { key: "wait", text: qsTr("대기"), tone: MLTheme.dim }
+    }
     function checks(v, pf, mc, hasGuard) {
         var r = []
         var lost = v.vehicleLinkManager.communicationLost

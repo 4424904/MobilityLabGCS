@@ -6,6 +6,7 @@
 #include "MLLinkWatch.h"
 #include "MLConnInfo.h"
 #include "MLCapture.h"
+#include "MLFcMessages.h"
 #include "MLFrameLimiter.h"
 #include "MLMissionTemplates.h"
 #include "MLPlanEdit.h"
@@ -275,6 +276,8 @@ QQmlApplicationEngine *MLPlugin::createQmlApplicationEngine(QObject *parent)
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlVersion"), QStringLiteral(ML_GCS_VERSION));
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlNumericFamily"), s_numericFamily);
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlMap"), new MLMapService(this));
+    // v1.3.41 flight-controller messages per vehicle, in plain Korean (top-bar vehicle status window)
+    _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlFcMsgs"), new MLFcMessages(this));
     // built-in demo (simulated vehicles on an in-process link; real links blocked while it runs)
     auto *demo = new MLDemo(this);
     _qmlEngine->rootContext()->setContextProperty(QStringLiteral("mlDemo"), demo);
