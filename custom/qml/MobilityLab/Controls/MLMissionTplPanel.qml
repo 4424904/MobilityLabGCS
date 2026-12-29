@@ -126,7 +126,7 @@ Item {
     }
     function minutes(sec) { return sec >= 60 ? qsTr("약 %1분 %2초").arg(Math.floor(sec / 60)).arg(sec % 60) : qsTr("약 %1초").arg(sec) }
 
-    onVisibleChanged: { if (visible) { count = Math.max(1, Math.min(4, connectedIds().length || 1)); resetChoice() } else MLState.tplPreview = ({}) }
+    onVisibleChanged: { if (visible) { count = Math.max(1, Math.min(4, connectedIds().length || 1)); resetChoice() } else { MLState.tplPreview = ({}); if (_pausedFollow) { _pausedFollow = false; MLState.mapFollowPaused = false } } }
 
     // v1.3.40 the map shows the whole preview in the open part left of this panel (moves only when something is
     // outside it, so the operator's own pan/zoom is kept while the preview fits)
@@ -164,6 +164,8 @@ Item {
         var mid = QtPositioning.coordinate((minLa + maxLa) / 2, (minLo + maxLo) / 2)
         var ew = QtPositioning.coordinate(mid.latitude, minLo).distanceTo(QtPositioning.coordinate(mid.latitude, maxLo))
         var ns = QtPositioning.coordinate(minLa, mid.longitude).distanceTo(QtPositioning.coordinate(maxLa, mid.longitude))
+        // looking at the preview: vehicle follow waits (it pulled the map straight back); resumes when this closes
+        if (MLState.mapFollow && !MLState.mapFollowPaused) { MLState.mapFollowPaused = true; _pausedFollow = true }
         var mpp = Math.max(Math.max(ew, 20) * 1.2 / (right - left), Math.max(ns, 20) * 1.2 / (bottom - top))
         var z = Math.log(156543.03392 * Math.cos(mid.latitude * Math.PI / 180) / mpp) / Math.LN2
         map.zoomLevel = Math.max(3, Math.min(20, z))
@@ -172,7 +174,9 @@ Item {
         var want = Qt.point((left + right) / 2, (top + bottom) / 2)
         var c = map.toCoordinate(Qt.point(map.width - want.x, map.height - want.y), false)
         if (c.isValid) map.center = c
+        console.log("MLTPLFIT zoom " + map.zoomLevel.toFixed(2) + " centre " + map.center.latitude.toFixed(6) + "," + map.center.longitude.toFixed(6))
     }
+    property bool _pausedFollow: false
     onCountChanged: resetChoice()
     Connections {
         target: root.have ? mlMissionTpl : null
