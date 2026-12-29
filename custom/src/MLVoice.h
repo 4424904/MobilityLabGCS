@@ -91,6 +91,8 @@ public:
     // v1.3.42: step guidance (sensor calibration): the phrases in order as one announcement, spoken at once
     // (no hold-off); a newer guidance replaces one still waiting. Callers speak only on the FC's own messages.
     Q_INVOKABLE void guide(const QStringList &ids, int level = 1);
+    // v1.3.44 flight-mode switch check (setup page): "스위치 N단." + that slot's mode, as the FC reports the switch
+    Q_INVOKABLE void modeSwitch(int position, const QString &modeName);
     QString lastAlertText() const { return _lastAlert.text.isEmpty() ? _lastAlert.id : _lastAlert.text; }
     bool hasLastAlert() const { return !_lastAlert.files.isEmpty() || !_lastAlert.text.isEmpty(); }
     /// copy a voice pack folder (with voicepack.json) into the app's voice pack folder; returns "" or an error
@@ -134,6 +136,11 @@ private:
     void _attach(Vehicle *v);
     void _detach(Vehicle *v);
     void _pollVehicles();
+    void _callouts(Vehicle *v);   // v1.3.44 landing altitude and battery step callouts
+    void _paramWritten(Vehicle *v, const QString &name, bool ok);   // v1.3.44 parameter save result
+    QHash<Vehicle *, QStringList> _paramOk;
+    QHash<Vehicle *, QStringList> _paramFail;
+    QHash<Vehicle *, QTimer *> _paramTimer;
 
     struct VState {
         QString mode;
@@ -144,6 +151,11 @@ private:
         bool reachedLast = false;
         int index = -1;
         QString modeSaid;    // last flight mode announced (no repeat of the same mode)
+        // v1.3.44 callouts
+        double lastAlt = qQNaN();   // altitude above home at the previous poll [m]
+        int altNext = 0;            // index into kAltCallouts still to be said while descending
+        int battNext = 0;           // index into kBattCallouts still to be said
+        double lastPct = qQNaN();
     };
     QHash<Vehicle *, VState> _vs;
     QTimer _poll;

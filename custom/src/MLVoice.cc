@@ -3,6 +3,7 @@
 
 #include "AppSettings.h"
 #include "AudioOutput.h"
+#include "ParameterManager.h"
 #include "SettingsManager.h"
 #include "FactGroup.h"
 #include "MissionItem.h"
@@ -244,7 +245,7 @@ MLVoice::MLVoice(QObject *parent)
             });
         });
     }
-    _poll.setInterval(1000);
+    _poll.setInterval(500);     // v1.3.44: altitude callouts while descending
     connect(&_poll, &QTimer::timeout, this, &MLVoice::_pollVehicles);
     _poll.start();
     _devices = new QMediaDevices(this);
@@ -463,6 +464,11 @@ void MLVoice::_attach(Vehicle *v)
         if (!lost && st.lost) event(QStringLiteral("link_back"), v->id());
         st.lost = lost;               // the loss itself is announced by the alert centre (emergency level)
     });
+    // v1.3.44 the vehicle confirmed (or refused) a parameter write from this GCS
+    if (ParameterManager *pm = v->parameterManager()) {
+        connect(pm, &ParameterManager::_paramSetSuccess, this, [this, v](int, const QString &n) { _paramWritten(v, n, true); });
+        connect(pm, &ParameterManager::_paramSetFailure, this, [this, v](int, const QString &n) { _paramWritten(v, n, false); });
+    }
     connect(v, &Vehicle::textMessageReceived, this, [this, v](int, int, int severity, QString, QString) {
         // MAV_SEVERITY: 0 emergency, 1 alert, 2 critical — reported by the vehicle itself
         if (severity <= 1 && v->flying()) {
@@ -518,6 +524,7 @@ void MLVoice::_pollVehicles()
         Vehicle *v = qobject_cast<Vehicle *>(vl->get(i));
         if (!v) continue;
         if (!_vs.contains(v)) _attach(v);
+        _callouts(v);
         VState &st = _vs[v];
         FactGroup *g = v->getFactGroup(QStringLiteral("gps"));
         Fact *lock = g ? g->getFact(QStringLiteral("lock")) : nullptr;
@@ -535,7 +542,7 @@ void MLVoice::_pollVehicles()
 void MLVoice::setEnabled(bool v) { if (v != _enabled) { _enabled = v; if (!v) stop(); _applyQgcMute(); _save(); emit settingsChanged(); } }
 bool MLVoice::general() const
 {
-    for (const char *k : {"conn", "arm", "flight", "mission", "mode", "plan", "demo", "cal"}) {
+    for (const char *k : {"conn", "arm", "flight", "mission", "mode", "plan", "demo", "cal", "setup"}) {
         if (_muted.contains(QLatin1String(k))) return false;
     }
     return true;
@@ -559,6 +566,7 @@ QVariantList MLVoice::topics() const
         {"mode", QT_TR_NOOP("비행 모드"), "Flight modes", false},
         {"plan", QT_TR_NOOP("미션 저장·전송"), "Mission files and upload", false},
         {"cal", QT_TR_NOOP("센서 보정 안내"), "Sensor calibration", false},
+        {"setup", QT_TR_NOOP("기체 설정 안내"), "Vehicle setup", false},
         {"acact", QT_TR_NOOP("ACACT 안내"), "ACACT", false},
         {"demo", QT_TR_NOOP("데모·기록"), "Demo and records", false},
         {"battery", QT_TR_NOOP("배터리 경고"), "Battery warnings", true},
@@ -602,6 +610,11 @@ QString MLVoice::topicOf(const QString &id)
     const QString base = id.section(QLatin1Char('@'), 0, 0);
     if (base.startsWith(QLatin1String("mode_"))) return QStringLiteral("mode");
     if (base.startsWith(QLatin1String("cal_"))) return QStringLiteral("cal");
+    if (base.startsWith(QLatin1String("alt_"))) return QStringLiteral("flight");
+    if (base == QLatin1String("batt_50") || base == QLatin1String("batt_30")) return QStringLiteral("battery");
+    if (base.startsWith(QLatin1String("param_")) || base == QLatin1String("orient_saved")) return QStringLiteral("setup");
+    if (base.startsWith(QLatin1String("rc_cal")) || base.startsWith(QLatin1String("sw_")) || base.startsWith(QLatin1String("motor_"))
+        || base.startsWith(QLatin1String("fw_"))) return QStringLiteral("setup");
     if (base.startsWith(QLatin1String("acact_")) || base == QLatin1String("operator_ctrl")) return QStringLiteral("acact");
     return m.value(base, QStringLiteral("danger"));
 }
@@ -863,6 +876,15 @@ void MLVoice::sayParts(const QString &key, const QStringList &parts, int level, 
         emit lastAlertChanged();
     }
     _insert(it);
+}
+
+void MLVoice::modeSwitch(int position, const QString &modeName)
+{
+    if (position < 1 || position > 6) return;
+    QString m = modeName.trimmed();
+    QString pid = (m.isEmpty() || m.compare(QLatin1String("Unassigned"), Qt::CaseInsensitive) == 0) ? QStringLiteral("sw_unassigned") : phraseForMode(m);
+    if (pid.isEmpty() || pid == QLatin1String("mode_other")) pid = QStringLiteral("sw_other");
+    guide({QStringLiteral("sw_pos_%1").arg(position), pid});
 }
 
 void MLVoice::guide(const QStringList &ids, int level)
@@ -1169,4 +1191,102 @@ void MLVoice::_setTtsStatus(const QString &st)
     _ttsStatus = st;
     qCWarning(MLVoiceLog).noquote() << "MLVOICE tts status" << st;
     emit ttsStatusChanged();
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// v1.3.44 callouts from what the vehicle reports
+//  * descending to land (land / return / precision land mode, sinking faster than 0.3 m/s): 10, 5, 2 m above
+//    the take-off point, once each per descent. The FC's own altitude above home — not height above the ground
+//    under the vehicle — so the phrase says "고도" and the screen shows the same value.
+//  * battery: 50 % and 30 % once each per flight, with the FC's remaining-time estimate when it sends one.
+// ---------------------------------------------------------------------------------------------------------
+static const int kAltCallouts[] = {10, 5, 2};
+static const int kBattCallouts[] = {50, 30};
+
+void MLVoice::_callouts(Vehicle *v)
+{
+    if (!_vs.contains(v)) return;
+    VState &st = _vs[v];
+    const int id = v->id();
+    // altitude
+    const double alt = v->altitudeRelative()->rawValue().toDouble();
+    const double climb = v->climbRate()->rawValue().toDouble();
+    const QString m = v->flightMode();
+    const bool landingMode = m == v->landFlightMode() || m == v->rtlFlightMode() || m == v->smartRTLFlightMode()
+                             || m.contains(QLatin1String("Precision Land"), Qt::CaseInsensitive) || m.contains(QLatin1String("Land"), Qt::CaseInsensitive);
+    // a mission's own landing step (MAV_CMD_NAV_LAND = 21 / VTOL land 85) flown in mission mode
+    bool missionLand = false;
+    if (m == v->missionFlightMode() && v->missionManager()) {
+        const auto &items = v->missionManager()->missionItems();
+        const int ci = v->missionManager()->currentIndex();
+        if (ci >= 0 && ci < items.size()) missionLand = items[ci]->command() == 21 || items[ci]->command() == 85;
+    }
+    if (!v->flying() || !qIsFinite(alt) || alt > kAltCallouts[0] + 3) {
+        st.altNext = 0;                         // reset above 13 m and on the ground
+    } else if ((landingMode || missionLand) && climb < -0.3 && qIsFinite(st.lastAlt)) {
+        while (st.altNext < int(sizeof(kAltCallouts) / sizeof(int)) && alt <= kAltCallouts[st.altNext]) {
+            const int a = kAltCallouts[st.altNext];
+            // crossed just now (not already far below when the descent was first seen)
+            if (st.lastAlt > a && alt > a - 3) event(QStringLiteral("alt_%1").arg(a), id);
+            st.altNext++;
+        }
+    }
+    st.lastAlt = alt;
+    // battery
+    if (v->batteries()->count() > 0) {
+        FactGroup *b = qobject_cast<FactGroup *>(v->batteries()->get(0));
+        Fact *pf = b ? b->getFact(QStringLiteral("percentRemaining")) : nullptr;
+        const double pct = pf ? pf->rawValue().toDouble() : qQNaN();
+        if (!v->armed()) {
+            st.battNext = 0;                    // a new flight (battery swapped) starts over
+        } else if (qIsFinite(pct) && pct > 0 && qIsFinite(st.lastPct)) {
+            while (st.battNext < int(sizeof(kBattCallouts) / sizeof(int)) && pct <= kBattCallouts[st.battNext]) {
+                const int p = kBattCallouts[st.battNext];
+                if (st.lastPct > p) {
+                    Fact *tf = b->getFact(QStringLiteral("timeRemaining"));
+                    const double secs = tf ? tf->rawValue().toDouble() : 0;
+                    const QString head = QStringLiteral("batt_%1").arg(p);
+                    const QString headN = head + QLatin1Char('@') + QString::number(id);
+                    const int mins = qIsFinite(secs) && secs >= 60 && secs < 100 * 60 ? int(secs / 60) : -1;
+                    QStringList parts{_phrases.contains(headN) ? headN : head};
+                    QString text = _phrases.value(parts.first()).text;
+                    if (mins > 0) {
+                        parts << QStringLiteral("w_time_left") << QStringLiteral("num_%1").arg(mins) << QStringLiteral("w_min");
+                        text += QLatin1Char(' ') + tr("남은 비행 시간 약 %1분.").arg(mins);
+                    }
+                    if (!_muted.contains(QStringLiteral("battery"))) sayParts(head, parts, 1, text, id, true);
+                }
+                st.battNext++;
+            }
+        }
+        st.lastPct = pct;
+    }
+}
+
+void MLVoice::_paramWritten(Vehicle *v, const QString &name, bool ok)
+{
+    (ok ? _paramOk : _paramFail)[v] << name;
+    QTimer *t = _paramTimer.value(v);
+    if (!t) {
+        t = new QTimer(this);
+        t->setSingleShot(true);
+        t->setInterval(1200);             // one announcement for a batch of writes (a page saves several at once)
+        connect(t, &QTimer::timeout, this, [this, v]() {
+            const QStringList okl = _paramOk.take(v), bad = _paramFail.take(v);
+            if (!_vs.contains(v)) return;
+            const int id = v->id();
+            if (!bad.isEmpty()) {
+                event(QStringLiteral("param_fail"), id);
+            } else if (!okl.isEmpty()) {
+                bool orient = false;
+                for (const QString &n : okl) {
+                    if (n == QLatin1String("SENS_BOARD_ROT") || (n.startsWith(QLatin1String("CAL_MAG")) && n.endsWith(QLatin1String("_ROT")))
+                        || n == QLatin1String("AHRS_ORIENTATION") || n.startsWith(QLatin1String("COMPASS_ORIENT"))) orient = true;
+                }
+                event(orient ? QStringLiteral("orient_saved") : QStringLiteral("param_saved"), id);
+            }
+        });
+        _paramTimer.insert(v, t);
+    }
+    t->start();
 }
