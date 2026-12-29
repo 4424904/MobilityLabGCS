@@ -25,6 +25,7 @@ Item {
         model: 4
         delegate: QtObject {
             id: slot
+            readonly property int n: index
             readonly property var v: root.on && index < root.pv.vehicles.length ? root.pv.vehicles[index] : null
             readonly property color col: v ? MLTheme.vehicleColor(v.sysid) : "white"
             property var halo: MapPolyline {
@@ -45,7 +46,9 @@ Item {
                     width: 16 * root.u; height: 16 * root.u
                     Rectangle { anchors.fill: parent; color: String(slot.col); border.color: "white"; border.width: 2 }
                     Rectangle {
-                        x: parent.width + 4 * root.u; y: -2 * root.u
+                        // odd slots label to the left: two launch points a few metres apart kept covering each other
+                        x: slot.n % 2 === 0 ? -width - 4 * root.u : parent.width + 4 * root.u
+                        y: -2 * root.u
                         width: lbl.implicitWidth + 10 * root.u; height: lbl.implicitHeight + 4 * root.u; radius: 3 * root.u
                         color: MLTheme.alpha("#000000", 0.7)
                         MLText {
