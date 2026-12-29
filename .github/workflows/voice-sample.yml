@@ -1,0 +1,44 @@
+name: Voice samples — natural wording and settings (Supertonic)
+
+# Base speech only (no person's voice): the same sample sentences with several speeds / steps / voices,
+# for listening comparisons after offline voice conversion. → voice-sample
+
+on:
+  push:
+    branches: ['voice-sample-run']
+
+permissions:
+  contents: write
+
+jobs:
+  samples:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Tools
+        run: |
+          python -m pip install -q --upgrade pip
+          pip install -q supertonic soundfile numpy huggingface_hub
+      - name: Samples
+        env:
+          OUT_SR: '24000'
+        run: |
+          for sd in 1 2 3; do
+            SEED=$sd python tools/voice/make_base_supertonic.py tools/voice/samples_v5.json out/B_F4_080_16_k$sd supertonic-3 F4 0.8 16 > /dev/null
+            SEED=$sd python tools/voice/make_base_supertonic.py tools/voice/samples_v5.json out/C_F4_100_32_k$sd supertonic-3 F4 1.0 32 > /dev/null
+            SEED=$sd python tools/voice/make_base_supertonic.py tools/voice/samples_v5.json out/D_F2_100_32_k$sd supertonic-3 F2 1.0 32 > /dev/null
+            SEED=$sd python tools/voice/make_base_supertonic.py tools/voice/samples_v5.json out/E_F5_100_32_k$sd supertonic-3 F5 1.0 32 > /dev/null
+          done
+          ls out
+      - name: Publish → voice-sample
+        run: |
+          cd out
+          echo "Supertonic 3 (OpenRAIL-M) samples · $(date -u +%FT%TZ) · ${GITHUB_SHA::7}" > README.txt
+          git init -q . && git checkout -q -b voice-sample
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A && git commit -qm "voice samples ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" voice-sample
