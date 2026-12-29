@@ -259,6 +259,20 @@ Rectangle {
         }
     }
 
+    // v1.3.42 a page that switches its own sections (sensor calibration tabs): the side list follows
+    Connections {
+        target: MLState
+        function onSetupSectionPicked(sectionId) {
+            if (!_activeVehicle || _selectedComponentIndex < 0) return
+            var c = _activeVehicle.autopilotPlugin.vehicleComponents[_selectedComponentIndex]
+            var i = c ? c.sectionIds.indexOf(sectionId) : -1
+            if (i < 0) return
+            _selectedSectionIndex = i
+            // keep the page's filter equal, so picking another section in the list later still reaches the page
+            if (panelLoader.item && typeof panelLoader.item.sectionIdFilter !== "undefined") panelLoader.item.sectionIdFilter = sectionId
+        }
+    }
+
     Connections {
         target: QGroundControl.corePlugin
         function onShowAdvancedUIChanged(showAdvancedUI) {

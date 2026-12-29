@@ -230,6 +230,7 @@ QtObject {
     // v1.3.19 예시 미션 (MLMissionTplPanel) and voice assist (MLVoiceAssist)
     property bool missionTplOpen: false
     signal ledgerTestRequested(string stamp)      // test hook (MLTestCmd "ledger")
+    signal setupSectionPicked(string sectionId)  // v1.3.42 a setup page changed its own section (side list follows)
     signal calTestRequested(string type)          // v1.3.42 test command: start a sensor calibration
     property var tplPreview: ({})          // v1.3.40 예시 미션 preview drawn on the map (MLTplMapPreview)
     property bool planMoveAll: false

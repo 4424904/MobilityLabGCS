@@ -42,7 +42,10 @@ Item {
         if (sectionIdFilter !== "" && !active) { sel = sectionIdFilter; result = "" }
         controller.resetSidesToIdle()
     }
-    onSelChanged: if (!active) controller.resetSidesToIdle()
+    onSelChanged: {
+        if (!active) controller.resetSidesToIdle()
+        if (sel !== sectionIdFilter) MLState.setupSectionPicked(sel)
+    }
 
     function typeOfSel(s) {
         return ({ "Compass": "mag", "Gyroscope": "gyro", "Accelerometer": "accel", "Level Horizon": "level", "Airspeed": "airspeed" })[s] || ""
@@ -424,7 +427,7 @@ Item {
                                 height: 120 * root.u
                                 side: modelData
                                 calState: { controller.orientationCalSidesStateChanged; return root.sideState(modelData) }
-                                next: root.active && root.nowSide() === "" && root.nextSide() === modelData
+                                next: root.active && root.sided(root.runType) && root.nowSide() === "" && root.nextSide() === modelData
                                 rotating: root.runType === "mag"
                             }
                         }

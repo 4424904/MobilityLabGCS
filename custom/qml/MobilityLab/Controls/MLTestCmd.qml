@@ -61,7 +61,7 @@ Item {
                     else if (p[2] === "rec") mlCapture.stopRecording()
                     continue
                 }
-                // v1.3.42 sensor calibration: "<n> calfail" (demo: fail the running one), "<n> cal <gyro|accel|mag|level|airspeed>"
+                // v1.3.42 sensor calibration: "<n> calfail 0" (demo: fail the running one), "<n> cal <gyro|accel|mag|level|airspeed>"
                 // (as if the operator pressed start on the calibration screen)
                 if (p[1] === "calfail" && typeof mlDemo !== "undefined" && mlDemo.active) { mlDemo.calFail(); continue }
                 if (p[1] === "cal") { MLState.calTestRequested(p[2] || ""); continue }
