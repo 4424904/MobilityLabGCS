@@ -4544,6 +4544,672 @@
    "en": "All vehicles in position. Formation ready to go.",
    "level": 1,
    "group": "plan"
+  },
+  {
+   "id": "alt_10",
+   "file": "alt_10.wav",
+   "text": "고도 10미터.",
+   "speak": "고도 십 미터.",
+   "en": "Vehicle altitude 10 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_10@1",
+   "file": "alt_10@1.wav",
+   "text": "1번 기체, 고도 10미터.",
+   "speak": "일번 기체, 고도 십 미터.",
+   "en": "Vehicle 1 altitude 10 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_10@2",
+   "file": "alt_10@2.wav",
+   "text": "2번 기체, 고도 10미터.",
+   "speak": "이번 기체, 고도 십 미터.",
+   "en": "Vehicle 2 altitude 10 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_10@3",
+   "file": "alt_10@3.wav",
+   "text": "3번 기체, 고도 10미터.",
+   "speak": "삼번 기체, 고도 십 미터.",
+   "en": "Vehicle 3 altitude 10 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_10@4",
+   "file": "alt_10@4.wav",
+   "text": "4번 기체, 고도 10미터.",
+   "speak": "사번 기체, 고도 십 미터.",
+   "en": "Vehicle 4 altitude 10 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_5",
+   "file": "alt_5.wav",
+   "text": "고도 5미터.",
+   "speak": "고도 오 미터.",
+   "en": "Vehicle altitude 5 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_5@1",
+   "file": "alt_5@1.wav",
+   "text": "1번 기체, 고도 5미터.",
+   "speak": "일번 기체, 고도 오 미터.",
+   "en": "Vehicle 1 altitude 5 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_5@2",
+   "file": "alt_5@2.wav",
+   "text": "2번 기체, 고도 5미터.",
+   "speak": "이번 기체, 고도 오 미터.",
+   "en": "Vehicle 2 altitude 5 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_5@3",
+   "file": "alt_5@3.wav",
+   "text": "3번 기체, 고도 5미터.",
+   "speak": "삼번 기체, 고도 오 미터.",
+   "en": "Vehicle 3 altitude 5 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_5@4",
+   "file": "alt_5@4.wav",
+   "text": "4번 기체, 고도 5미터.",
+   "speak": "사번 기체, 고도 오 미터.",
+   "en": "Vehicle 4 altitude 5 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_2",
+   "file": "alt_2.wav",
+   "text": "고도 2미터.",
+   "speak": "고도 이 미터.",
+   "en": "Vehicle altitude 2 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_2@1",
+   "file": "alt_2@1.wav",
+   "text": "1번 기체, 고도 2미터.",
+   "speak": "일번 기체, 고도 이 미터.",
+   "en": "Vehicle 1 altitude 2 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_2@2",
+   "file": "alt_2@2.wav",
+   "text": "2번 기체, 고도 2미터.",
+   "speak": "이번 기체, 고도 이 미터.",
+   "en": "Vehicle 2 altitude 2 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_2@3",
+   "file": "alt_2@3.wav",
+   "text": "3번 기체, 고도 2미터.",
+   "speak": "삼번 기체, 고도 이 미터.",
+   "en": "Vehicle 3 altitude 2 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "alt_2@4",
+   "file": "alt_2@4.wav",
+   "text": "4번 기체, 고도 2미터.",
+   "speak": "사번 기체, 고도 이 미터.",
+   "en": "Vehicle 4 altitude 2 meters.",
+   "level": 1,
+   "group": "flight"
+  },
+  {
+   "id": "batt_50",
+   "file": "batt_50.wav",
+   "text": "배터리 50퍼센트.",
+   "speak": "배터리 오십 퍼센트.",
+   "en": "Vehicle battery 50 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_50@1",
+   "file": "batt_50@1.wav",
+   "text": "1번 기체, 배터리 50퍼센트.",
+   "speak": "일번 기체, 배터리 오십 퍼센트.",
+   "en": "Vehicle 1 battery 50 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_50@2",
+   "file": "batt_50@2.wav",
+   "text": "2번 기체, 배터리 50퍼센트.",
+   "speak": "이번 기체, 배터리 오십 퍼센트.",
+   "en": "Vehicle 2 battery 50 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_50@3",
+   "file": "batt_50@3.wav",
+   "text": "3번 기체, 배터리 50퍼센트.",
+   "speak": "삼번 기체, 배터리 오십 퍼센트.",
+   "en": "Vehicle 3 battery 50 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_50@4",
+   "file": "batt_50@4.wav",
+   "text": "4번 기체, 배터리 50퍼센트.",
+   "speak": "사번 기체, 배터리 오십 퍼센트.",
+   "en": "Vehicle 4 battery 50 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_30",
+   "file": "batt_30.wav",
+   "text": "배터리 30퍼센트.",
+   "speak": "배터리 삼십 퍼센트.",
+   "en": "Vehicle battery 30 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_30@1",
+   "file": "batt_30@1.wav",
+   "text": "1번 기체, 배터리 30퍼센트.",
+   "speak": "일번 기체, 배터리 삼십 퍼센트.",
+   "en": "Vehicle 1 battery 30 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_30@2",
+   "file": "batt_30@2.wav",
+   "text": "2번 기체, 배터리 30퍼센트.",
+   "speak": "이번 기체, 배터리 삼십 퍼센트.",
+   "en": "Vehicle 2 battery 30 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_30@3",
+   "file": "batt_30@3.wav",
+   "text": "3번 기체, 배터리 30퍼센트.",
+   "speak": "삼번 기체, 배터리 삼십 퍼센트.",
+   "en": "Vehicle 3 battery 30 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "batt_30@4",
+   "file": "batt_30@4.wav",
+   "text": "4번 기체, 배터리 30퍼센트.",
+   "speak": "사번 기체, 배터리 삼십 퍼센트.",
+   "en": "Vehicle 4 battery 30 percent.",
+   "level": 1,
+   "group": "safety"
+  },
+  {
+   "id": "w_time_left",
+   "file": "w_time_left.wav",
+   "text": "남은 비행 시간 약",
+   "speak": "남은 비행 시간 약",
+   "en": "about",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "w_min",
+   "file": "w_min.wav",
+   "text": "분.",
+   "speak": "분.",
+   "en": "minutes left.",
+   "level": 0,
+   "group": "assist"
+  },
+  {
+   "id": "param_saved",
+   "file": "param_saved.wav",
+   "text": "설정 저장 완료.",
+   "speak": "설정 저장 완료.",
+   "en": "Vehicle settings saved.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_saved@1",
+   "file": "param_saved@1.wav",
+   "text": "1번 기체, 설정 저장 완료.",
+   "speak": "일번 기체, 설정 저장 완료.",
+   "en": "Vehicle 1 settings saved.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_saved@2",
+   "file": "param_saved@2.wav",
+   "text": "2번 기체, 설정 저장 완료.",
+   "speak": "이번 기체, 설정 저장 완료.",
+   "en": "Vehicle 2 settings saved.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_saved@3",
+   "file": "param_saved@3.wav",
+   "text": "3번 기체, 설정 저장 완료.",
+   "speak": "삼번 기체, 설정 저장 완료.",
+   "en": "Vehicle 3 settings saved.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_saved@4",
+   "file": "param_saved@4.wav",
+   "text": "4번 기체, 설정 저장 완료.",
+   "speak": "사번 기체, 설정 저장 완료.",
+   "en": "Vehicle 4 settings saved.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_fail",
+   "file": "param_fail.wav",
+   "text": "주의. 설정 저장 실패.",
+   "speak": "주의. 설정 저장 실패.",
+   "en": "Caution. Vehicle settings not saved.",
+   "level": 2,
+   "group": "setup"
+  },
+  {
+   "id": "param_fail@1",
+   "file": "param_fail@1.wav",
+   "text": "주의. 1번 기체, 설정 저장 실패.",
+   "speak": "주의. 일번 기체, 설정 저장 실패.",
+   "en": "Caution. Vehicle 1 settings not saved.",
+   "level": 2,
+   "group": "setup"
+  },
+  {
+   "id": "param_fail@2",
+   "file": "param_fail@2.wav",
+   "text": "주의. 2번 기체, 설정 저장 실패.",
+   "speak": "주의. 이번 기체, 설정 저장 실패.",
+   "en": "Caution. Vehicle 2 settings not saved.",
+   "level": 2,
+   "group": "setup"
+  },
+  {
+   "id": "param_fail@3",
+   "file": "param_fail@3.wav",
+   "text": "주의. 3번 기체, 설정 저장 실패.",
+   "speak": "주의. 삼번 기체, 설정 저장 실패.",
+   "en": "Caution. Vehicle 3 settings not saved.",
+   "level": 2,
+   "group": "setup"
+  },
+  {
+   "id": "param_fail@4",
+   "file": "param_fail@4.wav",
+   "text": "주의. 4번 기체, 설정 저장 실패.",
+   "speak": "주의. 사번 기체, 설정 저장 실패.",
+   "en": "Caution. Vehicle 4 settings not saved.",
+   "level": 2,
+   "group": "setup"
+  },
+  {
+   "id": "orient_saved",
+   "file": "orient_saved.wav",
+   "text": "장착 방향 저장. 기체를 재부팅한 뒤 나침반과 가속도계를 다시 보정하세요.",
+   "speak": "장착 방향 저장. 기체를 재부팅한 뒤 나침반과 가속도계를 다시 보정하세요.",
+   "en": "Orientation saved. Reboot the vehicle, then calibrate the compass and accelerometer again.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_begin_down",
+   "file": "rc_cal_begin_down.wav",
+   "text": "스로틀을 끝까지 내리세요. 모터 전원을 끄고 프로펠러를 떼세요. 준비되면 다음을 누르세요.",
+   "speak": "스로틀을 끝까지 내리세요. 모터 전원을 끄고 프로펠러를 떼세요. 준비되면 다음을 누르세요.",
+   "en": "Throttle all the way down. Power off the motors and remove the propellers. Press next when ready.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_begin_center",
+   "file": "rc_cal_begin_center.wav",
+   "text": "스틱을 모두 가운데에 두세요. 모터 전원을 끄세요. 준비되면 다음을 누르세요.",
+   "speak": "스틱을 모두 가운데에 두세요. 모터 전원을 끄세요. 준비되면 다음을 누르세요.",
+   "en": "Center all sticks. Power off the motors. Press next when ready.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_thr_up",
+   "file": "rc_cal_thr_up.wav",
+   "text": "스로틀을 끝까지 올리고 그대로 두세요.",
+   "speak": "스로틀을 끝까지 올리고 그대로 두세요.",
+   "en": "Throttle all the way up and hold.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_thr_down",
+   "file": "rc_cal_thr_down.wav",
+   "text": "스로틀을 끝까지 내리세요.",
+   "speak": "스로틀을 끝까지 내리세요.",
+   "en": "Throttle all the way down.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_yaw_left",
+   "file": "rc_cal_yaw_left.wav",
+   "text": "요 스틱을 왼쪽 끝까지 미세요.",
+   "speak": "요 스틱을 왼쪽 끝까지 미세요.",
+   "en": "Yaw stick fully left.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_yaw_right",
+   "file": "rc_cal_yaw_right.wav",
+   "text": "요 스틱을 오른쪽 끝까지 미세요.",
+   "speak": "요 스틱을 오른쪽 끝까지 미세요.",
+   "en": "Yaw stick fully right.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_roll_left",
+   "file": "rc_cal_roll_left.wav",
+   "text": "롤 스틱을 왼쪽 끝까지 미세요.",
+   "speak": "롤 스틱을 왼쪽 끝까지 미세요.",
+   "en": "Roll stick fully left.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_roll_right",
+   "file": "rc_cal_roll_right.wav",
+   "text": "롤 스틱을 오른쪽 끝까지 미세요.",
+   "speak": "롤 스틱을 오른쪽 끝까지 미세요.",
+   "en": "Roll stick fully right.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_pitch_down",
+   "file": "rc_cal_pitch_down.wav",
+   "text": "피치 스틱을 아래 끝까지 내리세요.",
+   "speak": "피치 스틱을 아래 끝까지 내리세요.",
+   "en": "Pitch stick fully down.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_pitch_up",
+   "file": "rc_cal_pitch_up.wav",
+   "text": "피치 스틱을 위 끝까지 올리세요.",
+   "speak": "피치 스틱을 위 끝까지 올리세요.",
+   "en": "Pitch stick fully up.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_pitch_center",
+   "file": "rc_cal_pitch_center.wav",
+   "text": "피치 스틱을 가운데로 놓으세요.",
+   "speak": "피치 스틱을 가운데로 놓으세요.",
+   "en": "Pitch stick back to center.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_switches",
+   "file": "rc_cal_switches.wav",
+   "text": "모든 스위치와 다이얼을 끝에서 끝까지 움직인 뒤 다음을 누르세요.",
+   "speak": "모든 스위치와 다이얼을 끝에서 끝까지 움직인 뒤 다음을 누르세요.",
+   "en": "Move every switch and dial end to end, then press next.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_done",
+   "file": "rc_cal_done.wav",
+   "text": "조종기 값 수집 완료. 다음을 눌러 저장하세요.",
+   "speak": "조종기 값 수집 완료. 다음을 눌러 저장하세요.",
+   "en": "Transmitter values captured. Press next to save.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "rc_cal_ok",
+   "file": "rc_cal_ok.wav",
+   "text": "좋습니다.",
+   "speak": "좋습니다.",
+   "en": "Good.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "sw_pos_1",
+   "file": "sw_pos_1.wav",
+   "text": "스위치 1단.",
+   "speak": "스위치 일 단.",
+   "en": "Switch position 1.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "sw_pos_2",
+   "file": "sw_pos_2.wav",
+   "text": "스위치 2단.",
+   "speak": "스위치 이 단.",
+   "en": "Switch position 2.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "sw_pos_3",
+   "file": "sw_pos_3.wav",
+   "text": "스위치 3단.",
+   "speak": "스위치 삼 단.",
+   "en": "Switch position 3.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "sw_pos_4",
+   "file": "sw_pos_4.wav",
+   "text": "스위치 4단.",
+   "speak": "스위치 사 단.",
+   "en": "Switch position 4.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "sw_pos_5",
+   "file": "sw_pos_5.wav",
+   "text": "스위치 5단.",
+   "speak": "스위치 오 단.",
+   "en": "Switch position 5.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "sw_pos_6",
+   "file": "sw_pos_6.wav",
+   "text": "스위치 6단.",
+   "speak": "스위치 육 단.",
+   "en": "Switch position 6.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "sw_unassigned",
+   "file": "sw_unassigned.wav",
+   "text": "모드 지정 안 됨.",
+   "speak": "모드 지정 안 됨.",
+   "en": "No mode assigned.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "sw_other",
+   "file": "sw_other.wav",
+   "text": "다른 모드.",
+   "speak": "다른 모드.",
+   "en": "Another mode.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "motor_assign_start",
+   "file": "motor_assign_start.wav",
+   "text": "모터 순서 확인. 모터가 하나씩 잠깐 돕니다. 돈 모터를 화면에서 누르세요.",
+   "speak": "모터 순서 확인. 모터가 하나씩 잠깐 돕니다. 돈 모터를 화면에서 누르세요.",
+   "en": "Motor order check. Motors spin one at a time briefly. Click the motor that spun.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "motor_next",
+   "file": "motor_next.wav",
+   "text": "다음 모터.",
+   "speak": "다음 모터.",
+   "en": "Next motor.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "motor_assign_done",
+   "file": "motor_assign_done.wav",
+   "text": "모터 순서 확인 완료.",
+   "speak": "모터 순서 확인 완료.",
+   "en": "Motor order check complete.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "motor_assign_cancel",
+   "file": "motor_assign_cancel.wav",
+   "text": "모터 순서 확인 취소.",
+   "speak": "모터 순서 확인 취소.",
+   "en": "Motor order check cancelled.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "motor_test_on",
+   "file": "motor_test_on.wav",
+   "text": "모터 시험 켜짐. 프로펠러를 뗐는지 확인하세요.",
+   "speak": "모터 시험 켜짐. 프로펠러를 뗐는지 확인하세요.",
+   "en": "Motor test on. Make sure the propellers are removed.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "motor_test_off",
+   "file": "motor_test_off.wav",
+   "text": "모터 시험 꺼짐.",
+   "speak": "모터 시험 꺼짐.",
+   "en": "Motor test off.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "fw_plug",
+   "file": "fw_plug.wav",
+   "text": "기체를 USB로 연결하세요.",
+   "speak": "기체를 유에스비로 연결하세요.",
+   "en": "Connect the vehicle by USB.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "fw_found",
+   "file": "fw_found.wav",
+   "text": "보드를 찾았습니다.",
+   "speak": "보드를 찾았습니다.",
+   "en": "Board found.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "fw_replug",
+   "file": "fw_replug.wav",
+   "text": "보드가 다시 연결되기를 기다리는 중입니다.",
+   "speak": "보드가 다시 연결되기를 기다리는 중입니다.",
+   "en": "Waiting for the board to reconnect.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "fw_erase",
+   "file": "fw_erase.wav",
+   "text": "펌웨어를 지우는 중입니다. 케이블을 빼지 마세요.",
+   "speak": "펌웨어를 지우는 중입니다. 케이블을 빼지 마세요.",
+   "en": "Erasing firmware. Do not unplug the cable.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "fw_half",
+   "file": "fw_half.wav",
+   "text": "절반 올렸습니다.",
+   "speak": "절반 올렸습니다.",
+   "en": "Halfway uploaded.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "fw_done",
+   "file": "fw_done.wav",
+   "text": "펌웨어 업데이트 완료. 기체가 다시 시작됩니다.",
+   "speak": "펌웨어 업데이트 완료. 기체가 다시 시작됩니다.",
+   "en": "Firmware update complete. The vehicle restarts.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "fw_fail",
+   "file": "fw_fail.wav",
+   "text": "주의. 펌웨어 업데이트 실패.",
+   "speak": "주의. 펌웨어 업데이트 실패.",
+   "en": "Caution. Firmware update failed.",
+   "level": 2,
+   "group": "setup"
+  },
+  {
+   "id": "fw_cancel",
+   "file": "fw_cancel.wav",
+   "text": "펌웨어 업데이트 취소.",
+   "speak": "펌웨어 업데이트 취소.",
+   "en": "Firmware update cancelled.",
+   "level": 1,
+   "group": "setup"
   }
  ]
 }
