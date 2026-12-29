@@ -51,7 +51,7 @@ Popup {
             id: tc
             anchors.left: ic.right; anchors.leftMargin: 10 * root.u; anchors.right: parent.right; anchors.rightMargin: 8 * root.u
             anchors.verticalCenter: parent.verticalCenter
-            MLText { width: parent.width; text: o.title; color: o.tone }
+            MLText { width: parent.width; text: o.title; color: o.tone; wrapMode: Text.WordWrap }
             MLText { visible: o.sub !== ""; width: parent.width; wrapMode: Text.WordWrap; text: o.sub; color: MLTheme.dim; font.pixelSize: MLTheme.fsLabel }
         }
         MouseArea { id: oma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.close(); o.picked() } }
