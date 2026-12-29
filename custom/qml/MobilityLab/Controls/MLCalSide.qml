@@ -8,6 +8,7 @@ Rectangle {
     property int    calState: 0
     property bool   next: false            // the side we suggest doing next
     property bool   rotating: false        // compass: turn the vehicle while this side is measured
+    property string model: "heli"          // v1.3.43 picture: heli plane quad
     readonly property real u: MLTheme.u
     
     function label(s) {
@@ -42,7 +43,7 @@ Rectangle {
         anchors.bottomMargin: 2 * root.u
         width: parent.width - 12 * root.u
         fillMode: Image.PreserveAspectFit
-        source: "/MobilityLab/cal/cal_" + root.side + (root.rotating ? "_rot" : "") + ".svg"
+        source: "/MobilityLab/cal/cal_" + root.model + "_" + root.side + (root.rotating ? "_rot" : "") + ".svg"
         sourceSize.width: width * 2
         sourceSize.height: height * 2
         smooth: true

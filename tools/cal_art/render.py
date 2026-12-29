@@ -40,27 +40,68 @@ def blade(cx, cy, z, r, ang, col):
     p = [(cx + u * a - v * b, cy + u * b + v * a, z) for u, v in pts]
     return [(p, col, 1.0, "blade"), (p[::-1], col, 1.0, "blade")]
 
-BODY, TOP, ARM, MOTOR, PROP, NOSE, GEAR, GPS = "#C9D2DD", "#E8EDF3", "#7F8C9C", "#3A4350", "#62A8F5", "#FF5A4E", "#5B6676", "#AEB8C5"
-P = []
-P += box(0, 0, 0.0, 0.40, 0.26, 0.11, BODY, "body")
-P += box(-0.02, 0, 0.065, 0.30, 0.20, 0.02, TOP, "top")
-P += cyl(-0.06, 0, 0.075, 0.105, 0.045, GPS, n=12, name="gps")
-P += box(0.215, 0, 0.0, 0.05, 0.14, 0.07, NOSE, "nose")                # red front: camera / LED block
-for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
-    L = 0.50
-    ex, ey = sx * L * 0.7071, sy * L * 0.7071
-    # arm: one box along the diagonal
-    ang = math.atan2(ey, ex)
-    arm = box(L / 2 + 0.04, 0, 0.02, L - 0.02, 0.04, 0.035, ARM, "arm")
-    P += [([rz(ang)(q) for q in pts], col, a, nm) for pts, col, a, nm in arm]
-    P += cyl(ex, ey, 0.02, 0.085, 0.045, MOTOR, n=12, name="motor")
-    P += disc(ex, ey, 0.10, 0.25, PROP, 0.22)
-    P += blade(ex, ey, 0.102, 0.23, 0.6 if sx * sy > 0 else -0.6, "#1E2A38")
-# landing gear: two skids
-for sy in (1, -1):
-    for sx in (1, -1):
-        P += box(sx * 0.11, sy * 0.13, -0.12, 0.03, 0.03, 0.14, GEAR, "gear")
-    P += box(0, sy * 0.13, -0.195, 0.42, 0.03, 0.025, GEAR, "gear")
+def quad():
+    BODY, TOP, ARM, MOTOR, PROP, NOSE, GEAR, GPS = "#C9D2DD", "#E8EDF3", "#7F8C9C", "#3A4350", "#62A8F5", "#FF5A4E", "#5B6676", "#AEB8C5"
+    P = []
+    P += box(0, 0, 0.0, 0.40, 0.26, 0.11, BODY, "body")
+    P += box(-0.02, 0, 0.065, 0.30, 0.20, 0.02, TOP, "top")
+    P += cyl(-0.06, 0, 0.075, 0.105, 0.045, GPS, n=12, name="gps")
+    P += box(0.215, 0, 0.0, 0.05, 0.14, 0.07, NOSE, "nose")                # red front: camera / LED block
+    for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        L = 0.50
+        ex, ey = sx * L * 0.7071, sy * L * 0.7071
+        # arm: one box along the diagonal
+        ang = math.atan2(ey, ex)
+        arm = box(L / 2 + 0.04, 0, 0.02, L - 0.02, 0.04, 0.035, ARM, "arm")
+        P += [([rz(ang)(q) for q in pts], col, a, nm) for pts, col, a, nm in arm]
+        P += cyl(ex, ey, 0.02, 0.085, 0.045, MOTOR, n=12, name="motor")
+        P += disc(ex, ey, 0.10, 0.25, PROP, 0.22)
+        P += blade(ex, ey, 0.102, 0.23, 0.6 if sx * sy > 0 else -0.6, "#1E2A38")
+    # landing gear: two skids
+    for sy in (1, -1):
+        for sx in (1, -1):
+            P += box(sx * 0.11, sy * 0.13, -0.12, 0.03, 0.03, 0.14, GEAR, "gear")
+        P += box(0, sy * 0.13, -0.195, 0.42, 0.03, 0.025, GEAR, "gear")
+
+    return P
+
+def heli():
+    P = []
+    BODYC, GLASS, NOSEC, BOOM, ROT, SKID = "#D3DAE3", "#3E5873", "#FF5A4E", "#AEB8C5", "#62A8F5", "#5B6676"
+    P += box(0.02, 0, 0.0, 0.46, 0.22, 0.20, BODYC, "cabin")
+    P += box(0.29, 0, -0.02, 0.10, 0.17, 0.14, GLASS, "glass")             # windscreen
+    P += box(0.36, 0, -0.03, 0.06, 0.12, 0.09, NOSEC, "nose")              # red nose
+    P += box(-0.48, 0, 0.04, 0.58, 0.06, 0.06, BOOM, "boom")               # tail boom
+    P += box(-0.76, 0, 0.12, 0.10, 0.025, 0.20, BOOM, "fin")               # vertical fin
+    P += box(-0.70, 0, 0.05, 0.08, 0.22, 0.02, BOOM, "stab")               # horizontal stabiliser
+    # tail rotor (vertical disc on the right side of the fin)
+    n = 20
+    tr = [(-0.78 + 0.11 * math.cos(2 * math.pi * i / n), 0.03, 0.14 + 0.11 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    P += [(tr, ROT, 0.3, "prop"), (tr[::-1], ROT, 0.3, "prop")]
+    P += cyl(0.02, 0, 0.10, 0.17, 0.03, "#3A4350", n=10, name="mast")
+    P += disc(0.02, 0, 0.175, 0.52, ROT, 0.09, n=36)
+    P += blade(0.02, 0, 0.177, 0.50, 0.5, "#2B3A4C")
+    P += blade(0.02, 0, 0.177, 0.50, 0.5 + math.pi / 2, "#2B3A4C")
+    for sy in (1, -1):
+        for sx in (0.14, -0.10):
+            P += box(sx, sy * 0.13, -0.14, 0.025, 0.025, 0.10, SKID, "gear")
+        P += box(0.02, sy * 0.15, -0.195, 0.52, 0.03, 0.025, SKID, "gear")
+    return P
+
+def plane():
+    P = []
+    FUS, WING, NOSEC, ROT, TAIL = "#D3DAE3", "#B9C3CF", "#FF5A4E", "#62A8F5", "#AEB8C5"
+    P += box(0.0, 0, 0.0, 0.80, 0.12, 0.12, FUS, "fus")
+    P += box(0.43, 0, 0.0, 0.07, 0.10, 0.10, NOSEC, "nose")
+    P += box(0.05, 0, 0.05, 0.20, 1.30, 0.025, WING, "wing")
+    P += box(-0.36, 0, 0.03, 0.12, 0.44, 0.02, TAIL, "stab")
+    P += box(-0.37, 0, 0.13, 0.12, 0.02, 0.18, TAIL, "fin")
+    n = 24
+    pr = [(0.48, 0.16 * math.cos(2 * math.pi * i / n), 0.16 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    P += [(pr, ROT, 0.25, "prop"), (pr[::-1], ROT, 0.25, "prop")]
+    return P
+
+MODELS = {"quad": quad(), "heli": heli(), "plane": plane()}
 
 # ---- orientation: which body side faces the ground --------------------------------------------------
 SIDES = {
@@ -93,9 +134,9 @@ def shade(col, k):
     k = max(0.35, min(1.15, k))
     return "#%02X%02X%02X" % tuple(min(255, int(c * k)) for c in (r, g, b))
 
-def render(side, rot=False):
+def render(model, side, rot=False):
     f = SIDES[side]
-    polys = [([f(p) for p in pts], col, a, nm) for pts, col, a, nm in P]
+    polys = [([f(p) for p in pts], col, a, nm) for pts, col, a, nm in MODELS[model]]
     zmin = min(p[2] for pts, _, _, _ in polys for p in pts)
     polys = [([(p[0], p[1], p[2] - zmin) for p in pts], col, a, nm) for pts, col, a, nm in polys]
     items = []
@@ -138,10 +179,11 @@ def render(side, rot=False):
         ax, ay = rcx + rr * 0.86, rcy - rr * 0.14
         out.append(f'<polygon points="{ax - 10:.1f},{ay + 4:.1f} {ax + 6:.1f},{ay - 4:.1f} {ax - 2:.1f},{ay + 12:.1f}" fill="#4FA3FF"/>')
     out.append("</svg>")
-    name = f"cal_{side}{'_rot' if rot else ''}.svg"
+    name = f"cal_{model}_{side}{'_rot' if rot else ''}.svg"
     open(os.path.join(OUT, name), "w").write("\n".join(out))
     return name
 
-for sd in SIDES:
-    render(sd); render(sd, True)
+for m in MODELS:
+    for sd in SIDES:
+        render(m, sd); render(m, sd, True)
 print("ok")

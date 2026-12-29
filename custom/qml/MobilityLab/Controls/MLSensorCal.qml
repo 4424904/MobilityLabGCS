@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtCore
 
 import QGroundControl
 import QGroundControl.Controls
@@ -36,6 +37,11 @@ Item {
     property int logRev: 0
     property bool showLog: false
     readonly property bool active: controller.calibrationActive
+    // v1.3.43 picture of the vehicle in the orientation tiles: helicopter (clear nose and tail) unless the vehicle
+    // is a fixed wing; the operator can pick another, remembered
+    Settings { id: calArt; category: "MLCal"; property string art: "" }
+    readonly property string artModel: calArt.art !== "" ? calArt.art
+                                       : (!!controller.vehicle && controller.vehicle.fixedWing ? "plane" : "heli")
     readonly property var order: ["down", "up", "left", "right", "front", "back"]
 
     onSectionIdFilterChanged: {
@@ -428,15 +434,32 @@ Item {
                                 side: modelData
                                 calState: { controller.orientationCalSidesStateChanged; return root.sideState(modelData) }
                                 next: root.active && root.sided(root.runType) && root.nowSide() === "" && root.nextSide() === modelData
+                                model: root.artModel
                                 rotating: (root.active ? root.runType : root.typeOfSel(root.sel)) === "mag"
                             }
                         }
                     }
 
-                    Text {
+                    Row {
                         visible: sideGrid.visible
-                        text: qsTr("그림의 빨간 부분이 기체 앞쪽(기수)입니다")
-                        color: MLTheme.faint; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel
+                        spacing: 8 * root.u
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("그림의 빨간 부분이 기체 앞쪽(기수)입니다 · 그림:")
+                            color: MLTheme.faint; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel
+                        }
+                        Repeater {
+                            model: [{ k: "heli", t: qsTr("헬기") }, { k: "plane", t: qsTr("고정익") }, { k: "quad", t: qsTr("멀티콥터") }]
+                            Rectangle {
+                                readonly property bool on: root.artModel === modelData.k
+                                width: at.implicitWidth + 16 * root.u; height: 24 * root.u; radius: 12 * root.u
+                                color: on ? MLTheme.alpha(MLTheme.accent, 0.22) : "transparent"
+                                border.color: on ? MLTheme.accent : MLTheme.line
+                                Text { id: at; anchors.centerIn: parent; text: modelData.t; color: on ? MLTheme.text : MLTheme.dim
+                                       font.family: MLTheme.sans; font.pixelSize: MLTheme.fsLabel }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: calArt.art = modelData.k }
+                            }
+                        }
                     }
                     // progress
                     Column {
