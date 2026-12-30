@@ -1,0 +1,24 @@
+MobilityLab GCS 1.3.46 crash record
+kind: signal 11 (SIGSEGV)
+time (unix): 1798622289
+address: 0x0
+stack:
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/bin/MobilityLabGCS(+0x30e807a)[0x556ae6c4d07a]
+/usr/lib/x86_64-linux-gnu/libc.so.6(+0x45330)[0x7ffbcfa45330]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/bin/MobilityLabGCS(+0x30e886c)[0x556ae6c4d86c]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(+0x1f31fa)[0x7ffbd03f31fa]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(+0x20041f)[0x7ffbd040041f]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(_ZN7QObject5eventEP6QEvent+0x21f)[0x7ffbd03e722f]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(_ZN16QCoreApplication15notifyInternal2EP7QObjectP6QEvent+0x150)[0x7ffbd038c180]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(_ZN14QTimerInfoList14activateTimersEv+0x59a)[0x7ffbd055a46a]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(+0x4984e4)[0x7ffbd06984e4]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libglib-2.0.so.0(g_main_context_dispatch+0x26b)[0x7ffbcf90cd8b]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libglib-2.0.so.0(+0xab5f8)[0x7ffbcf9625f8]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libglib-2.0.so.0(g_main_context_iteration+0x33)[0x7ffbcf90a433]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(_ZN20QEventDispatcherGlib13processEventsE6QFlagsIN10QEventLoop17ProcessEventsFlagEE+0x6e)[0x7ffbd069869e]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(_ZN10QEventLoop4execE6QFlagsINS_17ProcessEventsFlagEE+0x24b)[0x7ffbd03980fb]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/lib/libQt6Core.so.6(_ZN16QCoreApplication4execEv+0x9a)[0x7ffbd0393bba]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/bin/MobilityLabGCS(+0x302c4dd)[0x556ae6b914dd]
+/usr/lib/x86_64-linux-gnu/libc.so.6(+0x2a1ca)[0x7ffbcfa2a1ca]
+/usr/lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x8b)[0x7ffbcfa2a28b]
+/tmp/tmp.5y7V778D4O/squashfs-root/usr/bin/MobilityLabGCS(+0x292af25)[0x556ae648ff25]

@@ -1,0 +1,12 @@
+[08:59:01] waiting for D1
+[08:59:02] waiting for D2
+[08:59:02] the GCS takes it from here, case user
+[08:59:03] D1 mode → HOLD
+[08:59:03] D2 mode → HOLD
+[08:59:16] D2 mode → MISSION
+[08:59:21] D1 mode → MISSION
+[08:59:38] D1 mode → OFFBOARD
+[08:59:38] D2 mode → OFFBOARD
+[08:59:54] D2 mode → MISSION
+[08:59:55] D1 mode → MISSION
+[09:00:18] RESULT user {"bad_mission_blocked": true, "check_warns_crossing": true, "both_airborne": true, "takeover": true, "separation": true, "returned": true, "completed": true} {"spawn_separation_m": 15.1, "min_horizontal_same_layer_m": 9.61, "min_at_s": 42.5, "takeovers": ["D1", "D2"], "returned": ["D1", "D2"], "mission_total": {"D1": 3, "D2": 4}, "max_alt": {"D1": 10.3, "D2": 10.1}}

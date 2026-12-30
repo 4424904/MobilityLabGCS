@@ -1,0 +1,99 @@
+[08:58:28] waiting for heartbeat on udpin:0.0.0.0:14551
+[08:58:29] heartbeat from system 1 type 2
+[08:58:30]   vehicle: Barometer 1 calibration complete
+[08:58:30]   vehicle: Barometer 2 calibration complete
+[08:58:31]   vehicle: ArduPilot Ready
+[08:58:31]   vehicle: AHRS: DCM active
+[08:58:31]   vehicle: RC7: SaveWaypoint LOW
+[08:58:33]   vehicle: EKF3 IMU0 initialised
+[08:58:33]   vehicle: EKF3 IMU1 initialised
+[08:58:33]   vehicle: AHRS: EKF3 active
+[08:58:34]   vehicle: EKF3 IMU0 tilt alignment complete
+[08:58:34]   vehicle: EKF3 IMU1 tilt alignment complete
+[08:58:34]   vehicle: EKF3 IMU0 MAG0 initial yaw alignment complete
+[08:58:34]   vehicle: EKF3 IMU1 MAG0 initial yaw alignment complete
+[08:58:38]   vehicle: GPS 1: probing for u-blox at 230400 baud
+[08:58:38]   vehicle: GPS 1: detected u-blox
+[08:58:44] position 37.21 126.83
+[08:58:44]   mission item 0 requested
+[08:58:44]   mission item 1 requested
+[08:58:44]   mission item 2 requested
+[08:58:44]   mission item 3 requested
+[08:58:44]   mission item 4 requested
+[08:58:44]   mission item 5 requested
+[08:58:44]   mission item 6 requested
+[08:58:44] mission ack 0
+[08:58:44]   vehicle: Flight plan received
+[08:58:45]   vehicle: Arm: Gyros inconsistent
+[08:58:45]   vehicle: Arm: AHRS: waiting for home
+[08:58:47] arm result 4 - retrying
+[08:58:48]   vehicle: EKF3 IMU0 origin set
+[08:58:48]   vehicle: Field Elevation Set: 20m
+[08:58:49]   vehicle: EKF3 IMU1 origin set
+[08:58:50]   vehicle: Arm: Gyros inconsistent
+[08:58:50]   vehicle: Arm: Need Position Estimate
+[08:58:52] arm result 4 - retrying
+[08:58:55]   vehicle: Arm: Need Position Estimate
+[08:58:57] arm result 4 - retrying
+[08:58:59]   vehicle: PreArm: Need Position Estimate
+[08:59:00]   vehicle: Arm: Need Position Estimate
+[08:59:02] arm result 4 - retrying
+[08:59:06]   vehicle: Arm: Need Position Estimate
+[08:59:08] arm result 4 - retrying
+[08:59:10]   vehicle: EKF3 IMU0 is using GPS
+[08:59:10]   vehicle: EKF3 IMU1 is using GPS
+[08:59:11]   vehicle: Arming motors
+[08:59:13] armed
+[08:59:16]   vehicle: EKF3 IMU0 MAG0 in-flight yaw alignment complete
+[08:59:16]   vehicle: EKF3 IMU1 MAG0 in-flight yaw alignment complete
+[08:59:23]   vehicle: Mission: 2 WP
+[08:59:23] mission started, mode AUTO
+[08:59:23] mode=AUTO       alt=  19.0 gs=  0.0 hdg=    0 seq=2 armed=True
+[08:59:28] mode=AUTO       alt=  20.6 gs=  7.8 hdg=   91 seq=2 armed=True
+[08:59:33] mode=AUTO       alt=  20.5 gs=  9.8 hdg=   90 seq=2 armed=True
+[08:59:38] mode=AUTO       alt=  20.4 gs=  7.2 hdg=   90 seq=2 armed=True
+[08:59:43] mode=AUTO       alt=  20.4 gs=  2.3 hdg=   90 seq=2 armed=True
+[08:59:48] CHECK speed_in_mission OK (gs 2.4 m/s, mode AUTO, alt 20.3)
+[08:59:48] mode=AUTO       alt=  20.3 gs=  2.5 hdg=   90 seq=2 armed=True
+[08:59:53] mode=AUTO       alt=  20.3 gs=  2.5 hdg=   90 seq=2 armed=True
+[08:59:58] mode=AUTO       alt=  20.3 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:01]   vehicle: Mission: 2 WP
+[09:00:01]   vehicle: Auto mission changed, restarted command
+[09:00:01]   vehicle: Mission: 2 WP
+[09:00:01]   vehicle: Auto mission changed, restarted command
+[09:00:01]   vehicle: Mission: 2 WP
+[09:00:01]   vehicle: Auto mission changed, restarted command
+[09:00:01]   vehicle: Mission: 2 WP
+[09:00:01]   vehicle: Auto mission changed, restarted command
+[09:00:01]   vehicle: Mission: 2 WP
+[09:00:01]   vehicle: Auto mission changed, restarted command
+[09:00:01]   vehicle: Mission: 2 WP
+[09:00:01]   vehicle: Auto mission changed, restarted command
+[09:00:01]   vehicle: Fence Indexed OK
+[09:00:02]   vehicle: Mission: 2 WP
+[09:00:03] mode=AUTO       alt=  20.4 gs=  1.1 hdg=   90 seq=2 armed=True
+[09:00:08] mode=AUTO       alt=  21.7 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:13] mode=AUTO       alt=  23.1 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:18] CHECK altitude_in_mission climbing (20.3 -> 24.3 m, mode AUTO, seq 2)
+[09:00:18] mode=AUTO       alt=  24.6 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:23] mode=AUTO       alt=  26.0 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:28] mode=AUTO       alt=  27.5 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:33] mode=AUTO       alt=  28.9 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:38] mode=AUTO       alt=  30.4 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:43] mode=AUTO       alt=  31.8 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:48] mode=AUTO       alt=  33.3 gs=  2.5 hdg=   90 seq=2 armed=True
+[09:00:53] mode=AUTO       alt=  34.7 gs=  2.4 hdg=   88 seq=2 armed=True
+[09:00:54]   vehicle: Reached command #2
+[09:00:54]   vehicle: Mission: 3 WP
+[09:00:58] mode=AUTO       alt=  35.0 gs=  2.5 hdg=  360 seq=3 armed=True
+[09:01:03] mode=AUTO       alt=  35.0 gs=  2.5 hdg=  219 seq=3 armed=True
+[09:01:06] CHECK heading_in_mission OK (heading 224°, mode AUTO)
+[09:01:08] mode=AUTO       alt=  35.0 gs=  2.5 hdg=  224 seq=3 armed=True
+[09:01:13] mode=AUTO       alt=  35.0 gs=  2.5 hdg=  224 seq=3 armed=True
+[09:01:18] mode=AUTO       alt=  35.0 gs=  2.5 hdg=  224 seq=3 armed=True
+[09:01:23] mode=AUTO       alt=  35.0 gs=  2.5 hdg=  224 seq=3 armed=True
+[09:01:28] mode=AUTO       alt=  35.0 gs=  2.5 hdg=  224 seq=3 armed=True
+[09:01:31] mission paused by GCS: mode GUIDED at 35.0 m
+[09:01:33] mode=GUIDED     alt=  38.3 gs=  0.3 hdg=  297 seq=3 armed=True
+[09:01:35] CHECK altitude_paused OK (35.0 -> 42.8 m)
+[09:01:35] RESULT {"speed_in_mission": true, "altitude_in_mission": true, "heading_in_mission": true, "altitude_paused": true}

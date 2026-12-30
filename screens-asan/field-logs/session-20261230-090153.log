@@ -1,0 +1,875 @@
+MobilityLab GCS 1.3.46 session 2026-12-30T09:01:53 (Qt 6.11.1, Ubuntu 24.04.5 LTS)
+09:01:53.808 W MobilityLab.Voice: MLVOICE pack ci-base clips 261
+09:01:54.315 W qt.qml.propertyCache.append: Member enabled of the object QQuickPinchArea overrides a member of the base object. Consider renaming it or adding final or override specifier
+09:01:57.235 W qt.positioning.geoclue2: Unable to obtain the client: "org.freedesktop.DBus.Error.ServiceUnknown" "The name org.freedesktop.GeoClue2 was not provided by any .service files"
+09:01:57.235 W PositionManager.QGCPositionManager: void QGCPositionManager::_positionError(QGeoPositionInfoSource::Error) Positioning error: QGeoPositionInfoSource::AccessError
+09:01:58.739 W MobilityLab.Voice: MLVOICE tts engine unavailable: Connection to speech-dispatcher failed - QGC speech is used
+09:01:58.740 W MobilityLab.Voice: MLVOICE tts status noEngine
+09:02:01.859 W MobilityLab.Voice: MLVOICE queue sys_start@0 level 0 wav 1 demo false
+09:02:01.859 W MobilityLab.Voice: MLVOICE play sys_start@0 sys_start.wav
+09:02:04.384 W MobilityLab.Voice: MLVOICE done sys_start@0
+09:02:04.459 W QtLocationPlugin.QGeoTiledMapReplyQGC: 1 "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,-0.01,0.01,0 - server replied with status code 500"
+09:02:04.459 W Terrain.TerrainTileManager: Elevation tile fetching returned error: "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,-0.01,0.01,0 - server replied with status code 500"
+09:02:04.940 W QtLocationPlugin.QGeoTiledMapReplyQGC: 1 "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,0,0.01,0.01 - server replied with status code 500"
+09:02:04.940 W Terrain.TerrainTileManager: Elevation tile fetching returned error: "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,0,0.01,0.01 - server replied with status code 500"
+09:02:06.853 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:02:06.990 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:02:06.990 W MobilityLab.Voice: MLVOICE play gps_ok@1 gps_ok@1.wav
+09:02:07.208 W MobilityLab.LinkWatch: MLTARGET 1 
+09:02:07.228 W default: Both point size and pixel size set. Using pixel size.
+09:02:07.484 W Utilities.AudioOutput: No usable QTextToSpeech engine available. Engine: "speechd" State: QTextToSpeech::Error Reason: QTextToSpeech::ErrorReason::Initialization "Connection to speech-dispatcher failed"
+09:02:07.488 W MobilityLab.ConnInfo: MLCONN vehicle 1 route local 127.0.0.1:18570 via UDP Link (AutoConnect)
+09:02:07.664 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:02:07.664 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:02:07.923 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:02:08.426 W MobilityLab.Voice: MLVOICE queue connected@1 level 0 wav 1 demo false
+09:02:08.647 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:08.647 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:09.875 W MobilityLab.PlanEdit: MLPLAN undo 5 / 7
+09:02:09.880 W QtLocationPlugin.QGeoTiledMapReplyQGC: 1 "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,-0.01,0.01,0 - server replied with status code 500"
+09:02:09.880 W Terrain.TerrainTileManager: Elevation tile fetching returned error: "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,-0.01,0.01,0 - server replied with status code 500"
+09:02:10.026 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:10.026 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:10.026 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:10.106 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:02:10.110 W MobilityLab.Voice: MLVOICE mode same Hold @ 1
+09:02:10.221 W QtLocationPlugin.QGeoTiledMapReplyQGC: 1 "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,0,0.01,0.01 - server replied with status code 500"
+09:02:10.221 W Terrain.TerrainTileManager: Elevation tile fetching returned error: "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,0,0.01,0.01 - server replied with status code 500"
+09:02:15.018 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:02:15.018 W MobilityLab.Voice: MLVOICE mode Hold -> Position @ 1 mode_position
+09:02:15.018 W MobilityLab.Voice: MLVOICE queue mode_position@1 level 1 wav 1 demo false
+09:02:15.159 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:02:15.182 W MobilityLab.PlanEdit: MLPLAN autosave 6 items
+09:02:15.288 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:02:15.458 W MobilityLab.PlanEdit: MLPLAN redo 6 / 7
+09:02:15.502 W MobilityLab.Voice: MLVOICE done gps_ok@1
+09:02:15.502 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:02:15.628 W QtLocationPlugin.QGeoTiledMapReplyQGC: 1 "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,-0.01,0.01,0 - server replied with status code 500"
+09:02:15.628 W Terrain.TerrainTileManager: Elevation tile fetching returned error: "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,-0.01,0.01,0 - server replied with status code 500"
+09:02:16.445 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:16.457 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:02:17.487 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:02:18.563 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:18.564 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:18.890 W QtLocationPlugin.QGeoTiledMapReplyQGC: 1 "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,0,0.01,0.01 - server replied with status code 500"
+09:02:18.890 W Terrain.TerrainTileManager: Elevation tile fetching returned error: "Error transferring https://terrain-ce.suite.auterion.com/api/v1/carpet?points=0,0,0.01,0.01 - server replied with status code 500"
+09:02:18.998 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:02:19.326 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:19.787 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:02:20.092 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:02:20.093 W MobilityLab.Voice: MLVOICE say rc_back@1 UAV 01 조종기 신호 복구
+09:02:20.093 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:02:20.093 W MobilityLab.Voice: MLVOICE done rc_back@1
+09:02:20.093 W MobilityLab.Voice: MLVOICE play mode_position@1 mode_position@1.wav
+09:02:22.913 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:02:24.102 W MobilityLab.Voice: MLVOICE done mode_position@1
+09:02:24.102 W MobilityLab.Voice: MLVOICE stale connected@1 15676 ms
+09:02:37.047 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:02:37.047 W MobilityLab.Voice: MLVOICE mode Position -> Altitude @ 1 mode_althold
+09:02:37.047 W MobilityLab.Voice: MLVOICE queue mode_althold@1 level 1 wav 1 demo false
+09:02:37.047 W MobilityLab.Voice: MLVOICE play mode_althold@1 mode_althold@1.wav
+09:02:41.345 W MobilityLab.Voice: MLVOICE done mode_althold@1
+09:02:44.122 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:02:44.122 W MobilityLab.Voice: MLVOICE mode Altitude -> Manual @ 1 mode_manual
+09:02:44.122 W MobilityLab.Voice: MLVOICE queue mode_manual@1 level 1 wav 1 demo false
+09:02:44.122 W MobilityLab.Voice: MLVOICE play mode_manual@1 mode_manual@1.wav
+09:02:47.296 W MobilityLab.Voice: MLVOICE done mode_manual@1
+09:02:51.225 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:02:51.225 W MobilityLab.Voice: MLVOICE mode Manual -> Stabilized @ 1 mode_stab
+09:02:51.225 W MobilityLab.Voice: MLVOICE queue mode_stab@1 level 1 wav 1 demo false
+09:02:51.226 W MobilityLab.Voice: MLVOICE play mode_stab@1 mode_stab@1.wav
+09:02:52.801 W MobilityLab.PlanEdit: MLPLAN undo 17 / 19
+09:02:53.584 W MobilityLab.Voice: MLVOICE done mode_stab@1
+09:02:54.290 W MobilityLab.PlanEdit: MLPLAN redo 18 / 19
+09:02:58.345 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:02:58.346 W MobilityLab.Voice: MLVOICE mode Stabilized -> Hold @ 1 mode_hold
+09:02:58.346 W MobilityLab.Voice: MLVOICE queue mode_hold@1 level 1 wav 1 demo false
+09:02:58.346 W MobilityLab.Voice: MLVOICE play mode_hold@1 mode_hold@1.wav
+09:03:01.869 W MobilityLab.Voice: MLVOICE done mode_hold@1
+09:03:02.314 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:03:05.526 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:03:05.526 W MobilityLab.Voice: MLVOICE mode Hold -> Position @ 1 mode_position
+09:03:05.527 W MobilityLab.Voice: MLVOICE queue mode_position@1 level 1 wav 1 demo false
+09:03:05.527 W MobilityLab.Voice: MLVOICE play mode_position@1 mode_position@1.wav
+09:03:08.078 W MobilityLab.Voice: MLVOICE done mode_position@1
+09:03:18.741 W default: QIODevice::read (QSslSocket): device not open
+09:03:19.718 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:03:19.719 W MobilityLab.Voice: MLVOICE queue armed@1 level 1 wav 1 demo false
+09:03:19.719 W MobilityLab.Voice: MLVOICE play armed@1 armed@1.wav
+09:03:19.945 W MobilityLab.Records: MLREC start sim 20261230_090319
+09:03:21.782 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:03:21.782 W MobilityLab.Voice: MLVOICE mode Position -> Takeoff @ 1 mode_takeoff
+09:03:21.782 W MobilityLab.Voice: MLVOICE queue mode_takeoff@1 level 1 wav 1 demo false
+09:03:21.809 W Utilities.QGCSensors: bool QGCSensors::QGCPressure::init() Failed to connect to pressure backend
+09:03:21.809 W Utilities.QGCSensors: QGCSensors::QGCPressure::QGCPressure(QObject*) Error Initializing Pressure Sensor
+09:03:21.809 W MobilityLab.Voice: MLVOICE queue takeoff@1 level 1 wav 1 demo false
+09:03:23.372 W MobilityLab.Voice: MLVOICE done armed@1
+09:03:23.372 W MobilityLab.Voice: MLVOICE play mode_takeoff@1 mode_takeoff@1.wav
+09:03:27.296 W MobilityLab.Voice: MLVOICE done mode_takeoff@1
+09:03:27.296 W MobilityLab.Voice: MLVOICE play takeoff@1 takeoff@1.wav
+09:03:29.920 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:03:29.920 W MobilityLab.Voice: MLVOICE queue takeoff_done@1 level 0 wav 1 demo false
+09:03:29.920 W MobilityLab.Voice: MLVOICE mode Takeoff -> Hold @ 1 mode_hold
+09:03:29.920 W MobilityLab.Voice: MLVOICE queue mode_hold@1 level 1 wav 1 demo false
+09:03:31.186 W MobilityLab.Voice: MLVOICE done takeoff@1
+09:03:31.186 W MobilityLab.Voice: MLVOICE play mode_hold@1 mode_hold@1.wav
+09:03:31.747 W MobilityLab.PlanEdit: MLPLAN undo 29 / 31
+09:03:33.342 W MobilityLab.PlanEdit: MLPLAN redo 30 / 31
+09:03:35.459 W MobilityLab.Voice: MLVOICE done mode_hold@1
+09:03:35.459 W MobilityLab.Voice: MLVOICE play takeoff_done@1 takeoff_done@1.wav
+09:03:39.367 W MobilityLab.Voice: MLVOICE done takeoff_done@1
+09:03:41.316 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:03:49.220 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:03:49.221 W MobilityLab.Voice: MLVOICE mode Hold -> Offboard @ 1 mode_offboard
+09:03:49.221 W MobilityLab.Voice: MLVOICE queue mode_offboard@1 level 1 wav 1 demo false
+09:03:49.221 W MobilityLab.Voice: MLVOICE play mode_offboard@1 mode_offboard@1.wav
+09:03:53.412 W MobilityLab.Voice: MLVOICE done mode_offboard@1
+09:03:57.364 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:03:57.364 W MobilityLab.Voice: MLVOICE mode Offboard -> Hold @ 1 mode_hold
+09:03:57.364 W MobilityLab.Voice: MLVOICE queue mode_hold@1 level 1 wav 1 demo false
+09:03:57.364 W MobilityLab.Voice: MLVOICE play mode_hold@1 mode_hold@1.wav
+09:03:59.872 W MobilityLab.Voice: MLVOICE done mode_hold@1
+09:04:03.417 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:04:03.417 W MobilityLab.Voice: MLVOICE mode Hold -> Safe Recovery @ 1 mode_return
+09:04:03.417 W MobilityLab.Voice: MLVOICE queue mode_return@1 level 2 wav 1 demo false
+09:04:03.420 W MobilityLab.Voice: MLVOICE play mode_return@1 mode_return@1.wav
+09:04:06.194 W MobilityLab.Voice: MLVOICE done mode_return@1
+09:04:08.868 W MobilityLab.Voice: MLVOICE pack has no alt_5 - skipped (one voice)
+09:04:10.760 W MobilityLab.PlanEdit: MLPLAN undo 41 / 43
+09:04:12.335 W MobilityLab.PlanEdit: MLPLAN redo 42 / 43
+09:04:14.066 W MobilityLab.Voice: MLVOICE pack has no alt_2 - skipped (one voice)
+09:04:20.318 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:04:26.851 W MobilityLab.Voice: MLVOICE queue landed@1 level 0 wav 1 demo false
+09:04:26.851 W MobilityLab.Voice: MLVOICE play landed@1 landed@1.wav
+09:04:28.908 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:04:28.908 W MobilityLab.Voice: MLVOICE queue disarmed@1 level 0 wav 1 demo false
+09:04:28.925 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:04:28.926 W MobilityLab.Voice: MLVOICE mode Safe Recovery -> Hold @ 1 mode_hold
+09:04:28.926 W MobilityLab.Voice: MLVOICE queue mode_hold@1 level 1 wav 1 demo false
+09:04:31.014 W MobilityLab.Voice: MLVOICE done landed@1
+09:04:31.014 W MobilityLab.Voice: MLVOICE play mode_hold@1 mode_hold@1.wav
+09:04:33.033 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:04:33.033 W MobilityLab.Voice: MLVOICE mode Hold -> Land @ 1 mode_land
+09:04:33.033 W MobilityLab.Voice: MLVOICE queue mode_land@1 level 2 wav 1 demo false
+09:04:35.387 W MobilityLab.Voice: MLVOICE done mode_hold@1
+09:04:35.387 W MobilityLab.Voice: MLVOICE play mode_land@1 mode_land@1.wav
+09:04:39.377 W MobilityLab.Voice: MLVOICE done mode_land@1
+09:04:39.379 W MobilityLab.Voice: MLVOICE stale disarmed@1 10471 ms
+09:04:48.902 W MobilityLab.Records: MLREC stop sim 20261230_090319
+09:04:48.902 W MobilityLab.Voice: MLVOICE queue record_saved@0 level 0 wav 1 demo false
+09:04:48.902 W MobilityLab.Voice: MLVOICE play record_saved@0 record_saved.wav
+09:04:48.908 W MobilityLab.Records: MLREC flights 20261230_090319 1
+09:04:49.775 W MobilityLab.PlanEdit: MLPLAN undo 53 / 55
+09:04:51.266 W MobilityLab.PlanEdit: MLPLAN redo 54 / 55
+09:04:52.591 W MobilityLab.Voice: MLVOICE done record_saved@0
+09:04:59.317 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:05:23.211 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:05:23.211 W MobilityLab.Voice: MLVOICE play gps_ok@1 gps_ok@1.wav
+09:05:27.443 W MobilityLab.Voice: MLVOICE done gps_ok@1
+09:05:28.763 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:05:30.331 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:05:38.316 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:05:51.930 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:05:51.942 W MobilityLab.Voice: MLVOICE queue link_lost@1 level 3 wav 1 demo false
+09:05:51.942 W MobilityLab.Voice: MLVOICE play link_lost@1 link_lost@1.wav
+09:05:56.499 W MobilityLab.Voice: MLVOICE done link_lost@1
+09:05:56.812 W MobilityLab.LinkWatch: MLLINK links none
+09:06:03.498 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:06:03.525 W MobilityLab.Voice: MLVOICE queue link_back@1 level 1 wav 1 demo false
+09:06:03.526 W MobilityLab.Voice: MLVOICE play link_back@1 link_back@1.wav
+09:06:04.506 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:06:04.506 W MobilityLab.Voice: MLVOICE mode Land -> Hold @ 1 mode_hold
+09:06:04.506 W MobilityLab.Voice: MLVOICE queue mode_hold@1 level 1 wav 1 demo false
+09:06:04.530 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:06:04.530 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:06:04.929 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:06:07.527 W MobilityLab.Voice: MLVOICE done link_back@1
+09:06:07.527 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:06:07.769 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:06:09.265 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:06:12.037 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:06:12.037 W MobilityLab.Voice: MLVOICE stale mode_hold@1 7531 ms
+09:06:17.279 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:06:44.912 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:06:44.917 W MobilityLab.Voice: MLVOICE queue link_lost@1 level 3 wav 1 demo false
+09:06:44.917 W MobilityLab.Voice: MLVOICE play link_lost@1 link_lost@1.wav
+09:06:46.734 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:06:48.274 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:06:48.812 W MobilityLab.LinkWatch: MLLINK links none
+09:06:49.438 W MobilityLab.Voice: MLVOICE done link_lost@1
+09:06:55.752 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:06:55.757 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:06:55.757 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:06:55.757 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:06:55.767 W MobilityLab.Voice: MLVOICE queue link_back@1 level 1 wav 1 demo false
+09:06:56.315 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:06:56.812 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:07:00.294 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:07:00.295 W MobilityLab.Voice: MLVOICE play link_back@1 link_back@1.wav
+09:07:04.362 W MobilityLab.Voice: MLVOICE done link_back@1
+09:07:25.736 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:07:27.330 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:07:35.317 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:07:36.864 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:07:36.869 W MobilityLab.Voice: MLVOICE queue link_lost@1 level 3 wav 1 demo false
+09:07:36.869 W MobilityLab.Voice: MLVOICE play link_lost@1 link_lost@1.wav
+09:07:37.900 W MobilityLab.ConnInfo: MLCONNUNSTABLE 1 3
+09:07:37.904 W MobilityLab.Voice: MLVOICE pack has no conn_unstable - using check_vehicle
+09:07:37.904 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 2 wav 1 demo false
+09:07:37.904 W MobilityLab.ConnInfo: MLCONNPROB flap:1
+09:07:40.812 W MobilityLab.LinkWatch: MLLINK links none
+09:07:41.451 W MobilityLab.Voice: MLVOICE done link_lost@1
+09:07:41.451 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:07:45.250 W MobilityLab.Voice: MLVOICE queue disconnected@1 level 1 wav 1 demo false
+09:07:45.370 W MobilityLab.ConnInfo: MLCONNPROB none
+09:07:45.457 W MobilityLab.LinkWatch: MLTARGET 0 (QGC after a removal)
+09:07:45.520 W MobilityLab.LinkWatch: MLLINK command target 1 removed - now 0
+09:07:45.521 W MobilityLab.Voice: MLVOICE queue target_changed@1 level 3 tts demo false
+09:07:46.074 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:07:46.074 W MobilityLab.Voice: MLVOICE say target_changed@1 명령 대상 UAV 01 연결 해제 — 연결된 기체가 없습니다
+09:07:46.074 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:07:46.074 W MobilityLab.Voice: MLVOICE done target_changed@1
+09:07:46.074 W MobilityLab.Voice: MLVOICE play disconnected@1 disconnected@1.wav
+09:07:49.438 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:07:49.473 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:07:49.591 W MobilityLab.LinkWatch: MLTARGET 1 
+09:07:49.770 W MobilityLab.Voice: MLVOICE done disconnected@1
+09:07:49.770 W MobilityLab.Voice: MLVOICE play gps_ok@1 gps_ok@1.wav
+09:07:50.042 W MobilityLab.ConnInfo: MLCONNPROB flap:1
+09:07:50.248 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:07:50.248 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:07:50.252 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:07:50.941 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:07:51.146 W MobilityLab.Voice: MLVOICE queue connected@1 level 0 wav 1 demo false
+09:07:57.243 W MobilityLab.ConnInfo: MLCONNPROB none
+09:07:57.268 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:07:57.639 W MobilityLab.Voice: MLVOICE mode same Hold @ 1
+09:07:57.746 W MobilityLab.Voice: MLVOICE done gps_ok@1
+09:07:57.746 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:07:59.073 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:07:59.750 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:08:00.480 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:08:02.222 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:08:02.222 W MobilityLab.Voice: MLVOICE stale rc_back@1 11970 ms
+09:08:02.222 W MobilityLab.Voice: MLVOICE stale connected@1 11076 ms
+09:08:07.799 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:08:09.305 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:08:17.315 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:08:29.426 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:08:29.437 W MobilityLab.Voice: MLVOICE queue link_lost@1 level 3 wav 1 demo false
+09:08:29.437 W MobilityLab.Voice: MLVOICE play link_lost@1 link_lost@1.wav
+09:08:30.432 W MobilityLab.ConnInfo: MLCONNPROB flap:1
+09:08:33.312 W MobilityLab.LinkWatch: MLLINK links none
+09:08:34.071 W MobilityLab.Voice: MLVOICE done link_lost@1
+09:08:40.292 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:08:40.305 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:08:40.305 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:08:40.305 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:08:40.329 W MobilityLab.Voice: MLVOICE queue link_back@1 level 1 wav 1 demo false
+09:08:41.332 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:08:41.411 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:08:43.454 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:08:43.454 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:08:43.454 W MobilityLab.Voice: MLVOICE hold rc_back@1
+09:08:44.824 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:08:44.824 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:08:45.389 W MobilityLab.ConnInfo: MLCONNPROB none
+09:08:46.808 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:08:48.274 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:08:49.407 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:08:49.407 W MobilityLab.Voice: MLVOICE stale rc_back@1 8075 ms
+09:08:49.407 W MobilityLab.Voice: MLVOICE stale link_back@1 9078 ms
+09:08:56.267 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:09:06.395 W MobilityLab.Voice: MLVOICE queue disconnected@1 level 1 wav 1 demo false
+09:09:06.395 W MobilityLab.Voice: MLVOICE play disconnected@1 disconnected@1.wav
+09:09:06.722 W MobilityLab.LinkWatch: MLTARGET 0 (QGC after a removal)
+09:09:06.791 W MobilityLab.LinkWatch: MLLINK command target 1 removed - now 0
+09:09:06.791 W MobilityLab.Voice: MLVOICE queue target_changed@1 level 3 tts demo false
+09:09:08.223 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:09:08.239 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:09:08.239 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:09:08.240 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:09:08.264 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:09:08.356 W MobilityLab.LinkWatch: MLTARGET 1 
+09:09:09.452 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1] UDP Link (AutoConnect)[1]
+09:09:09.837 W MobilityLab.Voice: MLVOICE queue connected@1 level 0 wav 1 demo false
+09:09:10.615 W MobilityLab.Voice: MLVOICE done disconnected@1
+09:09:10.615 W MobilityLab.Voice: MLVOICE say target_changed@1 명령 대상 UAV 01 연결 해제 — 연결된 기체가 없습니다
+09:09:10.615 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:09:10.730 W MobilityLab.Voice: MLVOICE done target_changed@1
+09:09:10.730 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:09:11.644 W MobilityLab.Voice: MLVOICE mode same Hold @ 1
+09:09:16.518 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:09:16.518 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:09:16.807 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:09:17.353 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:09:17.353 W MobilityLab.Voice: MLVOICE stale rc_back@1 9113 ms
+09:09:17.353 W MobilityLab.Voice: MLVOICE stale gps_ok@1 9089 ms
+09:09:17.353 W MobilityLab.Voice: MLVOICE stale connected@1 7516 ms
+09:09:17.585 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:09:19.823 W Vehicle.MavCommandQueue: "Giving up sending command after max retries: MAV_CMD(401)"
+09:09:21.440 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:09:21.447 W MobilityLab.Voice: MLVOICE queue link_lost@1 level 3 wav 1 demo false
+09:09:21.447 W MobilityLab.Voice: MLVOICE play link_lost@1 link_lost@1.wav
+09:09:22.364 W MobilityLab.ConnInfo: MLCONNPROB flap:1
+09:09:25.917 W MobilityLab.Voice: MLVOICE done link_lost@1
+09:09:26.314 W MobilityLab.LinkWatch: MLLINK links none
+09:09:28.740 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:09:29.311 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:09:29.317 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:09:29.321 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:09:29.321 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:09:29.342 W MobilityLab.Voice: MLVOICE queue link_back@1 level 1 wav 1 demo false
+09:09:30.301 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:09:30.354 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:09:32.424 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:09:32.424 W MobilityLab.Voice: MLVOICE play link_back@1 link_back@1.wav
+09:09:33.844 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:09:33.914 W API.QmlObjectListModel: InternalError: Invalid index - index:count 1 1 QmlObjectListModel(0x5060002b85c0)
+09:09:33.914 W API.QmlObjectListModel: InternalError: Invalid index - index:count 2 1 QmlObjectListModel(0x5060002b85c0)
+09:09:33.914 W API.QmlObjectListModel: InternalError: Invalid index - index:count 3 1 QmlObjectListModel(0x5060002b85c0)
+09:09:33.914 W API.QmlObjectListModel: InternalError: Invalid index - index:count 4 1 QmlObjectListModel(0x5060002b85c0)
+09:09:33.914 W API.QmlObjectListModel: InternalError: Invalid index - index:count 5 1 QmlObjectListModel(0x5060002b85c0)
+09:09:33.914 W API.QmlObjectListModel: InternalError: Invalid index - index:count 6 1 QmlObjectListModel(0x5060002b85c0)
+09:09:33.914 W API.QmlObjectListModel: InternalError: Invalid index - index:count 7 1 QmlObjectListModel(0x5060002b85c0)
+09:09:36.444 W MobilityLab.Voice: MLVOICE done link_back@1
+09:09:37.358 W MobilityLab.ConnInfo: MLCONNPROB none
+09:09:58.423 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:09:58.434 W MobilityLab.Voice: MLVOICE queue link_lost@1 level 3 wav 1 demo false
+09:09:58.435 W MobilityLab.Voice: MLVOICE play link_lost@1 link_lost@1.wav
+09:09:59.384 W MobilityLab.ConnInfo: MLCONNPROB flap:1
+09:10:02.239 W MobilityLab.Voice: MLVOICE done link_lost@1
+09:10:02.317 W MobilityLab.LinkWatch: MLLINK links none
+09:10:06.417 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:10:06.431 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:10:06.431 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:10:06.431 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:10:06.451 W MobilityLab.Voice: MLVOICE queue link_back@1 level 1 wav 1 demo false
+09:10:07.806 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:10:08.312 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:10:09.333 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:10:10.963 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:10:10.963 W MobilityLab.Voice: MLVOICE play link_back@1 link_back@1.wav
+09:10:14.966 W MobilityLab.Voice: MLVOICE done link_back@1
+09:10:17.316 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:10:27.240 W MobilityLab.Voice: MLVOICE queue disconnected@1 level 1 wav 1 demo false
+09:10:27.240 W MobilityLab.Voice: MLVOICE play disconnected@1 disconnected@1.wav
+09:10:27.477 W MobilityLab.ConnInfo: MLCONNPROB none
+09:10:27.526 W MobilityLab.LinkWatch: MLTARGET 0 (QGC after a removal)
+09:10:27.649 W MobilityLab.LinkWatch: MLLINK command target 1 removed - now 0
+09:10:27.649 W MobilityLab.Voice: MLVOICE queue target_changed@1 level 3 tts demo false
+09:10:28.595 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:10:28.625 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:10:28.625 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:10:28.626 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:10:28.655 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1] UDP Link (AutoConnect)[1]
+09:10:28.759 W MobilityLab.ConnInfo: MLCONNPROB flap:1
+09:10:28.791 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:10:28.943 W MobilityLab.LinkWatch: MLTARGET 1 
+09:10:34.085 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:10:34.105 W MobilityLab.ConnInfo: MLCONNPROB none
+09:10:34.135 W MobilityLab.Voice: MLVOICE queue connected@1 level 0 wav 1 demo false
+09:10:34.489 W MobilityLab.Voice: MLVOICE done disconnected@1
+09:10:34.489 W MobilityLab.Voice: MLVOICE say target_changed@1 명령 대상 UAV 01 연결 해제 — 연결된 기체가 없습니다
+09:10:34.489 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:10:34.539 W MobilityLab.Voice: MLVOICE done target_changed@1
+09:10:34.539 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:10:35.435 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:10:35.435 W MobilityLab.Voice: MLVOICE mode Hold -> Hold (1) @ 1 mode_other
+09:10:35.435 W MobilityLab.Voice: MLVOICE queue mode_other@1 level 1 wav 1 demo false
+09:10:36.275 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:10:36.874 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:10:37.631 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:10:38.671 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:10:39.710 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:10:39.710 W MobilityLab.Voice: MLVOICE stale rc_back@1 11084 ms
+09:10:39.710 W MobilityLab.Voice: MLVOICE play mode_other@1 mode_other@1.wav
+09:10:44.231 W MobilityLab.Voice: MLVOICE done mode_other@1
+09:10:44.232 W MobilityLab.Voice: MLVOICE stale gps_ok@1 15443 ms
+09:10:44.232 W MobilityLab.Voice: MLVOICE stale connected@1 10097 ms
+09:10:48.316 W MobilityLab.PlanEdit: MLPLAN autosave 6 items
+09:10:49.760 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:10:51.285 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:10:59.314 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:11:03.590 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:11:03.737 W MobilityLab.ConnInfo: MLCONN vehicle 2 route local 127.0.0.1:18571 via UDP Link (AutoConnect)
+09:11:03.764 W MobilityLab.Voice: MLVOICE queue gps_ok@2 level 0 wav 1 demo false
+09:11:03.768 W MobilityLab.Voice: MLVOICE play gps_ok@2 gps_ok@2.wav
+09:11:04.316 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:11:04.317 W MobilityLab.Voice: MLVOICE queue check_vehicle@2 level 3 wav 1 demo false
+09:11:04.384 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1,2]
+09:11:09.290 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:11:09.327 W MobilityLab.Voice: MLVOICE queue connected@2 level 0 wav 1 demo false
+09:11:10.206 W MobilityLab.Voice: MLVOICE done gps_ok@2
+09:11:10.207 W MobilityLab.Voice: MLVOICE play check_vehicle@2 check_vehicle@2.wav
+09:11:11.722 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:11:11.722 W MobilityLab.Voice: MLVOICE mode Hold (1) -> Hold @ 2 mode_hold
+09:11:11.723 W MobilityLab.Voice: MLVOICE queue mode_hold@2 level 1 wav 1 demo false
+09:11:12.332 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:11:13.210 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:11:15.559 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:11:15.562 W MobilityLab.Voice: MLVOICE done check_vehicle@2
+09:11:15.562 W MobilityLab.Voice: MLVOICE play mode_hold@2 mode_hold@2.wav
+09:11:20.010 W MobilityLab.Voice: MLVOICE done mode_hold@2
+09:11:20.010 W MobilityLab.Voice: MLVOICE stale connected@2 10683 ms
+09:11:33.293 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:11:34.842 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:11:42.816 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:11:52.892 W MobilityLab.Voice: MLVOICE queue disconnected@2 level 1 wav 1 demo false
+09:11:52.892 W MobilityLab.Voice: MLVOICE play disconnected@2 disconnected@2.wav
+09:11:52.922 W MobilityLab.Voice: MLVOICE queue disconnected@1 level 1 wav 1 demo false
+09:11:53.371 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:11:53.401 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:11:53.401 W MobilityLab.Voice: MLVOICE queue check_vehicle@2 level 3 wav 1 demo false
+09:11:53.402 W MobilityLab.Voice: MLVOICE queue rc_back@2 level 2 tts demo false
+09:11:53.409 W MobilityLab.Voice: MLVOICE queue gps_ok@2 level 0 wav 1 demo false
+09:11:53.468 W MobilityLab.LinkWatch: MLTARGET 2 (QGC after a removal)
+09:11:53.471 W MobilityLab.LinkWatch: MLLINK command target 1 removed - now 2
+09:11:53.475 W MobilityLab.Voice: MLVOICE queue target_changed@1 level 3 tts demo false
+09:11:53.575 W MobilityLab.ConnInfo: MLCONN vehicle 2 route network via UDP Link (AutoConnect)
+09:11:53.683 W MobilityLab.Voice: MLVOICE hold disconnected@2
+09:11:53.850 W MobilityLab.LinkWatch: MLTARGET 0 (QGC after a removal)
+09:11:53.934 W MobilityLab.LinkWatch: MLLINK command target 2 removed - now 0
+09:11:53.935 W MobilityLab.Voice: MLVOICE queue target_changed@2 level 3 tts demo false
+09:11:55.030 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:11:55.047 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:11:55.047 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:11:55.048 W MobilityLab.Voice: MLVOICE drop gps_ok@2
+09:11:55.048 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:11:55.048 W MobilityLab.Voice: MLVOICE drop disconnected@1
+09:11:55.081 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:11:55.082 W MobilityLab.Voice: MLVOICE drop gps_ok@1
+09:11:55.099 W MobilityLab.Voice: MLVOICE queue connected@2 level 0 wav 1 demo false
+09:11:55.099 W MobilityLab.Voice: MLVOICE drop connected@2
+09:11:55.198 W MobilityLab.LinkWatch: MLTARGET 1 
+09:11:55.710 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:11:55.775 W MobilityLab.Voice: MLVOICE hold rc_back@2
+09:11:55.863 W MobilityLab.LinkWatch: MLLINK crosstalk UDP Link (AutoConnect), UDP Link (AutoConnect)
+09:11:55.863 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1,2] UDP Link (AutoConnect)[1,2]
+09:11:55.974 W MobilityLab.ConnInfo: MLCONN vehicle 2 route local 127.0.0.1:18571 via UDP Link (AutoConnect)
+09:11:56.013 W MobilityLab.Voice: MLVOICE hold gps_ok@2
+09:11:56.262 W MobilityLab.Voice: MLVOICE done disconnected@2
+09:11:56.262 W MobilityLab.Voice: MLVOICE play check_vehicle@2 check_vehicle@2.wav
+09:11:56.761 W MobilityLab.Voice: MLVOICE queue connected@1 level 0 wav 1 demo false
+09:12:01.477 W MobilityLab.Voice: MLVOICE hold connected@2
+09:12:01.477 W MobilityLab.LinkWatch: MLLINK crosstalk none
+09:12:01.477 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1,2]
+09:12:01.634 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:12:01.634 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:12:07.338 W MobilityLab.Voice: MLVOICE done check_vehicle@2
+09:12:07.338 W MobilityLab.Voice: MLVOICE say target_changed@1 명령 대상 UAV 01 연결 해제 — 명령 대상이 UAV 02(으)로 바뀌었습니다. 확인 후 명령하세요
+09:12:07.338 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:12:07.604 W MobilityLab.Voice: MLVOICE done target_changed@1
+09:12:07.604 W MobilityLab.Voice: MLVOICE say target_changed@2 명령 대상 UAV 02 연결 해제 — 연결된 기체가 없습니다
+09:12:07.604 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:12:07.646 W MobilityLab.Voice: MLVOICE done target_changed@2
+09:12:07.646 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:12:10.465 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:12:10.465 W MobilityLab.Voice: MLVOICE mode Hold -> Hold (1) @ 1 mode_other
+09:12:10.465 W MobilityLab.Voice: MLVOICE queue mode_other@1 level 1 wav 1 demo false
+09:12:10.610 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:12:10.610 W MobilityLab.Voice: MLVOICE mode Hold -> Hold (1) @ 2 mode_other
+09:12:10.610 W MobilityLab.Voice: MLVOICE queue mode_other@2 level 1 wav 1 demo false
+09:12:11.284 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:12:11.747 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:12:12.463 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:12:12.513 W FirmwarePlugin.PX4FirmwarePlugin: Unknown flight Mode "Takeoff (1)"
+09:12:12.523 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:12:12.552 W FirmwarePlugin.PX4FirmwarePlugin: Unknown flight Mode "Takeoff (1)"
+09:12:12.632 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:12:12.632 W MobilityLab.Voice: MLVOICE stale rc_back@2 19230 ms
+09:12:12.632 W MobilityLab.Voice: MLVOICE stale rc_back@1 17584 ms
+09:12:12.632 W MobilityLab.Voice: MLVOICE play mode_other@1 mode_other@1.wav
+09:12:12.939 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:12:12.939 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:12:17.030 W MobilityLab.Voice: MLVOICE done mode_other@1
+09:12:17.030 W MobilityLab.Voice: MLVOICE stale mode_other@2 6420 ms
+09:12:17.030 W MobilityLab.Voice: MLVOICE stale connected@1 20269 ms
+09:12:19.765 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:12:21.322 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:12:29.352 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:12:37.920 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:12:37.932 W MobilityLab.Voice: MLVOICE queue link_lost@2 level 3 wav 1 demo false
+09:12:37.932 W MobilityLab.Voice: MLVOICE play link_lost@2 link_lost@2.wav
+09:12:42.580 W MobilityLab.Voice: MLVOICE done link_lost@2
+09:12:42.852 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:12:57.315 W MobilityLab.PlanEdit: MLPLAN autosave 6 items
+09:12:58.816 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:13:00.343 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:13:08.315 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:13:18.367 W MobilityLab.Voice: MLVOICE queue disconnected@2 level 1 wav 1 demo false
+09:13:18.367 W MobilityLab.Voice: MLVOICE play disconnected@2 disconnected@2.wav
+09:13:18.397 W MobilityLab.Voice: MLVOICE queue disconnected@1 level 1 wav 1 demo false
+09:13:18.532 W MobilityLab.LinkWatch: MLTARGET 0 (QGC after a removal)
+09:13:18.774 W MobilityLab.LinkWatch: MLLINK command target 1 removed - now 0
+09:13:18.775 W MobilityLab.Voice: MLVOICE queue target_changed@1 level 3 tts demo false
+09:13:20.406 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:13:20.422 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:13:20.422 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:13:20.423 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:13:20.446 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:13:20.539 W MobilityLab.LinkWatch: MLTARGET 1 
+09:13:20.929 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1] UDP Link (AutoConnect)[1]
+09:13:22.100 W MobilityLab.Voice: MLVOICE queue connected@1 level 0 wav 1 demo false
+09:13:22.358 W MobilityLab.Voice: MLVOICE done disconnected@2
+09:13:22.358 W MobilityLab.Voice: MLVOICE say target_changed@1 명령 대상 UAV 01 연결 해제 — 연결된 기체가 없습니다
+09:13:22.359 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:13:22.476 W MobilityLab.Voice: MLVOICE done target_changed@1
+09:13:22.477 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:13:27.952 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:13:27.955 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:13:28.542 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:13:28.542 W MobilityLab.Voice: MLVOICE stale rc_back@1 8119 ms
+09:13:28.542 W MobilityLab.Voice: MLVOICE stale disconnected@1 10145 ms
+09:13:28.542 W MobilityLab.Voice: MLVOICE stale gps_ok@1 8096 ms
+09:13:28.542 W MobilityLab.Voice: MLVOICE stale connected@1 6442 ms
+09:13:28.789 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:13:28.790 W MobilityLab.Voice: MLVOICE mode Hold (1) -> Hold @ 1 mode_hold
+09:13:28.790 W MobilityLab.Voice: MLVOICE queue mode_hold@1 level 1 wav 1 demo false
+09:13:28.790 W MobilityLab.Voice: MLVOICE play mode_hold@1 mode_hold@1.wav
+09:13:29.706 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:13:30.497 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:13:31.395 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:13:32.911 W MobilityLab.Voice: MLVOICE done mode_hold@1
+09:13:40.787 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:13:42.270 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:13:50.318 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:14:06.144 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:14:06.195 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1,2]
+09:14:06.337 W MobilityLab.Voice: MLVOICE queue gps_ok@2 level 0 wav 1 demo false
+09:14:06.337 W MobilityLab.Voice: MLVOICE play gps_ok@2 gps_ok@2.wav
+09:14:11.669 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:14:11.706 W MobilityLab.Voice: MLVOICE queue connected@2 level 0 wav 1 demo false
+09:14:11.941 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:14:11.941 W MobilityLab.Voice: MLVOICE queue check_vehicle@2 level 3 wav 1 demo false
+09:14:11.942 W MobilityLab.Voice: MLVOICE queue rc_back@2 level 2 tts demo false
+09:14:12.779 W MobilityLab.Voice: MLVOICE done gps_ok@2
+09:14:12.779 W MobilityLab.Voice: MLVOICE play check_vehicle@2 check_vehicle@2.wav
+09:14:13.155 W MobilityLab.Voice: MLVOICE mode same Hold @ 2
+09:14:13.762 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:14:14.610 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:14:14.992 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:14:17.549 W MobilityLab.Voice: MLVOICE done check_vehicle@2
+09:14:17.549 W MobilityLab.Voice: MLVOICE say rc_back@2 UAV 02 조종기 신호 복구
+09:14:17.549 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:14:17.550 W MobilityLab.Voice: MLVOICE done rc_back@2
+09:14:17.550 W MobilityLab.Voice: MLVOICE play connected@2 connected@2.wav
+09:14:21.475 W MobilityLab.Voice: MLVOICE done connected@2
+09:14:22.791 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:14:24.287 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:14:31.947 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:14:42.380 W MobilityLab.Voice: MLVOICE queue disconnected@2 level 1 wav 1 demo false
+09:14:42.380 W MobilityLab.Voice: MLVOICE play disconnected@2 disconnected@2.wav
+09:14:42.409 W MobilityLab.Voice: MLVOICE queue disconnected@1 level 1 wav 1 demo false
+09:14:42.533 W MobilityLab.LinkWatch: MLTARGET 0 (QGC after a removal)
+09:14:42.819 W MobilityLab.LinkWatch: MLLINK command target 1 removed - now 0
+09:14:42.820 W MobilityLab.Voice: MLVOICE queue target_changed@1 level 3 tts demo false
+09:14:43.668 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:14:43.700 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:14:43.701 W MobilityLab.Voice: MLVOICE queue check_vehicle@2 level 3 wav 1 demo false
+09:14:43.701 W MobilityLab.Voice: MLVOICE queue rc_back@2 level 2 tts demo false
+09:14:43.706 W MobilityLab.Voice: MLVOICE queue gps_ok@2 level 0 wav 1 demo false
+09:14:43.835 W MobilityLab.LinkWatch: MLTARGET 2 
+09:14:44.295 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:14:44.315 W MobilityLab.Voice: MLVOICE pack has no rc_lost - using check_vehicle
+09:14:44.315 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:14:44.316 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:14:44.316 W MobilityLab.Voice: MLVOICE drop gps_ok@2
+09:14:44.433 W MobilityLab.LinkWatch: MLLINK crosstalk UDP Link (AutoConnect), UDP Link (AutoConnect)
+09:14:44.434 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1,2] UDP Link (AutoConnect)[1,2]
+09:14:44.575 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:14:44.575 W MobilityLab.Voice: MLVOICE drop gps_ok@1
+09:14:45.274 W MobilityLab.Voice: MLVOICE queue connected@2 level 0 wav 1 demo false
+09:14:45.274 W MobilityLab.Voice: MLVOICE drop connected@2
+09:14:49.978 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:14:49.979 W MobilityLab.Voice: MLVOICE pack has no param_loading - skipped (one voice)
+09:14:50.022 W MobilityLab.Voice: MLVOICE queue connected@1 level 0 wav 1 demo false
+09:14:50.022 W MobilityLab.Voice: MLVOICE drop connected@1
+09:14:55.224 W MobilityLab.LinkWatch: MLLINK crosstalk none
+09:14:55.227 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1,2]
+09:14:55.238 W MobilityLab.Voice: MLVOICE timeout disconnected@2
+09:14:55.239 W MobilityLab.Voice: MLVOICE done disconnected@2
+09:14:55.239 W MobilityLab.Voice: MLVOICE say target_changed@1 명령 대상 UAV 01 연결 해제 — 연결된 기체가 없습니다
+09:14:55.239 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:14:55.791 W MobilityLab.Voice: MLVOICE done target_changed@1
+09:14:55.791 W MobilityLab.Voice: MLVOICE play check_vehicle@2 check_vehicle@2.wav
+09:14:58.800 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:14:58.800 W MobilityLab.Voice: MLVOICE mode Hold -> Hold (1) @ 2 mode_other
+09:14:58.800 W MobilityLab.Voice: MLVOICE queue mode_other@2 level 1 wav 1 demo false
+09:14:58.958 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:14:58.958 W MobilityLab.Voice: MLVOICE mode Hold -> Hold (1) @ 1 mode_other
+09:14:58.958 W MobilityLab.Voice: MLVOICE queue mode_other@1 level 1 wav 1 demo false
+09:15:00.056 W MobilityLab.Voice: MLVOICE done check_vehicle@2
+09:15:00.056 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:15:00.548 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:15:01.249 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_PARAMETER"
+09:15:01.834 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:15:01.874 W FirmwarePlugin.PX4FirmwarePlugin: Unknown flight Mode "Mission (1)"
+09:15:02.168 W ComponentInformation.ComponentInformationTranslation: Locale "C" not found in translation json for "COMP_METADATA_TYPE_EVENTS"
+09:15:02.211 W FirmwarePlugin.PX4FirmwarePlugin: Unknown flight Mode "Mission (1)"
+09:15:02.924 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:15:02.924 W MobilityLab.Voice: MLVOICE pack has no param_ready - skipped (one voice)
+09:15:04.314 W default: qrc:/qml/MobilityLab/Controls/MLMissionLineView.qml:21:9: Unable to assign [undefined] to bool
+09:15:04.314 W default: qrc:/qml/MobilityLab/Controls/MLMissionLineView.qml:21:9: Unable to assign [undefined] to bool
+09:15:04.990 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:15:04.990 W MobilityLab.Voice: MLVOICE stale rc_back@2 21289 ms
+09:15:04.990 W MobilityLab.Voice: MLVOICE stale rc_back@1 20674 ms
+09:15:04.990 W MobilityLab.Voice: MLVOICE stale disconnected@1 22581 ms
+09:15:04.990 W MobilityLab.Voice: MLVOICE stale mode_other@2 6189 ms
+09:15:04.990 W MobilityLab.Voice: MLVOICE stale mode_other@1 6032 ms
+09:15:09.287 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:15:10.772 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:15:18.816 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:15:40.837 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:15:40.849 W MobilityLab.Voice: MLVOICE queue link_lost@1 level 3 wav 1 demo false
+09:15:40.849 W MobilityLab.Voice: MLVOICE play link_lost@1 link_lost@1.wav
+09:15:40.962 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:15:40.967 W MobilityLab.Voice: MLVOICE queue link_lost@2 level 3 wav 1 demo false
+09:15:44.812 W MobilityLab.LinkWatch: MLLINK links none
+09:15:45.410 W MobilityLab.Voice: MLVOICE done link_lost@1
+09:15:45.410 W MobilityLab.Voice: MLVOICE play link_lost@2 link_lost@2.wav
+09:15:48.302 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:15:49.805 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:15:49.994 W MobilityLab.Voice: MLVOICE done link_lost@2
+09:15:57.767 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:16:07.699 W MobilityLab.Voice: MLVOICE queue disconnected@1 level 1 wav 1 demo false
+09:16:07.699 W MobilityLab.Voice: MLVOICE play disconnected@1 disconnected@1.wav
+09:16:07.728 W MobilityLab.Voice: MLVOICE queue disconnected@2 level 1 wav 1 demo false
+09:16:07.886 W MobilityLab.LinkWatch: MLTARGET 0 (QGC after a removal)
+09:16:07.953 W MobilityLab.LinkWatch: MLLINK command target 2 removed - now 0
+09:16:07.954 W MobilityLab.Voice: MLVOICE queue target_changed@2 level 3 tts demo false
+09:16:11.681 W MobilityLab.Voice: MLVOICE done disconnected@1
+09:16:11.681 W MobilityLab.Voice: MLVOICE say target_changed@2 명령 대상 UAV 02 연결 해제 — 연결된 기체가 없습니다
+09:16:11.681 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:16:11.681 W MobilityLab.Voice: MLVOICE done target_changed@2
+09:16:11.681 W MobilityLab.Voice: MLVOICE play disconnected@2 disconnected@2.wav
+09:16:15.565 W MobilityLab.Voice: MLVOICE done disconnected@2
+09:16:23.857 W MobilityLab.ConnInfo: MLCONNPROB udpNoData
+09:16:27.239 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:16:28.850 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:16:36.770 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:17:06.240 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:17:07.814 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:17:15.768 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:17:45.251 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:17:46.804 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:17:54.767 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:18:22.816 W MobilityLab.PlanEdit: MLPLAN autosave 6 items
+09:18:24.236 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:18:25.806 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:18:33.769 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:19:03.245 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:19:04.808 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:19:12.767 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:19:17.990 W MobilityLab.ConnInfo: MLCONNPROB udpJunk
+09:19:19.055 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:19:19.080 W MobilityLab.LinkWatch: MLLINK links UDP Link (AutoConnect)[1]
+09:19:19.177 W MobilityLab.ConnInfo: MLCONN vehicle 1 route local 127.0.0.1:60146 via UDP Link (AutoConnect)
+09:19:19.177 W MobilityLab.ConnInfo: MLCONNPROB none
+09:19:19.328 W MobilityLab.LinkWatch: MLTARGET 1 
+09:19:20.530 W MobilityLab.Voice: MLVOICE queue rc_back@1 level 2 tts demo false
+09:19:20.530 W MobilityLab.Voice: MLVOICE say rc_back@1 UAV 01 조종기 신호 복구
+09:19:20.530 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:19:20.689 W MobilityLab.Voice: MLVOICE queue connected@1 level 0 wav 1 demo false
+09:19:20.693 W MobilityLab.Voice: MLVOICE done rc_back@1
+09:19:20.693 W MobilityLab.Voice: MLVOICE play connected@1 connected@1.wav
+09:19:24.741 W MobilityLab.Voice: MLVOICE done connected@1
+09:19:28.389 W MobilityLab.Voice: MLVOICE queue gps_ok@1 level 0 wav 1 demo false
+09:19:28.389 W MobilityLab.Voice: MLVOICE play gps_ok@1 gps_ok@1.wav
+09:19:29.127 W MobilityLab.Voice: MLVOICE mode same Stabilize @ 1
+09:19:31.119 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:31.119 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:31.120 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:31.120 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:31.120 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:19:31.121 W MobilityLab.Voice: MLVOICE done gps_ok@1
+09:19:31.395 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:31.395 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:33.021 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:33.022 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:34.313 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:34.313 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:35.313 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:35.313 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:36.617 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:36.617 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:37.944 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:37.944 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:39.361 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:39.361 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:40.872 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:40.872 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:41.104 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:19:41.104 W MobilityLab.Voice: MLVOICE mode Stabilize -> Altitude Hold @ 1 mode_althold
+09:19:41.105 W MobilityLab.Voice: MLVOICE queue mode_althold@1 level 1 wav 1 demo false
+09:19:41.105 W MobilityLab.Voice: MLVOICE play mode_althold@1 mode_althold@1.wav
+09:19:41.907 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:41.907 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:42.244 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:19:42.934 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:42.934 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:43.832 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:19:44.011 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:44.011 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:45.452 W MobilityLab.Voice: MLVOICE done mode_althold@1
+09:19:45.453 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:45.453 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:47.198 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:47.198 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:48.314 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:19:48.314 W MobilityLab.Voice: MLVOICE mode Altitude Hold -> Loiter @ 1 mode_loiter
+09:19:48.314 W MobilityLab.Voice: MLVOICE queue mode_loiter@1 level 1 wav 1 demo false
+09:19:48.314 W MobilityLab.Voice: MLVOICE play mode_loiter@1 mode_loiter@1.wav
+09:19:48.356 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:48.356 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:49.870 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:49.870 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:50.936 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:50.936 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:51.459 W MobilityLab.Voice: MLVOICE done mode_loiter@1
+09:19:51.766 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:19:52.313 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:52.313 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:52.990 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:19:52.991 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:19:52.991 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:19:53.313 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:53.313 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:54.952 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:54.952 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:55.433 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:19:55.433 W MobilityLab.Voice: MLVOICE mode Loiter -> Position Hold @ 1 mode_poshold
+09:19:55.433 W MobilityLab.Voice: MLVOICE queue mode_poshold@1 level 1 wav 1 demo false
+09:19:56.158 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:19:56.158 W MobilityLab.Voice: MLVOICE play mode_poshold@1 mode_poshold@1.wav
+09:19:56.421 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:56.421 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:57.421 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:57.421 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:58.421 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:58.421 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:19:59.435 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:19:59.435 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:00.454 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:20:00.454 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:00.589 W MobilityLab.Voice: MLVOICE done mode_poshold@1
+09:20:02.052 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:20:02.052 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:02.550 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:20:02.550 W MobilityLab.Voice: MLVOICE mode Position Hold -> Guided @ 1 mode_guided
+09:20:02.550 W MobilityLab.Voice: MLVOICE queue mode_guided@1 level 1 wav 1 demo false
+09:20:02.550 W MobilityLab.Voice: MLVOICE play mode_guided@1 mode_guided@1.wav
+09:20:04.734 W MobilityLab.Voice: MLVOICE done mode_guided@1
+09:20:09.656 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:20:09.656 W MobilityLab.Voice: MLVOICE mode Guided -> Brake @ 1 mode_brake
+09:20:09.656 W MobilityLab.Voice: MLVOICE queue mode_brake@1 level 1 wav 1 demo false
+09:20:09.656 W MobilityLab.Voice: MLVOICE play mode_brake@1 mode_brake@1.wav
+09:20:12.812 W MobilityLab.Voice: MLVOICE done mode_brake@1
+09:20:14.777 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:20:14.777 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:14.777 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:15.525 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:15.525 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:15.525 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:15.525 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:15.525 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:15.526 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:16.604 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:20:16.604 W MobilityLab.Voice: MLVOICE mode Brake -> Auto @ 1 mode_auto
+09:20:16.604 W MobilityLab.Voice: MLVOICE queue mode_auto@1 level 1 wav 1 demo false
+09:20:16.604 W MobilityLab.Voice: MLVOICE play mode_auto@1 mode_auto@1.wav
+09:20:18.021 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:20:18.022 W MobilityLab.Voice: MLVOICE queue check_vehicle@1 level 3 wav 1 demo false
+09:20:18.726 W MobilityLab.Voice: MLVOICE done mode_auto@1
+09:20:18.726 W MobilityLab.Voice: MLVOICE play check_vehicle@1 check_vehicle@1.wav
+09:20:19.943 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:19.943 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:19.943 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:21.241 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:20:21.245 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:21.245 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:21.245 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:21.245 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:21.246 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:21.246 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:22.229 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:20:22.229 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:22.229 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:22.810 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:20:22.849 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:22.849 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:22.849 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:22.849 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:22.850 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:22.850 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:23.229 W MobilityLab.Voice: MLVOICE done check_vehicle@1
+09:20:23.770 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:20:23.770 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:23.770 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:23.813 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:20:23.813 W MobilityLab.Voice: MLVOICE mode Auto -> Land @ 1 mode_land
+09:20:23.813 W MobilityLab.Voice: MLVOICE queue mode_land@1 level 2 wav 1 demo false
+09:20:23.813 W MobilityLab.Voice: MLVOICE play mode_land@1 mode_land@1.wav
+09:20:25.982 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:25.982 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:25.982 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:27.162 W MobilityLab.Voice: MLVOICE done mode_land@1
+09:20:27.359 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:27.359 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:27.359 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:30.815 W MobilityLab.PlanEdit: MLPLAN autosave 8 items
+09:20:30.881 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:20:30.881 W MobilityLab.Voice: MLVOICE mode Land -> RTL @ 1 mode_return
+09:20:30.881 W MobilityLab.Voice: MLVOICE queue mode_return@1 level 2 wav 1 demo false
+09:20:30.881 W MobilityLab.Voice: MLVOICE play mode_return@1 mode_return@1.wav
+09:20:33.400 W MobilityLab.Voice: MLVOICE done mode_return@1
+09:20:38.099 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:20:38.100 W MobilityLab.Voice: MLVOICE mode RTL -> Stabilize @ 1 mode_stab
+09:20:38.100 W MobilityLab.Voice: MLVOICE queue mode_stab@1 level 1 wav 1 demo false
+09:20:38.100 W MobilityLab.Voice: MLVOICE play mode_stab@1 mode_stab@1.wav
+09:20:41.780 W MobilityLab.Voice: MLVOICE done mode_stab@1
+09:20:53.795 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:20:53.795 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:53.795 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:54.555 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:54.555 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:54.555 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:54.556 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:54.556 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:54.556 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:20:56.812 W Utilities.AudioOutput: AudioOutput not initialized. Call init() before using say().
+09:20:56.825 W MobilityLab.Voice: MLVOICE queue link_lost@1 level 3 wav 1 demo false
+09:20:56.825 W MobilityLab.Voice: MLVOICE play link_lost@1 link_lost@1.wav
+09:20:58.887 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:20:58.887 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:20:58.887 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:00.243 W MobilityLab.PlanEdit: MLPLAN undo 58 / 60
+09:21:00.244 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:21:00.244 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:21:00.244 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:00.245 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:21:00.245 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:21:00.245 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:00.812 W MobilityLab.LinkWatch: MLLINK links none
+09:21:01.219 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:21:01.219 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:21:01.219 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:01.351 W MobilityLab.Voice: MLVOICE done link_lost@1
+09:21:01.803 W MobilityLab.PlanEdit: MLPLAN redo 59 / 60
+09:21:01.803 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:21:01.804 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:21:01.804 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:01.804 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:21:01.804 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:21:01.804 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:02.768 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83, 20.1) outside tile bounds
+09:21:02.768 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:21:02.768 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:03.708 W default: Both point size and pixel size set. Using pixel size.
+09:21:05.030 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:21:05.030 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:21:05.031 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:06.336 W Terrain.terraintile: 0x50b0006cd3d0 Internal error: coordinate QGeoCoordinate(37.21, 126.83) outside tile bounds
+09:21:06.338 W Terrain.TerrainTileManager: Internal Error: missing elevation in tile cache
+09:21:06.338 W Terrain.TerrainTileManager: signalling failure due to internal error
+09:21:09.788 W MobilityLab.PlanEdit: MLPLAN autosave 8 items

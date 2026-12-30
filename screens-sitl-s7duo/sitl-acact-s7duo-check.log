@@ -1,0 +1,30 @@
+[08:58:37] waiting for D1
+[08:58:37] waiting for D2
+[08:58:37] the GCS takes it from here, case s7duo
+[08:58:38] D1 mode → HOLD
+[08:58:38] D2 mode → HOLD
+[08:58:53] D2 mode → MISSION
+[08:58:58] D1 mode → MISSION
+[09:00:24] D1 mode → OFFBOARD
+[09:00:24] D2 mode → OFFBOARD
+[09:00:33] D1 mode → MISSION
+[09:00:33] D2 mode → MISSION
+[09:01:11] D1 mode → OFFBOARD
+[09:01:11] D2 mode → OFFBOARD
+[09:01:20] D1 mode → MISSION
+[09:01:20] D2 mode → MISSION
+[09:02:03] D1 mode → OFFBOARD
+[09:02:03] D2 mode → OFFBOARD
+[09:02:14] D1 mode → MISSION
+[09:02:15] D1 mode → OFFBOARD
+[09:02:21] D1 mode → MISSION
+[09:02:21] D2 mode → MISSION
+[09:02:37] D1 mode → OFFBOARD
+[09:02:37] D2 mode → OFFBOARD
+[09:02:47] D1 mode → MISSION
+[09:02:47] D2 mode → MISSION
+[09:03:27] D1 mode → OFFBOARD
+[09:03:27] D2 mode → OFFBOARD
+[09:03:36] D1 mode → MISSION
+[09:03:36] D2 mode → MISSION
+[09:05:00] RESULT s7duo {"mission_loaded": true, "both_airborne": true, "advanced": true, "takeover": true, "separation": true, "returned": true, "completed": true} {"spawn_separation_m": 14.9, "min_horizontal_same_layer_m": 9.49, "min_at_s": 111.6, "takeovers": ["D1", "D2"], "returned": ["D1", "D2"], "mission_total": {"D1": 47, "D2": 47}, "max_alt": {"D1": 20.2, "D2": 26.2}}

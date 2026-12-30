@@ -1,0 +1,86 @@
+{
+ "fw": "px4",
+ "heartbeat": true,
+ "requested": [
+  "POSCTL",
+  "ALTCTL",
+  "MANUAL",
+  "STABILIZED",
+  "AUTO.LOITER",
+  "POSCTL",
+  "POSCTL",
+  "AUTO.TAKEOFF",
+  "OFFBOARD",
+  "AUTO.LOITER",
+  "AUTO.RTL",
+  "AUTO.LAND"
+ ],
+ "reported": [
+  [
+   0.9,
+   "AUTO.LOITER"
+  ],
+  [
+   2.0,
+   "POSCTL"
+  ],
+  [
+   28.4,
+   "ALTCTL"
+  ],
+  [
+   35.5,
+   "MANUAL"
+  ],
+  [
+   42.6,
+   "STABILIZED"
+  ],
+  [
+   49.7,
+   "AUTO.LOITER"
+  ],
+  [
+   56.9,
+   "POSCTL"
+  ],
+  [
+   72.1,
+   "AUTO.TAKEOFF"
+  ],
+  [
+   81.3,
+   "AUTO.LOITER"
+  ],
+  [
+   100.6,
+   "OFFBOARD"
+  ],
+  [
+   108.7,
+   "AUTO.LOITER"
+  ],
+  [
+   114.8,
+   "AUTO.RTL"
+  ],
+  [
+   140.2,
+   "AUTO.LOITER"
+  ],
+  [
+   144.3,
+   "AUTO.LAND"
+  ]
+ ],
+ "gps_events": [
+  [
+   174.2,
+   "gps off"
+  ],
+  [
+   194.2,
+   "gps ok"
+  ]
+ ]
+}

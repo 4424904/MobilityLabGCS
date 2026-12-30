@@ -1,0 +1,13 @@
+[08:58:36] waiting for D1
+[08:58:37] waiting for D2
+[08:58:37] the GCS takes it from here, case linkloss
+[08:58:38] D1 mode → HOLD
+[08:58:38] D2 mode → HOLD
+[08:58:49] D2 mode → MISSION
+[08:58:54] D1 mode → MISSION
+[08:59:14] D1 mode → OFFBOARD
+[08:59:14] D2 mode → OFFBOARD
+[08:59:16] D2 mode → HOLD
+[08:59:29] D1 mode → MISSION
+[08:59:37] D2 mode → MISSION
+[09:00:12] RESULT linkloss {"link_cut_during_avoidance": true, "gcs_marked_lost": true, "cut_vehicle_safe": true, "separation": true, "completed": true} {"spawn_separation_m": 14.8, "min_horizontal_same_layer_m": 9.85, "min_at_s": 38.8, "takeovers": ["D1", "D2"], "returned": ["D1", "D2"], "mission_total": {"D1": 3, "D2": 4}, "max_alt": {"D1": 10.3, "D2": 11.0}, "d2_failsafe": [1.4, "HOLD"], "cut_at_s": 37.1, "d2_flown_at_cut": true}

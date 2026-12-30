@@ -1,0 +1,81 @@
+{
+  "case": "modes",
+  "checks": {
+    "bad_mission_blocked": true,
+    "check_warns_crossing": true,
+    "both_airborne": true,
+    "takeover": true,
+    "separation": true,
+    "returned": true,
+    "completed": true,
+    "modes_switched_in_flight": true,
+    "showcase_refused_with_real_vehicles": true,
+    "never_showcase_with_real_vehicle": true
+  },
+  "notes": [],
+  "metrics": {
+    "spawn_separation_m": 15.0,
+    "min_horizontal_same_layer_m": 10.15,
+    "min_at_s": 41.4,
+    "takeovers": [
+      "D1",
+      "D2"
+    ],
+    "returned": [
+      "D1",
+      "D2"
+    ],
+    "mission_total": {
+      "D1": 3,
+      "D2": 4
+    },
+    "max_alt": {
+      "D1": 10.0,
+      "D2": 10.4
+    },
+    "modes": {
+      "D1": [
+        [
+          0.0,
+          "HOLD"
+        ],
+        [
+          16.2,
+          "MISSION"
+        ],
+        [
+          35.5,
+          "OFFBOARD"
+        ],
+        [
+          47.7,
+          "MISSION"
+        ]
+      ],
+      "D2": [
+        [
+          0.9,
+          "HOLD"
+        ],
+        [
+          11.1,
+          "MISSION"
+        ],
+        [
+          35.5,
+          "OFFBOARD"
+        ],
+        [
+          50.7,
+          "MISSION"
+        ]
+      ]
+    },
+    "mode_switches": {
+      "advanced": 7,
+      "standard": 6,
+      "showcase_refused": 7,
+      "left_showcase_when_vehicle_connected": null
+    }
+  }
+}

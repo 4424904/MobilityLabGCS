@@ -1,0 +1,12 @@
+[08:59:03] waiting for D1
+[08:59:04] waiting for D2
+[08:59:05] the GCS takes it from here, case modes
+[08:59:05] D1 mode → HOLD
+[08:59:06] D2 mode → HOLD
+[08:59:16] D2 mode → MISSION
+[08:59:21] D1 mode → MISSION
+[08:59:40] D1 mode → OFFBOARD
+[08:59:40] D2 mode → OFFBOARD
+[08:59:53] D1 mode → MISSION
+[08:59:56] D2 mode → MISSION
+[09:00:19] RESULT modes {"bad_mission_blocked": true, "check_warns_crossing": true, "both_airborne": true, "takeover": true, "separation": true, "returned": true, "completed": true, "modes_switched_in_flight": true, "showcase_refused_with_real_vehicles": true, "never_showcase_with_real_vehicle": true} {"spawn_separation_m": 15.0, "min_horizontal_same_layer_m": 10.15, "min_at_s": 41.4, "takeovers": ["D1", "D2"], "returned": ["D1", "D2"], "mission_total": {"D1": 3, "D2": 4}, "max_alt": {"D1": 10.0, "D2": 10.4}, "mode_switches": {"advanced": 7, "standard": 6, "showcase_refused": 7, "left_showcase_when_vehicle_connected": null}}

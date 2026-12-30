@@ -1,0 +1,144 @@
+{
+  "case": "s7duo",
+  "checks": {
+    "mission_loaded": true,
+    "both_airborne": true,
+    "advanced": true,
+    "takeover": true,
+    "separation": true,
+    "returned": true,
+    "completed": true
+  },
+  "notes": [],
+  "metrics": {
+    "spawn_separation_m": 14.9,
+    "min_horizontal_same_layer_m": 9.49,
+    "min_at_s": 111.6,
+    "takeovers": [
+      "D1",
+      "D2"
+    ],
+    "returned": [
+      "D1",
+      "D2"
+    ],
+    "mission_total": {
+      "D1": 47,
+      "D2": 47
+    },
+    "max_alt": {
+      "D1": 20.2,
+      "D2": 26.2
+    },
+    "modes": {
+      "D1": [
+        [
+          0.9,
+          "HOLD"
+        ],
+        [
+          20.3,
+          "MISSION"
+        ],
+        [
+          106.6,
+          "OFFBOARD"
+        ],
+        [
+          115.8,
+          "MISSION"
+        ],
+        [
+          153.4,
+          "OFFBOARD"
+        ],
+        [
+          162.5,
+          "MISSION"
+        ],
+        [
+          205.2,
+          "OFFBOARD"
+        ],
+        [
+          216.4,
+          "MISSION"
+        ],
+        [
+          217.4,
+          "OFFBOARD"
+        ],
+        [
+          223.5,
+          "MISSION"
+        ],
+        [
+          239.7,
+          "OFFBOARD"
+        ],
+        [
+          249.9,
+          "MISSION"
+        ],
+        [
+          289.5,
+          "OFFBOARD"
+        ],
+        [
+          298.7,
+          "MISSION"
+        ]
+      ],
+      "D2": [
+        [
+          0.9,
+          "HOLD"
+        ],
+        [
+          15.1,
+          "MISSION"
+        ],
+        [
+          106.6,
+          "OFFBOARD"
+        ],
+        [
+          115.8,
+          "MISSION"
+        ],
+        [
+          153.4,
+          "OFFBOARD"
+        ],
+        [
+          162.5,
+          "MISSION"
+        ],
+        [
+          205.2,
+          "OFFBOARD"
+        ],
+        [
+          223.5,
+          "MISSION"
+        ],
+        [
+          239.7,
+          "OFFBOARD"
+        ],
+        [
+          249.9,
+          "MISSION"
+        ],
+        [
+          289.5,
+          "OFFBOARD"
+        ],
+        [
+          298.7,
+          "MISSION"
+        ]
+      ]
+    }
+  }
+}
