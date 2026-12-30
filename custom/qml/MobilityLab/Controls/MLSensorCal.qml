@@ -194,7 +194,9 @@ Item {
             // v1.3.45 "좋습니다. 다섯 방향 남았습니다." — a pack made before these lines keeps the old "이 방향 완료."
             var left = sidesShown().length - doneCount()
             var ok = (left >= 1 && left <= 5 && typeof mlVoice !== "undefined" && mlVoice.canSay("cal_left_" + left)) ? "cal_left_" + left : "cal_side_done"
-            speak(nx !== "" ? [ok, "cal_side_" + nx] : [ok])
+            // the last side: "가속도계 보정 완료" follows a moment later, so nothing is said here
+            if (nx !== "") speak([ok, "cal_side_" + nx])
+            else if (left > 0) speak([ok])
             console.log("MLCAL side " + toDone[0] + " done, next " + nx)
         }
     }
