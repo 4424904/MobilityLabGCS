@@ -122,6 +122,10 @@
         <file alias="ui/fullscreen.svg">res/icons/ui/fullscreen.svg</file>
         <file alias="ui/exitfull.svg">res/icons/ui/exitfull.svg</file>
         <file alias="ui/shield.svg">res/icons/ui/shield.svg</file>
+        <file alias="ui/battery.svg">res/icons/ui/battery.svg</file>
+        <file alias="ui/radio.svg">res/icons/ui/radio.svg</file>
+        <file alias="ui/link.svg">res/icons/ui/link.svg</file>
+        <file alias="ui/fence.svg">res/icons/ui/fence.svg</file>
         <file alias="ui/pulse.svg">res/icons/ui/pulse.svg</file>
         <file alias="ui/check.svg">res/icons/ui/check.svg</file>
         <file alias="ui/checklist.svg">res/icons/ui/checklist.svg</file>

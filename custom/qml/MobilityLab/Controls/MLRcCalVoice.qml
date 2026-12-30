@@ -9,6 +9,8 @@ Item {
     property Item label: null
     property bool calibrating: false
     property string lastId: ""
+    // v1.3.46 the step the controller is on now (for the screen)
+    readonly property string current: calibrating && label ? idOf(label.text) : ""
     visible: false
 
     function tr(e) { return qsTranslate("RemoteControlCalibrationController", e) }

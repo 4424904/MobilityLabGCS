@@ -9,7 +9,8 @@ import QGroundControl.Controls
 import QGroundControl.VehicleSetup
 import MobilityLab.Controls
 
-// MobilityLab v1.3.44: QGC's radio setup page + step-by-step voice (MLRcCalVoice). Otherwise unchanged.
+// MobilityLab v1.3.44: QGC's radio setup page + step-by-step voice (MLRcCalVoice).
+// v1.3.46: our own calibration screen (MLRadioCal) on the same controller; aux roles / bind / trims unchanged.
 SetupPage {
     id: radioPage
     pageComponent: pageComponent
@@ -17,10 +18,10 @@ SetupPage {
     Component {
         id: pageComponent
 
-        RemoteControlCalibration {
+        MLRadioCal {
             id: remoteControlCalibration
-
-            useDeadband: false
+            width: availableWidth
+            height: availableHeight
 
             controller: RadioComponentController {
                 statusText: remoteControlCalibration.statusText
@@ -28,14 +29,12 @@ SetupPage {
                 nextButton: remoteControlCalibration.nextButton
                 joystickMode: false
 
-                onThrottleReversedCalFailure: QGroundControl.showMessageDialog(radioPage, qsTr("Throttle channel reversed"), qsTr("Calibration failed. The throttle channel on your transmitter is reversed. You must correct this on your transmitter in order to complete calibration."))
+                onThrottleReversedCalFailure: QGroundControl.showMessageDialog(radioPage, qsTr("스로틀 채널이 반대입니다"), qsTr("보정에 실패했습니다. 조종기의 스로틀 채널이 반대로 설정되어 있습니다. 조종기에서 스로틀 방향(리버스)을 바로잡은 뒤 다시 보정하세요."))
             }
 
             Component.onCompleted: controller.start()
 
-            // MobilityLab v1.3.44: each step spoken as it appears — the controller moves to the next step only when
-            // the stick positions reported by the flight controller (RC_CHANNELS) reach the asked position
-            MLRcCalVoice { label: remoteControlCalibration.statusText; calibrating: remoteControlCalibration.controller.calibrating }
+            // the step voice (MLRcCalVoice) lives inside MLRadioCal since v1.3.46
 
             additionalSetupComponent: ColumnLayout {
                 spacing: ScreenTools.defaultFontPixelHeight / 2

@@ -716,6 +716,25 @@ Rectangle {
         color:                  "transparent"
     }
 
+    // MobilityLab v1.3.46: our own panel above two PX4 pages that QGC builds from JSON —
+    // safety: what the vehicle will do, in sentences; power: ESC calibration in steps with voice
+    readonly property string _mlPanelUrl: panelLoader.source.toString()
+    readonly property bool _mlPx4: !!QGroundControl.multiVehicleManager.activeVehicle && QGroundControl.multiVehicleManager.activeVehicle.px4Firmware
+    Loader {
+        id:                     mlPageHead
+        anchors.left:           divider.right
+        anchors.right:          parent.right
+        anchors.top:            parent.top
+        anchors.leftMargin:     _horizontalMargin
+        anchors.rightMargin:    _horizontalMargin
+        anchors.topMargin:      active ? _verticalMargin : 0
+        active:                 _mlPx4 && (_mlPanelUrl.endsWith("PX4/SafetyComponent.qml") || _mlPanelUrl.endsWith("PX4/PowerComponent.qml"))
+        height:                 active && item ? item.implicitHeight : 0
+        sourceComponent:        _mlPanelUrl.endsWith("PX4/SafetyComponent.qml") ? mlSafetyHead : mlPowerHead
+    }
+    Component { id: mlSafetyHead; MLSafetySummary { } }
+    Component { id: mlPowerHead; MLEscCal { } }
+
     Loader {
         id:                     panelLoader
         objectName:             "vehicleConfig_panelLoader"
@@ -725,7 +744,7 @@ Rectangle {
         anchors.rightMargin:    _horizontalMargin
         anchors.left:           divider.right
         anchors.right:          parent.right
-        anchors.top:            parent.top
+        anchors.top:            mlPageHead.bottom
         anchors.bottom:         parent.bottom
 
         function setSource(source, vehicleComponent) {

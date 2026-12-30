@@ -193,7 +193,7 @@ SetupPage {
 
                 // actuator testing
                 QGCLabel {
-                    text:               qsTr("Actuator Testing")
+                    text:               qsTr("모터 · 서보 시험")
                     font.pointSize:     ScreenTools.mediumFontPointSize
                 }
 
@@ -251,9 +251,45 @@ SetupPage {
 
                             QGCLabel {
                                 color:  qgcPal.warningText
-                                text: safetySwitch.checked ? qsTr("Careful: Actuator sliders are enabled") : qsTr("Propellers are removed - Enable sliders")
+                                font.bold: true
+                                text: safetySwitch.checked ? qsTr("주의: 모터 시험이 켜졌습니다. 모터가 돌 수 있습니다") : qsTr("프로펠러를 모두 뗐습니다 — 모터 시험 켜기")
                             }
                         } // Row
+
+                        // MobilityLab v1.3.46: spin one motor while its number is held down (same test command QGC's
+                        // slider sends: setChannelTo while held, stopControl on release)
+                        Column {
+                            id: mlHold
+                            visible: actuators.actuatorTest.actuators.count > 0
+                            enabled: safetySwitch.checked
+                            opacity: enabled ? 1 : 0.45
+                            spacing: _margins / 2
+                            property real pct: 0.10
+                            QGCLabel { text: qsTr("모터 하나씩 돌려 보기 — 번호를 누르고 있는 동안만 돕니다 (세기 %1 %)").arg(Math.round(mlHold.pct * 100)) }
+                            Slider {
+                                width: Math.min(_leftColumnWidth - _margins * 2, ScreenTools.defaultFontPixelWidth * 40)
+                                from: 0.05; to: 0.20; stepSize: 0.01
+                                value: mlHold.pct
+                                onMoved: mlHold.pct = value
+                            }
+                            Flow {
+                                width: _leftColumnWidth - _margins * 2
+                                spacing: ScreenTools.defaultFontPixelWidth
+                                Repeater {
+                                    model: actuators.actuatorTest.actuators
+                                    QGCButton {
+                                        visible: object.isMotor
+                                        text: object.label
+                                        onPressed: {
+                                            var v = object.min + mlHold.pct * (object.max - object.min)
+                                            actuators.actuatorTest.setChannelTo(index, v)
+                                        }
+                                        onReleased: actuators.actuatorTest.stopControl(index)
+                                        onCanceled: actuators.actuatorTest.stopControl(index)
+                                    }
+                                }
+                            }
+                        }
 
                         Row {
                             spacing: ScreenTools.defaultFontPixelWidth * 2
