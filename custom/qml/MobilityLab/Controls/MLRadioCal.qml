@@ -267,7 +267,7 @@ Item {
                         // the transmitter
                         Item {
                             width: parent.width
-                            height: Math.min(330 * root.u, width * 0.5)
+                            height: Math.min(270 * root.u, width * 0.42)
                             Rectangle {
                                 id: body
                                 anchors.centerIn: parent

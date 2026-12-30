@@ -34,6 +34,13 @@ Rectangle {
         function onNewerFirmware() { root.phase = "fail"; root.detail = qsTr("이 기체 펌웨어는 이 GCS보다 새것이라 ESC 보정을 할 수 없습니다.") }
     }
     Timer { id: pressReset; interval: 4000; onTriggered: root.armedPress = false }
+    // no answer from the vehicle after the start (old firmware, link to a simulator, …): say so instead of waiting forever
+    Timer {
+        id: noAnswer
+        interval: 20000
+        running: root.phase === "start"
+        onTriggered: { root.phase = "fail"; root.detail = qsTr("기체가 20초 동안 응답하지 않았습니다. USB 연결과 펌웨어를 확인하세요.") }
+    }
 
     readonly property int cur: phase === "start" ? 2 : phase === "connect" ? 2 : phase === "wait" ? 3 : phase === "done" ? 4 : (phase === "" ? 0 : -1)
     readonly property var steps: [

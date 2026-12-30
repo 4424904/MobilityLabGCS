@@ -29,8 +29,14 @@ Item {
     readonly property var rtlDelay: f("RTL_LAND_DELAY")
     readonly property var disarmLand: f("COM_DISARM_LAND")
 
-    function pct(x) { return x ? Math.round(Number(x.value) * 100) + " %" : "?" }
+    // Fact.value is the displayed ("cooked") value: battery levels come as 15 (%), distances in the user's units
+    function pct(x) {
+        if (!x) return "?"
+        var v = Number(x.value)
+        return Math.round(x.units === "%" || v > 1 ? v : v * 100) + " %"
+    }
     function num(x, d) { return x ? Number(x.value).toFixed(d === undefined ? 0 : d).replace(/\.0+$/, "") : "?" }
+    function dist(x) { return x ? num(x) + " " + (x.units !== "" ? x.units : "m") : "?" }
     function b(t) { return "<b><font color=\"" + MLTheme.accent + "\">" + t + "</font></b>" }
     // NAV_RCL_ACT / NAV_DLL_ACT
     function lossAct(v) {
@@ -50,7 +56,7 @@ Item {
                 : a === 3 ? b(qsTr("복귀합니다")) : a === 4 ? b(qsTr("비행을 강제 종료합니다(추락)")) : a === 5 ? b(qsTr("그 자리에 착륙합니다")) : qsTr("설정값 %1 동작을 합니다").arg(a)
         var h = gfH ? Number(gfH.value) : 0, v = gfV ? Number(gfV.value) : 0
         var lim = (h > 0 || v > 0)
-            ? qsTr("이륙 지점에서 %1 · 고도 %2를 넘거나 지오펜스 밖으로 나가면").arg(h > 0 ? b(qsTr("%1 m").arg(num(gfH))) : qsTr("거리 제한 없음")).arg(v > 0 ? b(qsTr("%1 m").arg(num(gfV))) : qsTr("제한 없음"))
+            ? qsTr("이륙 지점에서 %1 · 고도 %2를 넘거나 지오펜스 밖으로 나가면").arg(h > 0 ? b(dist(gfH)) : qsTr("거리 제한 없음")).arg(v > 0 ? b(dist(gfV)) : qsTr("제한 없음"))
             : qsTr("미션의 지오펜스 밖으로 나가면")
         return lim + " " + act + "."
     }
@@ -71,7 +77,7 @@ Item {
           warn: !!dlAct && Number(dlAct.value) === 0 },
         { show: !!gfAct, icon: "/MobilityLab/ui/fence.svg", title: qsTr("비행 구역을 벗어나면"), text: gfAct ? gfText() : "", warn: false },
         { show: !!rtlAlt, icon: "/MobilityLab/icons/rtl.svg", title: qsTr("복귀할 때"),
-          text: rtlAlt ? qsTr("%1 이상 높이로 올라간 뒤 이륙 지점(또는 지정한 복귀 지점)으로 돌아와 %2.").arg(b(qsTr("%1 m").arg(num(rtlAlt))))
+          text: rtlAlt ? qsTr("%1 이상 높이로 올라간 뒤 이륙 지점(또는 지정한 복귀 지점)으로 돌아와 %2.").arg(b(dist(rtlAlt)))
                         .arg(!rtlDelay ? b(qsTr("착륙합니다")) : Number(rtlDelay.value) < 0 ? b(qsTr("착륙하지 않고 위에서 기다립니다"))
                              : Number(rtlDelay.value) === 0 ? b(qsTr("바로 착륙합니다")) : qsTr("%1 기다린 뒤 착륙합니다").arg(b(qsTr("%1초").arg(num(rtlDelay))))) : "",
           warn: false },

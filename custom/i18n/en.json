@@ -857,6 +857,7 @@
  "기체 형상 → 센서(나침반 · 자이로 · 가속도계 · 수평) → 조종기 → 비행 모드 → 전원 → 안전. 프로펠러를 뗀 상태에서 하세요. 화면에 나오는 항목은 이 기체의 PX4가 알려 준 것만입니다.": "Airframe → sensors (compass · gyro · accelerometer · level) → radio → flight modes → power → safety. Do it with the propellers off. Only what this vehicle's PX4 reports is shown.",
  "기체 형식": "Airframe",
  "기체 형식이 아직 정해지지 않았습니다. 아래에서 골라 주세요.": "No airframe is set yet. Pick one below.",
+ "기체가 20초 동안 응답하지 않았습니다. USB 연결과 펌웨어를 확인하세요.": "The vehicle did not answer for 20 seconds. Check the USB connection and the firmware.",
  "기체가 명령을 받지 않았습니다": "The vehicle did not accept the command",
  "기체가 바람 없는 상태를 재는 중입니다": "The vehicle is measuring the no-wind reading",
  "기체가 받지 않음 (거부·통신)": "not accepted by the vehicle (rejected / link)",
