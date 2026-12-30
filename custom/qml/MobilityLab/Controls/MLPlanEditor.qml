@@ -419,6 +419,8 @@ Item {
         }
     }
 
+    readonly property real barBottom: bar.visible ? bar.y + bar.height : 0   // v1.3.45 for the layer buttons beside it
+
     // ---- edit bar (top centre, under QGC's plan toolbar) -------------------------------------------
     Rectangle {
         id: bar

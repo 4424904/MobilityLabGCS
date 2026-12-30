@@ -736,7 +736,7 @@ Item {
             anchors.right:          mlPlanList.visible ? parent.right : rightPanel.left
             anchors.rightMargin:    mlPlanList.visible ? mainPlanViewArea._mlColW + 2 * _toolsMargin : _toolsMargin
             anchors.top:            parent.top
-            anchors.topMargin:      _toolsMargin
+            anchors.topMargin:      mlPlanList.visible && mlPlanEditor.visible ? mlPlanEditor.barBottom + _toolsMargin : _toolsMargin   // v1.3.45 under our edit bar
             width:                  layerRow.width
             height:                 _layerButtonSize
             z:                      QGroundControl.zOrderWidgets
