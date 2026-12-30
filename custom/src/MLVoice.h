@@ -91,6 +91,8 @@ public:
     // v1.3.42: step guidance (sensor calibration): the phrases in order as one announcement, spoken at once
     // (no hold-off); a newer guidance replaces one still waiting. Callers speak only on the FC's own messages.
     Q_INVOKABLE void guide(const QStringList &ids, int level = 1);
+    // true when this phrase can be spoken in the current voice (no pack = system voice, or the pack has the clip)
+    Q_INVOKABLE bool canSay(const QString &id) const { return _packPath.isEmpty() || _packFiles.contains(id); }
     // v1.3.44 flight-mode switch check (setup page): "스위치 N단." + that slot's mode, as the FC reports the switch
     Q_INVOKABLE void modeSwitch(int position, const QString &modeName);
     QString lastAlertText() const { return _lastAlert.text.isEmpty() ? _lastAlert.id : _lastAlert.text; }
