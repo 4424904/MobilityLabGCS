@@ -5210,6 +5210,51 @@
    "en": "Firmware update cancelled.",
    "level": 1,
    "group": "setup"
+  },
+  {
+   "id": "cal_left_5",
+   "file": "cal_left_5.wav",
+   "text": "좋습니다. 다섯 방향 남았습니다.",
+   "speak": "좋습니다. 다섯 방향 남았습니다.",
+   "en": "Good. Five sides to go.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_left_4",
+   "file": "cal_left_4.wav",
+   "text": "좋습니다. 네 방향 남았습니다.",
+   "speak": "좋습니다. 네 방향 남았습니다.",
+   "en": "Good. Four sides to go.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_left_3",
+   "file": "cal_left_3.wav",
+   "text": "좋습니다. 세 방향 남았습니다.",
+   "speak": "좋습니다. 세 방향 남았습니다.",
+   "en": "Good. Three sides to go.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_left_2",
+   "file": "cal_left_2.wav",
+   "text": "좋습니다. 두 방향 남았습니다.",
+   "speak": "좋습니다. 두 방향 남았습니다.",
+   "en": "Good. Two sides to go.",
+   "level": 1,
+   "group": "cal"
+  },
+  {
+   "id": "cal_left_1",
+   "file": "cal_left_1.wav",
+   "text": "좋습니다. 한 방향 남았습니다.",
+   "speak": "좋습니다. 한 방향 남았습니다.",
+   "en": "Good. One side to go.",
+   "level": 1,
+   "group": "cal"
   }
  ]
 }
