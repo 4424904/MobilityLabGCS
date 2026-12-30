@@ -134,10 +134,10 @@ Item {
                 }
             }
             Rectangle {   // where the stick should go (centre when idle)
-                readonly property real R: parent.width * 0.36
+                readonly property real reach: parent.width * 0.36
                 width: 40 * root.u; height: width; radius: width / 2
-                x: parent.width / 2 + g.tx * R - width / 2
-                y: parent.height / 2 - g.ty * R - height / 2
+                x: parent.width / 2 + g.tx * reach - width / 2
+                y: parent.height / 2 - g.ty * reach - height / 2
                 color: g.active ? MLTheme.accent : MLTheme.lineStrong
                 border.width: 3; border.color: g.active ? Qt.lighter(MLTheme.accent, 1.5) : MLTheme.line
                 Behavior on x { NumberAnimation { duration: 180 } }
