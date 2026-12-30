@@ -13,6 +13,7 @@ SetupPage {
     pageComponent: (controller && controller.showCustomConfigPanel) ? customFrame : pageComponent
 
     AirframeComponentController { id: controller }
+    readonly property var _mlCtl: controller   // passed below: inside the page `controller: controller` would name its own property
 
     // a frame set by hand (SYS_AUTOSTART not in PX4's list): same choice QGC offered, in Korean
     Component {
@@ -43,7 +44,7 @@ SetupPage {
         MLAirframeSetup {
             width: availableWidth
             height: availableHeight
-            controller: controller
+            controller: airframePage._mlCtl
         }
     }
 }
