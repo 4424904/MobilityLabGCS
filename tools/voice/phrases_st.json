@@ -5255,6 +5255,312 @@
    "en": "Good. One side to go.",
    "level": 1,
    "group": "cal"
+  },
+  {
+   "id": "param_loading",
+   "file": "param_loading.wav",
+   "text": "기체 설정을 받는 중입니다.",
+   "speak": "기체 설정을 받는 중입니다.",
+   "en": "Vehicle, loading settings.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_loading@1",
+   "file": "param_loading@1.wav",
+   "text": "1번 기체, 설정을 받는 중입니다.",
+   "speak": "일번 기체, 설정을 받는 중입니다.",
+   "en": "Vehicle 1, loading settings.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_loading@2",
+   "file": "param_loading@2.wav",
+   "text": "2번 기체, 설정을 받는 중입니다.",
+   "speak": "이번 기체, 설정을 받는 중입니다.",
+   "en": "Vehicle 2, loading settings.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_loading@3",
+   "file": "param_loading@3.wav",
+   "text": "3번 기체, 설정을 받는 중입니다.",
+   "speak": "삼번 기체, 설정을 받는 중입니다.",
+   "en": "Vehicle 3, loading settings.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_loading@4",
+   "file": "param_loading@4.wav",
+   "text": "4번 기체, 설정을 받는 중입니다.",
+   "speak": "사번 기체, 설정을 받는 중입니다.",
+   "en": "Vehicle 4, loading settings.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_ready",
+   "file": "param_ready.wav",
+   "text": "설정 받기 완료.",
+   "speak": "설정 받기 완료.",
+   "en": "Vehicle settings loaded.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_ready@1",
+   "file": "param_ready@1.wav",
+   "text": "1번 기체, 설정 받기 완료.",
+   "speak": "일번 기체, 설정 받기 완료.",
+   "en": "Vehicle 1 settings loaded.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_ready@2",
+   "file": "param_ready@2.wav",
+   "text": "2번 기체, 설정 받기 완료.",
+   "speak": "이번 기체, 설정 받기 완료.",
+   "en": "Vehicle 2 settings loaded.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_ready@3",
+   "file": "param_ready@3.wav",
+   "text": "3번 기체, 설정 받기 완료.",
+   "speak": "삼번 기체, 설정 받기 완료.",
+   "en": "Vehicle 3 settings loaded.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "param_ready@4",
+   "file": "param_ready@4.wav",
+   "text": "4번 기체, 설정 받기 완료.",
+   "speak": "사번 기체, 설정 받기 완료.",
+   "en": "Vehicle 4 settings loaded.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "frame_applied",
+   "file": "frame_applied.wav",
+   "text": "기체 형식을 적용했습니다. 기체를 재시작합니다.",
+   "speak": "기체 형식을 적용했습니다. 기체를 재시작합니다.",
+   "en": "Airframe applied. Restarting the vehicle.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "pf_go",
+   "file": "pf_go.wav",
+   "text": "이륙 가능.",
+   "speak": "이륙 가능.",
+   "en": "Vehicle ready for takeoff.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_go@1",
+   "file": "pf_go@1.wav",
+   "text": "1번 기체, 이륙 가능.",
+   "speak": "일번 기체, 이륙 가능.",
+   "en": "Vehicle 1 ready for takeoff.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_go@2",
+   "file": "pf_go@2.wav",
+   "text": "2번 기체, 이륙 가능.",
+   "speak": "이번 기체, 이륙 가능.",
+   "en": "Vehicle 2 ready for takeoff.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_go@3",
+   "file": "pf_go@3.wav",
+   "text": "3번 기체, 이륙 가능.",
+   "speak": "삼번 기체, 이륙 가능.",
+   "en": "Vehicle 3 ready for takeoff.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_go@4",
+   "file": "pf_go@4.wav",
+   "text": "4번 기체, 이륙 가능.",
+   "speak": "사번 기체, 이륙 가능.",
+   "en": "Vehicle 4 ready for takeoff.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_caution",
+   "file": "pf_caution.wav",
+   "text": "확인할 항목이 있습니다.",
+   "speak": "확인할 항목이 있습니다.",
+   "en": "Vehicle has items to check.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_caution@1",
+   "file": "pf_caution@1.wav",
+   "text": "1번 기체, 확인할 항목이 있습니다.",
+   "speak": "일번 기체, 확인할 항목이 있습니다.",
+   "en": "Vehicle 1 has items to check.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_caution@2",
+   "file": "pf_caution@2.wav",
+   "text": "2번 기체, 확인할 항목이 있습니다.",
+   "speak": "이번 기체, 확인할 항목이 있습니다.",
+   "en": "Vehicle 2 has items to check.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_caution@3",
+   "file": "pf_caution@3.wav",
+   "text": "3번 기체, 확인할 항목이 있습니다.",
+   "speak": "삼번 기체, 확인할 항목이 있습니다.",
+   "en": "Vehicle 3 has items to check.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_caution@4",
+   "file": "pf_caution@4.wav",
+   "text": "4번 기체, 확인할 항목이 있습니다.",
+   "speak": "사번 기체, 확인할 항목이 있습니다.",
+   "en": "Vehicle 4 has items to check.",
+   "level": 1,
+   "group": "plan"
+  },
+  {
+   "id": "pf_nogo",
+   "file": "pf_nogo.wav",
+   "text": "주의. 비행 불가 항목이 있습니다.",
+   "speak": "주의. 비행 불가 항목이 있습니다.",
+   "en": "Caution. Vehicle has items that block flight.",
+   "level": 2,
+   "group": "plan"
+  },
+  {
+   "id": "pf_nogo@1",
+   "file": "pf_nogo@1.wav",
+   "text": "주의. 1번 기체, 비행 불가 항목이 있습니다.",
+   "speak": "주의. 일번 기체, 비행 불가 항목이 있습니다.",
+   "en": "Caution. Vehicle 1 has items that block flight.",
+   "level": 2,
+   "group": "plan"
+  },
+  {
+   "id": "pf_nogo@2",
+   "file": "pf_nogo@2.wav",
+   "text": "주의. 2번 기체, 비행 불가 항목이 있습니다.",
+   "speak": "주의. 이번 기체, 비행 불가 항목이 있습니다.",
+   "en": "Caution. Vehicle 2 has items that block flight.",
+   "level": 2,
+   "group": "plan"
+  },
+  {
+   "id": "pf_nogo@3",
+   "file": "pf_nogo@3.wav",
+   "text": "주의. 3번 기체, 비행 불가 항목이 있습니다.",
+   "speak": "주의. 삼번 기체, 비행 불가 항목이 있습니다.",
+   "en": "Caution. Vehicle 3 has items that block flight.",
+   "level": 2,
+   "group": "plan"
+  },
+  {
+   "id": "pf_nogo@4",
+   "file": "pf_nogo@4.wav",
+   "text": "주의. 4번 기체, 비행 불가 항목이 있습니다.",
+   "speak": "주의. 사번 기체, 비행 불가 항목이 있습니다.",
+   "en": "Caution. Vehicle 4 has items that block flight.",
+   "level": 2,
+   "group": "plan"
+  },
+  {
+   "id": "esc_start",
+   "file": "esc_start.wav",
+   "text": "ESC 보정 시작. 프로펠러를 모두 뗐는지 확인하세요.",
+   "speak": "이에스씨 보정 시작. 프로펠러를 모두 뗐는지 확인하세요.",
+   "en": "ESC calibration started. Make sure all propellers are removed.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "esc_connect",
+   "file": "esc_connect.wav",
+   "text": "배터리를 연결하세요.",
+   "speak": "배터리를 연결하세요.",
+   "en": "Connect the battery.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "esc_wait",
+   "file": "esc_wait.wav",
+   "text": "배터리 연결 확인. 신호음이 끝날 때까지 기다리세요.",
+   "speak": "배터리 연결 확인. 신호음이 끝날 때까지 기다리세요.",
+   "en": "Battery connected. Wait until the tones end.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "esc_done",
+   "file": "esc_done.wav",
+   "text": "ESC 보정 완료. 배터리를 빼도 됩니다.",
+   "speak": "이에스씨 보정 완료. 배터리를 빼도 됩니다.",
+   "en": "ESC calibration complete. You can disconnect the battery.",
+   "level": 1,
+   "group": "setup"
+  },
+  {
+   "id": "esc_unplug",
+   "file": "esc_unplug.wav",
+   "text": "배터리를 먼저 빼고 다시 시작하세요.",
+   "speak": "배터리를 먼저 빼고 다시 시작하세요.",
+   "en": "Disconnect the battery first, then start again.",
+   "level": 2,
+   "group": "setup"
+  },
+  {
+   "id": "esc_fail",
+   "file": "esc_fail.wav",
+   "text": "주의. ESC 보정 실패.",
+   "speak": "주의. 이에스씨 보정 실패.",
+   "en": "Caution. ESC calibration failed.",
+   "level": 2,
+   "group": "setup"
+  },
+  {
+   "id": "log_done",
+   "file": "log_done.wav",
+   "text": "기체 로그 받기 완료.",
+   "speak": "기체 로그 받기 완료.",
+   "en": "Vehicle log download complete.",
+   "level": 1,
+   "group": "assist"
+  },
+  {
+   "id": "log_fail",
+   "file": "log_fail.wav",
+   "text": "주의. 기체 로그 받기 실패.",
+   "speak": "주의. 기체 로그 받기 실패.",
+   "en": "Caution. Vehicle log download failed.",
+   "level": 2,
+   "group": "assist"
   }
  ]
 }
