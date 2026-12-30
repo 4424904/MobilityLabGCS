@@ -1,0 +1,8 @@
+T+0 PX4 x4 started
+T+58 guided transmitter check UAV 4
+T+130 UAV1 telemetry cut
+T+150 UAV1 telemetry restored
+T+165 UAV2 FC restart
+T+200 operator: command target -> UAV 3
+T+215 UAV4 link closed (radio unplugged)
+T+240 UAV3 (command target) link closed
