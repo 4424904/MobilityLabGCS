@@ -417,6 +417,7 @@ Item {
                             root.armedPress = false
                             root.setAutostart()
                             console.log("MLAIRFRAME apply " + root.selName + " / " + root.selType.airframes[root.selIdx].text + " " + root.controller.autostartId)
+                            if (typeof mlVoice !== "undefined") mlVoice.guide(["frame_applied"])
                             root.controller.changeAutostart()
                         }
                     }

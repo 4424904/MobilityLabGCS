@@ -158,6 +158,10 @@ private:
         int altNext = 0;            // index into kAltCallouts still to be said while descending
         int battNext = 0;           // index into kBattCallouts still to be said
         double lastPct = qQNaN();
+        // v1.3.46 parameters being loaded after the link came up
+        qint64 seenAt = -1;          // ms on _clock when first polled
+        bool paramLoadingSaid = false;
+        bool paramReady = false;
     };
     QHash<Vehicle *, VState> _vs;
     QTimer _poll;

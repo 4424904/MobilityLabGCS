@@ -526,6 +526,18 @@ void MLVoice::_pollVehicles()
         if (!_vs.contains(v)) _attach(v);
         _callouts(v);
         VState &st = _vs[v];
+        // v1.3.46 "N번 기체, 설정을 받는 중입니다" only when loading takes a while (4 s); then "설정 받기 완료"
+        if (st.seenAt < 0) st.seenAt = _clock.elapsed();
+        if (!st.paramReady) {
+            ParameterManager *pm = v->parameterManager();
+            if (pm && pm->parametersReady()) {
+                st.paramReady = true;
+                if (st.paramLoadingSaid) event(QStringLiteral("param_ready"), v->id());
+            } else if (pm && !st.paramLoadingSaid && _clock.elapsed() - st.seenAt > 4000) {
+                st.paramLoadingSaid = true;
+                event(QStringLiteral("param_loading"), v->id());
+            }
+        }
         FactGroup *g = v->getFactGroup(QStringLiteral("gps"));
         Fact *lock = g ? g->getFact(QStringLiteral("lock")) : nullptr;
         if (!lock) continue;
@@ -612,7 +624,10 @@ QString MLVoice::topicOf(const QString &id)
     if (base.startsWith(QLatin1String("cal_"))) return QStringLiteral("cal");
     if (base.startsWith(QLatin1String("alt_"))) return QStringLiteral("flight");
     if (base == QLatin1String("batt_50") || base == QLatin1String("batt_30")) return QStringLiteral("battery");
-    if (base.startsWith(QLatin1String("param_")) || base == QLatin1String("orient_saved")) return QStringLiteral("setup");
+    if (base.startsWith(QLatin1String("param_")) || base == QLatin1String("orient_saved") || base.startsWith(QLatin1String("frame_"))
+        || base.startsWith(QLatin1String("esc_"))) return QStringLiteral("setup");
+    if (base.startsWith(QLatin1String("pf_"))) return QStringLiteral("flight");
+    if (base.startsWith(QLatin1String("log_"))) return QStringLiteral("demo");
     if (base.startsWith(QLatin1String("rc_cal")) || base.startsWith(QLatin1String("sw_")) || base.startsWith(QLatin1String("motor_"))
         || base.startsWith(QLatin1String("fw_"))) return QStringLiteral("setup");
     if (base.startsWith(QLatin1String("acact_")) || base == QLatin1String("operator_ctrl")) return QStringLiteral("acact");

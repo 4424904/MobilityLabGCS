@@ -36,6 +36,27 @@ Rectangle {
     }
     Timer { interval: 1000; running: root.visible; repeat: true; onTriggered: root._tick++ }
 
+    // v1.3.46 after [점검 실행]: the verdict of each vehicle read out once ("1번 기체, 이륙 가능." …), from the same
+    // checks this panel shows; NO-GO is said as a warning
+    Timer {
+        id: sayResult
+        interval: 2500
+        onTriggered: {
+            root._tick++
+            if (typeof mlVoice === "undefined") return
+            var ids = [], worst = 2
+            for (var i = 0; i < root._all.length; i++) {
+                var w = 2
+                for (var j = 0; j < root._all[i].c.length; j++) w = Math.min(w, root._all[i].c[j].s === -1 ? 1 : root._all[i].c[j].s)
+                worst = Math.min(worst, w)
+                var base = w === 0 ? "pf_nogo" : (w === 1 ? "pf_caution" : "pf_go")
+                var withN = base + "@" + root._all[i].v.id
+                ids.push(mlVoice.canSay(withN) ? withN : base)
+            }
+            if (ids.length > 0) mlVoice.guide(ids, worst === 0 ? 2 : 1)
+        }
+    }
+
     // header
     Item {
         id: head
@@ -59,7 +80,7 @@ Rectangle {
                 Text { id: goText; anchors.centerIn: parent; color: parent.tone; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsBody; font.weight: Font.Bold
                     text: root._worst < 0 ? qsTr("기체 없음") : (root._worst === 0 ? qsTr("NO-GO · 비행 불가 항목 있음") : (root._worst === 1 ? qsTr("주의 · 확인 후 진행") : qsTr("GO · 모든 항목 정상"))) }
             }
-            MLIconButton { label: root.width < 760 * root.u ? "" : qsTr("점검 실행"); tip: qsTr("점검 실행"); glyph: "↻"; size: 36 * root.u; enabledState: root._g; onClicked: mlGuard.runPreflight() }
+            MLIconButton { label: root.width < 760 * root.u ? "" : qsTr("점검 실행"); tip: qsTr("점검 실행"); glyph: "↻"; size: 36 * root.u; enabledState: root._g; onClicked: { mlGuard.runPreflight(); sayResult.restart() } }
             MLIconButton { glyph: "✕"; size: 36 * root.u; tip: qsTr("닫기"); onClicked: root.closeRequested() }
         }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: MLTheme.line }
