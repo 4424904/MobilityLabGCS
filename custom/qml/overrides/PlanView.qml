@@ -732,8 +732,9 @@ Item {
         Item {
             id:                     layerSwitcher
             objectName:             "planView_layerSwitcher"
-            anchors.right:          rightPanel.left
-            anchors.rightMargin:    _toolsMargin
+            // v1.3.45 simple mode: left of our right-hand column (the list/inspector sat on top of it)
+            anchors.right:          mlPlanList.visible ? parent.right : rightPanel.left
+            anchors.rightMargin:    mlPlanList.visible ? mainPlanViewArea._mlColW + 2 * _toolsMargin : _toolsMargin
             anchors.top:            parent.top
             anchors.topMargin:      _toolsMargin
             width:                  layerRow.width

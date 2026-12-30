@@ -113,6 +113,15 @@ Item {
                         spacing: 8 * root.u; anchors.verticalCenter: parent.verticalCenter
                         Rectangle { width: 10 * root.u; height: 10 * root.u; radius: 5 * root.u; color: root._active ? MLTheme.vehicleColor(root._active.id) : MLTheme.dim; anchors.verticalCenter: parent.verticalCenter }
                         MLText { text: root._active ? qsTr("%1 미션 계획").arg(MLTheme.uavName(root._active.id)) : qsTr("미션 계획 (기체 없음)"); font.pixelSize: MLTheme.fsBody; font.weight: Font.DemiBold }
+                        // v1.3.45 folded: the check result stays in sight
+                        MLChip {
+                            visible: !root.expanded && root._g
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root._chk.errors > 0 ? qsTr("오류 %1 · 시작 차단").arg(root._chk.errors) : (root._chk.warnings > 0 ? qsTr("주의 %1").arg(root._chk.warnings) : qsTr("이상 없음"))
+                            tone: root._chk.errors > 0 ? MLTheme.warning : (root._chk.warnings > 0 ? MLTheme.caution : MLTheme.active)
+                            filled: root._chk.errors > 0
+                            height: 22 * root.u
+                        }
                     }
                     MLIconButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; glyph: root.expanded ? "−" : "+"; size: 24 * root.u; onClicked: root.expanded = !root.expanded }
                 }

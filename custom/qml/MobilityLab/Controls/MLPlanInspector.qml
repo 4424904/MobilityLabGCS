@@ -208,7 +208,7 @@ Rectangle {
             Text {
                 visible: !root.it || root.vi <= 0
                 width: parent.width; wrapMode: Text.WordWrap; lineHeight: 1.3
-                text: qsTr("왼쪽 목록이나 지도에서 경유점을 고르면 고도·속도·도착 동작을 여기서 바꿉니다.\n경로는 지도를 오른쪽 클릭해 추가합니다.")
+                text: qsTr("위 목록이나 지도에서 경유점을 고르면 고도·속도·도착 동작을 여기서 바꿉니다.\n경로는 지도를 오른쪽 클릭해 추가합니다.")
                 color: MLTheme.dim; font.family: MLTheme.sans; font.pixelSize: MLTheme.fsSmall
             }
             Text {
